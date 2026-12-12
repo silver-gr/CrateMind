@@ -54,6 +54,7 @@ import { useAnalyzeOnLoad } from "../../lib/useAnalyzeOnLoad";
 import { PageMark } from "./PageMark";
 import { useAnyWindowOpen } from "../../lib/openWindows";
 import { useSeeThroughChrome, watchDockCorners } from "../../lib/seeThrough";
+import { watchSeeThroughShapes } from "../../lib/seeThroughShapes";
 import { useRestoreOutcome } from "../../lib/useRestoreOutcome";
 import { useLaunchBackupWarning } from "../../lib/launchNotice";
 import { installNativeMenuGuard } from "../../lib/nativeContextMenu";
@@ -147,6 +148,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   // The dock's rounded top corners, for the see-through (two decks, unfolded: the only dock that has them).
   const dockRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => watchDockCorners(dockRef.current, mainRef.current, twoDeck && !dockCollapsed), [twoDeck, dockCollapsed]);
+  // The see-through shapes that are no mask layer of their own (the bars under the facts row, the Library's corners).
+  useLayoutEffect(() => watchSeeThroughShapes(mainRef.current, dockRef.current), []);
   // A page's left panel standing in the left column (lib/pageRail.tsx). With two decks it runs beside the dock only while the
   // dock keeps its width (dockSides), as the right panel does.
   const [leftOccupied, setLeftOccupied] = useState(false);

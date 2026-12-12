@@ -223,13 +223,14 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
   });
   test("the Library strip and frame corner cut through the background, page tint and mark", () => {
     expect(css).toContain("--cm-views-ink: rgb(0 0 0 / var(--cm-see-through-views));");
-    expect(css).toContain("--cm-mask-images: var(--cm-views-strip), var(--cm-views-wedge), var(--cm-solid-ink), var(--cm-views-wedge-cut),");
-    expect(css).toContain("--cm-mask-sizes: var(--cm-views-size), var(--cm-views-corner-size), var(--cm-views-size), var(--cm-views-corner-size),");
-    expect(css).toContain("--cm-mask-places: var(--cm-views-place), var(--cm-views-corner-place), var(--cm-views-place), var(--cm-views-corner-place),");
+    // Since 2026-12-12 two generated images stand above these (tests/seeThroughShapes.test.ts), so each list starts a line later.
+    expect(css).toContain("\n    var(--cm-views-strip), var(--cm-views-wedge), var(--cm-solid-ink), var(--cm-views-wedge-cut),");
+    expect(css).toContain("\n    var(--cm-views-size), var(--cm-views-corner-size), var(--cm-views-size), var(--cm-views-corner-size),");
+    expect(css).toContain("\n    var(--cm-views-place), var(--cm-views-corner-place), var(--cm-views-place), var(--cm-views-corner-place),");
     expect(css).toContain("--cm-views-size: var(--cm-views-w, 0px) var(--cm-views-h, 0px);");
     expect(css).toContain("--cm-views-corner-size: var(--radius-2xl) var(--cm-views-corner-h);");
-    expect(css).toContain("mask-composite: add, add, exclude, exclude,");
-    expect(css).toContain("-webkit-mask-composite: source-over, source-over, xor, xor,");
+    expect(css).toContain("mask-composite: add, intersect,\n    add, add, exclude, exclude,");
+    expect(css).toContain("-webkit-mask-composite: source-over, source-in,\n    source-over, source-over, xor, xor,");
     expect(css).toMatch(/:root\[data-see-through\] main\[data-library-views-shape\][^{]*\{[^}]*background: var\(--cm-views-ground\);/);
     expect(css).toMatch(/:root\[data-see-through\] \[data-page-mark\]:has\(\+ main\[data-library-views-shape\]\) \{[^}]*mask: var\(--cm-views-ground\);/);
     const watch = hook.slice(hook.indexOf("export function watchLibraryViewsShape"), hook.indexOf("const MIXER_SHAPE"));

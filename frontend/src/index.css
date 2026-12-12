@@ -551,10 +551,14 @@ html, body, #root { height: 100%; }
   --cm-views-strip: linear-gradient(var(--cm-views-ink), var(--cm-views-ink));
   --cm-views-wedge: radial-gradient(circle at 100% var(--cm-views-corner-center-y), transparent calc(var(--radius-2xl) - 0.5px), var(--cm-views-ink) var(--radius-2xl));
   --cm-views-wedge-cut: radial-gradient(circle at 100% var(--cm-views-corner-center-y), transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
+  /* Above every layer below stand two generated images (lib/seeThroughShapes.ts, since 2026-12-12): `--cm-shapes-cut`,
+     opaque but for its shapes, is intersected with all of them, and `--cm-shapes-fill` adds each shape at its own
+     strength. Without them the fallbacks change nothing (a transparent fill, an opaque cut). */
   /* Top to bottom: the title bar; the screen's two top bits, filled, then cut; everything under the title bar; the
      screen's two bottom bits and the facts row's four; the dock's two bits, filled; the mixer's box
      and its two bits; the deck panel's box; the page. The Library's four layers go above all of these. */
-  --cm-mask-images: var(--cm-views-strip), var(--cm-views-wedge), var(--cm-solid-ink), var(--cm-views-wedge-cut),
+  --cm-mask-images: var(--cm-shapes-fill, linear-gradient(transparent, transparent)), var(--cm-shapes-cut, linear-gradient(#000, #000)),
+    var(--cm-views-strip), var(--cm-views-wedge), var(--cm-solid-ink), var(--cm-views-wedge-cut),
     var(--cm-see-through-title),
     var(--cm-wedge-tl), var(--cm-wedge-tr), var(--cm-corner-tl), var(--cm-corner-tr),
     var(--cm-see-through-part),
@@ -563,7 +567,8 @@ html, body, #root { height: 100%; }
     var(--cm-corner-tl), var(--cm-corner-tr),
     var(--cm-solid-ink), var(--cm-corner-tr), var(--cm-corner-tl),
     var(--cm-solid-ink), var(--cm-solid-ink);
-  --cm-mask-sizes: var(--cm-views-size), var(--cm-views-corner-size), var(--cm-views-size), var(--cm-views-corner-size),
+  --cm-mask-sizes: 100% 100%, 100% 100%,
+    var(--cm-views-size), var(--cm-views-corner-size), var(--cm-views-size), var(--cm-views-corner-size),
     100% var(--cm-titlebar-height),
     var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s),
     100% calc(100% - var(--cm-titlebar-height)),
@@ -572,7 +577,8 @@ html, body, #root { height: 100%; }
     var(--cm-dock-wl) var(--cm-dock-wl), var(--cm-dock-wr) var(--cm-dock-wr),
     var(--cm-mixer-w, 0px) var(--cm-mixer-h, 0px), var(--cm-mixer-r) var(--cm-mixer-r), var(--cm-mixer-r) var(--cm-mixer-r),
     var(--cm-deck-w, 0px) calc(var(--cm-deck-bottom, 0px) - var(--cm-deck-t)), var(--cm-solid-size);
-  --cm-mask-places: var(--cm-views-place), var(--cm-views-corner-place), var(--cm-views-place), var(--cm-views-corner-place),
+  --cm-mask-places: 0 0, 0 0,
+    var(--cm-views-place), var(--cm-views-corner-place), var(--cm-views-place), var(--cm-views-corner-place),
     0 0,
     var(--cm-deck-l) var(--cm-deck-t), var(--cm-deck-sx) var(--cm-deck-t), var(--cm-deck-l) var(--cm-deck-t), var(--cm-deck-sx) var(--cm-deck-t),
     0 var(--cm-titlebar-height),
@@ -590,9 +596,11 @@ html, body, #root { height: 100%; }
   mask-size: var(--cm-mask-sizes);
   -webkit-mask-position: var(--cm-mask-places);
   mask-position: var(--cm-mask-places);
-  -webkit-mask-composite: source-over, source-over, xor, xor,
+  -webkit-mask-composite: source-over, source-in,
+    source-over, source-over, xor, xor,
     source-over, source-over, source-over, xor, xor, source-over, xor, xor, xor, xor, xor, xor, source-over, source-over, source-over, source-over, source-over, source-over, source-over;
-  mask-composite: add, add, exclude, exclude,
+  mask-composite: add, intersect,
+    add, add, exclude, exclude,
     add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, add, add, add, add, add, add, add;
 }
 
@@ -708,6 +716,15 @@ html, body, #root { height: 100%; }
   backdrop-filter: blur(3px);
 }
 :root[data-see-through] .cm-dock-fill { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* The two bars under the facts row («Μετρητής φράσεων», the next-up strip) stand on the Library strip's see-through
+   (lib/seeThroughShapes.ts), so their boxes drop their fill and blur and keep their hairline. */
+:root[data-see-through] :is([data-phrase-box], [data-next-up-box]) { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* The Library's column ends in a rounded top right corner (the table's, a view's or the split's frame): the page's
+   tint stops on that curve, and the bit outside it takes the side column's strength (lib/seeThroughShapes.ts). */
+:root[data-see-through] main[data-library-views-shape] { border-top-right-radius: var(--radius-2xl); }
+/* Where the Library's strip stands right over the dock's top left corner, the bit outside that corner continues the
+   strip, not the page's ground. */
+:root[data-see-through][data-strip-over-dock] .cm-dock-wedge[data-dock-wedge="left"] { display: none; }
 
 body {
   margin: 0;

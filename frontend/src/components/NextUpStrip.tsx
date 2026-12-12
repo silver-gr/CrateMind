@@ -130,7 +130,7 @@ export default function NextUpStrip() {
   return (
     <div data-next-up role="region" aria-label="Προτάσεις επόμενου track" className="h-[46px] shrink-0 pt-1">
       {dialogs}
-      <div className="flex h-full items-center rounded-2xl border border-cm-border bg-cm-bg-2/35 px-[10px] backdrop-blur-xl dark:bg-cm-bg-2/50">
+      <div data-next-up-box className="flex h-full items-center rounded-2xl border border-cm-border bg-cm-bg-2/35 px-[10px] backdrop-blur-xl dark:bg-cm-bg-2/50">
       {!anchor ? (
         <>
           <div className="min-w-0 flex-1" />

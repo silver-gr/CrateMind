@@ -25,7 +25,9 @@ export default function LibrarySplitColumn({ room, part, children }: {
   return (
     <section data-library-split data-library-split-part={part} aria-label={label}
       hidden={room === null} inert={room === null} style={{ width: room === null ? undefined : splitWidth(size, room) }}
-      className="relative flex h-full min-h-0 shrink-0 flex-col shadow-[inset_1px_0_0_var(--cm-border)]">
+      className="relative flex h-full min-h-0 shrink-0 flex-col">
+      {/* The table's frame (the owner, 2026-12-12: "the same rounded for the right side on the split view"). */}
+      <span aria-hidden data-library-split-frame className="pointer-events-none absolute inset-0 z-20 rounded-t-2xl border border-cm-border" />
       <ResizeHandle orientation="vertical" isDragging={isDragging} ariaLabel={`Αλλαγή πλάτους ${name}`}
         collapse={{ side: "left", shortcut: SPLIT_KEY }} className="absolute inset-y-0 -left-1.5 z-30" {...handleProps} />
       {children}
