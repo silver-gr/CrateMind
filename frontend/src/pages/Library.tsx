@@ -58,7 +58,8 @@ import { chipParts, parseQueryChips } from "../lib/queryChips";
 import { notifyFacetsChanged, useFacets } from "../lib/facets";
 import { libraryPlaceholder, libraryPresets } from "../lib/profileCopy";
 import { getPref, isLibraryPanelTab, setPref, usePref } from "../lib/prefs";
-import { toggleToolbarTab } from "../lib/libraryToolbar";
+import { toggleToolbarTab, type LibraryToolbarTab } from "../lib/libraryToolbar";
+import { watchLibraryViewsShape } from "../lib/seeThrough";
 import { facetTokenActive, toggleFieldValue } from "../lib/queryGrammar";
 import { applyPick, librarySuggestions, trackEntries } from "../lib/searchSuggest";
 import { askSuggestion } from "../lib/askLibrary";
@@ -102,6 +103,12 @@ import { LIBRARY_COLUMNS, columnLabel, type LibraryColumnId } from "../lib/table
 import type { DJSet, SearchMembership, SoundCloudSummary, SoundCloudTrackDetail, Track } from "../lib/types";
 
 type SidebarTab = "track" | "sets";
+type SearchMode = "closed" | "open" | "filters-dismissed";
+
+export function libraryPresetsOpen(toolbarTab: LibraryToolbarTab | null, searchMode: SearchMode): boolean {
+  return toolbarTab === "presets" || searchMode === "open";
+}
+
 const SIDEBAR_TABS: { value: SidebarTab; label: string; icon: typeof Search }[] = [
   { value: "track", label: "Track", icon: Music2 },
   { value: "sets", label: "Set", icon: ListMusic },
@@ -228,15 +235,18 @@ export default function Library() {
   const [revealing, setRevealing] = useState<{ id: number; stale: Track[] | null } | null>(null);
   const [flash, setFlash] = useState<{ id: number } | null>(null);
   const tableBox = useRef<HTMLDivElement>(null);
+  const viewsBar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => watchLibraryViewsShape(viewsBar.current), []);
   // The floating search is a round button until it has the focus (a click, or anything that focuses its field).
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchMode, setSearchMode] = useState<SearchMode>("closed");
+  const searchOpen = searchMode !== "closed";
   const searchGlyph = useIconPlay();
   const presetsGlyph = useIconPlay();
   const tagsGlyph = useIconPlay();
   // A view that ignores the search hides its controls: the search folds and the «Ετικέτες» drawer closes with them.
   useEffect(() => {
     if (viewUsesQuery) return;
-    setSearchOpen(false);
+    setSearchMode("closed");
     setDrawer(current => (current === "tags" ? null : current));
   }, [viewUsesQuery]);
   // The floating layer's own height, for the room the table leaves after its last row.
@@ -1122,7 +1132,14 @@ export default function Library() {
 
   /* The Library's floating controls sit at the table's bottom right. The search shows the current query's chips and
      opens on focus. Filters open above the row. While the bulk editor shows, the search sits above the other buttons. */
-  const presetsOpen = toolbarTab === "presets";
+  const presetsOpen = libraryPresetsOpen(toolbarTab, searchMode);
+  const togglePresets = () => {
+    presetsGlyph.play();
+    // A manual dismissal lasts through this focus session; only a manual change updates the saved choice.
+    if (searchOpen) setSearchMode("filters-dismissed");
+    const next = toggleToolbarTab(presetsOpen ? "presets" : null, "presets");
+    if (next !== toolbarTab) setToolbarTab(next);
+  };
   // The bulk editor sits 7 px below the FABs' usual bottom edge. Leave an 8 px gap when the two would collide.
   const fabLift = bulkShown && liftFabs ? bulkHeight + 1 : 0;
   const searchLift = Math.max(8, bulkHeight - 39 - fabLift);
@@ -1131,6 +1148,7 @@ export default function Library() {
       style={{ bottom: `calc(${12 + fabLift}px + ${NAV_RISE})` }}>
       {presetsOpen && viewUsesQuery && (
         <section id="library-presets-bar" aria-label="Έτοιμα φίλτρα" data-presets-bar style={{ marginBottom: bulkShown ? searchLift + 40 : 0 }}
+          onMouseDown={searchOpen ? event => event.preventDefault() : undefined}
           className={cn("cm-nav-panel pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2 shadow-cm-3 backdrop-blur-xl", FADE_IN)}>
           {libraryPresets().map((preset) => (
                   <SmartChip
@@ -1155,8 +1173,8 @@ export default function Library() {
                 e.preventDefault();
                 runQuery(query);
               }}
-              onFocus={() => setSearchOpen(true)}
-              onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}
+              onFocus={() => setSearchMode(mode => mode === "closed" ? "open" : mode)}
+              onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchMode("closed"); }}
               // The size container only while open: a container cannot take its width from its content, as the button must.
               // While the bulk bar shows, lift the search above the actions.
               className={cn("pointer-events-auto min-w-0", searchOpen ? "@container/search flex-1 basis-40" : "max-w-[60%] flex-none",
@@ -1220,7 +1238,7 @@ export default function Library() {
         <div ref={actionBox} className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
           {viewUsesQuery && <Tip side="top" text="Έτοιμα φίλτρα">
             <button type="button" aria-label="Έτοιμα φίλτρα" aria-expanded={presetsOpen} aria-controls={presetsOpen ? "library-presets-bar" : undefined}
-              {...presetsGlyph.hover} onClick={() => { presetsGlyph.play(); setToolbarTab(toggleToolbarTab(toolbarTab, "presets")); }}
+              {...presetsGlyph.hover} onMouseDown={searchOpen ? event => event.preventDefault() : undefined} onClick={togglePresets}
               className={cn(FAB, FAB_PLAIN, "w-10")}>
               <BarIcon ref={presetsGlyph.icon} icon={ListFilter} className="size-4" />
             </button>
@@ -1327,7 +1345,7 @@ export default function Library() {
         </PageLeftRail>
         {/* The view bar takes its own space beside the table or the view. Floating table controls sit inside tableBox. */}
         <div data-library-column className="flex min-h-0 min-w-0 flex-1">
-        <div data-library-views className="flex min-h-0 w-11 shrink-0 justify-center pb-1">
+        <div ref={viewsBar} data-library-views className="flex min-h-0 w-11 shrink-0 justify-center pb-1">
           <LibraryViewSwitch value={libView} profile={profile} onChange={showView}
             drawer={isLibraryDrawerPart(drawer) ? drawer : null} split={splitPref ? splitPart : null} onPartToggle={togglePart} />
         </div>
@@ -1364,7 +1382,8 @@ export default function Library() {
           />
         </div>
         {inView && (
-          <div data-library-view={libView} className="@container/view flex min-h-0 min-w-0 flex-1 flex-col">
+          <div data-library-view={libView} className="@container/view relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-t-2xl">
+            <span aria-hidden data-library-view-frame className="pointer-events-none absolute inset-0 z-30 rounded-t-2xl border border-cm-border" />
             <LibraryViewBody view={libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={selectFromUser} />
           </div>
         )}

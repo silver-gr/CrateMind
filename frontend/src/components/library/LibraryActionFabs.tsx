@@ -42,10 +42,8 @@ export function ScanMusicFab() {
 }
 
 export function SaveSearchFab({ canSave, onSave }: { canSave: boolean; onSave: () => void }) {
-  return (
-    <LibraryActionFab label="Αποθήκευση αναζήτησης ως crate" icon={Save} onClick={onSave}
-      disabledReason={canSave ? undefined : "Γράψε πρώτα μια αναζήτηση"} />
-  );
+  if (!canSave) return null;
+  return <LibraryActionFab label="Αποθήκευση αναζήτησης ως crate" icon={Save} onClick={onSave} />;
 }
 
 export function SoundCloudReviewFab({ pending, onReview }: { pending: number; onReview?: () => void }) {

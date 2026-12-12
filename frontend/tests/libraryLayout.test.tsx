@@ -8,11 +8,8 @@ import { Tabs } from "../src/components/ui/tabs";
 import { Plus } from "../src/lib/icons";
 
 const noop = () => {};
-test("the search-save FAB stays visible and gives a reason when the search is blank", () => {
-  const disabled = renderToStaticMarkup(<SaveSearchFab canSave={false} onSave={noop} />);
-  expect(disabled).toMatch(/<button[^>]*aria-label="Αποθήκευση αναζήτησης ως crate"[^>]* disabled="" title="Γράψε πρώτα μια αναζήτηση"/);
-  expect(disabled).toContain("disabled:pointer-events-auto disabled:cursor-not-allowed");
-  expect(disabled).not.toContain("data-tip=");
+test("the search-save FAB is absent when the search is blank", () => {
+  expect(renderToStaticMarkup(<SaveSearchFab canSave={false} onSave={noop} />)).toBe("");
   const enabled = renderToStaticMarkup(<SaveSearchFab canSave onSave={noop} />);
   expect(enabled).toContain('data-tip="Αποθήκευση αναζήτησης ως crate"');
   expect(enabled).not.toMatch(/ (disabled|title)=/);

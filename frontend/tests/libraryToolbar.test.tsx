@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { LIBRARY_TOOLBAR_TABS, normalizeToolbarTab, toggleToolbarTab } from "../src/lib/libraryToolbar";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
+import { libraryPresetsOpen } from "../src/pages/Library";
 
 
 test("one section is left: its heading opens it and closes it", () => {
@@ -18,12 +19,27 @@ test("the open section is remembered as a pref; anything unknown reads as all cl
   for (const stored of [undefined, null, "", "bulk", "tools", "filters", 3, {}]) expect(normalizeToolbarTab(stored)).toBeNull();
 });
 
+test("search opens the filters for its focus session and falls back to the saved choice on blur", () => {
+  expect(libraryPresetsOpen(null, "closed")).toBe(false);
+  expect(libraryPresetsOpen(null, "open")).toBe(true);
+  expect(libraryPresetsOpen(null, "filters-dismissed")).toBe(false);
+  for (const mode of ["closed", "open", "filters-dismissed"] as const) {
+    expect(libraryPresetsOpen("presets", mode)).toBe(true);
+  }
+});
+
 test("the Library's floating row and the bulk bar that follows the selection", () => {
   const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
   expect(library).toContain('const [toolbarTab, setToolbarTab] = usePref("libraryToolbarTab");');
   // «Έτοιμα φίλτρα» is a floating button that opens its bar over the row (the toolbar's heading before).
-  expect(library).toMatch(/\{\.\.\.presetsGlyph\.hover\} onClick=\{\(\) => \{ presetsGlyph\.play\(\); setToolbarTab\(toggleToolbarTab\(toolbarTab, "presets"\)\); \}\}\s+className=\{cn\(FAB, FAB_PLAIN, "w-10"\)\}/);
-  expect(library).toContain('<section id="library-presets-bar" aria-label="Έτοιμα φίλτρα" data-presets-bar style={{ marginBottom: bulkShown ? searchLift + 40 : 0 }}');
+  expect(library).toContain('aria-label="Έτοιμα φίλτρα" aria-expanded={presetsOpen}');
+  expect(library).toContain('{...presetsGlyph.hover} onMouseDown={searchOpen ? event => event.preventDefault() : undefined} onClick={togglePresets}');
+  expect(library).toMatch(/const togglePresets = \(\) => \{[\s\S]*?presetsGlyph\.play\(\);[\s\S]*?if \(searchOpen\) setSearchMode\("filters-dismissed"\);\s+const next = toggleToolbarTab\(presetsOpen \? "presets" : null, "presets"\);\s+if \(next !== toolbarTab\) setToolbarTab\(next\);/);
+  expect(library.match(/\bsetToolbarTab\(/g)).toHaveLength(1);
+  expect(library).toMatch(/data-presets-bar style=\{\{ marginBottom: bulkShown \? searchLift \+ 40 : 0 \}\}\s+onMouseDown=\{searchOpen \? event => event\.preventDefault\(\) : undefined\}/);
+  expect(library).toContain('onClick={() => runQuery(preset.q)}');
+  expect(library).toContain('<NamesQuickFilters query={query} onApply={runQuery} />');
+  expect(library).toContain('<PinnedCrateChips query={query} onApply={runQuery} revision={pinRevision} />');
   // Nothing stands over the table but a notice that has something to say.
   expect(library).toContain('<div data-library-notices className="bg-cm-bg-2/40 px-3 py-2 empty:hidden [&>*:first-child]:mt-0">');
   for (const gone of ["LibraryToolbarTabHeadings", "@container/toolbar", "toolbarRef"]) expect(library).not.toContain(gone);
@@ -55,8 +71,8 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(order.every((at, i) => at > -1 && (i === 0 || at > order[i - 1]))).toBe(true);
   expect(library).toContain('<Tip side="top" text="Ετικέτες">');
   // The search is a round button until its field has the focus; the field is always in the page, so any focus opens it.
-  expect(library).toContain("onFocus={() => setSearchOpen(true)}");
-  expect(library).toContain("onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}");
+  expect(library).toContain('onFocus={() => setSearchMode(mode => mode === "closed" ? "open" : mode)}');
+  expect(library).toContain('onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchMode("closed"); }}');
   expect(library).toContain('wrapperClassName={searchOpen ? "min-w-0 flex-1" : "w-0 flex-none overflow-hidden opacity-0"}');
   // The closed button has no native tooltip, and with a value an X that clears the search in place: it never takes
   // the focus (which would open the field) and its click does not reach the button's own (the owner, 2026-12-11).
@@ -72,6 +88,8 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(library).toContain("const searchLift = Math.max(8, bulkHeight - 39 - fabLift);");
   expect(library).toContain("setLiftFabs(bulk.right + 8 > fabs.left && bulk.left - 8 < fabs.right);");
   expect(library).toContain("const fabLift = bulkShown && liftFabs ? bulkHeight + 1 : 0;");
+  expect(library).toContain("for (const box of [bar, actions, table, zone]) observer.observe(box);");
+  expect(library).toMatch(/const note = \(\) => setFloatHeight\(box.offsetHeight\);\s*note\(\);\s*const observer = new ResizeObserver\(note\);\s*observer.observe\(box\);/);
   expect(zone).not.toContain("marginRight");
   // The filters and FABs wrap within the table width, against its right edge.
   expect(library).toContain("pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 rounded-2xl");

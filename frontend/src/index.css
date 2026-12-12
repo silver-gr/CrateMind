@@ -489,8 +489,12 @@ html, body, #root { height: 100%; }
    one 0.3 (VIVID_BACKGROUNDS in components/backgrounds/backgrounds.ts, `data-vivid` on the layer). The two that already
    let the desktop through keep 0.6 over the title bar too (AIRY_BACKGROUNDS, `data-airy`: Line Spiral and Prismatic
    Burst · Prism, the owner's best-integrated pair). */
-:root { --cm-see-through-keep: 0.6; --cm-see-through-top: 0.12; }
+:root { --cm-see-through-keep: 0.6; --cm-see-through-top: 0.12; --cm-see-through-views: 0.04; }
 :root[data-see-through] body { background: transparent; }
+:root[data-see-through] {
+  --cm-views-corner-center-y: max(0px, calc(var(--radius-2xl) - var(--cm-views-crop-top, 0px)));
+  --cm-views-corner-h: min(var(--cm-views-corner-center-y), var(--cm-views-h, 0px));
+}
 :root[data-see-through] .cm-background {
   --cm-see-through-title: linear-gradient(rgb(0 0 0 / var(--cm-see-through-top)), rgb(0 0 0 / var(--cm-see-through-top)));
   --cm-see-through-part: linear-gradient(rgb(0 0 0 / var(--cm-see-through-keep)), rgb(0 0 0 / var(--cm-see-through-keep)));
@@ -537,10 +541,20 @@ html, body, #root { height: 100%; }
   --cm-corner-tr: radial-gradient(circle at 0 100%, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
   --cm-corner-bl: radial-gradient(circle at 100% 0, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
   --cm-corner-br: radial-gradient(circle at 0 0, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
+  /* The Library strip and the outside of its frame's top-left curve cut through the solid page, then take 4% ink. */
+  --cm-views-size: var(--cm-views-w, 0px) var(--cm-views-h, 0px);
+  --cm-views-place: var(--cm-views-x, 0px) var(--cm-views-y, 0px);
+  --cm-views-corner-size: var(--radius-2xl) var(--cm-views-corner-h);
+  --cm-views-corner-place: calc(var(--cm-views-x, 0px) + var(--cm-views-w, 0px)) var(--cm-views-y, 0px);
+  --cm-views-ink: rgb(0 0 0 / var(--cm-see-through-views));
+  --cm-views-strip: linear-gradient(var(--cm-views-ink), var(--cm-views-ink));
+  --cm-views-wedge: radial-gradient(circle at 100% var(--cm-views-corner-center-y), transparent calc(var(--radius-2xl) - 0.5px), var(--cm-views-ink) var(--radius-2xl));
+  --cm-views-wedge-cut: radial-gradient(circle at 100% var(--cm-views-corner-center-y), transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
   /* Top to bottom: the title bar; the screen's two top bits, filled, then cut; everything under the title bar; the
      screen's two bottom bits and the facts row's four; the dock's two bits, filled; the mixer's box
-     and its two bits; the deck panel's box; the page. */
-  --cm-mask-images: var(--cm-see-through-title),
+     and its two bits; the deck panel's box; the page. The Library's four layers go above all of these. */
+  --cm-mask-images: var(--cm-views-strip), var(--cm-views-wedge), var(--cm-solid-ink), var(--cm-views-wedge-cut),
+    var(--cm-see-through-title),
     var(--cm-wedge-tl), var(--cm-wedge-tr), var(--cm-corner-tl), var(--cm-corner-tr),
     var(--cm-see-through-part),
     var(--cm-corner-bl), var(--cm-corner-br),
@@ -548,7 +562,8 @@ html, body, #root { height: 100%; }
     var(--cm-corner-tl), var(--cm-corner-tr),
     var(--cm-solid-ink), var(--cm-corner-tr), var(--cm-corner-tl),
     var(--cm-solid-ink), var(--cm-solid-ink);
-  --cm-mask-sizes: 100% var(--cm-titlebar-height),
+  --cm-mask-sizes: var(--cm-views-size), var(--cm-views-corner-size), var(--cm-views-size), var(--cm-views-corner-size),
+    100% var(--cm-titlebar-height),
     var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s),
     100% calc(100% - var(--cm-titlebar-height)),
     var(--cm-deck-s) var(--cm-deck-s), var(--cm-deck-s) var(--cm-deck-s),
@@ -556,7 +571,8 @@ html, body, #root { height: 100%; }
     var(--cm-dock-wl) var(--cm-dock-wl), var(--cm-dock-wr) var(--cm-dock-wr),
     var(--cm-mixer-w, 0px) var(--cm-mixer-h, 0px), var(--cm-mixer-r) var(--cm-mixer-r), var(--cm-mixer-r) var(--cm-mixer-r),
     var(--cm-deck-w, 0px) calc(var(--cm-deck-bottom, 0px) - var(--cm-deck-t)), var(--cm-solid-size);
-  --cm-mask-places: 0 0,
+  --cm-mask-places: var(--cm-views-place), var(--cm-views-corner-place), var(--cm-views-place), var(--cm-views-corner-place),
+    0 0,
     var(--cm-deck-l) var(--cm-deck-t), var(--cm-deck-sx) var(--cm-deck-t), var(--cm-deck-l) var(--cm-deck-t), var(--cm-deck-sx) var(--cm-deck-t),
     0 var(--cm-titlebar-height),
     var(--cm-deck-l) calc(var(--cm-deck-mid, 0px) - var(--cm-deck-s)), var(--cm-deck-sx) calc(var(--cm-deck-mid, 0px) - var(--cm-deck-s)),
@@ -573,8 +589,36 @@ html, body, #root { height: 100%; }
   mask-size: var(--cm-mask-sizes);
   -webkit-mask-position: var(--cm-mask-places);
   mask-position: var(--cm-mask-places);
-  -webkit-mask-composite: source-over, source-over, source-over, xor, xor, source-over, xor, xor, xor, xor, xor, xor, source-over, source-over, source-over, source-over, source-over, source-over, source-over;
-  mask-composite: add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, add, add, add, add, add, add, add;
+  -webkit-mask-composite: source-over, source-over, xor, xor,
+    source-over, source-over, source-over, xor, xor, source-over, xor, xor, xor, xor, xor, xor, source-over, source-over, source-over, source-over, source-over, source-over, source-over;
+  mask-composite: add, add, exclude, exclude,
+    add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, add, add, add, add, add, add, add;
+}
+
+/* In the page's own coordinates, paint its tint and show its brand mark around the same hole. The five rectangles
+   cover the surrounding page and the sixth layer covers the inside of the frame's rounded corner. */
+:root[data-see-through] :is(main[data-library-views-shape], [data-page-mark]:has(+ main[data-library-views-shape])) {
+  --cm-views-page-right: calc(var(--cm-views-page-x) + var(--cm-views-w));
+  --cm-views-page-bottom: calc(var(--cm-views-page-y) + var(--cm-views-h));
+  --cm-views-corner-right: calc(var(--cm-views-page-right) + var(--radius-2xl));
+  --cm-views-corner-bottom: calc(var(--cm-views-page-y) + var(--cm-views-corner-h));
+  --cm-views-ground-fill: linear-gradient(var(--cm-views-ground-ink), var(--cm-views-ground-ink));
+  --cm-views-ground:
+    var(--cm-views-ground-fill) 0 0 / 100% var(--cm-views-page-y) no-repeat,
+    var(--cm-views-ground-fill) 0 var(--cm-views-page-y) / var(--cm-views-page-x) var(--cm-views-h) no-repeat,
+    var(--cm-views-ground-fill) 0 var(--cm-views-page-bottom) / 100% calc(100% - var(--cm-views-page-bottom)) no-repeat,
+    var(--cm-views-ground-fill) var(--cm-views-corner-right) var(--cm-views-page-y) / max(0px, calc(100% - var(--cm-views-corner-right))) var(--cm-views-corner-h) no-repeat,
+    var(--cm-views-ground-fill) var(--cm-views-page-right) var(--cm-views-corner-bottom) / calc(100% - var(--cm-views-page-right)) calc(var(--cm-views-h) - var(--cm-views-corner-h)) no-repeat,
+    radial-gradient(circle at 100% var(--cm-views-corner-center-y), var(--cm-views-ground-ink) calc(var(--radius-2xl) - 0.5px), transparent var(--radius-2xl)) var(--cm-views-page-right) var(--cm-views-page-y) / var(--radius-2xl) var(--cm-views-corner-h) no-repeat;
+}
+:root[data-see-through] main[data-library-views-shape]:not(:is(.light *, [data-theme="light"] *)) {
+  --cm-views-ground-ink: color-mix(in oklab, var(--cm-bg) 30%, transparent);
+  background: var(--cm-views-ground);
+}
+:root[data-see-through] [data-page-mark]:has(+ main[data-library-views-shape]) {
+  --cm-views-ground-ink: #000;
+  -webkit-mask: var(--cm-views-ground);
+  mask: var(--cm-views-ground);
 }
 /* The brand symbol behind four pages (components/layout/PageMark.tsx): the vector as a mask, so the box's ink shows in its shape. */
 /* A modifier glyph on a key cap (components/ui/KeyboardHint.tsx): the system's own ⌘, as the Mac's menus draw it. */

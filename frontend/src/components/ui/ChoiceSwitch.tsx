@@ -58,6 +58,8 @@ const BUTTON: Record<ChoiceSwitchSize, string> = {
   sm: "h-7 px-3 disabled:opacity-50",
   icon: "size-10 shrink-0 disabled:opacity-50",
 };
+/** A 28 px highlight and focus outline inside the vertical bar's 40 px hit area. */
+export const VERTICAL_ICON_BUTTON = "relative flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-cm-muted transition-colors duration-(--cm-dur-fast) before:pointer-events-none before:absolute before:inset-1.5 before:rounded-md before:transition-colors before:duration-(--cm-dur-fast) hover:text-cm-text hover:before:bg-cm-contrast/10 focus-visible:outline-none focus-visible:before:outline-2 focus-visible:before:outline-cm-cyan aria-pressed:text-cm-cyan aria-pressed:before:bg-cm-cyan/15 aria-pressed:hover:text-cm-cyan aria-pressed:hover:before:bg-cm-cyan/25 disabled:pointer-events-none disabled:opacity-50";
 const INK: Record<ChoiceTone, string> = { cyan: "aria-pressed:text-cm-cyan", violet: "aria-pressed:text-cm-violet", rose: "aria-pressed:text-cm-rose" };
 /* The lit look, on the pressed button itself while there is no sliding box (first paint, a wrapped group). */
 const LIT_PRESSED: Record<ChoiceTone, string> = {
@@ -97,12 +99,13 @@ export function ChoiceSwitch<T extends string>({ value, options, onChange, ariaL
   const last = useRef<{ box: ChoiceBox; value: T; orientation: ChoiceOrientation } | null>(null);
   const [thumb, setThumb] = useState<Thumb | null>(null);
   const vertical = orientation === "vertical";
+  const bareVerticalIcon = bare && vertical && size === "icon";
   const index = options.findIndex(option => option.value === value);
   const tone = options[index]?.tone ?? "cyan";
 
   useLayoutEffect(() => {
     const group = groupRef.current;
-    if (!group) return undefined;
+    if (!group || bareVerticalIcon) return undefined;
     const place = () => {
       const buttons = [...group.querySelectorAll<HTMLButtonElement>(":scope > button")];
       const button = buttons[index];
@@ -129,11 +132,11 @@ export function ChoiceSwitch<T extends string>({ value, options, onChange, ariaL
     observer.observe(group);
     for (const button of group.querySelectorAll(":scope > button")) observer.observe(button);
     return () => observer.disconnect();
-  }, [index, value, options.length, orientation, bare, vertical]);
+  }, [index, value, options.length, orientation, bare, vertical, bareVerticalIcon]);
 
   return (
-    <div ref={groupRef} role="group" aria-label={ariaLabel} data-slot="choice-switch" data-orientation={vertical ? "vertical" : undefined} data-thumb={thumb ? "" : undefined} className={cn(bare ? "relative inline-flex shrink-0 items-center" : GROUP[size], vertical && "flex-col flex-nowrap", className)}>
-      {thumb && (
+    <div ref={groupRef} role="group" aria-label={ariaLabel} data-slot="choice-switch" data-orientation={vertical ? "vertical" : undefined} data-thumb={thumb && !bareVerticalIcon ? "" : undefined} className={cn(bare ? "relative inline-flex shrink-0 items-center" : GROUP[size], vertical && "flex-col flex-nowrap", className)}>
+      {thumb && !bareVerticalIcon && (
         <span
           aria-hidden="true"
           data-instant={thumb.slide ? undefined : ""}
@@ -154,7 +157,7 @@ export function ChoiceSwitch<T extends string>({ value, options, onChange, ariaL
           "aria-pressed": value === option.value,
           disabled: disabled || option.disabled,
           onClick: () => onChange(option.value),
-          className: cn(
+          className: bareVerticalIcon ? VERTICAL_ICON_BUTTON : cn(
             "relative cursor-pointer rounded-md text-xs font-medium text-cm-muted duration-(--cm-dur-fast) hover:text-cm-text focus-visible:ring-2 focus-visible:ring-cm-cyan/60 focus-visible:outline-none disabled:pointer-events-none",
             BUTTON[size],
             INK[option.tone ?? "cyan"],

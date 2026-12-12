@@ -1,6 +1,6 @@
-import { useMemo, type ComponentProps } from "react";
+import { Fragment, useMemo, type ComponentProps } from "react";
 import { BarIcon, useIconPlay } from "../layout/BarIcons";
-import { ChoiceSwitch, type ChoiceOption } from "../ui/ChoiceSwitch";
+import { ChoiceSwitch, VERTICAL_ICON_BUTTON, type ChoiceOption } from "../ui/ChoiceSwitch";
 import { Tip } from "../ui/tooltip";
 import { List, type AppIcon } from "../../lib/icons";
 import { TABLE_VIEW_LABEL, libraryViews, type LibraryViewId } from "../../lib/libraryViews";
@@ -15,7 +15,7 @@ function LibraryGlyphButton({ icon, label, onClick, ...props }: ComponentProps<"
   return (
     <Tip text={label} side="right">
       <button {...props} aria-label={label} {...glyph.hover} onClick={event => { glyph.play(); onClick?.(event); }}>
-        <BarIcon ref={glyph.icon} icon={icon} className="mx-auto size-4" />
+        <BarIcon ref={glyph.icon} icon={icon} className="relative mx-auto size-4" />
       </button>
     </Tip>
   );
@@ -48,18 +48,20 @@ export function LibraryViewSwitch({ value, profile, onChange, drawer, split, onP
         <ChoiceSwitch value={value} options={options} onChange={onChange} ariaLabel="Προβολή συλλογής" size="icon" orientation="vertical" bare />
       </div>
       <div role="group" aria-label="Πάνελ συλλογής" data-library-parts className="mt-2 flex shrink-0 flex-col items-center border-t border-cm-border pt-2">
-        {LIBRARY_PARTS.map(({ id, name, icon, kind }) => (
-          <LibraryGlyphButton
-            key={id}
-            type="button"
-            label={name}
-            icon={icon}
-            data-library-part-toggle={id}
-            aria-pressed={kind === "drawer" ? drawer === id : split === id}
-            aria-controls={kind === "drawer" ? libraryPartDrawerId(id) : undefined}
-            onClick={() => onPartToggle(id)}
-            className="size-10 shrink-0 cursor-pointer rounded-md text-cm-muted transition-[background-color,color,box-shadow] duration-(--cm-dur-fast) hover:text-cm-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60 aria-pressed:bg-cm-cyan/14 aria-pressed:text-cm-cyan aria-pressed:shadow-[inset_0_0_0_1px_oklch(from_var(--cm-cyan)_l_c_h/0.3)]"
-          />
+        {LIBRARY_PARTS.map(({ id, name, icon, kind }, index) => (
+          <Fragment key={id}>
+            {index === 2 && <span aria-hidden data-library-parts-divider className="-mt-px h-px w-5 shrink-0 bg-cm-border/50" />}
+            <LibraryGlyphButton
+              type="button"
+              label={name}
+              icon={icon}
+              data-library-part-toggle={id}
+              aria-pressed={kind === "drawer" ? drawer === id : split === id}
+              aria-controls={kind === "drawer" ? libraryPartDrawerId(id) : undefined}
+              onClick={() => onPartToggle(id)}
+              className={VERTICAL_ICON_BUTTON}
+            />
+          </Fragment>
         ))}
       </div>
     </div>

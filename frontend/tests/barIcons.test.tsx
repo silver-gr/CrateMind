@@ -84,17 +84,19 @@ describe("the top bar and Library's animated glyphs", () => {
   test("the Library plays the switcher and floating glyphs without changing their click targets", () => {
     const switcher = read("../src/components/library/LibraryViewSwitch.tsx");
     expect(switcher).toContain('{...glyph.hover} onClick={event => { glyph.play(); onClick?.(event); }}');
-    expect(switcher).toContain('<BarIcon ref={glyph.icon} icon={icon} className="mx-auto size-4" />');
+    expect(switcher).toContain('<BarIcon ref={glyph.icon} icon={icon} className="relative mx-auto size-4" />');
     const library = read("../src/pages/Library.tsx");
     for (const [glyph, icon, action] of [
       ["searchGlyph", "Search", "suggest.inputRef.current?.focus();"],
-      ["presetsGlyph", "ListFilter", 'setToolbarTab(toggleToolbarTab(toolbarTab, "presets"));'],
       ["tagsGlyph", "Tags", 'toggleDrawer("tags");'],
     ]) {
       expect(library).toContain(`{...${glyph}.hover}`);
       expect(library).toContain(`onClick={() => { ${glyph}.play(); ${action} }}`);
       expect(library).toContain(`<BarIcon ref={${glyph}.icon} icon={${icon}}`);
     }
+    expect(library).toContain('{...presetsGlyph.hover} onMouseDown={searchOpen ? event => event.preventDefault() : undefined} onClick={togglePresets}');
+    expect(library).toMatch(/const togglePresets = \(\) => \{\s*presetsGlyph\.play\(\);/);
+    expect(library).toContain('<BarIcon ref={presetsGlyph.icon} icon={ListFilter}');
     const actions = read("../src/components/library/LibraryActionFabs.tsx");
     expect(actions).toContain('<BarIcon ref={glyph.icon} icon={icon}');
     expect(actions).toContain("{...(disabledReason === undefined ? glyph.hover : undefined)}");

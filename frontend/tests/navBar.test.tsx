@@ -158,11 +158,11 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(read("../../native/src-tauri/src/lib.rs")).toContain("EffectsBuilder::new().effect(Effect::FullScreenUI).state(EffectState::Active).build()");
   });
   test("everything around the page is one surface: the background stays there at part strength, whole under the page", () => {
-    expect(css).toContain(":root { --cm-see-through-keep: 0.6; --cm-see-through-top: 0.12; }");
+    expect(css).toContain(":root { --cm-see-through-keep: 0.6; --cm-see-through-top: 0.12; --cm-see-through-views: 0.04; }");
     expect(css).toContain(":root[data-see-through] body { background: transparent; }");
     // The mask's layers: the title bar and everything under it at part strength, then the page (the shell's column
     // from under the title bar, less a left panel standing in it) and the top deck panel at full.
-    expect(css).toContain("--cm-mask-images: var(--cm-see-through-title),\n");
+    expect(css).toContain("    var(--cm-see-through-title),\n");
     expect(css).toContain("mask-image: var(--cm-mask-images);");
     expect(css).toContain("mask-size: var(--cm-mask-sizes);");
     expect(css).toContain("mask-position: var(--cm-mask-places);");
@@ -177,8 +177,8 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
   test("the whole background stops at the top deck panel's rounded corners", () => {
     // Eight corner bits (the screen's four corners and the facts row's four: both decks' sides are rounded) are cut
     // back out of the solid area, so they show what stands beside the panel, not a dark square of background.
-    expect(css).toContain("mask-composite: add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, add, add, add, add, add, add, add;");
-    expect(css).toContain("-webkit-mask-composite: source-over, source-over, source-over, xor, xor, source-over, xor, xor, xor, xor, xor, xor, source-over, source-over, source-over, source-over, source-over, source-over, source-over;");
+    expect(css).toContain("\n    add, add, add, exclude, exclude, add, exclude, exclude, exclude, exclude, exclude, exclude, add, add, add, add, add, add, add;");
+    expect(css).toContain("\n    source-over, source-over, source-over, xor, xor, source-over, xor, xor, xor, xor, xor, xor, source-over, source-over, source-over, source-over, source-over, source-over, source-over;");
     // The mixer between the decks keeps the whole background, with the bits outside the decks' inner top corners.
     expect(css).toContain("var(--cm-mixer-left, 0px) var(--cm-mixer-top, 0px), var(--cm-mixer-lx) var(--cm-mixer-top, 0px), var(--cm-mixer-rx) var(--cm-mixer-top, 0px),");
     expect(css).toContain(".cm-mixer-ground, .cm-mixer-wedge { display: none; }");
@@ -186,11 +186,11 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     const dockSource = read("../src/components/DeckDock.tsx");
     expect(dockSource).toContain("useLayoutEffect(() => watchMixerShape(box.current), []);");
     expect(dockSource).toContain('<span aria-hidden data-mixer-wedge="left" className="cm-mixer-wedge pointer-events-none absolute right-full top-0 -z-10 bg-cm-bg/30 light:bg-transparent" />');
-    // Nineteen layers: the screen's two top bits are filled (the title bar's strength at the window's edge) above
+    // The original nineteen layers: the screen's two top bits are filled (the title bar's strength at the window's edge) above
     // their cut and the part layer; the two bits outside the dock's rounded top corners are filled where the page
     // stands over them (the dock is a rounded sheet over the page, the owner's pick after seeing deck A's corner),
     // with the page's own tint laid over each. The page's own bottom corners are square.
-    expect(css).toContain("--cm-mask-images: var(--cm-see-through-title),\n    var(--cm-wedge-tl), var(--cm-wedge-tr), var(--cm-corner-tl), var(--cm-corner-tr),\n    var(--cm-see-through-part),\n    var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-tr),\n    var(--cm-solid-ink), var(--cm-corner-tr), var(--cm-corner-tl),\n    var(--cm-solid-ink), var(--cm-solid-ink);");
+    expect(css).toContain("\n    var(--cm-see-through-title),\n    var(--cm-wedge-tl), var(--cm-wedge-tr), var(--cm-corner-tl), var(--cm-corner-tr),\n    var(--cm-see-through-part),\n    var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-tr), var(--cm-corner-bl), var(--cm-corner-br),\n    var(--cm-corner-tl), var(--cm-corner-tr),\n    var(--cm-solid-ink), var(--cm-corner-tr), var(--cm-corner-tl),\n    var(--cm-solid-ink), var(--cm-solid-ink);");
     expect(css).toContain("--cm-wedge-r: calc(var(--cm-see-through-keep) + (var(--cm-see-through-top) - var(--cm-see-through-keep)) * var(--cm-deck-edge-r, 0));");
     expect(css).toContain("var(--cm-dock-left, 0px) var(--cm-dock-top, 0px), var(--cm-dock-rx) var(--cm-dock-top, 0px),");
     expect(css).not.toContain("data-page-main");
@@ -221,7 +221,30 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(hook).toContain('root.setProperty("--cm-deck-mid", px(screen ? screen.getBoundingClientRect().bottom : box.top));');
     expect(hook).toContain("for (const name of DECK_SHAPE) root.removeProperty(name);");
   });
-  test("two groups of backgrounds: a vivid one keeps less, and least over the title bar; the Quiet Voids are balanced", () => {
+  test("the Library strip and frame corner cut through the background, page tint and mark", () => {
+    expect(css).toContain("--cm-views-ink: rgb(0 0 0 / var(--cm-see-through-views));");
+    expect(css).toContain("--cm-mask-images: var(--cm-views-strip), var(--cm-views-wedge), var(--cm-solid-ink), var(--cm-views-wedge-cut),");
+    expect(css).toContain("--cm-mask-sizes: var(--cm-views-size), var(--cm-views-corner-size), var(--cm-views-size), var(--cm-views-corner-size),");
+    expect(css).toContain("--cm-mask-places: var(--cm-views-place), var(--cm-views-corner-place), var(--cm-views-place), var(--cm-views-corner-place),");
+    expect(css).toContain("--cm-views-size: var(--cm-views-w, 0px) var(--cm-views-h, 0px);");
+    expect(css).toContain("--cm-views-corner-size: var(--radius-2xl) var(--cm-views-corner-h);");
+    expect(css).toContain("mask-composite: add, add, exclude, exclude,");
+    expect(css).toContain("-webkit-mask-composite: source-over, source-over, xor, xor,");
+    expect(css).toMatch(/:root\[data-see-through\] main\[data-library-views-shape\][^{]*\{[^}]*background: var\(--cm-views-ground\);/);
+    expect(css).toMatch(/:root\[data-see-through\] \[data-page-mark\]:has\(\+ main\[data-library-views-shape\]\) \{[^}]*mask: var\(--cm-views-ground\);/);
+    const watch = hook.slice(hook.indexOf("export function watchLibraryViewsShape"), hook.indexOf("const MIXER_SHAPE"));
+    expect(watch).toContain('const page = strip?.closest("main");');
+    expect(watch).toContain("const box = strip.getBoundingClientRect();");
+    expect(watch).toContain("if (width <= 0 || height <= 0) { clear(); return; }");
+    expect(watch).toContain('page.dataset.libraryViewsShape = "";');
+    expect(watch).toContain("delete page.dataset.libraryViewsShape;");
+    expect(watch).toContain("for (const name of LIBRARY_VIEWS_SHAPE) root.removeProperty(name);");
+    expect(watch).toContain("for (const box of [strip, strip.parentElement, part, page]) if (box) sizes.observe(box);");
+    expect(watch).toContain("layout?.observe(page.parentElement, { childList: true });");
+    expect(watch).toMatch(/return \(\) => \{\s*sizes.disconnect\(\);\s*layout\?\.disconnect\(\);[\s\S]*?clear\(\);\s*\}/);
+    expect(read("../src/pages/Library.tsx")).toContain("useLayoutEffect(() => watchLibraryViewsShape(viewsBar.current), []);");
+  });
+  test("two groups of backgrounds keep their own title and surrounding strengths", () => {
     expect(css).toContain(":root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: 0.3; }");
     // The two whose layer already lets the desktop through keep more over the title bar.
     expect(css).toContain(":root[data-see-through] .cm-background[data-airy] { --cm-see-through-top: 0.6; }");

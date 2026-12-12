@@ -20,7 +20,7 @@ test("every tab body and the Library's toolbar sections carry it", () => {
   const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
   expect(library).toMatch(/hidden=\{!bulkShown\} data-bulk-bar\s[^<]*?className=\{cn\("cm-nav-panel [^"]*", FADE_IN\)\}/);
   // «Έτοιμα φίλτρα» mounts when opened, with the same fade.
-  expect(library).toMatch(/data-presets-bar [^>]*\s+className=\{cn\("cm-nav-panel [^"]*", FADE_IN\)\}/);
+  expect(library).toMatch(/data-presets-bar [^<]*?\s+className=\{cn\("cm-nav-panel [^"]*", FADE_IN\)\}/);
 });
 
 test("Deck A comes in from the left as Deck B does from the right, with a plain fade under reduced motion", () => {

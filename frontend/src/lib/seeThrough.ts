@@ -47,6 +47,57 @@ export function useSeeThroughChrome(): void {
   }, []);
 }
 
+const LIBRARY_VIEWS_SHAPE = ["--cm-views-x", "--cm-views-y", "--cm-views-w", "--cm-views-h", "--cm-views-page-x", "--cm-views-page-y", "--cm-views-crop-top"] as const;
+
+/** The Library's view strip, clipped to the page when the stacked layout scrolls. Its adjacent frame's top-left
+ *  corner shares the cutout. The app background uses window coordinates and the page tint uses local coordinates. */
+export function watchLibraryViewsShape(strip: HTMLElement | null): (() => void) | undefined {
+  const page = strip?.closest("main");
+  if (!strip || !page || typeof ResizeObserver === "undefined") return undefined;
+  const root = document.documentElement.style;
+  const clear = () => {
+    delete page.dataset.libraryViewsShape;
+    for (const name of LIBRARY_VIEWS_SHAPE) root.removeProperty(name);
+  };
+  const note = () => {
+    const box = strip.getBoundingClientRect();
+    const bounds = page.getBoundingClientRect();
+    const left = Math.max(box.left, bounds.left);
+    const top = Math.max(box.top, bounds.top);
+    const width = Math.min(box.right, bounds.right) - left;
+    const height = Math.min(box.bottom, bounds.bottom) - top;
+    if (width <= 0 || height <= 0) { clear(); return; }
+    root.setProperty("--cm-views-x", `${left}px`);
+    root.setProperty("--cm-views-y", `${top}px`);
+    root.setProperty("--cm-views-w", `${width}px`);
+    root.setProperty("--cm-views-h", `${height}px`);
+    root.setProperty("--cm-views-page-x", `${left - bounds.left}px`);
+    root.setProperty("--cm-views-page-y", `${top - bounds.top}px`);
+    root.setProperty("--cm-views-crop-top", `${top - box.top}px`);
+    page.dataset.libraryViewsShape = "";
+  };
+  const onScroll = (event: Event) => {
+    if (event.target instanceof Element && event.target.contains(strip)) note();
+  };
+  note();
+  const sizes = new ResizeObserver(note);
+  const part = strip.closest("[data-library-part]");
+  // The column can move when the inline panel changes width, or when notices shift the stacked table down.
+  for (const box of [strip, strip.parentElement, part, page]) if (box) sizes.observe(box);
+  // Moving the deck panel from above the page to below it can move the strip without resizing any of these boxes.
+  const layout = typeof MutationObserver === "undefined" ? null : new MutationObserver(note);
+  if (page.parentElement) layout?.observe(page.parentElement, { childList: true });
+  window.addEventListener("resize", note);
+  page.addEventListener("scroll", onScroll, true);
+  return () => {
+    sizes.disconnect();
+    layout?.disconnect();
+    window.removeEventListener("resize", note);
+    page.removeEventListener("scroll", onScroll, true);
+    clear();
+  };
+}
+
 const MIXER_SHAPE = ["--cm-mixer-left", "--cm-mixer-top", "--cm-mixer-w", "--cm-mixer-h", "--cm-mixer-round"] as const;
 
 /**
