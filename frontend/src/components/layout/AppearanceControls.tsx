@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { AppWindow, ChevronDown, ChevronLeft, ChevronRight, List, Palette, Search, SettingsIcon, Spiral, Volume2 } from "../../lib/icons";
+import { AppWindow, ChevronDown, ChevronLeft, ChevronRight, ListTree, Palette, Search, SettingsIcon, Spiral, Volume2 } from "../../lib/icons";
 import { openVisuals, VISUALS_WINDOW_LABEL, visualsShortcutText } from "../../lib/visuals";
 import { openVisualsWindowOrNotify } from "../../lib/visualsWindow";
 import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
@@ -198,7 +198,7 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
             <p className="mt-1.5 text-2xs text-cm-muted">Μία εικόνα σε όλο το παράθυρο που ακολουθεί τη μουσική, για προβολέα ή stream.</p>
             <Button type="button" variant="outline" size="sm" className="mt-1.5 w-full justify-start" data-background-presets
               onClick={() => changePage("presets")}>
-              <List aria-hidden />
+              <ListTree aria-hidden />
               Presets MilkDrop
               <ChevronRight aria-hidden className="ml-auto" />
             </Button>

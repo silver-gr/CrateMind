@@ -6,7 +6,7 @@ import { ChoiceSwitch } from "../ui/ChoiceSwitch";
 import { Kbd, Keys } from "../ui/KeyboardHint";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { cn } from "../../lib/cn";
-import { AppWindow, Heart, HeartFilled, List, ListNumbers, Repeat, SettingsIcon, Shuffle, SkipBack, SkipForward, Star, X } from "../../lib/icons";
+import { AppWindow, Heart, HeartFilled, ListNumbers, ListTree, Repeat, SettingsIcon, Shuffle, SkipBack, SkipForward, Star, X } from "../../lib/icons";
 import { MILKDROP_NOTE_TEXT, secondsChoices, secondsLabel, type MilkdropOrder, type MilkdropStep, type MilkdropView } from "../../lib/projectm";
 import { MILKDROP_ORDER_LABEL, VISUALS_SCENES, VISUALS_WINDOW_LABEL, type VisualsScene, type VisualsTrackName, type VisualsTrackNameMode } from "../../lib/visuals";
 import { VisualsShortcuts, VISUALS_CAP, type VisualsShortcutsProps } from "./VisualsShortcuts";
@@ -152,7 +152,7 @@ export function VisualsLayer({ rootRef, scene, awake, reduce, name, fullscreen, 
             {presetList && (
               <button type="button" ref={presetList.triggerRef} aria-label="Λίστα presets" title="Λίστα presets (B)"
                 aria-expanded={Boolean(presetList.panel)} onClick={presetList.toggle}
-                className={cn(ICON_BUTTON, presetList.panel && TONE.cyan)}><List aria-hidden /></button>
+                className={cn(ICON_BUTTON, presetList.panel && TONE.cyan)}><ListTree aria-hidden /></button>
             )}
             {onMoveOut && <Button type="button" variant="outline" size="xs" onClick={onMoveOut}>
               <AppWindow aria-hidden />

@@ -135,6 +135,7 @@ export {
   IconServer as Server,
   IconCalendar as Calendar,
   IconList as List,
+  IconListTree as ListTree,
   IconListNumbers as ListNumbers,
   IconHeart as Heart,
   IconHeartFilled as HeartFilled,
