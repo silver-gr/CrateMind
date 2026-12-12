@@ -81,7 +81,9 @@ describe("the mix inside the set split (2026-12-12)", () => {
 
   test("the split's controls: the line, skip and «Επεξεργασία μετάβασης» over its play/stop, «Πίσω» when another set is open", () => {
     const controls = readFileSync(new URL("../src/components/library/SplitMixControls.tsx", import.meta.url), "utf8");
-    expect(controls).toContain("const hosting = shown && setMix;");
+    expect(controls).toContain('const listMix = s.mode === "set" && s.setId === null && s.status !== "idle";');
+    expect(controls).toContain("const hosting = shown && (setMix || listMix);");
+    expect(controls).toContain("const own = hosting && setMix && s.setId === activeSetId;");
     expect(controls).toContain("useEffect(() => (hosting ? hostMixInSplit() : undefined), [hosting]);");
     expect(controls).toContain('aria-label="Πίσω στο set που παίζει"');
     expect(controls).toContain('{...backGlyph.hover} onClick={() => { backGlyph.play(); onActiveSetChange(s.setId!); }}');
@@ -90,5 +92,14 @@ describe("the mix inside the set split (2026-12-12)", () => {
     expect(controls).toContain("onClick={skippable ? () => { skipGlyph.play(); skipToTransition(); } : undefined}");
     const split = readFileSync(new URL("../src/components/library/SetSplitColumn.tsx", import.meta.url), "utf8");
     expect(split).toContain("<SplitMixControls shown={room !== null} editor={editor} activeSetId={activeSetId}");
+  });
+
+  test("Automix and the other list mixes use the split's line too, with «Συνέχεια με προτάσεις» and «Διακοπή»", () => {
+    const controls = readFileSync(new URL("../src/components/library/SplitMixControls.tsx", import.meta.url), "utf8");
+    expect(controls).toContain("{listMix && <ListLead s={s} />}");
+    expect(controls).toContain('aria-label="Συνέχεια με προτάσεις" aria-pressed={s.endless}');
+    expect(controls).toContain("onClick={() => { endlessGlyph.play(); setMixEndless(!s.endless); }}");
+    expect(controls).toContain('onClick={() => { stopGlyph.play(); stopMixSession("user"); }}');
+    expect(stripTitle(session({ setId: null, setTitle: AUTOMIX_NOW_TITLE }))).toBe(AUTOMIX_NOW_TITLE);
   });
 });
