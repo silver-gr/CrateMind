@@ -10,6 +10,8 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ### Added
 
+- **A list of the MilkDrop presets** — every preset by category, like a projectM player's: a star and a play button on each row, the playing one lit, search, a favourites filter (it is «Μόνο αγαπημένα», so what the list shows is what plays) and shuffle or folder order. Open it in «Οπτικά» with the tree button in the bar or B, or from «Επιλογή φόντου» › «Presets MilkDrop» in the title bar, where a pick goes to the separate window, else the ProjectM background, else becomes the preset MilkDrop starts on. The categories come from the downloads: if you downloaded the packs earlier, download them once more in Settings › «MilkDrop» (nothing you have is replaced). The ProjectM background now follows «Σειρά φακέλου» too.
+
 - **Import an M3U8 or UTF-8 M3U playlist** from «Crates & sets» or «Χτίσιμο set». Review unmatched entries, keep order and repeats in a new set or create a fixed crate of unique tracks. «Ανάλυση μετά την εισαγωγή» lets you analyse just those tracks.
 
 - **More detail inside a groove** — «Ανάλυση · μόνο νέα» now marks sustained changes in the highs, mids and rhythm, even when the kick keeps playing. Review «Αλλαγές στον ήχο» on either deck. The waveforms, phrase blocks and suggested pads share section colours. «Μέρη του track» previews 2, 4 or 8 suggestions while protecting saved cues.
