@@ -1,11 +1,11 @@
 // The Library table's text size and row height (the owner, 2026-12-10: "a font size and row size setting would also
-// be cool, in settings and as a popup in library tools"). "normal" for both is the table from before.
+// be cool, in settings and as a popup in library tools"). The popup moved into the table head on 2026-12-12.
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { renderToString } from "react-dom/server";
 import * as virtual from "@tanstack/react-virtual";
 import { readFileSync } from "node:fs";
 import TrackTable from "../src/components/TrackTable";
-import { TableSizeButton } from "../src/components/LibraryTools";
+import { TableSizeButton } from "../src/components/library/TableSizeButton";
 import { preferenceStorage } from "../src/lib/preferenceStorage";
 import { DEFAULT_PREFS, resetPrefs, setPref } from "../src/lib/prefs";
 import { FONT_SIZE_OPTIONS, ROW_SIZE_OPTIONS, fontSizeOf, rowSizeOf, tableCoverPx, tableRowHeight, tableTextVars } from "../src/lib/tableLook";
@@ -85,16 +85,23 @@ describe("the table and the two places to choose", () => {
     expect(size).toBe(40);
     expect(html).not.toContain("--text-sm");
   });
-  test("the tools bar's size button and Settings offer the same two choices", () => {
-    expect(renderToString(<TableSizeButton />)).toContain('aria-label="Μέγεθος γραμμάτων και ύψος γραμμών"');
+  test("the table head's size button and Settings offer the same two choices", () => {
+    const button = renderToString(<TableSizeButton />);
+    expect(button).toContain('aria-label="Μέγεθος γραμμάτων και ύψος γραμμών"');
+    expect(button).toContain('data-head-tool="true"');
+    expect(button).toContain("opacity-0");
+    expect(button).toContain("aria-expanded:opacity-100");
     const settings = read("../src/pages/Settings.tsx");
     const card = settings.indexOf('<SettingsCard title="Πίνακας των Αρχείων">');
     expect(settings.indexOf("options={FONT_SIZE_OPTIONS}", card)).toBeGreaterThan(card);
     expect(settings.indexOf("options={ROW_SIZE_OPTIONS}", card)).toBeGreaterThan(card);
     expect(settings.lastIndexOf("{!therapy && (", card)).toBeLessThan(settings.lastIndexOf("<SettingsCard", card - 1));
-    const tools = read("../src/components/LibraryTools.tsx");
-    expect(tools).toContain("<TableSizeButton />");
-    expect(tools).toContain("options={FONT_SIZE_OPTIONS}");
-    expect(tools).toContain("options={ROW_SIZE_OPTIONS}");
+    const sizing = read("../src/components/library/TableSizeButton.tsx");
+    expect(sizing).toContain('<PopoverContent side="bottom" align="end"');
+    expect(sizing).toContain("options={FONT_SIZE_OPTIONS}");
+    expect(sizing).toContain("options={ROW_SIZE_OPTIONS}");
+    const library = read("../src/pages/Library.tsx");
+    expect(library).toMatch(/const groupingTool = \(\s*<>\s*<TableSizeButton \/>\s*<Select /);
+    expect(library).toContain("headTools={groupingTool}");
   });
 });

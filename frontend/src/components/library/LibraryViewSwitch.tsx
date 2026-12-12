@@ -13,9 +13,9 @@ type Choice = LibraryViewId | "table";
 function LibraryGlyphButton({ icon, label, onClick, ...props }: ComponentProps<"button"> & { icon: AppIcon; label: string }) {
   const glyph = useIconPlay();
   return (
-    <Tip text={label} side="bottom">
+    <Tip text={label} side="right">
       <button {...props} aria-label={label} {...glyph.hover} onClick={event => { glyph.play(); onClick?.(event); }}>
-        <BarIcon ref={glyph.icon} icon={icon} className="mx-auto size-6" />
+        <BarIcon ref={glyph.icon} icon={icon} className="mx-auto size-4" />
       </button>
     </Tip>
   );
@@ -42,12 +42,12 @@ export function LibraryViewSwitch({ value, profile, onChange, drawer, split, onP
     ...libraryViews(profile).map(({ id, label, icon }) => viewOption(id, label, icon, id)),
   ], [profile]);
   return (
-    <div className="flex min-w-0 max-w-full items-center gap-2">
-      {/* Only the views scroll in a column too narrow for the row: the panel toggles always stay in sight. */}
-      <div data-library-view-scroll className="flex min-w-0 overflow-x-auto [scrollbar-width:none]">
-        <ChoiceSwitch value={value} options={options} onChange={onChange} ariaLabel="Προβολή συλλογής" size="icon" />
+    <div className="flex h-full min-h-0 w-10 shrink-0 flex-col justify-end">
+      {/* Only the views scroll when the column is short: the panel toggles always stay in sight. */}
+      <div data-library-view-scroll className="flex min-h-0 shrink flex-col overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ChoiceSwitch value={value} options={options} onChange={onChange} ariaLabel="Προβολή συλλογής" size="icon" orientation="vertical" bare />
       </div>
-      <div role="group" aria-label="Πάνελ συλλογής" data-library-parts className="flex shrink-0 items-center gap-0.5 border-l border-cm-border pl-2">
+      <div role="group" aria-label="Πάνελ συλλογής" data-library-parts className="mt-2 flex shrink-0 flex-col items-center border-t border-cm-border pt-2">
         {LIBRARY_PARTS.map(({ id, name, icon, kind }) => (
           <LibraryGlyphButton
             key={id}

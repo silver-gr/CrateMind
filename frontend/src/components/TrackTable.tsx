@@ -441,11 +441,11 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
           {headTools}
         </div>
       )}
-      {!compact && <span aria-hidden data-table-top className="pointer-events-none absolute inset-x-0 top-0 z-30 h-4 rounded-t-2xl border-x border-t border-cm-border" />}
+      {!compact && <span aria-hidden data-table-frame className="pointer-events-none absolute inset-0 z-30 rounded-t-2xl border border-cm-border" />}
       {/* The header keeps clear of the rows' scrollbar by its known width (10 px, index.css ::-webkit-scrollbar): the app's
           WebKit reserved a wider gutter for `scrollbar-gutter: stable` here, which put the captions 5 px left of their columns. */}
       {/* The wrapper paints the caption row's glass, edge and shadow over the panel's full width and is round at the top,
-          with a hairline cap that follows the corners (as the full table's `data-table-top`). */}
+          with a hairline cap that follows the corners. */}
       {compact && (
         <div data-compact-head className="panel-head-edge shrink-0 rounded-t-2xl bg-cm-glass-strong pr-[10px]">
           <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-4 rounded-t-2xl border-x border-t border-cm-border" />

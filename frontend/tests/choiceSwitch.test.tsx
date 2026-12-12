@@ -19,6 +19,12 @@ describe("which edge leads", () => {
   test("moving left, the left edge leads", () => {
     expect(thumbTransition(box(146, 90), box(2, 60))).toEqual({ leftDelayMs: 0, rightDelayMs: THUMB_TRAIL_MS });
   });
+  test("vertical travel uses the same edge delays along top and bottom", () => {
+    expect(thumbTransition(box(0, 40), box(80, 40))).toEqual({ leftDelayMs: THUMB_TRAIL_MS, rightDelayMs: 0 });
+    expect(thumbTransition(box(80, 40), box(0, 40))).toEqual({ leftDelayMs: 0, rightDelayMs: THUMB_TRAIL_MS });
+    expect(SOURCE).toContain("vertical ? { left: bounds.top, width: bounds.height } : bounds");
+    expect(SOURCE).toContain(`top_${THUMB_TRAVEL_MS}ms_var(--ease-out)_var(--cs-l),bottom_${THUMB_TRAVEL_MS}ms_var(--ease-out)_var(--cs-r)`);
+  });
   test("the first placement and a box that stays put have no delay", () => {
     expect(thumbTransition(null, box(64, 80))).toEqual({ leftDelayMs: 0, rightDelayMs: 0 });
     expect(thumbTransition(box(64, 80), box(64, 80))).toEqual({ leftDelayMs: 0, rightDelayMs: 0 });
@@ -48,7 +54,8 @@ describe("where the lit box sits", () => {
     expect(wraps([2, 2, 2])).toBe(false);
     expect(wraps([2, 2, 32])).toBe(true);
     expect(wraps([])).toBe(false);
-    expect(SOURCE).toContain("wraps(buttons.map(b => b.offsetTop)) ? null");
+    expect(SOURCE).toContain("const wrapped = vertical ? wraps(buttons.map(b => b.offsetLeft)) : wraps(buttons.map(b => b.offsetTop));");
+    expect(SOURCE).toContain("const inset = wrapped ? null : thumbInset(box, group.clientWidth);");
   });
 });
 
@@ -81,6 +88,17 @@ describe("markup", () => {
     expect(group()).toContain("flex-wrap");
     expect(group({ size: "xs" })).toContain("h-6");
     expect(group({ size: "xs" })).not.toContain("flex-wrap");
+  });
+  test("the bare vertical icon switch has 40 px buttons and no outer field, border or inset", () => {
+    const html = group({ size: "icon", orientation: "vertical", bare: true });
+    const outer = html.slice(0, html.indexOf(">") + 1);
+    expect(outer).toContain('data-orientation="vertical"');
+    expect(outer).toContain("flex-col flex-nowrap");
+    expect(outer).not.toContain("surface-field");
+    expect(outer).not.toContain("border");
+    expect(outer).not.toContain("p-0.5");
+    expect(html.match(/size-10/g)!.length).toBe(3);
+    expect(html.match(/aria-pressed="true"/g)!.length).toBe(1);
   });
   test("an option's tone colours its own pressed state", () => {
     const html = renderToString(

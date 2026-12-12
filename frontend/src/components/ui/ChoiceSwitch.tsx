@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 
 export type ChoiceTone = "cyan" | "violet" | "rose";
 export type ChoiceSwitchSize = "xs" | "sm" | "icon";
+export type ChoiceOrientation = "horizontal" | "vertical";
 export interface ChoiceOption<T extends string> {
   value: T;
   label: ReactNode;
@@ -70,7 +71,7 @@ const LIT_THUMB: Record<ChoiceTone, string> = {
   rose: "bg-cm-rose/14 shadow-[inset_0_0_0_1px_oklch(from_var(--cm-rose)_l_c_h/0.3)]",
 };
 
-interface Thumb { left: number; right: number; top: number; height: number; leftDelayMs: number; rightDelayMs: number; slide: boolean }
+interface Thumb { left: number; right: number; top: number; bottom: number; height: number; leftDelayMs: number; rightDelayMs: number; slide: boolean }
 
 export interface ChoiceSwitchProps<T extends string> {
   value: T;
@@ -80,6 +81,9 @@ export interface ChoiceSwitchProps<T extends string> {
   disabled?: boolean;
   /** xs: 24 px buttons (bulk bar), sm: 28 px (Settings), icon: 40 px square (Library). */
   size?: ChoiceSwitchSize;
+  orientation?: ChoiceOrientation;
+  /** Omit the group's field, border and inset, keeping just the buttons and their lit box. */
+  bare?: boolean;
   className?: string;
 }
 
@@ -88,10 +92,11 @@ export interface ChoiceSwitchProps<T extends string> {
  * works exactly as ChoiceGroup: toggle buttons in a group. Under reduced motion, on first paint and after a resize
  * the box jumps; while the buttons wrap onto two lines each lights in place, as ChoiceGroup does.
  */
-export function ChoiceSwitch<T extends string>({ value, options, onChange, ariaLabel, disabled, size = "sm", className }: ChoiceSwitchProps<T>) {
+export function ChoiceSwitch<T extends string>({ value, options, onChange, ariaLabel, disabled, size = "sm", orientation = "horizontal", bare = false, className }: ChoiceSwitchProps<T>) {
   const groupRef = useRef<HTMLDivElement>(null);
-  const last = useRef<{ box: ChoiceBox; value: T } | null>(null);
+  const last = useRef<{ box: ChoiceBox; value: T; orientation: ChoiceOrientation } | null>(null);
   const [thumb, setThumb] = useState<Thumb | null>(null);
+  const vertical = orientation === "vertical";
   const index = options.findIndex(option => option.value === value);
   const tone = options[index]?.tone ?? "cyan";
 
@@ -102,7 +107,8 @@ export function ChoiceSwitch<T extends string>({ value, options, onChange, ariaL
       const buttons = [...group.querySelectorAll<HTMLButtonElement>(":scope > button")];
       const button = buttons[index];
       const box = button ? { left: button.offsetLeft, top: button.offsetTop, width: button.offsetWidth, height: button.offsetHeight } : null;
-      const inset = wraps(buttons.map(b => b.offsetTop)) ? null : thumbInset(box, group.clientWidth);
+      const wrapped = vertical ? wraps(buttons.map(b => b.offsetLeft)) : wraps(buttons.map(b => b.offsetTop));
+      const inset = wrapped ? null : thumbInset(box, group.clientWidth);
       if (!inset || !box) {
         last.current = null;
         setThumb(null);
@@ -110,9 +116,12 @@ export function ChoiceSwitch<T extends string>({ value, options, onChange, ariaL
       }
       // Only a change of value slides; a new size or a first placement jumps.
       const slide = last.current !== null && last.current.value !== value;
-      const delays = thumbTransition(slide ? last.current!.box : null, box);
-      last.current = { box, value };
-      setThumb(prev => (prev && prev.left === inset.left && prev.right === inset.right && prev.top === inset.top && prev.height === inset.height ? prev : { ...inset, ...delays, slide }));
+      const along = (bounds: ChoiceBox) => vertical ? { left: bounds.top, width: bounds.height } : bounds;
+      const delays = thumbTransition(slide ? along(last.current!.box) : null, along(box));
+      const bottom = Math.max(0, group.clientHeight - box.top - box.height);
+      const sameOrientation = last.current?.orientation === orientation;
+      last.current = { box, value, orientation };
+      setThumb(prev => (prev && sameOrientation && prev.left === inset.left && prev.right === inset.right && prev.top === inset.top && prev.height === inset.height && prev.bottom === bottom ? prev : { ...inset, bottom, ...delays, slide: slide && sameOrientation }));
     };
     place();
     if (typeof ResizeObserver === "undefined") return undefined;
@@ -120,18 +129,21 @@ export function ChoiceSwitch<T extends string>({ value, options, onChange, ariaL
     observer.observe(group);
     for (const button of group.querySelectorAll(":scope > button")) observer.observe(button);
     return () => observer.disconnect();
-  }, [index, value, options.length]);
+  }, [index, value, options.length, orientation, bare, vertical]);
 
   return (
-    <div ref={groupRef} role="group" aria-label={ariaLabel} data-slot="choice-switch" data-thumb={thumb ? "" : undefined} className={cn(GROUP[size], className)}>
+    <div ref={groupRef} role="group" aria-label={ariaLabel} data-slot="choice-switch" data-orientation={vertical ? "vertical" : undefined} data-thumb={thumb ? "" : undefined} className={cn(bare ? "relative inline-flex shrink-0 items-center" : GROUP[size], vertical && "flex-col flex-nowrap", className)}>
       {thumb && (
         <span
           aria-hidden="true"
           data-instant={thumb.slide ? undefined : ""}
           data-disabled={disabled || options[index]?.disabled ? "" : undefined}
-          style={{ left: thumb.left, right: thumb.right, top: thumb.top, height: thumb.height, "--cs-l": `${thumb.leftDelayMs}ms`, "--cs-r": `${thumb.rightDelayMs}ms` } as CSSProperties}
+          style={{ left: thumb.left, right: thumb.right, top: thumb.top, bottom: vertical ? thumb.bottom : undefined, height: vertical ? undefined : thumb.height, "--cs-l": `${thumb.leftDelayMs}ms`, "--cs-r": `${thumb.rightDelayMs}ms` } as CSSProperties}
           className={cn(
-            "pointer-events-none absolute rounded-md data-[disabled]:opacity-50 [transition:left_180ms_var(--ease-out)_var(--cs-l),right_180ms_var(--ease-out)_var(--cs-r),background-color_120ms_ease,box-shadow_120ms_ease] data-[instant]:[transition:none] motion-reduce:[transition:none]",
+            "pointer-events-none absolute rounded-md data-[disabled]:opacity-50 data-[instant]:[transition:none] motion-reduce:[transition:none]",
+            vertical
+              ? "[transition:top_180ms_var(--ease-out)_var(--cs-l),bottom_180ms_var(--ease-out)_var(--cs-r),background-color_120ms_ease,box-shadow_120ms_ease]"
+              : "[transition:left_180ms_var(--ease-out)_var(--cs-l),right_180ms_var(--ease-out)_var(--cs-r),background-color_120ms_ease,box-shadow_120ms_ease]",
             LIT_THUMB[tone],
           )}
         />

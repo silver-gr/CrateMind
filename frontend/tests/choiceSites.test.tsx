@@ -37,7 +37,7 @@ describe("Settings' ChoiceGroup is the sliding switch", () => {
     expect(wraps([2, 2, 34])).toBe(true);
     expect(wraps([2, 2, 2])).toBe(false);
     const source = read("../src/components/ui/ChoiceSwitch.tsx");
-    expect(source).toContain("wraps(buttons.map(b => b.offsetTop)) ? null");
+    expect(source).toContain("const wrapped = vertical ? wraps(buttons.map(b => b.offsetLeft)) : wraps(buttons.map(b => b.offsetTop));");
     expect(source).toContain('thumb ? "transition-[color]" : cn("transition-[background-color,color,box-shadow]", LIT_PRESSED[option.tone ?? "cyan"])');
   });
 });

@@ -4,9 +4,8 @@
 import { memo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import SetColumn from "../SetColumn";
-import SetSelect from "../SetSelect";
+import SetSelect, { setsPlaceholder, type SetsState } from "../SetSelect";
 import AddToOtherSetMenu from "../AddToOtherSetMenu";
-import { setsPlaceholder, type SetsState } from "../LibraryTools";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "../ui/EmptyState";
 import { LoadingLine } from "../ui/LoadingLine";

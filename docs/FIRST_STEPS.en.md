@@ -32,7 +32,7 @@ You don't have to wait: tracks appear in «Αρχεία» as the scan goes on, a
 
 Later on:
 
-- **New music:** in «Αρχεία», the tools button at the bottom right («Εργαλεία συλλογής», Collection tools) has «Σάρωση για νέα μουσική» (Scan for new music). It finds new, changed and moved files and analyses the new ones. «Έλεγχος αλλαγών» (Check for changes) in Settings › «Συλλογή» › «Σάρωση» does the same.
+- **New music:** in «Αρχεία», the last round button at the bottom right is «Σάρωση για νέα μουσική» (Scan for new music). It finds new, changed and moved files and analyses the new ones. «Έλεγχος αλλαγών» (Check for changes) in Settings › «Συλλογή» › «Σάρωση» does the same.
 - **Analysis left half-way:** Settings › «Ανάλυση» › «Ανάλυση · μόνο νέα» (Analysis · new only).
 - **A subfolder you don't want in the collection** (e.g. downloads, samples): Settings › «Συλλογή», under the music folder, «Παράλειψη υποφακέλου…» (Skip subfolder…). The scan no longer goes in there. Whatever is already in the collection stays; it leaves through «Αφαίρεση από τη συλλογή» (Remove from collection).
 - **Wrong BPM:** right-click the track › «BPM» › «Μισό BPM (×½)» (Half BPM) or «Διπλό BPM (×2)» (Double BPM). For another value, press the pencil next to the BPM in the «Track» tab (it shows when the pointer is over the BPM) and type the number. «Επαναφορά αυτόματου BPM» (Reset automatic BPM) turns it back.
@@ -44,9 +44,9 @@ Later on:
 
 - **One click** on a track opens it in the «Track» tab on the right. With Cmd + click (Ctrl + click on Windows) you select several, with Shift + click a range; a bar for bulk changes then appears. J and K go to the next and the previous track.
 - **Right-click** on a track opens its menu: «Αναπαραγωγή» (Play), «Φόρτωση στο Deck A» / «Φόρτωση στο Deck B» (Load to Deck A / Load to Deck B), «Προσθήκη σε set» (Add to set), «BPM», «Εμφάνιση στον φάκελο» (Show in folder), «Αφαίρεση από τη συλλογή…» and more. Sets, crates, decks and pads have right-click menus too.
-- **Search:** the round button with the magnifying glass at the bottom right. Type words from the title or the artist, or filters: `bpm:140-150`, `key:8A`, `energy:7+`, `status:approved`, `-retired`, `not_recent:30`. The full syntax is in [`docs/SEARCH_SYNTAX.md`](SEARCH_SYNTAX.md). Next to it are «Έτοιμα φίλτρα» (Ready filters) and «Ετικέτες» (Tags). While a deck holds a track, a button in the deck's colour shows the tracks that match it in tempo and key.
+- **Search:** the round button with the magnifying glass at the bottom right. Type words from the title or the artist, or filters: `bpm:140-150`, `key:8A`, `energy:7+`, `status:approved`, `-retired`, `not_recent:30`. The full syntax is in [`docs/SEARCH_SYNTAX.md`](SEARCH_SYNTAX.md). Next to it are «Έτοιμα φίλτρα» (Ready filters), «Ετικέτες» (Tags) and a separate button to save the search as a crate; the save button is disabled without a search. While a deck holds a track, a button in the deck's colour shows the tracks that match it in tempo and key.
 - **The left panel** has the tabs «Φίλτρα» (Filters: status, energy, darkness, melody, role, key on a Camelot wheel), «Καλλιτέχνες» (Artists), «Ιστορικό» (History) and «Crates & sets». In the last tab, crates sit above «Διαχείριση sets» (Manage sets). Click a crate to run its search or a set name to make it active. In «Διαχείριση sets» you can create a «Νέο set» (New set), rename or delete sets and open the same list in a dialog. Drag the divider for more room and right-click it to put it back in the middle.
-- **Views:** the switch above the list changes from «Tracks» to:
+- **Views:** the vertical bar left of the table is aligned from the bottom upward and switches from «Tracks» to:
   - «Ενέργεια» (Energy; «Χάρτες ενέργειας», Energy maps): how many tracks you have in each band of energy and darkness,
   - «Αρμονία» (Harmony): how many tracks you have in each key and which keys go together,
   - «Κενά» (Gaps; «Κενά συλλογής», Collection gaps): where the tracks you can play are few and where many, by key and tempo and by energy and sub-genre, with «Ξεχασμένα διαμάντια» (Forgotten gems) you have not played for a while and «Πολυπαιγμένα» (Most played),
@@ -54,9 +54,9 @@ Later on:
   - «Ονόματα» (Names): answers and corrections for the clean artist and title names, which change only what you see in the app (their switch is in Settings › «Metadata» › «Καθαρά ονόματα» (Clean names), off at the start),
   - «Διπλότυπα» (Duplicates): groups with the same track twice, with a suggestion of which one to keep. Nothing is deleted by itself.
 
-  The «Ενέργεια», «Αρμονία», «Κενά» and «Δομή» views count what the search shows; a click on a band, a key or a cell returns to the list with those tracks.
+  The «Ενέργεια», «Αρμονία», «Κενά» and «Δομή» views count what the search shows; a click on a band, a key or a cell returns to the list with those tracks. The views scroll separately while the buttons underneath stay in place.
 
-- **Beside the views:** «Κατάσταση» (Status) shows collection counts and what needs attention. Click a count to see the matching tracks. «Συνέχεια» (Continue) shows recent deck loads and tracks marked played in the last 30 days. Use «A» or «B» to load a track to that deck. The half-star opens «Αξιολόγηση» (Rating) beside the list. «Sets» opens the active set in the same space. Opening either replaces the other. The title bar button or `⌘\` (`Ctrl+\` on Windows) opens and closes whichever column you last used.
+- **Under the views in the same bar:** «Κατάσταση» (Status) shows collection counts and what needs attention. Click a count to see the matching tracks. «Συνέχεια» (Continue) shows recent deck loads and tracks marked played in the last 30 days. Use «A» or «B» to load a track to that deck. The half-star opens «Αξιολόγηση» (Rating) beside the list. «Sets» opens the active set in the same space. Opening either replaces the other. The title bar button or `⌘\` (`Ctrl+\` on Windows) opens and closes whichever column you last used.
 
 ## 4. Rating
 
@@ -88,8 +88,8 @@ A key always writes its band and never clears a rating. While a deck holds a tra
 
 In the navigation bar press «Sets» (the «Χτίσιμο set» page, Set building).
 
-1. **New set:** in the right panel («Επιλεγμένο set», Selected set), the «…» button next to the set picker › «Νέο set» (New set). The same is also in «Αρχεία», under «Εργαλεία συλλογής».
-2. **Add tracks:** from «Αρχεία» with right-click › «Προσθήκη σε set» (Add to set), or from «Επόμενα προτεινόμενα» (Next suggestions) in «Χτίσιμο set», or, in «Αρχεία», open the active set beside the table with the «Sets» icon and drag tracks into it. You change the order by dragging the tracks. The top of the set column has the set picker, compact stats and the «…» menu. «Αναπαραγωγή ως μίξη» (Play as mix) is at the lower right. The right panel's «Set» tab shows the active set's title, stats and cards.
+1. **New set:** in the right panel («Επιλεγμένο set», Selected set), the «…» button next to the set picker › «Νέο set» (New set). In «Αρχεία», «Νέο set» is first in the set column’s picker and is also in «Διαχείριση sets» in the left panel.
+2. **Add tracks:** from «Αρχεία» with right-click › «Προσθήκη σε set» (Add to set), or from «Επόμενα προτεινόμενα» (Next suggestions) in «Χτίσιμο set», or, in «Αρχεία», open the active set beside the table with the «Sets» icon and drag tracks into it. You change the order by dragging the tracks. The top of the set column has the set picker, compact stats and the «…» menu. «Αναπαραγωγή ως μίξη» (Play as mix) is at the lower right. The right panel's «Set» tab starts directly with the active set's cards.
 3. **Ask for suggestions:** in the right panel, «Πρότεινε επόμενο track» (Suggest next track). Each suggestion shows its positive and negative reasons (tempo, key on the Camelot wheel, genre, your notes on the pair). The switch «Ελεύθερα · Κράτα · Ανέβα · Κατέβα» (Free · Hold · Up · Down) says where the energy should go. Between two tracks of the set, «γέφυρα» (bridge) looks for a track that leads from the first to the second.
 4. **Look at the set:** the energy and darkness curves and «Στατιστικά set» (Set statistics) show how it flows, with warnings for sudden BPM jumps, the same artist twice in a row, or risky tracks.
 5. **Listen to the transitions:** between every two tracks there is a transition. ▶ plays it, and a click on it opens the window where you change its type, its length and where it falls.

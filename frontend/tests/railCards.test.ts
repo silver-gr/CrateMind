@@ -24,11 +24,11 @@ describe("right panels are their cards", () => {
     expect(library).not.toContain("<LibraryCrates");
     const crates = read("../components/library/LibraryCrates.tsx");
     expect(crates).toMatch(/panel-head-edge[\s\S]*scroll-fade-y[\s\S]*<CrateCard/);
-    // The «Set» tab starts with a plain title and compact stats above the cards.
+    // The «Set» tab starts directly with the set cards.
     expect(library).toMatch(/<TabsContent value="sets"[^>]*>\s*\{\/\*[^*]*\*\/\}\s*<ActiveSetPanel/);
     expect(library).not.toMatch(/<GlassPanel className="p-3">\s*<ActiveSetPanel/);
     const activeSet = read("../components/library/ActiveSetPanel.tsx");
-    expect(activeSet).toMatch(/data-active-set-title[^>]*>\s*<h2 title=\{title\} className="[^"]*truncate[^"]*">\{title\}<\/h2>\s*\{analysis && <SetStatsLine/);
+    expect(activeSet).toMatch(/\} else \{\s*body = \(\s*<>\s*<SetInfoCards[\s\S]*?<SetKeyWheelCard/);
     expect(activeSet).not.toContain("data-active-set-head");
   });
 

@@ -192,20 +192,17 @@
         return {visible_artist_ids:[71002,71003],legacy_hidden:true,single_genres:true,sources_collapsed:true,comparison_hidden:true,confirmed:sealed.review.state,confirmation_clicked:clicked,numeric_profile_preserved:true};
       }finally{await navigate('/library')}
     });
-    // «Νέο set» is the first entry of the Library's set select (since 2026-12-10; no separate button). The select opens on
-    // a press, which also opens the tools bar it stands in (a child with aria-expanded=true); Radix picks an option on a
-    // click with no press before it. The set split's «…» has the same entry while the split is visible.
+    // The Library's split head keeps «Νέο set» in its «…» menu. It opens on a press.
     const pressOpen=node=>node.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerType:'mouse',button:0}));
     const openLibraryNewSet=async()=>{
-      const select=()=>document.querySelector('#library-active-set');
-      const option=()=>Array.from(document.querySelectorAll('[role="option"]')).find(node=>node.textContent.trim()==='Νέο set');
-      try{await wait(()=>select(),5000)}catch{throw Error('Library set select did not render')}
-      pressOpen(select());
-      try{await wait(()=>option(),2000);option().click();return}catch{}
-      const trigger=()=>document.querySelector('button[aria-label="Ενέργειες set"]');
+      // Fresh fixtures start with the split off. Close the side panels to leave room for both columns.
+      const split=()=>document.querySelector('button[data-library-part-toggle="set"]');
+      try{await wait(()=>split(),5000)}catch{throw Error('Library split toggle did not render')}
+      for(const side of ['left','right'])document.querySelector('button[data-panel-toggle="'+side+'"][aria-pressed="true"]')?.click();
+      if(split().getAttribute('aria-pressed')!=='true')split().click();
+      const trigger=()=>document.querySelector('[data-split-head] button[aria-label="Ενέργειες set"]');
       const item=()=>Array.from(document.querySelectorAll('[role="menuitem"]')).find(node=>node.textContent.trim()==='Νέο set');
-      document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
-      try{await wait(()=>trigger(),2000)}catch{throw Error('Library has neither the set select option nor the set actions button')}
+      try{await wait(()=>trigger(),5000)}catch{throw Error('Library split set actions button did not render')}
       pressOpen(trigger());
       try{await wait(()=>item(),2000)}catch{throw Error('Library New set entry did not appear')}
       item().click();
@@ -246,7 +243,7 @@
       const afterResponse=await fetch('/api/sets');if(!afterResponse.ok)throw await failure('Sets after fixture creation',afterResponse);
       const after=await afterResponse.json();const created=after.filter(item=>item.title===title);
       if(after.length!==before.length+1||created.length!==1)throw Error('Library did not create exactly one named fixture set');
-      const selected=Array.from(document.querySelectorAll('main [role="combobox"]')).some(node=>node.textContent.includes(title));
+      const selected=document.querySelector('[data-split-head] [role="combobox"]')?.textContent.includes(title);
       if(!selected)throw Error('Library did not select the newly created fixture set');
       return {set_id:created[0].id,title,created_once:true,selected:true};
     });

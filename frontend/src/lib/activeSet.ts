@@ -1,5 +1,5 @@
 // The one active set (the owner, 2026-12-10): the set open last in «Χτίσιμο set», `Prefs.setsLastId`, while it exists;
-// else the newest set (highest id, Set Builder's own fallback); none without sets. The Library's selects, the controller's
+// else the newest set (highest id, Set Builder's own fallback); none without sets. The Library split, the controller's
 // set pad and the palette all read it from here, so a change in either page is what the other shows.
 import { api } from "./api";
 import { getPref } from "./prefs";

@@ -16,11 +16,12 @@ test("the panel reloads its set on every change that moves its rows, analysis or
   expect(column).toMatch(/await api\.logSetPlay\(id, \{\}\);\s+window\.dispatchEvent\(new Event\(PLAY_LOGGED\)\);/);
 });
 
-test("the tab shows the set's name and cards, while the split owns the select, menu and dialogs", () => {
-  for (const part of ["<LoadingLine", "Δοκίμασε ξανά", "<SetInfoCards", "<SetKeyWheelCard", "data-active-set-title", "<SetStatsLine", "showStatTiles={false}"]) {
+test("the tab starts with cards, while the split owns the select, stats, menu and dialogs", () => {
+  for (const part of ["<LoadingLine", "Δοκίμασε ξανά", "<SetInfoCards", "<SetKeyWheelCard", "showStatTiles={false}"]) {
     expect(panel).toContain(part);
   }
-  for (const part of ["<SetSelect", "<SetActions", "<ManageSetsDialog", "<GigPrepDialog", "<DeleteSetDialog", "<RenameSetDialog"]) {
+  expect(panel).not.toContain("data-active-set-title");
+  for (const part of ["<SetSelect", "<SetStatsLine", "<SetActions", "<ManageSetsDialog", "<GigPrepDialog", "<DeleteSetDialog", "<RenameSetDialog"]) {
     expect(panel).not.toContain(part);
     expect(column).toContain(part);
   }

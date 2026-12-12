@@ -2,7 +2,7 @@ import { forwardRef, useImperativeHandle, useRef, type ReactNode } from "react";
 import { LazyMotion, domMin, m, useAnimationControls, useReducedMotionConfig, type Variants } from "motion/react";
 import {
   Activity, AudioWaveform, ChartLine, Clusters, Compass, Copy, FileAlert, HistoryIcon, List, ListFilter,
-  Moon, Palette, PanelLeft, PanelRight, Piano, Puzzle, Repeat, Search, SettingsIcon, SplitView,
+  Moon, Palette, PanelLeft, PanelRight, Piano, Puzzle, Repeat, Save, Scan, Search, SettingsIcon, SplitView,
   StarHalf, Sun, Tags, TextSpellcheck, Volume2, Wrench, Zap, type AppIcon,
 } from "../../lib/icons";
 import { AnimatedNavIcon, NAV_ICON_SHAPES, SEARCH_SHAPE, at, CENTRE, type NavIconHandle, type Shape } from "./NavIcons";
@@ -147,6 +147,10 @@ const rewind: Variants = {
   normal: { rotate: 0 },
   animate: { rotate: [0, -70, 8, 0], transition: { duration: 0.58, ease: "easeInOut" } },
 };
+const scanLine: Variants = {
+  normal: { y: 0 },
+  animate: { y: [0, -4, 4, 0], transition: { duration: 0.7, ease: "easeInOut", times: [0, 0.25, 0.7, 1] } },
+};
 
 const LIST: Shape = [
   { d: "M9 6l11 0", v: squeeze, custom: 0, o: at(9, 6) },
@@ -215,6 +219,18 @@ const FILTER_LINES: Shape = [
 const WRENCH: Shape = [
   { d: "M7 10h3v-3l-3.5 -3.5a6 6 0 0 1 8 8l6 6a2 2 0 0 1 -3 3l-6 -6a6 6 0 0 1 -8 -8l3.5 3.5", v: turn, o: at(9, 9) },
 ];
+const SCAN: Shape = [
+  { d: "M5 12h14", v: scanLine },
+  { d: "M3 7v-2a2 2 0 0 1 2 -2h2" },
+  { d: "M3 17v2a2 2 0 0 0 2 2h2" },
+  { d: "M17 3h2a2 2 0 0 1 2 2v2" },
+  { d: "M17 21h2a2 2 0 0 0 2 -2v-2" },
+];
+const SAVE: Shape = [
+  { d: "M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2" },
+  { d: "M10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", v: swell, o: at(12, 14) },
+  { d: "M14 4l0 4l-6 0l0 -4", v: bar, custom: 0, o: at(11, 4) },
+];
 
 /** Animated glyphs by the stationary icon they replace. */
 export const BAR_ICON_SHAPES: ReadonlyMap<AppIcon, Shape> = new Map<AppIcon, Shape>([
@@ -222,7 +238,7 @@ export const BAR_ICON_SHAPES: ReadonlyMap<AppIcon, Shape> = new Map<AppIcon, Sha
   [PanelLeft, PANEL_LEFT], [PanelRight, PANEL_RIGHT], [SplitView, SPLIT], [SettingsIcon, NAV_ICON_SHAPES["/settings"]], [Search, SEARCH_SHAPE],
   [List, LIST], [Piano, PIANO], [Puzzle, PUZZLE], [Copy, COPY], [FileAlert, FILE_ALERT], [Zap, BOLT],
   [TextSpellcheck, SPELLCHECK], [Tags, TAGS], [Clusters, CLUSTERS], [ChartLine, CHART_LINE], [Activity, ACTIVITY],
-  [HistoryIcon, HISTORY], [StarHalf, NAV_ICON_SHAPES["/tag"]], [ListFilter, FILTER_LINES], [Wrench, WRENCH],
+  [HistoryIcon, HISTORY], [StarHalf, NAV_ICON_SHAPES["/tag"]], [ListFilter, FILTER_LINES], [Wrench, WRENCH], [Scan, SCAN], [Save, SAVE],
 ]);
 
 /** An icon the bar has no shape for, moved whole: 2 px towards `dir` and back. */

@@ -1,6 +1,13 @@
 import { ListMusic, Plus } from "../lib/icons";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "./ui/select";
 
+export type SetsState = "loading" | "ready" | "failed";
+
+/** What the set select says with no set to show, by the state of the list. */
+export function setsPlaceholder(state: SetsState): string {
+  return state === "loading" ? "Φόρτωση…" : state === "failed" ? "Τα sets δεν φορτώθηκαν" : "Χωρίς sets";
+}
+
 /** The value of the list's first entry, «Νέο set»: it opens the new set dialog and never becomes the chosen value. */
 export const NEW_SET_VALUE = "new";
 
@@ -20,15 +27,14 @@ export function SetSelectItems({ sets }: { sets: readonly { id: number; title: s
 }
 
 /**
- * The active set's select, in the Library's tools bar and at the head of its set column: picking a set makes it the
+ * The active set's select at the head of the Library's set column: picking a set makes it the
  * active one; «Νέο set» asks for a new set and leaves the shown set as it is (the controlled value does not change).
  */
-export default function SetSelect({ sets, value, onChange, onNew, id, ariaLabel, triggerClassName, placeholder = "Χωρίς sets" }: {
+export default function SetSelect({ sets, value, onChange, onNew, ariaLabel, triggerClassName, placeholder = "Χωρίς sets" }: {
   sets: readonly { id: number; title: string }[];
   value: number | null;
   onChange(id: number): void;
   onNew(): void;
-  id?: string;
   ariaLabel?: string;
   triggerClassName?: string;
   /** What the trigger says with no set: «Χωρίς sets», or the Library's «Φόρτωση…» / «Τα sets δεν φορτώθηκαν» until its list is read. */
@@ -37,7 +43,7 @@ export default function SetSelect({ sets, value, onChange, onNew, id, ariaLabel,
   return (
     <Select value={value !== null ? String(value) : ""}
       onValueChange={next => { if (next === NEW_SET_VALUE) onNew(); else onChange(Number(next)); }}>
-      <SelectTrigger id={id} aria-label={ariaLabel} className={triggerClassName}>
+      <SelectTrigger aria-label={ariaLabel} className={triggerClassName}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

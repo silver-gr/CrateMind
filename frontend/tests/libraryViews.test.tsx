@@ -88,7 +88,7 @@ test("a search with limit: is named, so the views can say a click may show more 
   for (const file of ["EnergyMaps", "KeyHarmony"]) expect(read(`../src/pages/${file}.tsx`)).toContain("queryHasLimit(query)");
 });
 
-test("the switcher is one icon-only ChoiceSwitch: «Tracks», then the profile's views, each named in full", () => {
+test("the switcher is one bare vertical ChoiceSwitch: «Tracks», then the profile's views, each named in full", () => {
   const noPartsOpen = { drawer: null, split: null, onPartToggle: () => {} };
   const html = renderToStaticMarkup(<LibraryViewSwitch value="key" profile="dj" onChange={() => {}} {...noPartsOpen} />);
   const views = html.split('<div role="group" aria-label="Πάνελ συλλογής"')[0];
@@ -100,14 +100,15 @@ test("the switcher is one icon-only ChoiceSwitch: «Tracks», then the profile's
     expect(button).toContain(`aria-label="${label}"`);
     expect(button).toContain(`data-tip="${label}"`);
     expect(button).toContain("size-10");
-    expect(button).toMatch(/><svg [^>]+class="mx-auto size-6"[^>]*>.*<\/svg><\/button>$/);
+    expect(button).toMatch(/><svg [^>]+class="mx-auto size-4"[^>]*>.*<\/svg><\/button>$/);
   };
   for (const [i, button] of [...views.matchAll(/<button[^>]*>.*?<\/button>/g)].entries()) {
     checkButton(button[0], [TABLE_VIEW_LABEL, ...libraryViews("dj").map(view => view.label)][i]);
   }
   expect(views).not.toContain("flex-wrap");
-  // Only the views scroll in a narrow column; the panel toggles stand outside that scroller.
-  expect(views).toContain('<div data-library-view-scroll="true" class="flex min-w-0 overflow-x-auto [scrollbar-width:none]">');
+  // Only the views scroll in a short column. The panel toggles stay under the scroller.
+  expect(views).toContain('<div class="flex h-full min-h-0 w-10 shrink-0 flex-col justify-end">');
+  expect(views).toContain('<div data-library-view-scroll="true" class="flex min-h-0 shrink flex-col overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&amp;::-webkit-scrollbar]:hidden">');
   const therapy = renderToStaticMarkup(<LibraryViewSwitch value="table" profile="therapy" onChange={() => {}} {...noPartsOpen} />);
   const therapyButtons = [...therapy.split('<div role="group" aria-label="Πάνελ συλλογής"')[0].matchAll(/<button[^>]*>.*?<\/button>/g)];
   expect(therapyButtons).toHaveLength(7);
@@ -117,15 +118,17 @@ test("the switcher is one icon-only ChoiceSwitch: «Tracks», then the profile's
   expect(therapy).not.toContain("Δομή και φράσεις");
   const source = read("../src/components/library/LibraryViewSwitch.tsx");
   expect(source).toContain("<ChoiceSwitch ");
-  expect(source).toContain('<Tip text={label} side="bottom">');
+  expect(source).toContain('size="icon" orientation="vertical" bare');
+  expect(source).toContain('<Tip text={label} side="right">');
 });
 
-test("the parts sit beside the views in both profiles, with one shared split", () => {
+test("the fixed parts sit below the views across a divider in both profiles, with one shared split", () => {
   for (const profile of ["dj", "therapy"] as const) {
     for (const split of [null, "tag", "set"] as const) {
       const html = renderToStaticMarkup(<LibraryViewSwitch value="energy" profile={profile} onChange={() => {}}
         drawer="continue" split={split} onPartToggle={() => {}} />);
       const parts = html.slice(html.indexOf("data-library-parts"));
+      expect(parts).toContain("mt-2 flex shrink-0 flex-col items-center border-t border-cm-border pt-2");
       expect([...parts.matchAll(/data-library-part-toggle="([^"]+)"/g)].map(([, id]) => id)).toEqual(["status", "continue", "tag", "set"]);
       for (const [id, label, pressed] of [
         ["status", "Κατάσταση συλλογής", false],
@@ -138,7 +141,7 @@ test("the parts sit beside the views in both profiles, with one shared split", (
         expect(button).toContain(`data-tip="${label}"`);
         expect(button).toContain(`aria-pressed="${pressed}"`);
         expect(button).toContain("size-10");
-        expect(button).toMatch(/><svg [^>]+class="mx-auto size-6"[^>]*>.*<\/svg><\/button>$/);
+        expect(button).toMatch(/><svg [^>]+class="mx-auto size-4"[^>]*>.*<\/svg><\/button>$/);
       }
     }
   }
@@ -185,16 +188,19 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   expect(library).toContain("if (id === libView) return;");
   // The controller's browse knob steps the table only while the table shows.
   expect(library).toContain("rows: () => (inView ? [] : view),");
-  // The switcher stands over the table's column only, inside it, after the side panel.
+  // The bar follows the left side panel. The table, alternate views and overlays sit in the sibling table box.
   const column = library.indexOf("data-library-column");
   expect(column).toBeGreaterThan(library.indexOf("</PageLeftRail>"));
   expect(library.indexOf("<LibraryViewSwitch value={libView} profile={profile} onChange={showView}")).toBeGreaterThan(column);
-  // The icon row fits ordinary table widths; in a smaller column only the views scroll, and the panel toggles stay in sight.
-  expect(library).toContain('<div data-library-views className="flex min-w-0 shrink-0 items-center px-3 py-1.5">');
+  expect(library).toContain('<div data-library-column className="flex min-h-0 min-w-0 flex-1">');
+  expect(library).toContain('<div data-library-views className="flex min-h-0 w-11 shrink-0 justify-center pb-1">');
+  expect(library).toContain('wide ? "min-h-0 flex-1" : "h-[min(55dvh,28rem)] min-h-56"');
+  expect(library).toMatch(/onPartToggle=\{togglePart\} \/>\s*<\/div>\s*<div ref=\{tableBox\} className="relative flex min-h-0 min-w-0 flex-1">/);
   expect(library).toMatch(/<LibraryViewSwitch value=\{libView\} profile=\{profile\} onChange=\{showView\}\s+drawer=\{isLibraryDrawerPart\(drawer\) \? drawer : null\} split=\{splitPref \? splitPart : null\} onPartToggle=\{togglePart\} \/>/);
   // The table stays mounted while a view shows: invisible, inert, out of the flow.
   expect(library).toContain('<div className={cn("min-h-0 min-w-0 flex-1", inView && "invisible absolute inset-0", splitShown && !inView && BROWSE_FOCUS_CLASS)} inert={inView} aria-hidden={inView || undefined} data-library-table {...browse.bind}>');
   expect(library).not.toMatch(/\{!inView && \(?\s*<div[^>]*data-library-table/);
+  expect(read("../src/components/TrackTable.tsx")).toContain('data-table-frame className="pointer-events-none absolute inset-0 z-30 rounded-t-2xl border border-cm-border"');
   expect(library).toContain("<LibraryViewBody view={libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={selectFromUser} />");
   // The bulk bar never shows over a view, and nothing clears the selection for it; J/K and their hint belong to the table.
   expect(library).toContain("const bulkShown = selectedIds.size > 0 && !inView;");
@@ -206,7 +212,6 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   expect(library).toContain('viewUsesQuery && <Tip side="top" text="Ετικέτες">');
   expect(library).toContain("{viewUsesQuery && <DeckMatchFabs query={appliedQuery} onApply={runQuery} />}");
   expect(library).toContain("{presetsOpen && viewUsesQuery && (");
-  // The tools button always stands.
-  expect(library).toContain('<div data-library-tools className="group/tools pointer-events-auto flex items-center">');
-  expect(library).not.toMatch(/viewUsesQuery && <div data-library-tools/);
+  // The search-save FAB follows the search controls. The scan is available in every view.
+  expect(library).toMatch(/\{viewUsesQuery && <SaveSearchFab [^>]*\/>\}\s*<ScanMusicFab \/>/);
 });

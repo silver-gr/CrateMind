@@ -1,43 +1,33 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { LibraryTools } from "../src/components/LibraryTools";
+import { SaveSearchFab, SoundCloudReviewFab } from "../src/components/library/LibraryActionFabs";
 import { LIBRARY_PANEL_TAB_LABELS } from "../src/components/library/LibrarySidePanel";
 import { PanelTabs } from "../src/components/library/PanelTabs";
 import { Tabs } from "../src/components/ui/tabs";
 import { Plus } from "../src/lib/icons";
 
 const noop = () => {};
-const toolsProps = {
-  sets: [],
-  setsState: "ready" as const,
-  activeSetId: null,
-  onActiveSetChange: noop,
-  onCreateSet: noop,
-  canSaveCrate: false,
-  onSaveCrate: noop,
-  pendingSoundCloud: 7,
-};
-
-test("the library tools are a plain row, independent of any selected track; the column controls left for the caption row", () => {
-  const html = renderToStaticMarkup(<LibraryTools {...toolsProps} />);
-
-  expect(html).not.toContain("<details");
-  expect(html).toContain("Ενεργό set");
-  // «Νέο set» is the set select's first entry (a closed select renders no items), never a button of its own.
-  const tools = readFileSync(new URL("../src/components/LibraryTools.tsx", import.meta.url), "utf8");
-  expect(tools).toContain("<SetSelect ");
-  expect(tools).not.toContain('<Plus aria-hidden="true" /> Νέο set');
-  expect(html).toMatch(/<button[^>]*\sdisabled=""[^>]*>.*Αποθήκευση ως crate/);
-  expect(html).not.toContain("Στήλες");
-  expect(html).not.toContain("Επαναφορά μεγεθών");
-  expect(html).not.toContain("Έλεγχος SoundCloud");
+test("the search-save FAB stays visible and gives a reason when the search is blank", () => {
+  const disabled = renderToStaticMarkup(<SaveSearchFab canSave={false} onSave={noop} />);
+  expect(disabled).toMatch(/<button[^>]*aria-label="Αποθήκευση αναζήτησης ως crate"[^>]* disabled="" title="Γράψε πρώτα μια αναζήτηση"/);
+  expect(disabled).toContain("disabled:pointer-events-auto disabled:cursor-not-allowed");
+  expect(disabled).not.toContain("data-tip=");
+  const enabled = renderToStaticMarkup(<SaveSearchFab canSave onSave={noop} />);
+  expect(enabled).toContain('data-tip="Αποθήκευση αναζήτησης ως crate"');
+  expect(enabled).not.toMatch(/ (disabled|title)=/);
+  const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
+  expect(library).toContain('<SaveSearchFab canSave={Boolean(query.trim())} onSave={saveCrate} />');
+  expect(library).not.toContain("library-active-set");
+  expect(library).not.toContain("<SetSelect");
 });
 
-test("the SoundCloud review control and pending count follow provider availability", () => {
-  const html = renderToStaticMarkup(<LibraryTools {...toolsProps} onReviewSoundCloud={noop} />);
-
-  expect(html).toContain("Έλεγχος SoundCloud");
+test("the SoundCloud review FAB shows a badge only when the provider has pending candidates", () => {
+  expect(renderToStaticMarkup(<SoundCloudReviewFab pending={0} onReview={noop} />)).toBe("");
+  expect(renderToStaticMarkup(<SoundCloudReviewFab pending={7} />)).toBe("");
+  const html = renderToStaticMarkup(<SoundCloudReviewFab pending={7} onReview={noop} />);
+  expect(html).toContain('aria-label="Έλεγχος SoundCloud"');
+  expect(html).toContain("absolute -right-1 -top-1 rounded-full");
   expect(html).toContain(">7</span>");
 });
 
@@ -55,8 +45,9 @@ test("the Library sidebar tabs stay mounted, and the drawers are DJ-only", () =>
   // «Flow Finder» is a button among the track card's own, so it exists only with a selected track, and only for a DJ.
   expect(library).toContain('flowFinder={isDj ? { open: drawer === "flow", controls: "library-flow-drawer"');
   expect(library).not.toContain("διάλεξε Track A");
-  // The tools left the inspector for the toolbar's third section.
-  expect(library.indexOf("<LibraryTools")).toBeLessThan(library.indexOf("<PageRail inline={!wide}>"));
+  // The stacked inspector can be revealed and focused from the floating row.
+  expect(library).toMatch(/\{!wide && <LibraryActionFab[^>]*controls="library-inspector"[\s\S]*?flushSync\(\(\) => setInspectorHidden\(false\)\)[\s\S]*?scrollIntoView[\s\S]*?focus\(\{ preventScroll: true \}\)/);
+  expect(library.indexOf("<ScanMusicFab />")).toBeLessThan(library.indexOf("<PageRail inline={!wide}>"));
   const flow = readFileSync(new URL("../src/components/FlowFinderPanel.tsx", import.meta.url), "utf8");
   // Track A is local: picking or clearing it never loads or ejects a deck.
   expect(flow).not.toContain('load("A"');
@@ -87,7 +78,8 @@ test("the side panel keeps its four tabs mounted; the toolbar has no toggle for 
   // Under the pointer the deck's colour fills in and the letters take the filled button's dark ink; an open «Ετικέτες»
   // or «Έτοιμα φίλτρα» button is filled with a dark icon too.
   expect(fabs).toContain("hover:bg-cm-deck-a/70 hover:text-black/85");
-  expect(fabs).toContain("aria-expanded:bg-cm-cyan aria-expanded:text-black/85");
+  const actions = readFileSync(new URL("../src/components/library/LibraryActionFabs.tsx", import.meta.url), "utf8");
+  expect(actions).toContain("aria-expanded:bg-cm-cyan aria-expanded:text-black/85");
   // «Ομαδοποίηση» stands in the table's header row, beside the column controls and apart from them.
   expect(library).toContain("headTools={groupingTool}");
   expect(library).toContain('<SelectTrigger data-head-tool data-grouping={groupValue === "none" ? undefined : ""} aria-label="Ομαδοποίηση"');

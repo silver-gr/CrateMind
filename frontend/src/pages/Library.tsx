@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import TrackTable, { STALE_DIM, STALE_FADE, type TrackTableHandle } from "../components/TrackTable";
 import ProfileEditor, { SUBSTYLES } from "../components/ProfileEditor";
 import SoundCloudReviewDrawer from "../components/SoundCloudReviewDrawer";
-import { LibraryTools, type SetsState } from "../components/LibraryTools";
+import type { SetsState } from "../components/SetSelect";
 import { BulkTagBar } from "../components/BulkTagBar";
 import { SmartChip } from "../components/ui/SmartChip";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -34,7 +34,9 @@ import { BarIcon, useIconPlay } from "../components/layout/BarIcons";
 import { LibraryViewBody } from "../components/library/LibraryViewBody";
 import { libraryView, libraryViews, type LibraryViewId } from "../lib/libraryViews";
 import { LIBRARY_PARTS, isLibraryDrawerPart, libraryPartDrawerId, type LibraryDrawerPart, type LibraryPartToggle } from "../lib/libraryParts";
-import { DeckMatchFabs, FAB, FAB_PLAIN } from "../components/library/DeckMatchFabs";
+import { DeckMatchFabs } from "../components/library/DeckMatchFabs";
+import { FAB, FAB_PLAIN, LibraryActionFab, SaveSearchFab, ScanMusicFab, SoundCloudReviewFab } from "../components/library/LibraryActionFabs";
+import { TableSizeButton } from "../components/library/TableSizeButton";
 import { NamesQuickFilters } from "../components/NamesQuickFilters";
 import { PinnedCrateChips } from "../components/library/PinnedCrateChips";
 import { TagCloudBody, useTagList } from "../components/TagCloudBody";
@@ -47,7 +49,7 @@ import { useSetTrackAddition } from "../lib/useSetTrackAddition";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isTypingTarget } from "../lib/keyboardGuard";
 import { BROWSE_FOCUS_CLASS, focusBrowseList, useBrowseList } from "../lib/browseTarget";
-import { Archive, BarChart3, Calendar, ChevronsDown, ChevronsUp, CircleDot, Ear, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListFilter, ListMusic, Music2, Search, SplitView, Tags, Waypoints, Workflow, Wrench, X } from "../lib/icons";
+import { Archive, BarChart3, Calendar, ChevronsDown, ChevronsUp, CircleDot, Ear, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListFilter, ListMusic, Music2, Search, SplitView, Tags, Waypoints, Workflow, X } from "../lib/icons";
 import { FADE_IN } from "../lib/fadeIn";
 import { Tip } from "../components/ui/tooltip";
 import { useActiveDeckKey } from "../lib/activeDeckKey";
@@ -133,12 +135,6 @@ const GROUP_ICON: Record<GroupKey, typeof List> = {
   genre: Music2, year: Calendar, folder: Folder, crates: Archive,
 };
 
-/**
- * The tools bar in a narrow Library part (the active set beside it): its controls wrap, and the open bar takes the
- * room the row leaves, on two lines if it must. Closed it keeps `h-10` and `max-w-0`, so the row keeps its height.
- */
-const TOOLS_BAR_SPLIT = "[&>div]:flex-wrap [&>div]:justify-end [&>div]:whitespace-normal group-hover/tools:h-auto group-hover/tools:py-1.5 group-has-[[aria-expanded=true]]/tools:h-auto group-has-[[aria-expanded=true]]/tools:py-1.5";
-
 export default function Library() {
   const { addToSet, addManyToSet, duplicateDialog } = useSetTrackAddition();
   const capabilities = useCapabilities();
@@ -193,7 +189,6 @@ export default function Library() {
   selectedIdRef.current = selected?.track.id ?? null;
   const [selectionLoading, setSelectionLoading] = useState(false);
   const [profileFooter, setProfileFooter] = useState<HTMLDivElement | null>(null);
-  // The «Sets» tab's head (the set switcher) stands here, above the scrolling cards, as Set Builder's set picker does.
   const selectionRequest = useRef(0);
   const [loading, setLoading] = useState(() => blankList(appliedQuery) === null);
   const [error, setError] = useState<string | null>(null);
@@ -232,15 +227,12 @@ export default function Library() {
   const searchGlyph = useIconPlay();
   const presetsGlyph = useIconPlay();
   const tagsGlyph = useIconPlay();
-  const toolsGlyph = useIconPlay();
   // A view that ignores the search hides its controls: the search folds and the «Ετικέτες» drawer closes with them.
   useEffect(() => {
     if (viewUsesQuery) return;
     setSearchOpen(false);
     setDrawer(current => (current === "tags" ? null : current));
   }, [viewUsesQuery]);
-  // The tools button keeps its bar open after a press (a touch has no hover); another press closes it.
-  const [toolsPinned, setToolsPinned] = useState(false);
   // The floating layer's own height, for the room the table leaves after its last row.
   const floatBox = useRef<HTMLDivElement>(null);
   const [floatHeight, setFloatHeight] = useState(0);
@@ -868,45 +860,25 @@ export default function Library() {
   // Never in a view: the selection is kept for the return to the table, its bar is not shown over another screen.
   const bulkShown = selectedIds.size > 0 && !inView;
   useEffect(() => { if (bulkShown) setBulkRequest(n => n + 1); }, [bulkShown]);
-  // Its height, for the floating row to stand over it and the table to leave it room.
+  // Keep the bulk editor centred. When its width meets the FABs, raise the FABs enough to clear it.
   const bulkBox = useRef<HTMLElement>(null);
+  const actionBox = useRef<HTMLDivElement>(null);
   const [bulkHeight, setBulkHeight] = useState(0);
+  const [liftFabs, setLiftFabs] = useState(false);
   useLayoutEffect(() => {
-    const box = bulkBox.current;
-    if (!box || typeof ResizeObserver === "undefined") return;
-    const note = () => setBulkHeight(box.offsetHeight);
-    note();
-    const observer = new ResizeObserver(note);
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, []);
-  /* The bulk bar and the row's buttons share the row (the owner, 2026-12-04: the open tools bar lay under the bulk
-     bar): the bar moves left of its place over the mixer by as much as the row's leftmost button needs (the tools
-     bar, when open, pushes the others left), and no further than the table's left edge. Measured from the bar's
-     zone, never from the moved bar, so the shift cannot feed itself. */
-  const fabsRow = useRef<HTMLDivElement>(null);
-  const [bulkShift, setBulkShift] = useState(0);
-  useLayoutEffect(() => {
-    const bar = bulkBox.current, row = fabsRow.current, table = tableBox.current, zone = bar?.parentElement;
-    if (!bulkShown || !bar || !zone || !row || !table || typeof ResizeObserver === "undefined") { setBulkShift(0); return; }
+    const bar = bulkBox.current, actions = actionBox.current, table = tableBox.current, zone = bar?.parentElement;
+    if (!bulkShown || !bar || !actions || !table || !zone) return;
     const note = () => {
-      const box = zone.getBoundingClientRect();
-      const centre = box.left + box.width / 2, half = bar.offsetWidth / 2;
-      let left = Infinity;
-      // The search stands a row higher while the bar shows, so it is not in the bar's way.
-      for (const item of row.children) if (!item.matches("[data-library-search]")) left = Math.min(left, item.getBoundingClientRect().left);
-      const need = Math.ceil(centre + half + 8 - left);
-      const room = Math.floor(centre - half - table.getBoundingClientRect().left - 12);
-      setBulkShift(Math.max(0, Math.min(need, room)));
+      const bulk = bar.getBoundingClientRect(), fabs = actions.getBoundingClientRect();
+      setBulkHeight(bar.offsetHeight);
+      setLiftFabs(bulk.right + 8 > fabs.left && bulk.left - 8 < fabs.right);
     };
     note();
-    const sizes = new ResizeObserver(note);
-    for (const box of [bar, table, ...row.children]) sizes.observe(box);
-    // A deck loaded or ejected adds or takes a button.
-    const buttons = new MutationObserver(() => { for (const box of row.children) sizes.observe(box); note(); });
-    buttons.observe(row, { childList: true });
-    return () => { sizes.disconnect(); buttons.disconnect(); };
-  }, [bulkShown, partBox]);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(note);
+    for (const box of [bar, actions, table, zone]) observer.observe(box);
+    return () => observer.disconnect();
+  }, [bulkShown]);
   // The DJ profile's bulk fields: the selection menu's «Μαζική επεξεργασία» submenu and the bulk bar's «Τιμή» menu.
   const bulkFields = useMemo(() => (isDj ? djBulkFields(SUBSTYLES) : undefined), [isDj]);
   /* After a value set from the selection menu, and after its «Αναίρεση»: the list again, the same rows still selected
@@ -1019,12 +991,15 @@ export default function Library() {
   const groupValue = crateFallback && storedGroupBy === "crates" ? "crates" : groupBy;
   const groupingTool = (
     <>
+    <TableSizeButton />
     <Select value={groupValue} onValueChange={changeGroupBy}>
-      <SelectTrigger data-head-tool data-grouping={groupValue === "none" ? undefined : ""} aria-label="Ομαδοποίηση" title="Ομαδοποίηση"
-        className="h-6 w-auto min-w-0 cursor-pointer gap-1 rounded-md border-0 bg-cm-bg-2/80 px-1.5 py-0 text-xs text-cm-muted opacity-0 shadow-none backdrop-blur-sm transition-opacity hover:text-cm-text hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 data-[grouping]:text-cm-cyan data-[grouping]:opacity-100 data-[size=default]:h-6">
-        <Layers aria-hidden="true" className="size-3.5" />
-        <span className={groupValue === "none" ? "sr-only" : "whitespace-nowrap"}><SelectValue /></span>
-      </SelectTrigger>
+      <Tip text="Ομαδοποίηση" side="bottom">
+        <SelectTrigger data-head-tool data-grouping={groupValue === "none" ? undefined : ""} aria-label="Ομαδοποίηση"
+          className="h-6 w-auto min-w-0 cursor-pointer gap-1 rounded-md border-0 bg-cm-bg-2/80 px-1.5 py-0 text-xs text-cm-muted opacity-0 shadow-none backdrop-blur-sm transition-opacity hover:text-cm-text hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 data-[grouping]:text-cm-cyan data-[grouping]:opacity-100 data-[size=default]:h-6">
+          <Layers aria-hidden="true" className="size-3.5" />
+          <span className={groupValue === "none" ? "sr-only" : "whitespace-nowrap"}><SelectValue /></span>
+        </SelectTrigger>
+      </Tip>
       <SelectContent align="end">
         {groupOptions.map(option => {
           const Icon = GROUP_ICON[option.value];
@@ -1042,10 +1017,12 @@ export default function Library() {
       <div data-group-fold className="flex items-center gap-0.5 rounded-md bg-cm-bg-2/80 backdrop-blur-sm">
         {([["expand", "Ανάπτυξη όλων των ομάδων", ChevronsDown, expandAllGroups, foldedCount === 0],
           ["collapse", "Σύμπτυξη όλων των ομάδων", ChevronsUp, collapseAllGroups, foldedCount === groups.length]] as const).map(([id, label, Icon, act, idle]) => (
-          <button key={id} type="button" data-group-fold-action={id} aria-label={label} title={label} disabled={idle} onClick={act}
-            className="flex size-6 cursor-pointer items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-cm-muted">
-            <Icon aria-hidden="true" className="size-4" />
-          </button>
+          <Tip key={id} side="bottom" text={label} off={idle}>
+            <button type="button" data-group-fold-action={id} aria-label={label} disabled={idle} onClick={act}
+              className="flex size-6 cursor-pointer items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-cm-muted">
+              <Icon aria-hidden="true" className="size-4" />
+            </button>
+          </Tip>
         ))}
       </div>
     )}
@@ -1073,9 +1050,7 @@ export default function Library() {
     <div data-bulk-zone className="pointer-events-none fixed left-0 z-40 flex justify-center"
       style={bulkZone}>
       <section ref={bulkBox} id="library-bulk-bar" aria-label="Μαζική επεξεργασία" hidden={!bulkShown} data-bulk-bar
-        // A right margin of twice the shift moves the centred bar left by the shift.
-        style={bulkShift ? { marginRight: bulkShift * 2 } : undefined}
-        className={cn("cm-nav-panel pointer-events-auto flex motion-safe:transition-[margin] motion-safe:duration-150 w-max max-w-[min(calc(100vw-2rem),var(--cm-bulk-max,64rem))] items-center gap-2 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 py-2 pr-2 pl-3 shadow-cm-3 backdrop-blur-xl [&>*:first-child]:min-w-0 [&>*:first-child]:flex-1", FADE_IN)}>
+        className={cn("cm-nav-panel pointer-events-auto flex w-max max-w-[min(calc(100vw-2rem),var(--cm-bulk-max,64rem))] items-center gap-2 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 py-2 pr-2 pl-3 shadow-cm-3 backdrop-blur-xl [&>*:first-child]:min-w-0 [&>*:first-child]:flex-1", FADE_IN)}>
         <BulkTagBar
                 canAnalyze={capabilities.analysis}
                 scopeSelectedRequest={bulkRequest}
@@ -1101,19 +1076,15 @@ export default function Library() {
     document.body,
   );
 
-  /* The Library's floating controls (the owner, 2026-12-04), over the table's bottom edge and clear of a nav bar that
-     floats over the dock. At the bottom right, one row of round buttons: the search (it shows what the query filters by,
-     and opens across the row when it takes the focus), «Έτοιμα φίλτρα», «Ετικέτες», one button per loaded deck, and the
-     tools button, whose four controls (the scan, the active set, a new set, the crate save) open beside it under the
-     pointer or on a press. «Έτοιμα φίλτρα» opens as a bar over the row. While the bulk bar shows, the search alone
-     stands a row higher, over that bar, and the filters bar a row higher still; the other buttons keep their place. The
-     layer itself takes no pointer, and it stands outside the list's J/K area, so typing in the search never moves the list. */
+  /* The Library's floating controls sit at the table's bottom right. The search shows the current query's chips and
+     opens on focus. Filters open above the row. While the bulk editor shows, the search sits above the other buttons. */
   const presetsOpen = toolbarTab === "presets";
-  // The search's bottom clears the row (8 px) and the bulk bar, which stands 5 px over the dock, 7 px under the row's line.
-  const searchLift = Math.max(8, bulkHeight - 39);
+  // The bulk editor sits 7 px below the FABs' usual bottom edge. Leave an 8 px gap when the two would collide.
+  const fabLift = bulkShown && liftFabs ? bulkHeight + 1 : 0;
+  const searchLift = Math.max(8, bulkHeight - 39 - fabLift);
   const floatLayer = (
     <div ref={floatBox} data-library-float className="pointer-events-none absolute inset-x-3 z-30 flex flex-col items-end gap-2"
-      style={{ bottom: `calc(12px + ${NAV_RISE})` }}>
+      style={{ bottom: `calc(${12 + fabLift}px + ${NAV_RISE})` }}>
       {presetsOpen && viewUsesQuery && (
         <section id="library-presets-bar" aria-label="Έτοιμα φίλτρα" data-presets-bar style={{ marginBottom: bulkShown ? searchLift + 40 : 0 }}
           className={cn("cm-nav-panel pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2 shadow-cm-3 backdrop-blur-xl", FADE_IN)}>
@@ -1132,9 +1103,8 @@ export default function Library() {
                 <PinnedCrateChips query={query} onApply={runQuery} revision={pinRevision} />
         </section>
       )}
-      <div ref={fabsRow} data-library-fabs className="relative flex w-full items-center justify-end gap-2">
-            {/* The search, the ready filters, the tags and the deck buttons stand only where the search decides what
-                shows: over the table and over a view that reads it. The tools button always stands. */}
+      <div data-library-fabs className="relative flex w-full flex-wrap items-center justify-end gap-2">
+            {/* Search controls stay over the table and over views that read the search. */}
             {viewUsesQuery && <form
               data-library-search={searchOpen ? "open" : "closed"}
               onSubmit={(e) => {
@@ -1144,8 +1114,8 @@ export default function Library() {
               onFocus={() => setSearchOpen(true)}
               onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}
               // The size container only while open: a container cannot take its width from its content, as the button must.
-              // While the bulk bar shows, the search alone stands a row higher, over the bar; the other buttons keep their place.
-              className={cn("pointer-events-auto min-w-0", searchOpen ? "@container/search flex-1" : "max-w-[60%] flex-none",
+              // While the bulk bar shows, lift the search above the actions.
+              className={cn("pointer-events-auto min-w-0", searchOpen ? "@container/search flex-1 basis-40" : "max-w-[60%] flex-none",
                 bulkShown && "absolute right-0 bottom-full", bulkShown && searchOpen && "left-0")}
               style={bulkShown ? { marginBottom: searchLift } : undefined}
             >
@@ -1203,53 +1173,34 @@ export default function Library() {
               </div>
               </SuggestionsAnchor>
             </form>}
-        {viewUsesQuery && <Tip side="top" text="Έτοιμα φίλτρα">
-          <button type="button" aria-label="Έτοιμα φίλτρα" aria-expanded={presetsOpen} aria-controls={presetsOpen ? "library-presets-bar" : undefined}
-            {...presetsGlyph.hover} onClick={() => { presetsGlyph.play(); setToolbarTab(toggleToolbarTab(toolbarTab, "presets")); }}
-            className={cn(FAB, FAB_PLAIN, "w-10")}>
-            <BarIcon ref={presetsGlyph.icon} icon={ListFilter} className="size-4" />
-          </button>
-        </Tip>}
-        {isDj && (
-          viewUsesQuery && <Tip side="top" text="Ετικέτες">
-            <button ref={tagsButtonRef} type="button" aria-label="Ετικέτες" aria-expanded={drawer === "tags"} aria-controls="library-tags-drawer"
-              {...tagsGlyph.hover} onClick={() => { tagsGlyph.play(); toggleDrawer("tags"); }} className={cn(FAB, FAB_PLAIN, "w-10")}>
-              <BarIcon ref={tagsGlyph.icon} icon={Tags} className="size-4" />
+        <div ref={actionBox} className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
+          {viewUsesQuery && <Tip side="top" text="Έτοιμα φίλτρα">
+            <button type="button" aria-label="Έτοιμα φίλτρα" aria-expanded={presetsOpen} aria-controls={presetsOpen ? "library-presets-bar" : undefined}
+              {...presetsGlyph.hover} onClick={() => { presetsGlyph.play(); setToolbarTab(toggleToolbarTab(toolbarTab, "presets")); }}
+              className={cn(FAB, FAB_PLAIN, "w-10")}>
+              <BarIcon ref={presetsGlyph.icon} icon={ListFilter} className="size-4" />
             </button>
-          </Tip>
-        )}
-        {viewUsesQuery && <DeckMatchFabs query={appliedQuery} onApply={runQuery} />}
-        {/* The tools: their bar opens in the row, to the button's left, while the pointer is on either, while one of its
-            lists is open, or after a press on the button (which also closes it). Closed, its controls are out of reach. */}
-        <div data-library-tools className="group/tools pointer-events-auto flex items-center">
-          <div data-tools-bar className={cn("invisible flex h-10 max-w-0 items-center gap-2 overflow-hidden rounded-2xl border border-transparent opacity-0 transition-opacity duration-150 group-hover/tools:visible group-hover/tools:mr-2 group-hover/tools:max-w-none group-hover/tools:border-cm-border-hi group-hover/tools:bg-cm-bg-2/90 group-hover/tools:px-2 group-hover/tools:opacity-100 group-hover/tools:shadow-cm-3 group-hover/tools:backdrop-blur-md group-has-[[aria-expanded=true]]/tools:visible group-has-[[aria-expanded=true]]/tools:mr-2 group-has-[[aria-expanded=true]]/tools:max-w-none group-has-[[aria-expanded=true]]/tools:border-cm-border-hi group-has-[[aria-expanded=true]]/tools:bg-cm-bg-2/90 group-has-[[aria-expanded=true]]/tools:px-2 group-has-[[aria-expanded=true]]/tools:opacity-100 group-has-[[aria-expanded=true]]/tools:shadow-cm-3 group-has-[[aria-expanded=true]]/tools:backdrop-blur-md [&>div]:flex-nowrap [&>div]:whitespace-nowrap", splitShown && TOOLS_BAR_SPLIT)}>
-            <LibraryTools
-              sets={sets}
-              setsState={setsState}
-              activeSetId={activeSetId}
-              onActiveSetChange={chooseActiveSet}
-              onCreateSet={newSetForCrate}
-              canSaveCrate={Boolean(query.trim())}
-              onSaveCrate={saveCrate}
-              pendingSoundCloud={soundCloudSummary?.pending_candidates ?? 0}
-              onReviewSoundCloud={providerWorkflows ? () => setSoundCloudReviewOpen(true) : undefined}
-            />
-            <Button type="button" variant="outline" size="sm" className={cn("h-7 px-2 text-xs", wide && "hidden")}
-              aria-controls="library-inspector" title="Μετάβαση στο κομμάτι κάτω από τη λίστα"
-              onClick={() => {
-                // Shown first, so there is something to scroll to.
-                if (inspectorHidden) flushSync(() => setInspectorHidden(false));
-                inspectorRef.current?.scrollIntoView({ block: "start" });
-                inspectorRef.current?.focus({ preventScroll: true });
-              }}>
-              Track
-            </Button>
-          </div>
-          <button type="button" aria-label="Εργαλεία συλλογής" title="Εργαλεία συλλογής" aria-expanded={toolsPinned}
-            {...toolsGlyph.hover} onClick={() => { toolsGlyph.play(); setToolsPinned(on => !on); }}
-            className={cn(FAB, FAB_PLAIN, "w-10")}>
-            <BarIcon ref={toolsGlyph.icon} icon={Wrench} className="size-4" />
-          </button>
+          </Tip>}
+          {isDj && (
+            viewUsesQuery && <Tip side="top" text="Ετικέτες">
+              <button ref={tagsButtonRef} type="button" aria-label="Ετικέτες" aria-expanded={drawer === "tags"} aria-controls="library-tags-drawer"
+                {...tagsGlyph.hover} onClick={() => { tagsGlyph.play(); toggleDrawer("tags"); }} className={cn(FAB, FAB_PLAIN, "w-10")}>
+                <BarIcon ref={tagsGlyph.icon} icon={Tags} className="size-4" />
+              </button>
+            </Tip>
+          )}
+          {viewUsesQuery && <DeckMatchFabs query={appliedQuery} onApply={runQuery} />}
+          <SoundCloudReviewFab pending={soundCloudSummary?.pending_candidates ?? 0}
+            onReview={providerWorkflows ? () => setSoundCloudReviewOpen(true) : undefined} />
+          {!wide && <LibraryActionFab label="Μετάβαση στο κομμάτι" tip="Μετάβαση στο κομμάτι κάτω από τη λίστα"
+            icon={Music2} controls="library-inspector"
+            onClick={() => {
+              if (inspectorHidden) flushSync(() => setInspectorHidden(false));
+              inspectorRef.current?.scrollIntoView({ block: "start" });
+              inspectorRef.current?.focus({ preventScroll: true });
+            }} />}
+          {viewUsesQuery && <SaveSearchFab canSave={Boolean(query.trim())} onSave={saveCrate} />}
+          <ScanMusicFab />
         </div>
       </div>
     </div>
@@ -1290,13 +1241,14 @@ export default function Library() {
       <div ref={pageRef} className="@container relative h-full min-w-0 overflow-hidden">
       <div className={cn("flex h-full", wide ? "flex-row overflow-hidden" : "flex-col overflow-y-auto")}>
       <div ref={partRef} data-library-part className={cn("flex min-w-0 shrink-0 flex-col", wide && "min-h-0 flex-1", splitShown && "@container/library")}>
-        {/* Search, filters, tools and bulk edit float over the list. The count and «Ομαδοποίηση» are in its head. */}
+        {/* Search, filters, actions and bulk edit float over the list. The count and «Ομαδοποίηση» are in its head. */}
         <div data-library-notices className="bg-cm-bg-2/40 px-3 py-2 empty:hidden [&>*:first-child]:mt-0">
           {error && <div className="mt-2 text-xs text-cm-rose">{error}</div>}
           {cut && <p role="note" data-list-cut className="mt-2 text-xs leading-5 text-cm-muted">{cutNotice(tracks.length, total, appliedQuery)}</p>}
           {splitPref && !splitShown && pageWidth > 0 && <p role="note" data-split-no-room className="mt-2 text-xs leading-5 text-cm-muted">{splitLabels.noRoom}</p>}
         </div>
-        <div className={cn("relative flex", wide ? "min-h-0 flex-1" : "h-[min(55dvh,28rem)] min-h-48")}>
+        {/* The stacked table leaves room for the four fixed parts and one full view button. */}
+        <div className={cn("relative flex", wide ? "min-h-0 flex-1" : "h-[min(55dvh,28rem)] min-h-56")}>
         {/* Without a sidebar column and side by side: in the shell's left column, from under the top bar down. */}
         <PageLeftRail inline={!leftRailed} empty={!facetPanel.open}>
         <LibrarySidePanel
@@ -1327,9 +1279,9 @@ export default function Library() {
           }}
         />
         </PageLeftRail>
-        {/* The table's column: the view switcher over it (never over the side panels), then the table or a view. */}
-        <div data-library-column className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div data-library-views className="flex min-w-0 shrink-0 items-center px-3 py-1.5">
+        {/* The view bar takes its own space beside the table or the view. Floating table controls sit inside tableBox. */}
+        <div data-library-column className="flex min-h-0 min-w-0 flex-1">
+        <div data-library-views className="flex min-h-0 w-11 shrink-0 justify-center pb-1">
           <LibraryViewSwitch value={libView} profile={profile} onChange={showView}
             drawer={isLibraryDrawerPart(drawer) ? drawer : null} split={splitPref ? splitPart : null} onPartToggle={togglePart} />
         </div>
@@ -1361,7 +1313,7 @@ export default function Library() {
             columnSet={columnSet}
             // Room for everything that floats over the table's bottom: the layer, 12 px each side, and the search a row
             // higher while the bulk bar shows.
-            endRoom={24 + Math.max(40, floatHeight) + (bulkShown ? 40 + searchLift : 0)}
+            endRoom={24 + Math.max(40, floatHeight) + fabLift + (bulkShown ? 40 + searchLift : 0)}
           />
         </div>
         {inView && (

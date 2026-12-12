@@ -6,7 +6,7 @@ import { BAR_ICON_SHAPES, BarIcon, roundedRect } from "../src/components/layout/
 import type { Shape } from "../src/components/layout/NavIcons";
 import {
   Activity, AudioWaveform, ChartLine, Clusters, Compass, Copy, FileAlert, Heart, HistoryIcon, List, ListFilter,
-  Moon, Palette, PanelLeft, PanelRight, Piano, Puzzle, Repeat, Search, SettingsIcon, SplitView,
+  Moon, Palette, PanelLeft, PanelRight, Piano, Puzzle, Repeat, Save, Scan, Search, SettingsIcon, SplitView,
   StarHalf, Sun, Tags, TextSpellcheck, Volume2, Wrench, Zap, type AppIcon,
 } from "../src/lib/icons";
 
@@ -32,7 +32,8 @@ describe("the top bar and Library's animated glyphs", () => {
       ["Compass", Compass], ["AudioWaveform", AudioWaveform], ["SettingsIcon", SettingsIcon], ["Search", Search],
       ["Activity", Activity], ["ChartLine", ChartLine], ["Clusters", Clusters], ["Copy", Copy], ["FileAlert", FileAlert],
       ["HistoryIcon", HistoryIcon], ["List", List], ["ListFilter", ListFilter], ["Piano", Piano], ["Puzzle", Puzzle],
-      ["StarHalf", StarHalf], ["Tags", Tags], ["TextSpellcheck", TextSpellcheck], ["Wrench", Wrench], ["Zap", Zap]];
+      ["StarHalf", StarHalf], ["Tags", Tags], ["TextSpellcheck", TextSpellcheck], ["Wrench", Wrench], ["Zap", Zap],
+      ["Scan", Scan], ["Save", Save]];
     for (const [alias, icon] of tabler) expect(paths(shapeOf(icon)).sort(), alias).toEqual(tablerPaths(tablerName(alias)).sort());
   });
 
@@ -83,17 +84,24 @@ describe("the top bar and Library's animated glyphs", () => {
   test("the Library plays the switcher and floating glyphs without changing their click targets", () => {
     const switcher = read("../src/components/library/LibraryViewSwitch.tsx");
     expect(switcher).toContain('{...glyph.hover} onClick={event => { glyph.play(); onClick?.(event); }}');
-    expect(switcher).toContain('<BarIcon ref={glyph.icon} icon={icon} className="mx-auto size-6" />');
+    expect(switcher).toContain('<BarIcon ref={glyph.icon} icon={icon} className="mx-auto size-4" />');
     const library = read("../src/pages/Library.tsx");
     for (const [glyph, icon, action] of [
       ["searchGlyph", "Search", "suggest.inputRef.current?.focus();"],
       ["presetsGlyph", "ListFilter", 'setToolbarTab(toggleToolbarTab(toolbarTab, "presets"));'],
       ["tagsGlyph", "Tags", 'toggleDrawer("tags");'],
-      ["toolsGlyph", "Wrench", "setToolsPinned(on => !on);"],
     ]) {
       expect(library).toContain(`{...${glyph}.hover}`);
       expect(library).toContain(`onClick={() => { ${glyph}.play(); ${action} }}`);
       expect(library).toContain(`<BarIcon ref={${glyph}.icon} icon={${icon}}`);
     }
+    const actions = read("../src/components/library/LibraryActionFabs.tsx");
+    expect(actions).toContain('<BarIcon ref={glyph.icon} icon={icon}');
+    expect(actions).toContain("{...(disabledReason === undefined ? glyph.hover : undefined)}");
+    expect(actions).toContain("onClick={() => { glyph.play(); onClick(); }}");
+    expect(actions).toContain("icon={Scan}");
+    expect(actions).toContain("icon={Save}");
+    expect(actions).toContain("onClick={() => void scanForNewMusic()}");
+    expect(actions).toContain("onClick={onSave}");
   });
 });

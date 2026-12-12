@@ -11,14 +11,13 @@ import { ANALYSIS_FINISHED, BPM_UPDATED, type BpmUpdatedDetail } from "../../lib
 import { PROFILE_UPDATED, type ProfileUpdatedDetail } from "../../lib/profileUpdates";
 import { ListMusic } from "../../lib/icons";
 import type { DJSet, SetAnalysis, SetTrackRow, Track } from "../../lib/types";
-import type { SetsState } from "../LibraryTools";
+import type { SetsState } from "../SetSelect";
 import SetInfoCards from "../SetInfoCards";
 import SetKeyWheelCard from "../SetKeyWheelCard";
 import { GlassPanel } from "../ui/GlassPanel";
 import { EmptyState } from "../ui/EmptyState";
 import { LoadingLine } from "../ui/LoadingLine";
 import { Button } from "@/components/ui/button";
-import SetStatsLine from "../SetStatsLine";
 
 const NO_ROWS: SetTrackRow[] = [];
 /** One reload for a burst of changes (a selection added to the set is one write per track). */
@@ -83,7 +82,7 @@ export default function ActiveSetPanel({ shown, sets, setsState, onRetrySets, ac
     }
   }, []);
 
-  // Another set: the old one's rows, analysis and failure never stand under the new set's name.
+  // Another set: clear the previous set's loaded state, analysis and failure.
   useEffect(() => {
     ++version.current;
     setLoadedSetId(null);
@@ -143,7 +142,6 @@ export default function ActiveSetPanel({ shown, sets, setsState, onRetrySets, ac
   const loaded = activeSetId !== null && loadedSetId === activeSetId;
   const currentRows = loaded ? rows : NO_ROWS;
   const setTracks = currentRows.map(row => row.track);
-  const title = sets.find(set => set.id === activeSetId)?.title ?? "";
   const clockPlan = planFor(setClocks, loaded ? activeSetId : null);
   const playingTrack = playingTrackId === null ? null
     : setTracks.find(track => track.id === playingTrackId)
@@ -184,10 +182,6 @@ export default function ActiveSetPanel({ shown, sets, setsState, onRetrySets, ac
   } else {
     body = (
       <>
-        <div data-active-set-title className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-1">
-          <h2 title={title} className="min-w-0 flex-1 basis-24 truncate text-sm font-semibold text-cm-text">{title}</h2>
-          {analysis && <SetStatsLine analysis={analysis} rows={currentRows} />}
-        </div>
         <SetInfoCards setId={activeSetId} loadedSetId={loadedSetId} rows={currentRows} analysis={analysis} libraryProfile={libraryProfile}
           showStatTiles={false} savingOrder={false} jumpToRow={jumpToRow} clockPlan={clockPlan} />
         <SetKeyWheelCard setTracks={setTracks} playingTrackId={playingTrackId} playingTrack={playingTrack} selectedTrack={selectedTrack} />

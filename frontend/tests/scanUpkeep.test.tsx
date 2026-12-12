@@ -13,7 +13,7 @@ mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new 
 
 const { ScanChip, scanChipText, scanState, analysisChipText } = await import("../src/components/layout/TopBar");
 const { ScanStopRow, scanProgressText } = await import("../src/components/AnalysisRunControls");
-const { LibraryTools } = await import("../src/components/LibraryTools");
+const { ScanMusicFab } = await import("../src/components/library/LibraryActionFabs");
 const { canStopScan, scanPhase, wasStopped } = await import("../src/lib/analysisRun");
 const { jobMark } = await import("../src/lib/jobMark");
 const { translateJobMessage } = await import("../src/lib/labels");
@@ -189,12 +189,15 @@ describe("the Library", () => {
     expect(read("../../backend/app/api/scan.py")).toContain('@router.get("/analysis-pending")');
   });
 
-  test("«Σάρωση για νέα μουσική» is in «Εργαλεία συλλογής» and in the command palette, and is off while a job runs", () => {
-    const props = { sets: [], activeSetId: null, onActiveSetChange() {}, onCreateSet() {}, canSaveCrate: false, onSaveCrate() {}, pendingSoundCloud: 0 };
-    expect(renderToStaticMarkup(createElement(LibraryTools, props))).toMatch(/<button(?![^>]*\sdisabled="")[^>]*>.*?Σάρωση για νέα μουσική/);
-    const tools = read("../src/components/LibraryTools.tsx");
-    expect(tools).toContain("disabled={job !== null}");
-    expect(tools).toContain("onClick={() => void scanForNewMusic()}");
+  test("«Σάρωση για νέα μουσική» is a Library FAB and palette action, and the FAB is off while a job runs", () => {
+    const html = renderToStaticMarkup(createElement(ScanMusicFab));
+    expect(html).toMatch(/<button(?![^>]*\sdisabled="")[^>]*aria-label="Σάρωση για νέα μουσική"[^>]*>/);
+    expect(html).toContain('data-tip="Βρίσκει νέα, αλλαγμένα και μετακινημένα αρχεία στους φακέλους μουσικής. Τα αρχεία ήχου δεν αλλάζουν"');
+    const fabs = read("../src/components/library/LibraryActionFabs.tsx");
+    expect(fabs).toContain("const job = useRunningJob();");
+    expect(fabs).toContain('disabledReason={job !== null ? "Τρέχει ήδη μια εργασία· περίμενε να τελειώσει" : undefined}');
+    expect(fabs).toContain("disabled={disabledReason !== undefined} title={disabledReason}");
+    expect(fabs).toContain("onClick={() => void scanForNewMusic()}");
     const palette = read("../src/components/CommandPalette.tsx");
     expect(palette).toContain('<CommandItem value="Σάρωση για νέα μουσική"');
     expect(palette).toContain("void scanForNewMusic();");

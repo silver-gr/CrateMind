@@ -84,12 +84,12 @@ describe("the Library's wiring", () => {
     expect(library).toContain("const dropOnSet = useCallback(");
     expect(library).toContain("}, [activeSetId, setsState, stableAddToSet]);");
   });
-  test("the bulk bar centres on the part, the tools wrap in a narrow part, the knob follows the view", () => {
+  test("the bulk bar centres on the part, the FABs wrap within the table, and the knob follows the view", () => {
     expect(library).toContain('"--cm-bulk-max": `${partBox.width - 24}px`');
     expect(library).toContain("max-w-[min(calc(100vw-2rem),var(--cm-bulk-max,64rem))]");
     expect(library).toContain("observer?.observe(pageRef.current!);");
-    expect(library).toContain("}, [bulkShown, partBox]);");
-    expect(library).toContain("splitShown && TOOLS_BAR_SPLIT)}");
+    expect(library).toContain("for (const box of [bar, actions, table, zone]) observer.observe(box);");
+    expect(library).toContain('<div ref={actionBox} className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">');
     expect(library).toMatch(/useEffect\(\(\) => \{\s*if \(splitPref && !tagShown\) focusBrowseList\(splitShown && inView \? "library-set" : "library"\);\s*\}, \[splitPref, splitShown, inView, tagShown\]\);/);
   });
   test("only the «Ετικέτες» drawer moves to the part's edge", () => {

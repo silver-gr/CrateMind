@@ -43,7 +43,7 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(library).toContain('const MIXER_ZONE = { width: "calc((var(--cm-mixer-left, var(--cm-solid-left, 0px)) + var(--cm-mixer-w, var(--cm-solid-width, 100vw)) / 2) * 2)", bottom: `calc(var(--cm-player-height, 64px) + 5px + ${NAV_RISE})` };');
   // Over a nav bar pinned at the bottom both stand over the bar's top (55 px over the dock) as they stand over the dock.
   expect(library).toContain('const NAV_RISE = "max(0px, calc(var(--cm-dock-clearance, 0px) - 17px))";');
-  expect(library).toContain("style={{ bottom: `calc(12px + ${NAV_RISE})` }}>");
+  expect(library).toContain("style={{ bottom: `calc(${12 + fabLift}px + ${NAV_RISE})` }}>");
   expect(library).toContain('<div data-bulk-zone className="pointer-events-none fixed left-0 z-40 flex justify-center"');
   const zone = library.slice(library.indexOf("data-bulk-zone"), library.indexOf("document.body,"));
   expect(zone).not.toContain("translate");
@@ -51,7 +51,7 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(readFileSync(new URL("../src/lib/seeThrough.ts", import.meta.url), "utf8")).toContain("if (box.width <= 0) { for (const name of MIXER_SHAPE) root.removeProperty(name); return; }");
   // The floating row at the table's bottom right: the search, «Ετικέτες» (an icon, its name in a tooltip) and the deck buttons.
   const row = library.slice(library.indexOf("data-library-fabs className"));
-  const order = ["data-library-search", 'aria-label="Έτοιμα φίλτρα"', 'aria-label="Ετικέτες"', "<DeckMatchFabs", "data-library-tools"].map(part => row.indexOf(part));
+  const order = ["data-library-search", 'aria-label="Έτοιμα φίλτρα"', 'aria-label="Ετικέτες"', "<DeckMatchFabs", "<SoundCloudReviewFab", "<LibraryActionFab", "<SaveSearchFab", "<ScanMusicFab"].map(part => row.indexOf(part));
   expect(order.every((at, i) => at > -1 && (i === 0 || at > order[i - 1]))).toBe(true);
   expect(library).toContain('<Tip side="top" text="Ετικέτες">');
   // The search is a round button until its field has the focus; the field is always in the page, so any focus opens it.
@@ -67,23 +67,19 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(library).toContain('searchOpen ? "hidden max-w-[45%] @min-[28rem]/search:flex" : "ml-2 flex min-w-0"');
   // The layer stands outside the list's J/K area and takes no pointer itself.
   expect(library).toContain('<div ref={floatBox} data-library-float className="pointer-events-none absolute inset-x-3 z-30 flex flex-col items-end gap-2"');
-  // While the bulk bar shows only the search stands a row higher, over that bar; the other buttons keep their place.
+  // The search clears the buttons while the bulk bar is up. The FABs lift only if the bulk bar occupies their width.
   expect(library).toContain('bulkShown && "absolute right-0 bottom-full", bulkShown && searchOpen && "left-0")}');
-  expect(library).toContain("const searchLift = Math.max(8, bulkHeight - 39);");
-  // The bulk bar and the row share the row: the bar moves left by what the row's leftmost button needs (the open tools
-  // bar pushes the others left), measured from its zone and never past the table's left edge; still no transform.
-  expect(library).toContain("setBulkShift(Math.max(0, Math.min(need, room)));");
-  expect(library).toContain("style={bulkShift ? { marginRight: bulkShift * 2 } : undefined}");
-  // The filters bar keeps its chips against the right edge, over the buttons; the tools bar has the bars' corner.
+  expect(library).toContain("const searchLift = Math.max(8, bulkHeight - 39 - fabLift);");
+  expect(library).toContain("setLiftFabs(bulk.right + 8 > fabs.left && bulk.left - 8 < fabs.right);");
+  expect(library).toContain("const fabLift = bulkShown && liftFabs ? bulkHeight + 1 : 0;");
+  expect(zone).not.toContain("marginRight");
+  // The filters and FABs wrap within the table width, against its right edge.
   expect(library).toContain("pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 rounded-2xl");
-  expect(library).toContain('<div data-tools-bar className={cn("invisible flex h-10 max-w-0 items-center gap-2 overflow-hidden rounded-2xl border');
-  expect(library).toContain("endRoom={24 + Math.max(40, floatHeight) + (bulkShown ? 40 + searchLift : 0)}");
-  // The tools: four controls in a bar that opens beside its button under the pointer, while one of its lists is open,
-  // or after a press; closed, they are out of reach.
-  const tools = library.slice(library.indexOf("data-library-tools"), library.indexOf("  const countNote"));
-  expect(tools).toContain("<LibraryTools");
-  expect(tools).toMatch(/aria-expanded=\{toolsPinned\}\s+\{\.\.\.toolsGlyph\.hover\} onClick=\{\(\) => \{ toolsGlyph\.play\(\); setToolsPinned\(on => !on\); \}\}/);
-  for (const part of ["invisible", "max-w-0", "group-hover/tools:visible", "group-has-[[aria-expanded=true]]/tools:visible"]) expect(tools).toContain(part);
+  expect(library).toContain('<div ref={actionBox} className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">');
+  expect(library).toContain("endRoom={24 + Math.max(40, floatHeight) + fabLift + (bulkShown ? 40 + searchLift : 0)}");
+  for (const gone of ["data-library-tools", "data-tools-bar", "LibraryTools", "toolsPinned", "TOOLS_BAR_SPLIT", "bulkShift"]) {
+    expect(library).not.toContain(gone);
+  }
   // The count stands in the table's first column head, the list's keys at the table's top right under the head row.
   expect(library).toContain("trackHeadNote={countNote}");
   expect(library).toContain('<span aria-hidden data-list-keys className="pointer-events-none absolute top-11 right-5 z-20 hidden');
