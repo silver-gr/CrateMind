@@ -147,6 +147,7 @@ export {
   IconShare2 as Share,
   IconThumbUp as ThumbsUp,
   IconRotate as RotateCcw,
+  IconArrowBackUp as ArrowBackUp,
   IconArrowUpRight as ArrowUpRight,
   IconBook as BookOpen,
   IconKeyboard as Keyboard,

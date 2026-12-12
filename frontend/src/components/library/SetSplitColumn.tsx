@@ -17,6 +17,7 @@ import { apiMessage } from "../../lib/facets";
 import { deleteSetAndCleanUp, duplicateSetById } from "../../lib/setActions";
 import { SET_EXPORTS, setMenuEntries, type SetExportFormat } from "../../lib/menus/setMenu";
 import { prepHref } from "../../lib/prepQueue";
+import { SplitMixControls } from "./SplitMixControls";
 import SetActions from "../SetActions";
 import ManageSetsDialog from "../ManageSetsDialog";
 import GigPrepDialog from "../GigPrepDialog";
@@ -217,9 +218,8 @@ function SetSplitColumn({
       )}
       <div className="relative flex min-h-0 flex-1 flex-col">
         {body}
-        <div className="pointer-events-none absolute bottom-3 right-4 z-30 flex flex-col items-center gap-2">
-          {mixButton}
-        </div>
+        <SplitMixControls shown={room !== null} editor={editor} activeSetId={activeSetId}
+          onActiveSetChange={onActiveSetChange} mixButton={mixButton} />
       </div>
       <DeleteSetDialog target={deleting} busy={deleteBusy} onCancel={() => setDeleting(null)} onConfirm={() => { void confirmDelete(); }} />
       <RenameSetDialog target={renaming} onCancel={() => setRenaming(null)} onRenamed={() => { setRenaming(null); onSetsChanged(); }} />

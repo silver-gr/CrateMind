@@ -5,6 +5,7 @@ import { TooltipProvider } from "../ui/tooltip";
 import DeckDock from "../DeckDock";
 import DeckViewSlot from "../DeckViewSlot";
 import MixConductor from "../MixConductor";
+import { useMixInSplit } from "../../lib/mix/mixHost";
 import MixStatusStrip, { MixAnnouncer, STRIP_H } from "../MixStatusStrip";
 import { useMixStatus } from "../../lib/mix/mixSession";
 import { combinedPlayerHeight } from "../../lib/deckView";
@@ -112,7 +113,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const [dockCollapsed, setDockCollapsed] = usePref("dockCollapsed");
   const dockHeight = dockCollapsed ? DOCK_COLLAPSED_HEIGHT : playerHeight;
   // A running set mix adds its status strip right above the dock.
-  const mixActive = useMixStatus() !== "idle";
+  // While the Library's set split shows the set mix's controls, the strip above the decks stays out (2026-12-12).
+  const mixInSplit = useMixInSplit();
+  const mixActive = useMixStatus() !== "idle" && !mixInSplit;
   const stackHeight = dockHeight + (mixActive ? STRIP_H : 0);
   // Only a bottom panel stacks on the dock; bottom-anchored overlays (toasts, sidebar footer) clear both.
   const totalHeight = combinedPlayerHeight(stackHeight, twoDeck && deckViewPosition === "bottom" ? panelHeight : 0);

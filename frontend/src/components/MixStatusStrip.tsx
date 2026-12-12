@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "./ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
-import { Repeat, SkipForward, X } from "../lib/icons";
+import { Link2, Repeat, SkipForward, X, Zap } from "../lib/icons";
 import {
   canSkip, inTransitionWindow, mixClock, mixOutPlaying, setMixEndless, skipToTransition, stopMixSession, useMixAnnouncement, useMixSession,
   type MixSession,
@@ -39,6 +39,45 @@ export function statusText(s: MixSession, now: number): string {
       if (!next) return s.endless ? "ψάχνω επόμενο…" : "τελευταίο track";
       return s.transitionAt == null ? `σε αναμονή · ${label}` : `${MIX_COPY.transitionTo} ${clockText(s.transitionAt - now)} · ${label}`;
   }
+}
+
+/** The status split for the set split's line (the owner, 2026-12-12): a faint lead, the timer, the transition. */
+export interface StatusParts { lead: string; clock: string | null; label: string | null; auto: boolean }
+
+export function statusParts(s: MixSession, now: number): StatusParts {
+  const entry = s.queue[s.index];
+  const next = s.queue[s.index + 1];
+  const t = entry?.transition;
+  const label = s.forceCut ? MIX_COPY.cut : s.plain || !t ? PRESET_LABELS.fade : presetLabel(t.preset, t.resolved_preset);
+  const auto = !s.forceCut && !s.plain && t?.preset === "auto";
+  switch (s.status) {
+    case "loading": return { lead: "φόρτωση…", clock: null, label: null, auto };
+    case "armed": return { lead: "ετοιμασία…", clock: null, label: null, auto };
+    case "transitioning": return { lead: "μετάβαση", clock: null, label, auto };
+    case "stopping": return { lead: "διακοπή…", clock: null, label: null, auto };
+    default:
+      if (!next) return { lead: s.endless ? "ψάχνω επόμενο…" : "τελευταίο track", clock: null, label: null, auto };
+      return s.transitionAt == null
+        ? { lead: "σε αναμονή", clock: null, label, auto }
+        : { lead: MIX_COPY.transitionTo, clock: clockText(s.transitionAt - now), label, auto };
+  }
+}
+
+/** The set split's mix line: «μετάβαση σε» faint, the timer white and bold, then ⚡ (Αυτόματο) or the link and the transition. */
+export function MixStatusLine({ s, now, className }: { s: MixSession; now: number; className?: string }) {
+  const parts = statusParts(s, now);
+  const Icon = parts.auto ? Zap : Link2;
+  return (
+    <span data-mix-line aria-live="off" className={`flex min-w-0 items-center gap-1.5 text-xs ${className ?? ""}`}>
+      <span className="shrink-0 text-cm-muted">{parts.lead}</span>
+      {parts.clock && <span className="shrink-0 font-mono font-bold tabular-nums text-cm-text">{parts.clock}</span>}
+      {parts.label && <>
+        <span aria-hidden="true" className="text-cm-faint">·</span>
+        <Icon aria-hidden="true" className={`size-3.5 shrink-0 ${parts.auto ? "text-cm-cyan" : "text-cm-blue"}`} />
+        <span className="min-w-0 truncate text-cm-text">{parts.label}</span>
+      </>}
+    </span>
+  );
 }
 
 /** The live session above the decks: what plays, what is next, the countdown, «Παράλειψη» and «Διακοπή». */
