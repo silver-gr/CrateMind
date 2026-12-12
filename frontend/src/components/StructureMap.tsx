@@ -28,7 +28,10 @@ export function StructureMap({ sections, duration, phrases, anchors, tips = fals
               style={{ height: `${Math.round((0.2 + 0.6 * Math.max(0, Math.min(1, b.level))) * 100)}%`, opacity: b.bass ? 0.22 : 0.1 }} />
             {tips && (
               <span aria-hidden className="absolute inset-x-0 top-2 px-1">
-                <span className="hidden truncate text-2xs font-semibold leading-4 @[3.75rem]/part:block">{b.name}</span>
+                <span className="hidden truncate text-2xs font-semibold leading-4 @[3.75rem]/part:block">
+                  {b.kind === "breakdown" && b.name === "Breakdown"
+                    ? <><span className="@[4.75rem]/part:hidden">Down</span><span className="hidden @[4.75rem]/part:inline">Breakdown</span></> : b.name}
+                </span>
                 <span className="hidden whitespace-nowrap font-mono text-2xs leading-4 text-cm-muted tabular-nums @[3.75rem]/part:block">{formatBars(b.beats)}</span>
                 <span className="hidden text-center font-mono text-2xs tabular-nums @[1.75rem]/part:block @[3.75rem]/part:hidden">{formatBars(b.beats).split(" ")[0]}</span>
               </span>

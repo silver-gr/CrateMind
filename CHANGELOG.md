@@ -10,6 +10,8 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ### Added
 
+- **More detail inside a groove** — «Ανάλυση · μόνο νέα» now marks sustained changes in the highs, mids and rhythm, even when the kick keeps playing. Review «Αλλαγές στον ήχο» on either deck. The waveforms, phrase blocks and suggested pads share section colours. «Μέρη του track» previews 2, 4 or 8 suggestions while protecting saved cues.
+
 - **Release history inside CrateMind** — open «Ιστορικό εκδόσεων» from About, Settings or the command palette to read Greek highlights for each version, offline.
 - **«ProjectM» as a background** — the MilkDrop presets of «Οπτικά», faint behind the whole app and moved by the music. Pick it under «Επιλογή φόντου» in the title bar or in Settings › «Εμφάνιση». The popup's switch «Μόνο όταν παίζει μουσική» (off by default) shows it only while a deck plays; a few seconds after the last track it fades to Quiet Void.
 

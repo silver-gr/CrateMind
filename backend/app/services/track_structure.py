@@ -27,6 +27,9 @@ Method (measured on real tracks, see docs/TRACK_STRUCTURE.md):
 8. With the grid's bar line known, an anchor one beat off it moves onto it (only for counting; the
    sections stay where they were measured). Two beats off stays.
 
+9. Inside the resulting sections, mark persistent changes of midrange, treble and rhythm on the
+   bar line. These are detail for the maps and decks. They never restart the count.
+
 The beats are the track's real beats: a grid in the wrong tempo octave is folded first (`fold_beats`),
 so 32 beats are 8 real bars. A global phrase grid does not hold (the phrase shifts inside tracks), and
 bass-outs are too irregular to anchor anything, so neither is used.
@@ -39,9 +42,10 @@ from typing import Optional
 import numpy as np
 
 from .beatgrid_detect import FPS, _FRAME0_S, _ONSET_LEAD_S
+from .structure_changes import Change, arrange, beat_power
 from .tempo import SAME_TEMPO, positive_bpm
 
-VERSION = 4                      # TrackStructure.version: bump when the method changes
+VERSION = 5                      # TrackStructure.version: bump when the method changes
 PHRASE_BEATS = 32                # 8 bars
 MIN_QUALITY = 0.7                # below this the low end does not split into loud and quiet (one bell curve gives 0.64)
 _MIN_BEATS = 64
@@ -77,6 +81,8 @@ class Section:
     bass: bool
     level: float                 # mean energy of all bands, 0..1 relative to the track's loudest section
     kind: str = ""               # BUILD_UP: bass that leads into the drop (the section after it); rows before version 4 have none
+    changes: tuple[Change, ...] = ()
+    role: str = ""               # version 5 display role, independent of bass and kind
 
 
 @dataclass(frozen=True)
@@ -317,12 +323,13 @@ def _build_ups(on: np.ndarray, low: np.ndarray, quiet: np.ndarray, moves: np.nda
 
 
 def structure_from_beats(per_beat: np.ndarray, times: np.ndarray, downbeat: Optional[int] = None,
-                         swing: Optional[np.ndarray] = None) -> Optional[Structure]:
+                         swing: Optional[np.ndarray] = None, *, power: Optional[np.ndarray] = None) -> Optional[Structure]:
     """`per_beat`: band energies per beat (bands x beats, from the lowest band up). `times`: when each
     of those beats starts, in seconds. `downbeat`: the index of a beat on the grid's bar line (it may
     lie outside the beats); without it no anchor moves. `swing`: how far the energy moves inside each
     beat, for 0-120 Hz and for 120-250 Hz (2 x beats); without it every loud beat is bass and nothing
-    is read from the mid-bass. None when the track has no bass on/off structure to read."""
+    is read from the mid-bass. `power` holds the sixteenths from `beat_power` for changes within each
+    section. None when the track has no bass on/off structure to read."""
     n = per_beat.shape[1]
     if n < _MIN_BEATS or len(times) != n:
         return None
@@ -402,6 +409,8 @@ def structure_from_beats(per_beat: np.ndarray, times: np.ndarray, downbeat: Opti
                 level=round(float(level / top), 3) if top > 0 else 0.0, kind=BUILD_UP if build[a] else "")
         for a, b, level in zip(bounds[:-1], bounds[1:], levels))
     if downbeat is not None:
+        if power is not None:
+            sections = arrange(sections, times, power, downbeat)
         # One beat off the bar line is the grid's bar line: the count starts on it (a kick roll, a late bass).
         anchors = sorted({_on_bar(a, downbeat) if 0 < a < n - 1 else a for a in anchors})
     lines = list(range(anchors[0], -1, -PHRASE_BEATS))[::-1]           # the intro, counted back from the first bass
@@ -446,4 +455,5 @@ def detect_structure(bands: np.ndarray, beat_times: np.ndarray, downbeat: Option
         return None
     c = np.concatenate([np.zeros((bands.shape[0], 1)), np.cumsum(bands, axis=1)], axis=1)
     per_beat = (c[:, edges[1:]] - c[:, edges[:-1]]) / np.maximum(1, edges[1:] - edges[:-1])
-    return structure_from_beats(per_beat, times[:-1], downbeat, _swing(bands, edges))
+    power = beat_power(bands, edges) if downbeat is not None and len(bands) == 8 else None
+    return structure_from_beats(per_beat, times[:-1], downbeat, _swing(bands, edges), power=power)
