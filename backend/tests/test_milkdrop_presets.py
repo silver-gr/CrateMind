@@ -1,5 +1,5 @@
 """«Οπτικά» › MilkDrop (services/milkdrop_presets.py, api/milkdrop.py): the presets folder, a preset's bytes, the
-favourites and the pack downloads. Every archive here is built by hand in memory; no test reaches the network."""
+favourites, categories and the pack downloads. Every archive here is built by hand in memory; no test reaches the network."""
 from __future__ import annotations
 
 import dataclasses
@@ -120,7 +120,7 @@ def test_a_presets_folder_that_is_a_link_or_a_file_is_refused_everywhere(data, k
         root.symlink_to(elsewhere, target_is_directory=True)
     else:
         root.write_text("not a folder")
-    calls = (mp.names, mp.describe, mp.favourites, mp.ensure_root, lambda: mp.read_preset("a.milk"),
+    calls = (mp.names, mp.catalog, mp.describe, mp.favourites, mp.ensure_root, lambda: mp.read_preset("a.milk"),
              lambda: mp.set_favourite("a.milk", True), lambda: mp.start("original"))
     for call in calls:
         with pytest.raises(mp.MilkdropError) as caught:
@@ -231,9 +231,9 @@ class FakeResponse:
         return False
 
 
-def _pack(body: bytes, **changes) -> mp.Pack:
+def _pack(body: bytes, *, pack_id="original", **changes) -> mp.Pack:
     """A pack whose pinned values are the measured ones of `body` (a cap or digest changed by `changes`)."""
-    generous = dataclasses.replace(mp.PACKS["original"], max_entries=10**6, max_milk_bytes=10**9,
+    generous = dataclasses.replace(mp.PACKS[pack_id], max_entries=10**6, max_milk_bytes=10**9,
                                    max_archive_bytes=10**9)
     found = mp.scan_archive(io.BytesIO(body), generous, None)
     pack = dataclasses.replace(generous, digest=found["digest"], members=len(found["kept"]),
@@ -243,9 +243,9 @@ def _pack(body: bytes, **changes) -> mp.Pack:
     return dataclasses.replace(pack, **changes)
 
 
-def _serve(monkeypatch, body: bytes, pack: mp.Pack | None = None, **response):
-    pack = pack or _pack(body)
-    monkeypatch.setitem(mp.PACKS, "original", pack)
+def _serve(monkeypatch, body: bytes, pack: mp.Pack | None = None, *, pack_id="original", **response):
+    pack = pack or _pack(body, pack_id=pack_id)
+    monkeypatch.setitem(mp.PACKS, pack_id, pack)
     urls = []
 
     def fake(url, timeout):
@@ -302,6 +302,7 @@ def test_a_mismatched_manifest_publishes_nothing(data, monkeypatch):
     job = _run()
     assert (job["state"], job["message"], job["published"]) == ("failed", mp.INTEGRITY, 0)
     assert _folder_files(data / "milkdrop") == {"mine.milk": b"his own"}
+    assert not (data / mp.CATEGORIES_FILE).exists()
 
 
 @pytest.mark.parametrize("cap", ["max_archive_bytes", "max_entries", "max_milk_bytes"])
@@ -364,6 +365,7 @@ def test_a_stop_keeps_what_was_published_and_removes_the_temporary_folder(data, 
     assert (job["state"], job["published"]) == ("stopped", 1)
     assert job["message"] == "Η λήψη σταμάτησε. Προστέθηκαν 1 presets."
     assert _folder_files(root) == {"First.milk": GOOD_NAMES["First.milk"]}
+    assert mp.catalog()["categories"] == {"First.milk": "Αρχικά MilkDrop/a"}
     monkeypatch.setattr(mp, "_publish", real)
     again = _run()  # a retry skips what the stopped run published
     assert (again["state"], again["published"], again["skipped"]) == ("done", 2, 1)
@@ -461,6 +463,197 @@ def test_nothing_restarts_the_service_while_a_pack_downloads(monkeypatch):
     assert backups.work_a_restart_cuts() == backups.BUSY_MILKDROP
 
 
+# ---- categories ---------------------------------------------------------------------------------------------------
+
+def _stored_categories(data: Path) -> dict:
+    return json.loads((data / mp.CATEGORIES_FILE).read_text(encoding="utf-8"))
+
+
+def test_original_drops_its_wrapper_and_roots_the_presets(data, monkeypatch):
+    _serve(monkeypatch, _tar([
+        ("pack-abc123/Milkdrop-Original/one.milk", b"one"),
+        ("pack-abc123/Milkdrop-Original/Extras/two.milk", b"two"),
+    ]))
+    assert _run()["state"] == "done"
+    assert _stored_categories(data) == {"version": 1, "categories": {
+        "one.milk": ["original", "Αρχικά MilkDrop"], "two.milk": ["original", "Αρχικά MilkDrop/Extras"],
+    }}
+
+
+def test_rerun_checks_existing_presets_and_records_nested_categories(data, monkeypatch):
+    from app.desktop_runtime import preferences
+
+    root = data / "milkdrop"
+    _write(root, "one.milk", b"one")
+    _write(root, "two.milk", b"two")
+    body = _tar([
+        ("pack-abc123/ Dancer / Aurore\u0301 /one.milk", b"one"),
+        ("pack-abc123/Dancer/two.milk", b"two"),
+    ])
+    _serve(monkeypatch, body, pack_id="cream")
+    write = preferences.atomic_json
+    writes = []
+
+    def remember_write(path, value):
+        writes.append((path, value))
+        write(path, value)
+
+    monkeypatch.setattr(preferences, "atomic_json", remember_write)
+    job = _run("cream")
+    assert (job["state"], job["published"], job["skipped"]) == ("done", 0, 2)
+    assert _folder_files(root) == {"one.milk": b"one", "two.milk": b"two"}
+    assert len(writes) == 1 and writes[0][0] == data / mp.CATEGORIES_FILE
+    assert mp.catalog()["categories"] == {"one.milk": "Dancer/Auroré", "two.milk": "Dancer"}
+    assert _stored_categories(data)["categories"]["one.milk"] == ["cream", "Dancer/Auroré"]
+
+
+def test_a_skipped_preset_with_different_bytes_keeps_its_category_or_none(data, monkeypatch):
+    _serve(monkeypatch, _tar([("pack-abc123/Milkdrop-Original/shared.milk", b"original")]))
+    assert _run()["state"] == "done"
+    _write(data / "milkdrop", "mine.milk", b"mine")
+    _serve(monkeypatch, _tar([
+        ("pack-abc123/Dancer/shared.milk", b"cream"), ("pack-abc123/Dancer/mine.milk", b"also cream"),
+    ]), pack_id="cream")
+    job = _run("cream")
+    assert (job["state"], job["published"], job["skipped"]) == ("done", 0, 2)
+    assert _folder_files(data / "milkdrop") == {"shared.milk": b"original", "mine.milk": b"mine"}
+    assert mp.catalog()["categories"] == {"shared.milk": "Αρχικά MilkDrop"}
+
+
+@pytest.mark.parametrize("order", [("original", "cream"), ("cream", "original")])
+def test_cream_wins_identical_overlaps_in_either_download_order(data, monkeypatch, order):
+    folders = {"original": "Milkdrop-Original", "cream": "Dancer/Aurora"}
+    for index, pack in enumerate(order):
+        _serve(monkeypatch, _tar([(f"pack-abc123/{folders[pack]}/shared.milk", b"same")]), pack_id=pack)
+        job = _run(pack)
+        assert (job["state"], job["published"], job["skipped"]) == ("done", 1 - index, index)
+    assert _stored_categories(data)["categories"] == {"shared.milk": ["cream", "Dancer/Aurora"]}
+
+
+def test_a_skipped_preset_is_recorded_with_its_spelling_on_disk(data, monkeypatch):
+    root = data / "milkdrop"
+    disk = _write(root, "ONE.MILK", b"one")
+    alias = root / "one.milk"
+    if not alias.exists():  # exercise case-insensitive lookups on a case-sensitive test volume too
+        publish, read, lstat = mp._publish, mp._read, Path.lstat
+        monkeypatch.setattr(mp, "_publish", lambda source, dest: publish(source, disk if dest == alias else dest))
+        monkeypatch.setattr(mp, "_read", lambda folder, name, *args: read(
+            folder, disk.name if folder / name == alias else name, *args))
+        monkeypatch.setattr(Path, "lstat", lambda path: lstat(disk if path == alias else path))
+    _serve(monkeypatch, _tar([("pack-abc123/Dancer/one.milk", b"one")]), pack_id="cream")
+    job = _run("cream")
+    assert (job["state"], job["published"], job["skipped"]) == ("done", 0, 1)
+    assert mp.catalog() == {"names": ["ONE.MILK"], "categories": {"ONE.MILK": "Dancer"}}
+    assert _stored_categories(data)["categories"] == {"ONE.MILK": ["cream", "Dancer"]}
+
+
+def test_a_stop_between_file_checks_keeps_the_matches_already_checked(data, monkeypatch):
+    for name in ("one.milk", "two.milk"):
+        _write(data / "milkdrop", name, name.encode())
+    _serve(monkeypatch, _tar([(f"pack-abc123/Dancer/{name}", name.encode()) for name in ("one.milk", "two.milk")]),
+           pack_id="cream")
+    read = mp._read
+    checked = []
+
+    def read_then_stop(folder, name, *args):
+        if folder == data / "milkdrop":
+            job = mp.status()
+            checked.append((name, job["phase"], job["message"], threading.current_thread()))
+            mp.stop()
+        return read(folder, name, *args)
+
+    monkeypatch.setattr(mp, "_read", read_then_stop)
+    job = _run("cream")
+    assert (job["state"], job["published"], job["skipped"]) == ("stopped", 0, 2)
+    assert checked == [("one.milk", "check", "Έλεγχος αρχείων…", mp._thread)]
+    assert mp._thread is not threading.current_thread()
+    assert mp.catalog()["categories"] == {"one.milk": "Dancer"}
+
+
+def test_a_publish_failure_keeps_categories_for_files_already_published(data, monkeypatch):
+    _serve(monkeypatch, _tar(GOOD))
+    publish = mp._publish
+
+    def fail_second(source, dest):
+        if dest.name == "Second.milk":
+            raise OSError("disk write failed")
+        return publish(source, dest)
+
+    monkeypatch.setattr(mp, "_publish", fail_second)
+    job = _run()
+    assert (job["state"], job["published"]) == ("failed", 1)
+    assert mp.catalog() == {"names": ["First.milk"], "categories": {"First.milk": "Αρχικά MilkDrop/a"}}
+
+
+def test_invalid_archive_categories_are_never_written(data, monkeypatch):
+    _serve(monkeypatch, _tar([
+        ("pack-abc123/Dancer/one.milk", b"one"),
+        ("pack-abc123/Danc\x7fer/two.milk", b"two"),
+        ("pack-abc123/A/B/C/D/E/F/G/three.milk", b"three"),
+        ("pack-abc123/root.milk", b"root"),
+    ]), pack_id="cream")
+    assert _run("cream")["published"] == 4
+    assert _stored_categories(data)["categories"] == {"one.milk": ["cream", "Dancer"]}
+
+
+@pytest.mark.parametrize("contents", [
+    b"{broken", b"\xff", b"[]", b'{"version":true,"categories":{"one.milk":["cream","Dancer"]}}',
+    b'{"version":2,"categories":{"one.milk":["cream","Dancer"]}}', b"[" * 10_000,
+])
+def test_an_invalid_categories_file_reads_as_no_categories(data, contents):
+    _write(data / "milkdrop", "one.milk")
+    _write(data, mp.CATEGORIES_FILE, contents)
+    assert mp.catalog() == {"names": ["one.milk"], "categories": {}}
+
+
+def test_an_oversized_categories_file_reads_as_no_categories(data):
+    _write(data / "milkdrop", "one.milk")
+    content = b'{"version":1,"categories":{"one.milk":["cream","Dancer"]}}'
+    _write(data, mp.CATEGORIES_FILE, content.ljust(mp.MAX_CATEGORIES_BYTES + 1))
+    assert mp.catalog()["categories"] == {}
+
+
+@pytest.mark.parametrize("entry", [
+    "Dancer", ["cream"], ["cream", 12], ["unknown", "Dancer"], ["textures", "Dancer"], [{}, "Dancer"],
+    ["cream", ""], ["cream", "A//B"], ["cream", "A/./B"], ["cream", "A/../B"], ["cream", "A /B"],
+    ["cream", "A\x7fB"], ["cream", "A\u0085B"], ["cream", "A\udcffB"], ["cream", "A\u0301"],
+    ["cream", "x" * 121], ["cream", "/".join(["x" * 120] * 5)], ["cream", "A/B/C/D/E/F/G"],
+])
+def test_a_bad_category_entry_is_dropped(data, entry):
+    _write(data / "milkdrop", "good.milk")
+    _write(data / "milkdrop", "bad.milk")
+    content = {"version": 1, "categories": {"good.milk": ["cream", "Dancer"], "bad.milk": entry}}
+    _write(data, mp.CATEGORIES_FILE, json.dumps(content).encode())
+    assert mp.catalog() == {"names": ["bad.milk", "good.milk"], "categories": {"good.milk": "Dancer"}}
+
+
+@pytest.mark.parametrize("failure", ["cap", "write"])
+def test_an_unsaved_category_merge_leaves_the_previous_sidecar_and_download_intact(data, monkeypatch, failure):
+    from app.desktop_runtime import preferences
+
+    _serve(monkeypatch, _tar([("pack-abc123/Σκηνή/one.milk", b"one")]), pack_id="cream")
+    assert _run("cream")["state"] == "done"
+    path = data / mp.CATEGORIES_FILE
+    previous = path.read_bytes()
+    _serve(monkeypatch, _tar([("pack-abc123/Σκηνή/two.milk", b"two")]), pack_id="cream")
+    attempted = []
+
+    def fail_write(path, value):
+        attempted.append(path)
+        raise OSError("sidecar write failed")
+
+    if failure == "cap":
+        merged = json.loads(previous)
+        merged["categories"]["two.milk"] = ["cream", "Σκηνή"]
+        monkeypatch.setattr(mp, "MAX_CATEGORIES_BYTES", len(json.dumps(merged, ensure_ascii=False, indent=2).encode()) - 1)
+    monkeypatch.setattr(preferences, "atomic_json", fail_write)
+    job = _run("cream")
+    assert (job["state"], job["published"]) == ("done", 1)
+    assert attempted == ([path] if failure == "write" else [])
+    assert path.read_bytes() == previous
+    assert mp.catalog() == {"names": ["one.milk", "two.milk"], "categories": {"one.milk": "Σκηνή"}}
+
+
 # ---- textures -----------------------------------------------------------------------------------------------------
 
 TEXTURE_TAR = [
@@ -493,6 +686,7 @@ def test_the_texture_pack_fills_its_own_folder_and_never_replaces_an_image(data,
     assert _folder_files(root / "textures") == {"Worms.jpg": b"worms", "sky.PNG": b"his own"}
     assert sorted(p.name for p in root.iterdir()) == ["mine.milk", "textures"]
     assert mp.names() == ["mine.milk"] and mp.textures() == ["sky.PNG", "Worms.jpg"]
+    assert not (data / mp.CATEGORIES_FILE).exists()
 
 
 def test_textures_take_images_only_within_the_total_cap(data, monkeypatch):
@@ -541,10 +735,10 @@ def test_texture_routes_list_and_read(client, tmp_path):
 def test_routes_describe_list_read_and_favourite(client, tmp_path):
     root = tmp_path / "milkdrop"  # the web runner's data folder is its database's folder
     assert client.get("/api/milkdrop").json() == {"folder": str(root), "count": 0, "textures": 0, "favourites": [], "job": None}
-    assert client.get("/api/milkdrop/presets").json() == {"names": []}
+    assert client.get("/api/milkdrop/presets").json() == {"names": [], "categories": {}}
     _write(root, "b.milk", b"bee")
     _write(root, "A.milk", b"ay")
-    assert client.get("/api/milkdrop/presets").json() == {"names": ["A.milk", "b.milk"]}
+    assert client.get("/api/milkdrop/presets").json() == {"names": ["A.milk", "b.milk"], "categories": {}}
     response = client.get("/api/milkdrop/presets/b.milk")
     assert (response.status_code, response.content) == (200, b"bee")
     assert response.headers["content-type"] == "application/octet-stream"
@@ -560,10 +754,25 @@ def test_routes_describe_list_read_and_favourite(client, tmp_path):
                                                   "job": None}
 
 
+def test_the_catalog_route_only_returns_categories_for_listed_presets(client, tmp_path):
+    root = tmp_path / "milkdrop"
+    _write(root, "mine.milk")
+    gone = _write(root, "one.milk")
+    sidecar = _write(tmp_path, mp.CATEGORIES_FILE, json.dumps({"version": 1, "categories": {
+        "one.milk": ["cream", "Dancer/Aurora"], "never-here.milk": ["original", "Αρχικά MilkDrop"],
+    }}).encode())
+    assert client.get("/api/milkdrop/presets").json() == {
+        "names": ["mine.milk", "one.milk"], "categories": {"one.milk": "Dancer/Aurora"},
+    }
+    gone.unlink()
+    assert client.get("/api/milkdrop/presets").json() == {"names": ["mine.milk"], "categories": {}}
+    assert "one.milk" in json.loads(sidecar.read_bytes())["categories"]
+
+
 def test_a_name_with_url_characters_survives_the_round_trip(client, tmp_path):
     name = " Geiss + Rovastar's & $ #2 % 50% mix.milk"
     _write(tmp_path / "milkdrop", name, b"exact bytes \xff")
-    assert client.get("/api/milkdrop/presets").json() == {"names": [name]}
+    assert client.get("/api/milkdrop/presets").json() == {"names": [name], "categories": {}}
     response = client.get("/api/milkdrop/presets/" + urllib.parse.quote(name, safe=""))
     assert (response.status_code, response.content) == (200, b"exact bytes \xff")
 
@@ -671,6 +880,6 @@ def test_the_desktop_app_serves_the_engine_files_by_type_and_the_presets(tmp_pat
                          "projectm-worker.js": (200, "text/javascript", True)}
         _write(app_data / "milkdrop", "desk.milk", b"desk")
         status, value = process.request("GET", "/api/milkdrop/presets")
-        assert (status, value) == (200, {"names": ["desk.milk"]})
+        assert (status, value) == (200, {"names": ["desk.milk"], "categories": {}})
         status, value = process.request("GET", "/api/milkdrop")
         assert status == 200 and value["folder"] == str(app_data / "milkdrop") and value["count"] == 1

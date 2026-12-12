@@ -1,8 +1,8 @@
 """«Οπτικά» › MilkDrop and Settings › «MilkDrop»: the presets folder, a preset's bytes, favourites, the downloads.
 
 GET `/milkdrop` tells the folder, the preset count, the favourites and the download job; GET `/milkdrop/presets` lists
-the eligible names; GET `/milkdrop/presets/{name}` gives one preset's raw bytes (projectM reads them; nothing here
-decodes them). GET `/milkdrop/textures` and `/milkdrop/textures/{name}` do the same for the images presets may name.
+the eligible names and their recorded categories; GET `/milkdrop/presets/{name}` gives one preset's raw bytes
+(projectM reads them). GET `/milkdrop/textures` and `/milkdrop/textures/{name}` do the same for preset images.
 POST `/milkdrop/favourites` adds or removes one favourite. POST `/milkdrop/download` starts one pack's
 download (the only outbound request), GET `/milkdrop/job` follows it and DELETE `/milkdrop/job` stops it. Nothing
 here touches the catalog, an audio file, a tag or a DJ app's files (see services/milkdrop_presets.py).
@@ -41,7 +41,7 @@ def read_milkdrop():
 
 @router.get("/presets")
 def list_presets():
-    return {"names": _run(milkdrop_presets.names)}
+    return _run(milkdrop_presets.catalog)
 
 
 @router.get("/presets/{name}")

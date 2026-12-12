@@ -675,7 +675,8 @@ FOLLOWUP_ROUTES = [{
     ("POST", "/api/music-mirror/stop"),
 )] + [{
     # «Οπτικά» › MilkDrop and Settings › «MilkDrop» (api/milkdrop.py, services/milkdrop_presets.py). Reads and writes
-    # only CrateMind's own presets folder (`milkdrop/` in its data folder) and `milkdrop-favourites.json` beside it.
+    # only CrateMind's own presets folder (`milkdrop/` in its data folder), `milkdrop-favourites.json` and
+    # `milkdrop-categories.json` beside it.
     # /download fetches a preset pack's GitHub archive at a pinned commit (no redirects), checks it against a pinned
     # manifest digest and publishes its `.milk` files (the texture pack: its images, under `textures/`) into that folder without ever replacing a file; /job follows
     # or stops it. No catalog row, audio file, tag or djay file.

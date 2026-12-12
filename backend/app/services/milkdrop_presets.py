@@ -15,6 +15,7 @@ One rule, `eligible_name`, says which names count, for the list, the read and a 
 
 Favourites are `milkdrop-favourites.json` beside the folder (never in the preference blob): a list of names, kept
 when the file is gone, written atomically under one lock.
+Categories are `milkdrop-categories.json` beside it: the pack and category of presets verified by a download.
 
 The download is the only job, service-local like `music_mirror` (no table, no job row): one pack at a time, the
 pack's GitHub archive at a pinned commit, no redirects, capped in size and members, streamed into a hidden temporary
@@ -46,6 +47,7 @@ from . import llm_config, recorder
 
 FOLDER = "milkdrop"
 FAVOURITES_FILE = "milkdrop-favourites.json"
+CATEGORIES_FILE = "milkdrop-categories.json"
 MAX_PRESET_BYTES = 1 << 20          # 1 MiB; the largest of the owner's 10,184 presets is 168 KB
 TEXTURES = "textures"
 TEXTURE_SUFFIXES = (".jpg", ".jpeg", ".png", ".tga", ".bmp", ".dds", ".dib")  # what projectM looks for
@@ -53,6 +55,7 @@ MAX_TEXTURE_BYTES = 4 << 20         # the pack's largest is 0.9 MB
 MAX_TEXTURES_BYTES = 64 << 20       # every texture goes into each of the scene's two workers
 MAX_NAME_BYTES = 255                # UTF-8, the usual file-system limit
 MAX_FAVOURITES_BYTES = 4 << 20
+MAX_CATEGORIES_BYTES = 8 << 20
 TEMP_PREFIX = ".cratemind-download-"
 TIMEOUT_S = 30                      # connect and each read
 CHUNK = 256 << 10
@@ -77,6 +80,8 @@ class Pack:
     max_entries: int     # every entry of the archive, about twice the measured count
     max_milk_bytes: int
     textures: bool = False  # images for `textures/` instead of presets
+    category_root: str | None = None
+    category_rank: int = 0
 
     @property
     def url(self) -> str:
@@ -92,14 +97,14 @@ PACKS: dict[str, Pack] = {
         commit="e03b83e3338d8f1ed6cbcf908c719f249ef24288",
         digest="4219518af60cd11f1f6c1185f2379d71df4cb9b73af6d5f88fe9ce23f5248466",
         members=552, milk_bytes=4_777_905, archive_bytes=634_660,           # 555 entries, largest preset 30 KB
-        max_archive_bytes=1_300_000, max_entries=1_200, max_milk_bytes=10_000_000,
+        max_archive_bytes=1_300_000, max_entries=1_200, max_milk_bytes=10_000_000, category_root="Αρχικά MilkDrop",
     ),
     "cream": Pack(
         repo="presets-cream-of-the-crop",
         commit="0180df21f5e0bd39b9060cc5de420ed2f1f9e509",
         digest="917b6e5dae420b1aae5520fc52066e6d54538b8da6c8fbb3f4abec74bed5f8ea",
         members=9_795, milk_bytes=116_691_558, archive_bytes=10_847_153,    # 9,992 entries, largest preset 168 KB
-        max_archive_bytes=22_000_000, max_entries=20_000, max_milk_bytes=234_000_000,
+        max_archive_bytes=22_000_000, max_entries=20_000, max_milk_bytes=234_000_000, category_rank=1,
     ),
     "textures": Pack(
         repo="presets-milkdrop-texture-pack",
@@ -128,10 +133,12 @@ DAMAGED = "Το αρχείο της λήψης είναι κατεστραμμέ
 FAILED = "Η λήψη απέτυχε. Δοκίμασε ξανά."
 FAVOURITE_FAILED = "Δεν αποθηκεύτηκε το αγαπημένο."
 TEXTURE_NOT_FOUND = "Δεν βρέθηκε η εικόνα."
-PHASE_TEXT = {"download": "Λήψη…", "extract": "Αποσυμπίεση…", "publish": "Προσθήκη στον φάκελο…"}
+PHASE_TEXT = {"download": "Λήψη…", "extract": "Αποσυμπίεση…", "publish": "Προσθήκη στον φάκελο…",
+              "check": "Έλεγχος αρχείων…"}
 
 _lock = threading.Lock()             # the job slot and its status
 _favourites_lock = threading.Lock()
+_categories_lock = threading.Lock()
 _stop = threading.Event()
 _thread: threading.Thread | None = None
 _job: dict | None = None
@@ -333,6 +340,97 @@ def set_favourite(name, favourite: bool, settings=None) -> list[str]:
         return sorted(updated, key=_sort_key)
 
 
+# ---- categories ---------------------------------------------------------------------------------------------------
+
+def _valid_category(category) -> bool:
+    if not isinstance(category, str) or len(category) > 512:
+        return False
+    parts = category.split("/")
+    return (len(parts) <= 6
+            and all(1 <= len(part) <= 120 and part not in {".", ".."} and part == part.strip() for part in parts)
+            and unicodedata.is_normalized("NFC", category)
+            and not any(unicodedata.category(char) in {"Cc", "Cs"} for char in category))
+
+
+def _category(pack: Pack, rel: str) -> str | None:
+    parts = rel.split("/")[:-1]
+    if pack.category_root is not None:
+        if parts and parts[0] == "Milkdrop-Original":
+            parts.pop(0)
+        parts.insert(0, pack.category_root)
+    category = "/".join(unicodedata.normalize("NFC", part.strip()) for part in parts)
+    return category if _valid_category(category) else None
+
+
+def _read_categories(path: Path) -> dict[str, tuple[str, str]]:
+    try:
+        raw = _read(path.parent, path.name, True, MAX_CATEGORIES_BYTES, NOT_FOUND)
+        value = json.loads(raw.decode("utf-8"))
+    except (MilkdropError, OSError, ValueError, RecursionError):
+        return {}
+    if not isinstance(value, dict) or type(value.get("version")) is not int or value["version"] != 1:
+        return {}
+    items = value.get("categories")
+    if not isinstance(items, dict):
+        return {}
+    categories = {}
+    for name, entry in items.items():
+        if not eligible_name(name) or not isinstance(entry, list) or len(entry) != 2:
+            continue
+        pack, category = entry
+        if isinstance(pack, str) and pack in PACKS and not PACKS[pack].textures and _valid_category(category):
+            categories[name] = (pack, category)
+    return categories
+
+
+def catalog(settings=None) -> dict:
+    folder = checked_root(settings)
+    listed = [name for name, _ in _listed(folder, eligible_name, MAX_PRESET_BYTES)]
+    with _categories_lock:
+        recorded = _read_categories(folder.parent / CATEGORIES_FILE) if listed else {}
+    return {"names": listed, "categories": {name: recorded[name][1] for name in listed if name in recorded}}
+
+
+def _disk_spellings(folder: Path, verified: dict[str, str]) -> dict[str, str]:
+    """Use the directory's spelling when a case- or normalization-insensitive lookup found the file."""
+    names = {name for name in os.listdir(folder) if eligible_name(name)}
+    exact = {name: category for name, category in verified.items() if name in names}
+    aliases = {_same(name): name for name in verified.keys() - names}
+    if aliases:
+        for name in names:
+            requested = aliases.get(_same(name))
+            if requested is None:
+                continue
+            try:
+                if os.path.samestat((folder / requested).lstat(), (folder / name).lstat()):
+                    exact[name] = verified[requested]
+            except FileNotFoundError:
+                continue
+    return exact
+
+
+def _save_categories(folder: Path, pack_id: str, verified: dict[str, str]) -> None:
+    if not verified or _odd(folder):
+        return
+    from ..desktop_runtime.preferences import atomic_json
+
+    path = folder.parent / CATEGORIES_FILE
+    spellings = _disk_spellings(folder, verified)
+    with _categories_lock:
+        previous = _read_categories(path)
+        current = previous.copy()
+        for name, category in spellings.items():
+            old = previous.get(name)
+            if old is None or PACKS[pack_id].category_rank >= PACKS[old[0]].category_rank:
+                current[name] = (pack_id, category)
+        if current == previous:
+            return
+        value = {"version": 1, "categories": current}
+        # Match atomic_json's UTF-8 output so the reader accepts every file we write.
+        if len(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")) <= MAX_CATEGORIES_BYTES:
+            atomic_json(path, value)
+
+
 # ---- the download -------------------------------------------------------------------------------------------------
 
 def _free_bytes(folder: Path) -> int:
@@ -527,9 +625,11 @@ def _publish(source: Path, dest: Path) -> bool:
     return True
 
 
-def _run(pack: Pack, folder: Path, temp: Path) -> None:
+def _run(pack_id: str, pack: Pack, folder: Path, temp: Path) -> None:
     state, message = "failed", FAILED
     published = skipped = 0
+    verified: dict[str, str] = {}
+    to_check: list[tuple[str, str, str]] = []
     things = "εικόνες" if pack.textures else "presets"
     try:
         archive_path = temp / "pack.tar.gz"
@@ -553,11 +653,30 @@ def _run(pack: Pack, folder: Path, temp: Path) -> None:
             _checkpoint()
             if _odd(folder) or _odd(target):
                 raise _Fail(BAD_ROOT)
-            if _publish(item["tmp"], target / item["name"]):
+            name = item["name"]
+            category = None if pack.textures else _category(pack, item["rel"])
+            if _publish(item["tmp"], target / name):
                 published += 1
+                if category is not None:
+                    verified[name] = category
             else:
                 skipped += 1
+                if category is not None:
+                    to_check.append((name, category, item["sha"]))
             _set(published=published, skipped=skipped)
+        if to_check:
+            _set(phase="check", message=PHASE_TEXT["check"])
+            for name, category, digest in to_check:
+                _checkpoint()
+                if _odd(folder):
+                    raise _Fail(BAD_ROOT)
+                try:
+                    data = _read(folder, name, True, MAX_PRESET_BYTES, NOT_FOUND)
+                except (MilkdropError, OSError):
+                    continue
+                if hashlib.sha256(data).hexdigest() == digest:
+                    verified[name] = category
+            _checkpoint()
         state = "done"
         message = f"Προστέθηκαν {published} {things}." + (f" {skipped} υπήρχαν ήδη." if skipped else "")
     except _Stopped:
@@ -570,6 +689,10 @@ def _run(pack: Pack, folder: Path, temp: Path) -> None:
     except Exception:  # noqa: BLE001  (the card says it failed; the thread must end with a terminal state)
         message = FAILED
     finally:
+        try:
+            _save_categories(folder, pack_id, verified)
+        except Exception:  # noqa: BLE001  (a sidecar write never changes the job's outcome)
+            pass
         shutil.rmtree(temp, ignore_errors=True)
         with _lock:  # the end and its status at once; a stop asked for this run never reaches the next one
             if _job is not None:
@@ -615,7 +738,7 @@ def start(pack_id: str, settings=None) -> dict:
         _stop.clear()
         _job = {"pack": pack_id, "state": "running", "phase": "download", "published": 0, "skipped": 0,
                 "bytes": 0, "expected": pack.archive_bytes, "message": PHASE_TEXT["download"]}
-        _thread = threading.Thread(target=_run, args=(pack, folder, temp), name="milkdrop-download", daemon=True)
+        _thread = threading.Thread(target=_run, args=(pack_id, pack, folder, temp), name="milkdrop-download", daemon=True)
         _thread.start()
         return dict(_job)
 
