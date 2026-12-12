@@ -19,6 +19,7 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ### Changed
 
+- **«Drop» only where the music drops** — the bass coming back is named «Drop» only after a build-up or after 8 bars or more without bass; after a shorter pause it reads «Groove». The deck menu's «Στο τέλος του μέρους» › «Επόμενο drop» aims at the next real drop. Settings › Decks › «Cues και βαθμολογία» › «Drop μετά από παύση μπάσου» lowers the pause to 4 bars. Checked against djay Pro 6's sections on 57 tracks: 65% of the drops CrateMind names are drops there too, up from 53%.
 - **A friendlier Mac installer window** — the DMG opens on a window with the CrateMind wordmark, «Σύρε το CrateMind στον φάκελο Applications» and an arrow from the app to the Applications folder, and the disk carries the app's icon.
 - **The quit question shows CrateMind's icon** — on the Mac, «Ένα deck παίζει. Κλείσιμο του CrateMind;» (and the question before «Εγκατάσταση τώρα») shows the app's icon in place of the yellow warning sign.
 - **Automix uses the set split's mix bar** — while the active set stands beside «Αρχεία», Automix and every «Αυτόματη μίξη» show their line (what plays, what comes next, the countdown and the transition) on the split's floating bar, with «Συνέχεια με προτάσεις», «Παράλειψη» and «Διακοπή» as round buttons, as a set mix does; the strip above the decks stays for the other pages.
