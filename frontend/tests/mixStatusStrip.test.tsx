@@ -85,6 +85,8 @@ describe("the mix inside the set split (2026-12-12)", () => {
     expect(controls).toContain("const hosting = shown && (setMix || listMix);");
     expect(controls).toContain("const own = hosting && setMix && s.setId === activeSetId;");
     expect(controls).toContain("useEffect(() => (hosting ? hostMixInSplit() : undefined), [hosting]);");
+    // With no mix running, the set's own «Αναπαραγωγή ως μίξη» button still shows (it vanished with the bar on 2026-12-12).
+    expect(controls).toContain('if (!hosting) return mixButton && layout === "column" ? <div className={MIX_COLUMN}>{mixButton}</div> : null;');
     expect(controls).toContain('aria-label="Πίσω στο set που παίζει"');
     expect(controls).toContain('{...backGlyph.hover} onClick={() => { backGlyph.play(); onActiveSetChange(s.setId!); }}');
     expect(controls).toContain('aria-label="Επεξεργασία μετάβασης"');

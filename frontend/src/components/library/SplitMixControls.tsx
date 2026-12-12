@@ -26,6 +26,9 @@ import { FAB, FAB_PLAIN } from "./LibraryActionFabs";
  * new mix status bar in automix mode, besides playing a set mix"): the line starts with the mix's name, and the buttons
  * add «Συνέχεια με προτάσεις» and «Διακοπή». A host without the set's own play/stop always has «Διακοπή».
  */
+/** The column of round buttons at the host's bottom right; the set's play/stop is its last. */
+const MIX_COLUMN = "pointer-events-none absolute right-4 bottom-3 z-30 flex flex-col items-center gap-2";
+
 export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange, mixButton, layout = "column", style }: {
   shown: boolean;
   editor?: SetEditor;
@@ -62,7 +65,8 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
     ? editor.rows.findIndex((row, i) => row.track.id === current.track.id && editor.rows[i + 1]?.track.id === next.track.id)
     : -1;
   const skippable = hosting && canSkip(s, now, mixOutPlaying());
-  if (!hosting) return null;
+  // With no mix here, the set host still shows its «Αναπαραγωγή ως μίξη» button (d0323fbe hid it with the bar).
+  if (!hosting) return mixButton && layout === "column" ? <div className={MIX_COLUMN}>{mixButton}</div> : null;
 
   const line = (
     <div data-split-mix-line className="glass cm-dense pointer-events-auto flex h-10 max-w-full min-w-0 items-center rounded-full border border-cm-border-hi px-3.5 shadow-cm-3">
@@ -133,7 +137,7 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
         </div>
       )}
       <div className="pointer-events-none absolute right-16 bottom-3 left-3 z-30 flex justify-end">{line}</div>
-      <div className="pointer-events-none absolute right-4 bottom-3 z-30 flex flex-col items-center gap-2">
+      <div className={MIX_COLUMN}>
         {buttons}
         {mixButton}
       </div>
