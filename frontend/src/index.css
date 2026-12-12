@@ -719,12 +719,17 @@ html, body, #root { height: 100%; }
 /* The two bars under the facts row («Μετρητής φράσεων», the next-up strip) stand on the Library strip's see-through
    (lib/seeThroughShapes.ts), so their boxes drop their fill and blur and keep their hairline. */
 :root[data-see-through] :is([data-phrase-box], [data-next-up-box]) { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* With the split beside it, the table (or a view) and the split's part read as one box: only the outer corners are
+   round, so no notch stands between them (the owner, 2026-12-12). */
+[data-library-part]:has(~ [data-library-split]:not([hidden])) :is([data-library-table] [role="table"], [data-table-frame], [data-library-view], [data-library-view-frame]) { border-top-right-radius: 0; }
 /* The Library's column ends in a rounded top right corner (the table's, a view's or the split's frame): the page's
    tint stops on that curve, and the bit outside it takes the side column's strength (lib/seeThroughShapes.ts). */
 :root[data-see-through] main[data-library-views-shape] { border-top-right-radius: var(--radius-2xl); }
 /* Where the Library's strip stands right over the dock's top left corner, the bit outside that corner continues the
    strip, not the page's ground. */
 :root[data-see-through][data-strip-over-dock] .cm-dock-wedge[data-dock-wedge="left"] { display: none; }
+/* The bit outside the dock's top right corner is see-through like the dock (lib/seeThroughShapes.ts). */
+:root[data-see-through][data-dock-right-bare] .cm-dock-wedge[data-dock-wedge="right"] { display: none; }
 
 body {
   margin: 0;

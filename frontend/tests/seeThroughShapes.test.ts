@@ -8,7 +8,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
 const facts = (over: Partial<ShapeFacts> = {}): ShapeFacts => ({
   radius: 14, factsRadius: 14, ultra: 0.04, keep: 0.6, meter: null, nextUp: null, facts: null, column: null, strip: null,
-  dock: null, dockWedge: false, ...over,
+  sideColumn: true, dock: null, dockWedge: false, dockWedgeRight: false, ...over,
 });
 
 describe("shape paths", () => {
@@ -31,14 +31,15 @@ describe("shape paths", () => {
       { kind: "wedge", corner: "tr", x: 86, y: 100, r: 14, alpha: 0.6 },
     ])!;
     const svg = (url: string) => decodeURIComponent(url.slice('url("data:image/svg+xml,'.length, -2));
-    expect(svg(layers.cut)).toBe('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600"><path fill-rule="evenodd" d="M0 0H800V600H0ZM0 10H100V62H0ZM86 100H100V114A14 14 0 0 0 86 100Z"/></svg>');
+    // Stretched, never letterboxed, and opaque past every edge: no see-through line along the window's edge.
+    expect(svg(layers.cut)).toBe('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" preserveAspectRatio="none"><path fill-rule="evenodd" d="M-16 -16H816V616H-16ZM0 10H100V62H0ZM86 100H100V114A14 14 0 0 0 86 100Z"/></svg>');
     expect(svg(layers.fill)).toContain('<path fill-opacity="0.04" d="M0 10H100V62H0Z"/><path fill-opacity="0.6" d="M86 100H100V114A14 14 0 0 0 86 100Z"/>');
   });
 });
 
 describe("chromeShapes", () => {
   test("nothing to measure gives no shape", () => {
-    expect(chromeShapes(facts())).toEqual({ shapes: [], stripOverDock: false });
+    expect(chromeShapes(facts())).toEqual({ shapes: [], stripOverDock: false, dockRightBare: false });
   });
 
   test("the bars under the facts row take the strip's strength, with the bits outside the row's bottom corners", () => {
@@ -54,14 +55,28 @@ describe("chromeShapes", () => {
     expect(chromeShapes(facts({ facts: box(0, 300, 1370, 376) })).shapes).toEqual([]);
   });
 
-  test("the bit outside the Library column's top right corner takes the side column's strength", () => {
+  test("the bit outside the Library content's top right corner takes the side column's strength", () => {
     expect(chromeShapes(facts({ column: box(0, 474, 1370, 1038), keep: 0.3 })).shapes)
       .toEqual([{ kind: "wedge", corner: "tr", x: 1356, y: 474, r: 14, alpha: 0.3 }]);
+    // At the window's edge it continues the bar right above it; without a bar there it keeps the columns' strength.
+    const edge = { column: box(0, 474, 2400, 1038), sideColumn: false };
+    expect(chromeShapes(facts({ ...edge, nextUp: box(0, 428, 2400, 474) })).shapes.at(-1))
+      .toEqual({ kind: "wedge", corner: "tr", x: 2386, y: 474, r: 14, alpha: 0.04 });
+    expect(chromeShapes(facts(edge)).shapes).toEqual([{ kind: "wedge", corner: "tr", x: 2386, y: 474, r: 14, alpha: 0.6 }]);
+    expect(chromeShapes(facts({ ...edge, sideColumn: true, nextUp: box(0, 428, 2400, 474) })).shapes.at(-1)).toMatchObject({ alpha: 0.6 });
+  });
+
+  test("the bit outside the dock's top right corner is see-through like the dock, wherever the page's ground filled it", () => {
+    const dock = box(0, 1038, 2070, 1300);
+    expect(chromeShapes(facts({ dock, dockWedgeRight: true }))).toEqual({
+      shapes: [{ kind: "wedge", corner: "tr", x: 2056, y: 1038, r: 14, alpha: 0.6 }], stripOverDock: false, dockRightBare: true,
+    });
+    expect(chromeShapes(facts({ dock })).dockRightBare).toBe(false);
   });
 
   test("the dock's top left bit continues the strip only when the strip stands right over a filled bit", () => {
     const base = { strip: box(0, 474, 44, 1038), dock: box(0, 1038, 1700, 1300), dockWedge: true };
-    expect(chromeShapes(facts(base))).toEqual({ shapes: [{ kind: "wedge", corner: "tl", x: 0, y: 1038, r: 14, alpha: 0.04 }], stripOverDock: true });
+    expect(chromeShapes(facts(base))).toEqual({ shapes: [{ kind: "wedge", corner: "tl", x: 0, y: 1038, r: 14, alpha: 0.04 }], stripOverDock: true, dockRightBare: false });
     expect(chromeShapes(facts({ ...base, dockWedge: false })).stripOverDock).toBe(false);
     expect(chromeShapes(facts({ ...base, strip: box(0, 474, 44, 900) })).stripOverDock).toBe(false);          // a mix strip between
     expect(chromeShapes(facts({ ...base, strip: box(80, 474, 124, 1038) })).stripOverDock).toBe(false);       // a nav column on the left
@@ -88,7 +103,10 @@ test("the mask takes the two images above its own layers, and nothing changes wi
   expect(read("../src/components/NextUpStrip.tsx")).toContain("<div data-next-up-box ");
   expect(read("../src/components/layout/AppShell.tsx")).toContain("useLayoutEffect(() => watchSeeThroughShapes(mainRef.current, dockRef.current), []);");
   // The split's part stands in the table's frame, so the column's right corner is rounded with or without it.
-  expect(read("../src/components/library/LibrarySplitColumn.tsx")).toContain('<span aria-hidden data-library-split-frame className="pointer-events-none absolute inset-0 z-20 rounded-t-2xl border border-cm-border" />');
+  expect(read("../src/components/library/LibrarySplitColumn.tsx")).toContain('<span aria-hidden data-library-split-frame className="pointer-events-none absolute inset-0 z-20 rounded-tr-2xl border border-cm-border" />');
+  // Table (or view) and split read as one box: the inner corners are square, so no notch stands between them.
+  expect(css).toContain('[data-library-part]:has(~ [data-library-split]:not([hidden])) :is([data-library-table] [role="table"], [data-table-frame], [data-library-view], [data-library-view-frame]) { border-top-right-radius: 0; }');
+  expect(css).toContain(':root[data-see-through][data-dock-right-bare] .cm-dock-wedge[data-dock-wedge="right"] { display: none; }');
   // The module only writes while the window is see-through.
   const module = read("../src/lib/seeThroughShapes.ts");
   expect(module).toContain('if (!root.hasAttribute("data-see-through")) { clear(); return; }');

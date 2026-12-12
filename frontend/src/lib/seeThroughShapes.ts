@@ -30,12 +30,14 @@ export function shapePath(shape: Shape): string {
   }
 }
 
+const EDGE = 16;
+
 const usable = (shape: Shape) => (shape.kind === "rect"
   ? shape.box.right > shape.box.left && shape.box.bottom > shape.box.top
   : shape.r > 0);
 
 const svgUrl = (width: number, height: number, body: string) =>
-  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${n(width)}" height="${n(height)}" viewBox="0 0 ${n(width)} ${n(height)}">${body}</svg>`)}")`;
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${n(width)}" height="${n(height)}" viewBox="0 0 ${n(width)} ${n(height)}" preserveAspectRatio="none">${body}</svg>`)}")`;
 
 /**
  * The two mask images for a window of this size: `cut` is opaque everywhere but in the shapes (an even-odd path),
@@ -46,7 +48,9 @@ export function shapeLayers(width: number, height: number, shapes: readonly Shap
   if (list.length === 0 || width <= 0 || height <= 0) return null;
   const holes = list.map(shapePath).join("");
   return {
-    cut: svgUrl(width, height, `<path fill-rule="evenodd" d="M0 0H${n(width)}V${n(height)}H0Z${holes}"/>`),
+    // The opaque part runs past every edge and the image is stretched, never letterboxed: a layer a fraction of a
+    // pixel off the measured size must not get a see-through line along its edge (seen in the Mac app, 2026-12-12).
+    cut: svgUrl(width, height, `<path fill-rule="evenodd" d="M-${EDGE} -${EDGE}H${n(width + EDGE)}V${n(height + EDGE)}H-${EDGE}Z${holes}"/>`),
     fill: svgUrl(width, height, list.map(shape => `<path fill-opacity="${n(shape.alpha)}" d="${shapePath(shape)}"/>`).join("")),
   };
 }
@@ -62,12 +66,14 @@ export interface ShapeFacts {
   meter: Box | null;
   nextUp: Box | null;
   facts: Box | null;
-  /** The Library's column (strip, table or view, split) and its strip. */
+  /** The Library's content (strip, table or view, split), its strip, and whether a side column stands right of it. */
   column: Box | null;
   strip: Box | null;
-  /** The dock, and whether the page's ground fills the bit outside its top left corner (`--cm-dock-wedge-l`). */
+  sideColumn: boolean;
+  /** The dock, and whether the page's ground fills the bits outside its top corners (`--cm-dock-wedge-l` / `-r`). */
   dock: Box | null;
   dockWedge: boolean;
+  dockWedgeRight: boolean;
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) <= 2;
@@ -75,10 +81,12 @@ const near = (a: number, b: number) => Math.abs(a - b) <= 2;
 /**
  * The shapes of the round of 2026-12-12 (the owner's): the two bars under the facts row let the desktop through as
  * the Library's strip does, with the bits outside the facts row's bottom corners; the bit outside the Library
- * column's rounded top right corner takes the side column's strength; and the bit outside the dock's top left corner
- * continues the strip when the strip stands right over it.
+ * content's rounded top right corner takes the side column's strength (at the window's edge, the bar's above it);
+ * the bit outside the dock's top left corner continues the strip when the strip stands right over it; and the bit
+ * outside the dock's top right corner is see-through like the dock and the column beside it, never the page's
+ * ground (a dark notch against both, the owner's screenshots of 2026-12-12).
  */
-export function chromeShapes(f: ShapeFacts): { shapes: Shape[]; stripOverDock: boolean } {
+export function chromeShapes(f: ShapeFacts): { shapes: Shape[]; stripOverDock: boolean; dockRightBare: boolean } {
   const shapes: Shape[] = [];
   for (const box of [f.meter, f.nextUp]) if (box) shapes.push({ kind: "rect", box, alpha: f.ultra });
   const band = f.meter ?? f.nextUp;
@@ -87,11 +95,17 @@ export function chromeShapes(f: ShapeFacts): { shapes: Shape[]; stripOverDock: b
     shapes.push({ kind: "wedge", corner: "bl", x: f.facts.left, y: f.facts.bottom - r, r, alpha: f.ultra });
     shapes.push({ kind: "wedge", corner: "br", x: f.facts.right - r, y: f.facts.bottom - r, r, alpha: f.ultra });
   }
-  if (f.column) shapes.push({ kind: "wedge", corner: "tr", x: f.column.right - f.radius, y: f.column.top, r: f.radius, alpha: f.keep });
+  if (f.column) {
+    const lower = f.nextUp ?? f.meter;
+    const underBar = !f.sideColumn && lower !== null && near(lower.bottom, f.column.top);
+    shapes.push({ kind: "wedge", corner: "tr", x: f.column.right - f.radius, y: f.column.top, r: f.radius, alpha: underBar ? f.ultra : f.keep });
+  }
   const stripOverDock = Boolean(f.strip && f.dock && f.dockWedge && near(f.strip.bottom, f.dock.top)
     && f.strip.left <= f.dock.left + 1 && f.strip.right > f.dock.left);
   if (stripOverDock && f.dock) shapes.push({ kind: "wedge", corner: "tl", x: f.dock.left, y: f.dock.top, r: f.radius, alpha: f.ultra });
-  return { shapes, stripOverDock };
+  const dockRightBare = Boolean(f.dock && f.dockWedgeRight);
+  if (dockRightBare && f.dock) shapes.push({ kind: "wedge", corner: "tr", x: f.dock.right - f.radius, y: f.dock.top, r: f.radius, alpha: f.keep });
+  return { shapes, stripOverDock, dockRightBare };
 }
 
 const FILL = "--cm-shapes-fill";
@@ -117,6 +131,9 @@ export function watchSeeThroughShapes(page: HTMLElement | null, dock: HTMLElemen
     if (!Number.isFinite(number)) return fallback;
     return value.trim().endsWith("rem") ? number * Number.parseFloat(getComputedStyle(root).fontSize) : number;
   };
+  // The Library's content from the strip to its right end: the split's part stands right of the column when it shows.
+  const content = (column: Box | null, split: Box | null): Box | null =>
+    (column && split ? { ...column, right: Math.max(column.right, split.right) } : column);
   let watched: Element[] = [];
   let last = "";
   const sizes = new ResizeObserver(() => note());
@@ -125,13 +142,15 @@ export function watchSeeThroughShapes(page: HTMLElement | null, dock: HTMLElemen
     root.style.removeProperty(FILL);
     root.style.removeProperty(CUT);
     delete root.dataset.stripOverDock;
+    delete root.dataset.dockRightBare;
   };
   function note() {
     const panel = document.querySelector("[data-deck-view-panel]");
     const column = main.querySelector("[data-library-column]");
     const strip = main.querySelector("[data-library-views]");
     // The watched boxes change with the page shown; re-observing an unchanged set would fire this again for ever.
-    const next = [main, dock, panel, column, strip].filter((el): el is Element => el !== null);
+    const split = main.querySelector("[data-library-split]:not([hidden])");
+    const next = [main, dock, panel, column, strip, split].filter((el): el is Element => el !== null);
     if (next.length !== watched.length || next.some((el, i) => el !== watched[i])) {
       sizes.disconnect();
       watched = next;
@@ -142,7 +161,9 @@ export function watchSeeThroughShapes(page: HTMLElement | null, dock: HTMLElemen
     const layer = document.querySelector(".cm-background");
     const radius = num(style.getPropertyValue("--radius-2xl"), 14);
     const facts = [...document.querySelectorAll("[data-deck-facts-curve]")].map(box).filter((b): b is Box => b !== null);
-    const { shapes, stripOverDock } = chromeShapes({
+    const columnBox = content(box(column), box(split));
+    const rail = box(document.querySelector("[data-page-rail]"));
+    const { shapes, stripOverDock, dockRightBare } = chromeShapes({
       radius,
       factsRadius: num(style.getPropertyValue("--cm-deck-r"), radius),
       ultra: num(style.getPropertyValue("--cm-see-through-views"), 0.04),
@@ -153,14 +174,19 @@ export function watchSeeThroughShapes(page: HTMLElement | null, dock: HTMLElemen
         left: Math.min(...facts.map(b => b.left)), top: Math.min(...facts.map(b => b.top)),
         right: Math.max(...facts.map(b => b.right)), bottom: Math.max(...facts.map(b => b.bottom)),
       },
-      column: box(column),
+      column: columnBox,
+      sideColumn: Boolean(rail && columnBox && near(rail.left, columnBox.right)),
       strip: box(strip),
       dock: box(dock),
       dockWedge: num(style.getPropertyValue("--cm-dock-wedge-l"), 0) > 0,
+      dockWedgeRight: num(style.getPropertyValue("--cm-dock-wedge-r"), 0) > 0,
     });
-    const layers = shapeLayers(window.innerWidth, window.innerHeight, shapes);
+    // The mask is the background layer's, so the images take its size.
+    const frame = layer?.getBoundingClientRect();
+    const layers = shapeLayers(frame?.width || window.innerWidth, frame?.height || window.innerHeight, shapes);
     if (!layers) { clear(); return; }
     if (stripOverDock) root.dataset.stripOverDock = ""; else delete root.dataset.stripOverDock;
+    if (dockRightBare) root.dataset.dockRightBare = ""; else delete root.dataset.dockRightBare;
     if (layers.fill + layers.cut === last) return;
     last = layers.fill + layers.cut;
     root.style.setProperty(FILL, layers.fill);
