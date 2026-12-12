@@ -33,7 +33,11 @@ test("the lists where one action moves a row animate it; the virtualized table a
   // A pager flip or a new filter swaps the whole list: a key makes that a remount, not one move per row.
   expect(read("pages/Names.tsx")).toContain('<div key={start} ref={cards} className="space-y-3">');
   expect(read("components/names/AnswersList.tsx")).toContain("<ul key={start} ref={setList}");
-  expect(read("components/ManageSetsList.tsx")).toContain("<ul key={`${filter}|${sort?.key}|${sort?.desc}`} ref={rows}");
+  const sets = read("components/ManageSetsList.tsx");
+  expect(sets).toContain("<ul key={listRevision} ref={rows}");
+  expect(sets).toMatch(/if \(!listScroll.current\?\.querySelector\("\[data-set-rename-field\]"\)\) setListRevision/);
+  expect(sets).toMatch(/resetListMotion\(\);\s*setSort\(current => nextSetSort/);
+  expect(sets).toMatch(/resetListMotion\(\);\s*setFilter\(next\)/);
 });
 
 test("the left panel's crates have no entrance animation of their own", () => {

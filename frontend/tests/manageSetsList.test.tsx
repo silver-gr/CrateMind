@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ManageSetRow, ManageSetsList, SetSelectionBar } from "../src/components/ManageSetsList";
+import { ManageSetRow, ManageSetsList, SetRenameField, SetSelectionBar } from "../src/components/ManageSetsList";
 import type { SetSummary } from "../src/lib/types";
 
 const read = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
@@ -12,7 +12,8 @@ const set: SetSummary = {
 };
 
 test("the panel renders the closed search and create FABs, two unlit sorts and no empty bulk bar", () => {
-  const panel = renderToStaticMarkup(<ManageSetsList active openSetId={8} onSelectSet={noop} onCreateSet={noop} onChanged={noop} />);
+  const panel = renderToStaticMarkup(<ManageSetsList active openSetId={8} onSelectSet={noop} onCreateSet={noop} onChanged={noop}
+    panelHeadingAction={<button type="button">Άνοιγμα σε παράθυρο</button>} />);
   expect(panel).toContain('data-manage-sets="panel"');
   expect(panel).toContain('data-set-search="closed"');
   expect(panel).toMatch(/<input[^>]*tabindex="-1"[^>]*aria-label="Φίλτρο sets"[^>]*opacity-0/);
@@ -22,20 +23,31 @@ test("the panel renders the closed search and create FABs, two unlit sorts and n
   expect(panel).toMatch(/aria-pressed="false"[^>]*>Ημερομηνία<.*aria-pressed="false"[^>]*>Διάρκεια</);
   expect(panel).not.toMatch(/>Όνομα<|>Μέγεθος<|data-set-selection-bar/);
   expect(panel).toMatch(/relative flex flex-1 flex-col min-h-30[\s\S]*data-set-fabs/);
+  const heading = panel.split('class="relative flex flex-1 flex-col')[0];
+  expect(heading).toMatch(/panel-head-edge[^>]*flex-wrap[\s\S]*<h2[^>]*><svg[^>]*tabler-icon-playlist[^>]*size-4[^>]*text-cm-muted[^>]*aria-hidden="true"[\s\S]*Sets<\/h2>/);
+  expect(heading).toMatch(/tabler-icon-arrows-up-down[^>]*aria-hidden="true"[\s\S]*aria-label="Ταξινόμηση"[\s\S]*Άνοιγμα σε παράθυρο/);
+  expect(panel.match(/data-slot="choice-switch"/g)).toHaveLength(1);
+});
 
+test("the dialog places the same sort switch first inside the scrolling list", () => {
   const dialog = read("components/ManageSetsDialog.tsx");
   expect(dialog).toContain("<ManageSetsList dialog={{ open, onOpenChange }}");
   expect(dialog).not.toContain("onCreateSet");
+  const list = read("components/ManageSetsList.tsx");
+  expect(list).toMatch(/<ArrowUpDown aria-hidden="true"[^>]*\/>\s*<ChoiceSwitch[\s\S]*ariaLabel="Ταξινόμηση"/);
+  expect(list).toMatch(/\{!dialog && \(\s*<div className="panel-head-edge[\s\S]*\{sortSwitch\}\s*\{panelHeadingAction\}/);
+  expect(list).toMatch(/overflow-y-auto[^\n]*>\s*\{dialog && <div[^>]*>\{sortSwitch\}<\/div>\}/);
+  expect(list).toContain('<span aria-hidden="true">{sort.desc ? " ↓" : " ↑"}</span>');
+
   const panes = read("components/library/LibraryCratesSets.tsx");
   expect(panes).toContain('<section aria-label="Sets"');
-  expect(panes).toContain(">Sets</h2>");
   expect(panes).toContain("<ManageSetsList active={active} openSetId={activeSetId} onSelectSet={onSelectSet} onCreateSet={onCreateSet}");
-  expect(panes).toContain('<Tip text="Άνοιγμα σε παράθυρο">');
+  expect(panes).toMatch(/panelHeadingAction=\{\(\s*<Tip text="Άνοιγμα σε παράθυρο">/);
   expect(panes).toContain('className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain"');
 });
 
 const row = (sortKey?: "date" | "duration", data = set) => renderToStaticMarkup(
-  <ManageSetRow set={data} current selected sortKey={sortKey} onRename={noop} onSelect={noop} />,
+  <ManageSetRow set={data} current selected sortKey={sortKey} onRenamed={noop} onSelect={noop} />,
 );
 
 test("the unsorted row has a truncated title and one inline detail revealed by hover or keyboard focus", () => {
@@ -45,6 +57,7 @@ test("the unsorted row has a truncated title and one inline detail revealed by h
   expect(html).toMatch(/truncate[^>]*>Ένα set για δοκιμή με μεγάλο όνομα<\/span><span[^>]*hidden[^>]*group-hover\/set-row:block[^>]*focus-visible[^>]*>13 κομμάτια · 1ω 36&#x27; · 11 Δεκ 2026<\/span><\/span>/);
   expect(html).toMatch(/<button[^>]*pointer-events-none size-7 opacity-0[^>]*group-hover\/set-row:pointer-events-auto[^>]*focus-visible[^>]*aria-label="Μετονομασία/);
   expect(html).toContain(`aria-label="Μετονομασία «${set.title}»"`);
+  expect(html).toContain('data-tip="Μετονομασία"');
   expect(html).not.toMatch(/checkbox|ανοιχτό/);
 });
 
@@ -76,11 +89,42 @@ test("the bottom bar shows applicable actions only and keeps selected controls t
   expect(both).toMatch(/<button[^>]*disabled=""[^>]*>Διαγραφή…/);
 });
 
-test("the crate save FAB leaves the crates heading and has trailing scroll space", () => {
+test("Crates uses the crates icon and the save FAB appears only with a usable search", () => {
   const crates = read("components/library/LibraryCrates.tsx");
-  expect(crates).toMatch(/>Crates<\/h2>\s*<\/div>\s*<div className="scroll-fade-y[^\"]*pb-16/);
-  expect(crates).toMatch(/<Tip text="Αποθήκευση αναζήτησης ως crate" side="top" off=\{!canSave\}>\s*<button[^>]*disabled=\{!canSave\} onClick=\{onSave\}/);
+  expect(crates).toMatch(/<h2[^>]*>\s*<Boxes aria-hidden="true" className="size-4 shrink-0 text-cm-muted" \/>\s*Crates\s*<\/h2>/);
+  expect(crates).toMatch(/\{canSave && \(\s*<Tip text="Αποθήκευση αναζήτησης ως crate" side="top">\s*<button type="button" onClick=\{onSave\}/);
+  expect(crates).not.toContain("disabled={!canSave}");
+  expect(read("pages/Library.tsx")).toContain("canSave: Boolean(query.trim())");
   expect(crates).toContain('cn(FAB, FAB_PLAIN, "absolute right-3 bottom-2');
+});
+
+test("the sets grid has only row dividers and neither list reserves room under the rows", () => {
+  const list = read("components/ManageSetsList.tsx");
+  const scrolling = list.split('data-set-fabs')[0].split('scroll-fade-y')[1];
+  expect(scrolling).toContain('className="divide-y divide-cm-contrast/8"');
+  expect(scrolling).not.toMatch(/\bborder\b|\brounded-|\b(?:scroll-)?pb-16\b/);
+  expect(read("components/library/LibraryCrates.tsx")).not.toMatch(/\b(?:scroll-)?pb-16\b/);
+});
+
+test("inline rename isolates the input from row activation and leaves Escape in the dialog", () => {
+  const html = renderToStaticMarkup(<SetRenameField set={set} onClose={noop} onRenamed={noop} />);
+  expect(html).toMatch(/data-set-rename-field[\s\S]*<input[^>]*aria-label="Νέο όνομα set"[^>]*value="Ένα set για δοκιμή με μεγάλο όνομα"/);
+  const list = read("components/ManageSetsList.tsx");
+  expect(list).not.toContain("RenameSetDialog");
+  expect(list).toMatch(/input.current\?\.focus\(\);\s*input.current\?\.select\(\);/);
+  expect(list).toMatch(/event.key === "F2"[\s\S]*?setEditing\(true\)/);
+  expect(list).toMatch(/\{editing \? \([\s\S]*?<SetRenameField[\s\S]*?\) : \([\s\S]*?<button ref=\{rowButton\}/);
+  expect(list).toContain('event.target.closest("[data-set-rename-field]")) event.preventDefault()');
+  expect(list).toMatch(/onClick=\{event => event.stopPropagation\(\)\}[\s\S]*onKeyDown=\{event => \{\s*event.stopPropagation\(\)/);
+});
+
+test("the editor submits on Enter and blur, cancels on Escape and stays open on failure", () => {
+  const editor = read("components/ManageSetsList.tsx").split("export function ManageSetRow")[0];
+  expect(editor).toMatch(/event.key === "Enter"[^\n]*\n\s*event.preventDefault\(\);\s*void finish\(input.current.value, true\)/);
+  expect(editor).toMatch(/event.key === "Escape"[^\n]*\n\s*event.preventDefault\(\);\s*void finish\(null, true\)/);
+  expect(editor).toContain("if (!event.currentTarget.contains(event.relatedTarget) && input.current) void finish(input.current.value, false);");
+  expect(editor).toMatch(/if \(submitting.current\) return;\s*submitting.current = true;/);
+  expect(editor).toMatch(/if \(result.status === "failed"\) \{\s*toast.error\("Δεν ήταν δυνατή η μετονομασία του set", \{ description: result.message \}\);\s*setSaving\(false\);\s*submitting.current = false;\s*return;\s*\}\s*onClose\(/);
 });
 
 test("set summaries follow row writes, catalog writes and track removal independently of the filter", () => {
@@ -92,7 +136,8 @@ test("set summaries follow row writes, catalog writes and track removal independ
   expect(list).toContain("const unselectedEmpties = empties.filter(id => !selected.has(id))");
   expect(list).toContain("const chosen = (sets ?? []).filter(set => selected.has(set.id));");
   expect(list).toContain("deleteSetsOneByOne(chosen.map");
-  expect(list).toContain("<RenameSetDialog target={renaming}");
+  expect(list).toMatch(/function renameComplete\(renamed: DJSet\)[\s\S]*?onChanged\(\[\]\)/);
+  expect(read("lib/api.ts")).toMatch(/renameSet: \(id: number, title: string\) =>\s*req<DJSet>[^\n]*\.then\(announceSetCatalogChanged\)/);
 });
 
 test("the Library's successful crate save and active set selection are wired to the left panel", () => {

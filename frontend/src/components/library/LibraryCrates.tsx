@@ -27,7 +27,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Archive, AudioWaveform, Pin, Star, Trash2, Save, Loader2, Wrench } from "../../lib/icons";
+import { Archive, AudioWaveform, Boxes, Pin, Star, Trash2, Save, Loader2, Wrench } from "../../lib/icons";
 import { Tip } from "../ui/tooltip";
 import { HoldButton } from "../ui/HoldButton";
 import { FAB, FAB_PLAIN } from "./LibraryActionFabs";
@@ -165,9 +165,12 @@ export default function LibraryCrates({
   return (
     <section id="library-crates" aria-label="Crates" className="relative flex min-h-0 min-w-0 flex-col">
       <div data-tour="library-crates" className="panel-head-edge flex shrink-0 items-center justify-between px-3 py-1.5">
-        <h2 className="text-sm font-semibold">Crates</h2>
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+          <Boxes aria-hidden="true" className="size-4 shrink-0 text-cm-muted" />
+          Crates
+        </h2>
       </div>
-      <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-2 pb-16 scroll-pb-16">
+      <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-2">
         {loading ? (
           <div className="flex items-center justify-center py-6">
             <Loader2 className="h-6 w-6 animate-spin text-cm-faint" />
@@ -241,13 +244,14 @@ export default function LibraryCrates({
           </ActionContextMenu>
         )}
       </div>
-      <Tip text="Αποθήκευση αναζήτησης ως crate" side="top" off={!canSave}>
-        <button type="button" disabled={!canSave} onClick={onSave}
-          aria-label="Αποθήκευση αναζήτησης ως crate" title={canSave ? undefined : "Γράψε πρώτα μια αναζήτηση"}
-          className={cn(FAB, FAB_PLAIN, "absolute right-3 bottom-2 z-10 w-10 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-50")}>
-          <Save aria-hidden="true" className="size-4" />
-        </button>
-      </Tip>
+      {canSave && (
+        <Tip text="Αποθήκευση αναζήτησης ως crate" side="top">
+          <button type="button" onClick={onSave} aria-label="Αποθήκευση αναζήτησης ως crate"
+            className={cn(FAB, FAB_PLAIN, "absolute right-3 bottom-2 z-10 w-10")}>
+            <Save aria-hidden="true" className="size-4" />
+          </button>
+        </Tip>
+      )}
 
       {analyzeTarget && (
         <AnalyzeBpmDialog
