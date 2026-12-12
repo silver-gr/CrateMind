@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { Artwork } from "@/components/ui/Artwork";
 import { Button } from "@/components/ui/button";
+import { TipWithKey } from "@/components/ui/KeyboardHint";
+import { Tip } from "@/components/ui/tooltip";
 import { KeyPill } from "@/components/ui/KeyBadge";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { SpectralOverview } from "@/components/ui/SpectralOverview";
@@ -30,8 +32,10 @@ export function Player({ track, time, playing, layout, controls }: Transport & {
   const progress = time / duration;
   const transport = <div className="flex items-center gap-1">
     <Button size="icon-sm" variant="ghost" aria-label="Προηγούμενο track" disabled={!controls} onClick={() => controls?.onSkip(-1)}><SkipBack /></Button>
-    <Button className="rounded-full" size={small ? "icon" : "icon-lg"} disabled={!controls} onClick={controls?.onToggle}
-      aria-label={playing ? "Παύση" : "Αναπαραγωγή"}>{playing ? <PauseFilled /> : <Play className="fill-current" />}</Button>
+    <Tip text={<TipWithKey shortcut="Διάστημα">Αναπαραγωγή / παύση</TipWithKey>}>
+      <Button data-playback-toggle className="rounded-full" size={small ? "icon" : "icon-lg"} disabled={!controls} onClick={controls?.onToggle}
+        aria-label={playing ? "Παύση" : "Αναπαραγωγή"}>{playing ? <PauseFilled /> : <Play className="fill-current" />}</Button>
+    </Tip>
     <Button size="icon-sm" variant="ghost" aria-label="Επόμενο track" disabled={!controls} onClick={() => controls?.onSkip(1)}><SkipForward /></Button>
   </div>;
   const facts = <div className="flex items-center gap-2 whitespace-nowrap font-mono text-xs text-cm-muted">
@@ -45,17 +49,19 @@ export function Player({ track, time, playing, layout, controls }: Transport & {
   </div>;
 
   return <section aria-label="MiniPlayer" className={cn("lab-player cm-dock-fill flex shrink-0 items-center gap-4 bg-cm-bg-2 px-6",
-    large ? "border-b border-cm-border py-5" : "border-t border-cm-border", small ? "py-3" : !large && "py-4")}>
+    large ? "border-b border-cm-border py-4" : "rounded-t-2xl", small ? "py-3" : !large && "py-4")}>
     <Artwork seed={track.id} size={large ? 156 : 80} className={large ? "size-36 xl:size-40" : small ? "size-14" : "size-20"} />
     <div className={cn("flex shrink-0 flex-col items-start", large ? "w-56 gap-2 xl:w-72" : "w-44 xl:w-56")}>
       <div className="flex items-center gap-1.5 text-xs font-medium text-cm-cyan">
         <AudioWaveform className="size-4" />{playing ? "Παίζει τώρα" : "Σε παύση"}
       </div>
-      <button type="button" className="w-full cursor-pointer text-left hover:underline disabled:cursor-default" title="Εμφάνιση στα Αρχεία"
-        disabled={!controls} onClick={controls?.onReveal}>
-        <span className={cn("block truncate font-semibold", large ? "text-xl" : "text-sm")}>{track.title}</span>
-        <span className={cn("block truncate text-cm-muted", large ? "text-sm" : "text-xs")}>{track.artist}</span>
-      </button>
+      <Tip text="Εμφάνιση στα Αρχεία">
+        <button type="button" className="w-full cursor-pointer text-left hover:underline disabled:cursor-default"
+          disabled={!controls} onClick={controls?.onReveal}>
+          <span className={cn("block truncate font-semibold", large ? "text-xl" : "text-sm")}>{track.title}</span>
+          <span className={cn("block truncate text-cm-muted", large ? "text-sm" : "text-xs")}>{track.artist}</span>
+        </button>
+      </Tip>
       {!small && <div className="mt-1 flex items-center gap-2">{facts}<StatusBadge status={track.personal_status} /></div>}
       {large && transport}
     </div>

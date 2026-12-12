@@ -12,7 +12,7 @@ function track(id: number, artist: string, title: string, psy_substyle: string, 
 
 export const tracks = [
   track(1, "Tidal Index", "Amber Coast", "prog-psy", 138, "7A", 432, "approved", 5, 3, 8, "opener"),
-  track(2, "Soma Fold", "Soft Collision", "zenonesque", 140, "10A", 386, "testing", 6, 6, 4, "bridge"),
+  track(2, "Soma Fold", "Soft Collision (Isobar Remix)", "zenonesque", 140, "10A", 386, "testing", 6, 6, 4, "bridge"),
   track(3, "Vela Circuit", "Phase Garden", "psytrance", 145, "8A", 448, "weapon", 9, 6, 7),
   track(4, "Mira Vale", "After the Solstice", "twilight", 146, "9A", 402, "approved", 8, 8, 6, "bridge"),
   track(5, "Lumen Array", "Spiral Atlas", "goa", 145, "11B", 517, "testing", 7, 3, 9),
@@ -21,7 +21,7 @@ export const tracks = [
   track(8, "Mira Vale & Tidal Index", "The Long Way Back (Dawn Rework)", "prog-psy", 139, "6A", 541, "unknown", null, null, null),
   track(9, "Echo Cartel", "Night Walk", "darkpsy", 154, "2A", 379, "testing", 8, 10, 2),
   track(10, "Vela Circuit", "Signal Return", "psytrance", 144, "7A", 498, "approved", 6, 4, 5, "reset"),
-  track(11, "Isobar", "Parallel Suns", "full-on", 146, "12B", 427, "weapon", 10, 5, 9),
+  track(11, "Isobar", "Parallel Suns (Isobar Remix)", "full-on", 146, "12B", 427, "weapon", 10, 5, 9),
   track(12, "Soma Fold", "Glass Lizard", "forest", 151, "4A", 454, "approved", 7, 8, 3),
   track(13, "Λήδα", "Βαθύ νερό", "goa", 143, "5B", 495, "testing", 5, 5, 8, "closer"),
   track(14, "Caldera Flux", "Third Horizon", "hi-tech", 176, "1A", 362, "retired", 10, 9, 5),

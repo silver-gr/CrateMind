@@ -5,9 +5,12 @@ import "@fontsource-variable/literata/opsz.css";
 import "@fontsource-variable/jetbrains-mono";
 import "./lab.css";
 import { Button } from "@/components/ui/button";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { ChoiceSwitch } from "@/components/ui/ChoiceSwitch";
 import { useTheme } from "@/lib/theme";
 import { Headphones, LayoutGrid, ListMusic, Moon, Palette, RotateCcw, Split, Sun } from "@/lib/icons";
+import { refreshLibraryState } from "@/lib/libraryState";
+import { tracks } from "./fixtures";
 import { Gallery } from "./Gallery";
 import { Workspace } from "./Workspace";
 
@@ -46,4 +49,6 @@ function Lab() {
   </div>;
 }
 
-createRoot(document.getElementById("root")!).render(<Lab />);
+// Let the real table render its empty-search state without probing the app's settings or catalog.
+await refreshLibraryState(async () => ({ configured: 0, connected: 0, tracks: tracks.length, job: null }));
+createRoot(document.getElementById("root")!).render(<TooltipProvider delayDuration={300}><Lab /></TooltipProvider>);

@@ -1,26 +1,26 @@
 import { useState } from "react";
 import { ViewHead } from "@/components/library/ViewHead";
 import { ChoiceSwitch } from "@/components/ui/ChoiceSwitch";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { RoleFilter, StatusFilter } from "@/components/TasteFilters";
+import { TipWithKey } from "@/components/ui/KeyboardHint";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { KeyCodePill } from "@/components/ui/KeyBadge";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { SmartChip } from "@/components/ui/SmartChip";
-import { Headphones, ListFilter } from "@/lib/icons";
+import { Headphones } from "@/lib/icons";
 import { ROW_SIZE_OPTIONS, TABLE_ROW_PX } from "@/lib/tableLook";
 import { tracks } from "./fixtures";
 import { Player } from "./Player";
 import { Table } from "./Table";
 
 const colors = ["bg", "bg-2", "panel", "panel-2", "border", "text", "muted", "faint", "cyan", "blue", "violet", "chartreuse", "amber", "rose"];
-const sample = [tracks[0], tracks[2], { ...tracks[7], missing: true }, tracks[15]];
+const sample = [tracks[1], tracks[2], { ...tracks[7], missing: true }, tracks[15]];
 
 export function Gallery() {
   const [selected, select] = useState(3);
   const [state, change] = useState("rows");
   const [deckState, setDeckState] = useState("loaded");
-  const [filter, toggle] = useState(true);
+  const [draft, onApply] = useState("status:testing,weapon role:bridge");
   return <main className="min-h-0 flex-1 overflow-y-auto pb-5">
     <ViewHead title="Στοιχεία και καταστάσεις" subtitle="Αρχεία και MiniPlayer · Δείγματα με τα χρώματα του ενεργού θέματος" />
     <div className="grid grid-cols-1 gap-4 px-6">
@@ -42,7 +42,12 @@ export function Gallery() {
           <StatusBadge key={status} status={status} solid quietUnknown={false} />)}
         <span className="micro-label">KeyPill</span>
         <KeyCodePill keyText="8A" /><KeyCodePill keyText="9A" match /><KeyCodePill keyText="4B" uncertain />
-        <SmartChip active={filter} onClick={() => toggle(!filter)}>Φίλτρο</SmartChip>
+        <span className="cm-tip px-3 py-1.5 text-xs shadow-cm-tip"><TipWithKey shortcut="Διάστημα">Αναπαραγωγή / παύση</TipWithKey></span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="micro-label">ChoicePill</span>
+        <StatusFilter draft={draft} onApply={onApply} />
+        <RoleFilter draft={draft} onApply={onApply} />
       </div>
       <div>
         <SectionHeader right={<ChoiceSwitch ariaLabel="Κατάσταση λίστας" size="xs" options={[
@@ -50,10 +55,9 @@ export function Gallery() {
         ]} value={state} onChange={change} />}>
           TrackTable · Επιλογή, ιστορικό, αρχείο που λείπει, κενές τιμές
         </SectionHeader>
-        <div className={state === "loading" ? "h-[464px]" : "h-[212px]"}>
-          {state === "none" ? <EmptyState icon={ListFilter} title="Δεν βρέθηκαν κομμάτια" /> :
-            <Table density="compact" tracks={state === "loading" ? [] : sample} loading={state === "loading"}
-              selectedId={selected} onSelect={select} playedIds={new Set([1])} matchKey="8A" />}
+        <div className={state === "loading" ? "h-[464px]" : state === "none" ? "h-72" : "h-[212px]"}>
+          <Table density="compact" tracks={state === "rows" ? sample : []} loading={state === "loading"}
+            onClearSearch={() => change("rows")} selectedId={selected} onSelect={select} playedIds={new Set([2])} matchKey="8A" />
         </div>
         <p className="mt-1 text-xs text-cm-muted">{ROW_SIZE_OPTIONS.map(o => o.label + " " + TABLE_ROW_PX[o.value] + " px").join("  ·  ")}</p>
       </div>
@@ -73,7 +77,8 @@ export function Gallery() {
       <GlassPanel className="space-y-1 p-4 text-ui text-cm-muted">
         <h2 className="font-semibold text-cm-text">Τι λείπει από τα υπάρχοντα στοιχεία</h2>
         <p>Το TrackTable δεν δέχεται ξεχωριστή ένδειξη «παίζει τώρα» ή μεγέθη στηλών και γραμμών ως props. Εδώ οι ρυθμίσεις μένουν στη μνήμη.</p>
-        <p>Η σύνθετη αναζήτηση ανήκει στη σελίδα των Αρχείων. Το SearchField εδώ ψάχνει μόνο στα δείγματα.</p>
+        <p>Η σύνθετη αναζήτηση ανήκει στη σελίδα των Αρχείων. Εδώ η αναζήτηση καλύπτει μόνο τα πεδία των δειγμάτων.</p>
+        <p>Η κάθετη μπάρα δείχνει τις διαθέσιμες ομαδοποιήσεις και τα πάνελ του δείγματος. Στο set απουσιάζουν η μίξη, η εξαγωγή και οι αλλαγές σειράς.</p>
         <p>Το MiniPlayer και το DeckRatingStrip χρειάζονται ενεργό deck. Η προσομοίωση συνδυάζει τα οπτικά τους στοιχεία χωρίς ήχο, αλλαγές βαθμολογίας ή εγγραφή cues.</p>
       </GlassPanel>
     </div>
