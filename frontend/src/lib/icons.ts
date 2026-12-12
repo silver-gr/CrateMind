@@ -50,6 +50,7 @@ export {
   IconPhoto as ImageIcon,
   IconMovie as Movie,
   IconVinyl as Disc3,
+  IconWorld as Globe,
   IconBroadcast as Radio,
   IconClock as Clock,
   IconPlayerSkipBack as SkipBack,

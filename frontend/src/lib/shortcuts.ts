@@ -11,7 +11,8 @@ import { visualsShortcutText } from "./visuals";
 type Row = ShortcutSection["rows"][number] & { alternatives?: boolean };
 type Group = { section: string; rows: Row[] };
 
-export type ShortcutsSection = { title: string; groups: Group[] };
+/** `kind` picks the window's icon for the section; `place` is the screen «Εδώ» names (its title says it too). */
+export type ShortcutsSection = { title: string; kind: "here" | "everywhere" | "decks"; place?: string; groups: Group[] };
 
 export type ShortcutsContext = {
   pathname: string;
@@ -131,8 +132,8 @@ export function shortcutSections(context: ShortcutsContext): ShortcutsSection[] 
 
   const command = mac ? "⌘" : "Ctrl+";
   const sections: ShortcutsSection[] = [
-    { title: `Εδώ: ${title}`, groups: here },
-    { title: "Παντού", groups: [
+    { title: `Εδώ: ${title}`, kind: "here", place: title, groups: here },
+    { title: "Παντού", kind: "everywhere", groups: [
       { section: "Αναζήτηση και πλοήγηση", rows: [
         combo(`${command}K`, "Παλέτα εντολών"),
         combo(`${command},`, "Ρυθμίσεις"),
@@ -155,7 +156,7 @@ export function shortcutSections(context: ShortcutsContext): ShortcutsSection[] 
       { keys: ["C"], label: "Νέο Cue στη θέση αναπαραγωγής" },
     ];
     if (cuePadKeysEnabled(profile)) cues.unshift(tagPads ?? { keys: ["1–8"], label: "Μετάβαση στο cue του pad" });
-    sections.push({ title: "Decks", groups: [
+    sections.push({ title: "Decks", kind: "decks", groups: [
       { section: "Ακρόαση", rows: [
         tagPlay ?? { keys: ["Space"], label: "Αναπαραγωγή / παύση" },
         { keys: ["←"], label: "Πίσω 5 δευτ." },

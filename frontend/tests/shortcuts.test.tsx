@@ -114,7 +114,8 @@ test("the rendered window body follows each context and uses an individual cap f
     expect(caps).toEqual(sections.flatMap(section => keys(section).flat()));
     for (const cap of caps) expect(cap).not.toMatch(/[⌘⇧⌥⌃].|(?:Ctrl|Shift|Alt|Option)\s*\+/);
     expect(html).toContain("Συντομεύσεις πληκτρολογίου");
-    expect(html).toContain(">Κλείσιμο</button>");
+    // The window closes by its frame's ✕ (2026-12-12; a «Κλείσιμο» button in a footer before) and by Esc.
+    expect(source("components/ShortcutsDialog.tsx")).not.toContain("showCloseButton={false}");
     expect(html.indexOf(sections[0].title)).toBeLessThan(html.indexOf("Παντού"));
     if (context.pathname === "/tag") {
       expect(html).toContain("Βαθμολογία");
