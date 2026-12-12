@@ -68,6 +68,8 @@ export interface ShapeFacts {
   facts: Box | null;
   /** The Library's content (strip, table or view, split), its strip, and whether a side column stands right of it. */
   column: Box | null;
+  /** Where the table (or view) ends and the split's part begins, when the split shows: both frames are rounded there. */
+  junction: number | null;
   strip: Box | null;
   sideColumn: boolean;
   /** The dock, and whether the page's ground fills the bits outside its top corners (`--cm-dock-wedge-l` / `-r`). */
@@ -99,6 +101,13 @@ export function chromeShapes(f: ShapeFacts): { shapes: Shape[]; stripOverDock: b
     const lower = f.nextUp ?? f.meter;
     const underBar = !f.sideColumn && lower !== null && near(lower.bottom, f.column.top);
     shapes.push({ kind: "wedge", corner: "tr", x: f.column.right - f.radius, y: f.column.top, r: f.radius, alpha: underBar ? f.ultra : f.keep });
+    // The notch between the table's and the split's rounded corners shows what stands right over it: a bar, else
+    // the columns' strength.
+    if (f.junction !== null) {
+      const alpha = lower !== null && near(lower.bottom, f.column.top) ? f.ultra : f.keep;
+      shapes.push({ kind: "wedge", corner: "tr", x: f.junction - f.radius, y: f.column.top, r: f.radius, alpha });
+      shapes.push({ kind: "wedge", corner: "tl", x: f.junction, y: f.column.top, r: f.radius, alpha });
+    }
   }
   const stripOverDock = Boolean(f.strip && f.dock && f.dockWedge && near(f.strip.bottom, f.dock.top)
     && f.strip.left <= f.dock.left + 1 && f.strip.right > f.dock.left);
@@ -175,6 +184,7 @@ export function watchSeeThroughShapes(page: HTMLElement | null, dock: HTMLElemen
         right: Math.max(...facts.map(b => b.right)), bottom: Math.max(...facts.map(b => b.bottom)),
       },
       column: columnBox,
+      junction: box(split)?.left ?? null,
       sideColumn: Boolean(rail && columnBox && near(rail.left, columnBox.right)),
       strip: box(strip),
       dock: box(dock),

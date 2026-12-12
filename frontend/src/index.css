@@ -620,10 +620,9 @@ html, body, #root { height: 100%; }
     var(--cm-views-ground-fill) var(--cm-views-page-right) var(--cm-views-corner-bottom) / calc(100% - var(--cm-views-page-right)) calc(var(--cm-views-h) - var(--cm-views-corner-h)) no-repeat,
     radial-gradient(circle at 100% var(--cm-views-corner-center-y), var(--cm-views-ground-ink) calc(var(--radius-2xl) - 0.5px), transparent var(--radius-2xl)) var(--cm-views-page-right) var(--cm-views-page-y) / var(--radius-2xl) var(--cm-views-corner-h) no-repeat;
 }
-:root[data-see-through] main[data-library-views-shape]:not(:is(.light *, [data-theme="light"] *)) {
-  --cm-views-ground-ink: color-mix(in oklab, var(--cm-bg) 30%, transparent);
-  background: var(--cm-views-ground);
-}
+/* <main> paints no tint of its own in the Library (its boxes do, see below), so nothing lies over the strip or over
+   the bits outside the boxes' rounded corners. */
+:root[data-see-through] main[data-library-views-shape] { background: none; }
 :root[data-see-through] [data-page-mark]:has(+ main[data-library-views-shape]) {
   --cm-views-ground-ink: #000;
   -webkit-mask: var(--cm-views-ground);
@@ -719,9 +718,12 @@ html, body, #root { height: 100%; }
 /* The two bars under the facts row («Μετρητής φράσεων», the next-up strip) stand on the Library strip's see-through
    (lib/seeThroughShapes.ts), so their boxes drop their fill and blur and keep their hairline. */
 :root[data-see-through] :is([data-phrase-box], [data-next-up-box]) { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
-/* With the split beside it, the table (or a view) and the split's part read as one box: only the outer corners are
-   round, so no notch stands between them (the owner, 2026-12-12). */
-[data-library-part]:has(~ [data-library-split]:not([hidden])) :is([data-library-table] [role="table"], [data-table-frame], [data-library-view], [data-library-view-frame]) { border-top-right-radius: 0; }
+/* The page's tint in the Library stands on its boxes, not on <main>: the table, a view and the split's part each
+   paint it inside their own rounded corners (the notices have a fill of their own), so every bit outside a corner (the strip, the notch between
+   table and split, the right end) is free for the see-through (lib/seeThroughShapes.ts). Dark theme only, as <main>'s. */
+:root[data-see-through] main[data-library-views-shape] :is([data-library-table] [role="table"], [data-library-view], [data-library-split]):not(:is(.light *, [data-theme="light"] *)) {
+  background-color: color-mix(in oklab, var(--cm-bg) 30%, transparent);
+}
 /* The Library's column ends in a rounded top right corner (the table's, a view's or the split's frame): the page's
    tint stops on that curve, and the bit outside it takes the side column's strength (lib/seeThroughShapes.ts). */
 :root[data-see-through] main[data-library-views-shape] { border-top-right-radius: var(--radius-2xl); }

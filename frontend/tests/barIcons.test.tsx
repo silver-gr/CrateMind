@@ -5,9 +5,9 @@ import { renderToString } from "react-dom/server";
 import { BAR_ICON_SHAPES, BarIcon, roundedRect } from "../src/components/layout/BarIcons";
 import type { Shape } from "../src/components/layout/NavIcons";
 import {
-  Activity, AudioWaveform, ChartLine, Clusters, Compass, Copy, FileAlert, Heart, HistoryIcon, List, ListFilter,
+  Activity, AudioWaveform, ChartLine, Clusters, Compass, Copy, Heart, HistoryIcon, List, ListFilter,
   Moon, Palette, PanelLeft, PanelRight, Piano, Puzzle, Repeat, Save, Scan, Search, SettingsIcon, SplitView,
-  StarHalf, Sun, Tags, TextSpellcheck, Volume2, Wrench, Zap, type AppIcon,
+  Replace, Star, Sun, Tags, TextSpellcheck, Volume2, Wrench, Zap, type AppIcon,
 } from "../src/lib/icons";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
@@ -30,9 +30,9 @@ describe("the top bar and Library's animated glyphs", () => {
   test("a Tabler icon's shape is that icon, path for path", () => {
     const tabler: Array<[string, AppIcon]> = [["Palette", Palette], ["Sun", Sun], ["Moon", Moon], ["Volume2", Volume2], ["Repeat", Repeat],
       ["Compass", Compass], ["AudioWaveform", AudioWaveform], ["SettingsIcon", SettingsIcon], ["Search", Search],
-      ["Activity", Activity], ["ChartLine", ChartLine], ["Clusters", Clusters], ["Copy", Copy], ["FileAlert", FileAlert],
+      ["Activity", Activity], ["ChartLine", ChartLine], ["Clusters", Clusters], ["Copy", Copy], ["Replace", Replace],
       ["HistoryIcon", HistoryIcon], ["List", List], ["ListFilter", ListFilter], ["Piano", Piano], ["Puzzle", Puzzle],
-      ["StarHalf", StarHalf], ["Tags", Tags], ["TextSpellcheck", TextSpellcheck], ["Wrench", Wrench], ["Zap", Zap],
+      ["Star", Star], ["Tags", Tags], ["TextSpellcheck", TextSpellcheck], ["Wrench", Wrench], ["Zap", Zap],
       ["Scan", Scan], ["Save", Save]];
     for (const [alias, icon] of tabler) expect(paths(shapeOf(icon)).sort(), alias).toEqual(tablerPaths(tablerName(alias)).sort());
   });

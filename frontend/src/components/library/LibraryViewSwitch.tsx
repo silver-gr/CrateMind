@@ -47,10 +47,12 @@ export function LibraryViewSwitch({ value, profile, onChange, drawer, split, onP
       <div data-library-view-scroll className="flex min-h-0 shrink flex-col overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <ChoiceSwitch value={value} options={options} onChange={onChange} ariaLabel="Προβολή συλλογής" size="icon" orientation="vertical" bare />
       </div>
-      <div role="group" aria-label="Πάνελ συλλογής" data-library-parts className="mt-2 flex shrink-0 flex-col items-center border-t border-cm-border pt-2">
+      <div role="group" aria-label="Πάνελ συλλογής" data-library-parts className="mt-2 flex shrink-0 flex-col items-center">
+        {/* Two dividers (the owner, 2026-12-12): the first a short line with sharp ends, the second fading out at both ends. */}
+        <span aria-hidden data-library-parts-rule className="mb-2 h-px w-6 shrink-0 bg-cm-contrast/25" />
         {LIBRARY_PARTS.map(({ id, name, icon, kind }, index) => (
           <Fragment key={id}>
-            {index === 2 && <span aria-hidden data-library-parts-divider className="-mt-px h-px w-5 shrink-0 bg-cm-border/50" />}
+            {index === 2 && <span aria-hidden data-library-parts-divider className="my-1 h-px w-9 shrink-0 bg-linear-to-r from-transparent via-cm-contrast/30 to-transparent" />}
             <LibraryGlyphButton
               type="button"
               label={name}

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { LibraryViewSwitch } from "../src/components/library/LibraryViewSwitch";
 import { ViewHead } from "../src/components/library/ViewHead";
 import { energyMapTitle } from "../src/lib/energyMapAxes";
-import { AudioWaveform, ChartLine, Clusters, Copy, FileAlert, Piano, Puzzle, StarHalf, Tags, TextSpellcheck, Zap } from "../src/lib/icons";
+import { AudioWaveform, ChartLine, Clusters, Copy, ListMusic, Piano, Puzzle, Replace, Star, Tags, TextSpellcheck, Zap } from "../src/lib/icons";
 import { LIBRARY_PARTS } from "../src/lib/libraryParts";
 import { TABLE_VIEW_LABEL, libraryView, libraryViews, narrowQuery, queryHasLimit, viewFromLibraryHref, viewHref } from "../src/lib/libraryViews";
 
@@ -35,9 +35,10 @@ test("each profile has its own views, in the switcher's order", () => {
 });
 
 test("the views and parts use the Library's icon vocabulary", () => {
-  expect(libraryViews("dj").map(view => view.icon)).toEqual([Zap, Piano, Puzzle, AudioWaveform, Clusters, ChartLine, TextSpellcheck, Copy, FileAlert]);
-  expect(libraryViews("therapy").map(view => view.icon)).toEqual([Zap, Tags, Clusters, TextSpellcheck, Copy, FileAlert]);
-  expect(LIBRARY_PARTS.find(part => part.id === "tag")?.icon).toBe(StarHalf);
+  expect(libraryViews("dj").map(view => view.icon)).toEqual([Zap, Piano, Puzzle, AudioWaveform, Clusters, ChartLine, TextSpellcheck, Copy, Replace]);
+  expect(libraryViews("therapy").map(view => view.icon)).toEqual([Zap, Tags, Clusters, TextSpellcheck, Copy, Replace]);
+  expect(LIBRARY_PARTS.find(part => part.id === "tag")?.icon).toBe(Star);
+  expect(LIBRARY_PARTS.find(part => part.id === "set")?.icon).toBe(ListMusic);
 });
 
 test("a view keeps its old address, and only five of them read the Library's search", () => {
@@ -140,10 +141,11 @@ test("the fixed parts sit below the views across a divider in both profiles, wit
       const html = renderToStaticMarkup(<LibraryViewSwitch value="energy" profile={profile} onChange={() => {}}
         drawer="continue" split={split} onPartToggle={() => {}} />);
       const parts = html.slice(html.indexOf("data-library-parts"));
-      expect(parts).toContain("mt-2 flex shrink-0 flex-col items-center border-t border-cm-border pt-2");
+      // Two dividers (the owner, 2026-12-12): a short line with sharp ends above the four, a fading one between the pairs.
+      expect(parts).toContain('class="mt-2 flex shrink-0 flex-col items-center"><span aria-hidden="true" data-library-parts-rule="true" class="mb-2 h-px w-6 shrink-0 bg-cm-contrast/25"></span>');
       expect([...parts.matchAll(/data-library-part-toggle="([^"]+)"/g)].map(([, id]) => id)).toEqual(["status", "continue", "tag", "set"]);
       expect(parts.match(/data-library-parts-divider=/g)).toHaveLength(1);
-      expect(parts).toMatch(/data-library-part-toggle="continue".*?<\/button><span aria-hidden="true" data-library-parts-divider="true" class="-mt-px h-px w-5 shrink-0 bg-cm-border\/50"><\/span><button[^>]*data-library-part-toggle="tag"/);
+      expect(parts).toMatch(/data-library-part-toggle="continue".*?<\/button><span aria-hidden="true" data-library-parts-divider="true" class="my-1 h-px w-9 shrink-0 bg-linear-to-r from-transparent via-cm-contrast\/30 to-transparent"><\/span><button[^>]*data-library-part-toggle="tag"/);
       for (const [id, label, pressed] of [
         ["status", "Κατάσταση συλλογής", false],
         ["continue", "Συνέχεια: πρόσφατα φορτωμένα και παιγμένα", true],

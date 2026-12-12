@@ -1,4 +1,4 @@
-import { AudioWaveform, ChartLine, Clusters, Copy, FileAlert, Piano, Puzzle, Tags, TextSpellcheck, Zap, type AppIcon } from "./icons";
+import { AudioWaveform, ChartLine, Clusters, Copy, Piano, Puzzle, Replace, Tags, TextSpellcheck, Zap, type AppIcon } from "./icons";
 import { energyMapTitle } from "./energyMapAxes";
 import type { LibraryProfile } from "./prefs";
 import type { Track } from "./types";
@@ -35,7 +35,7 @@ const VIEWS: readonly LibraryViewInfo[] = [
   { id: "names", label: "Καθαρισμός ονομάτων", short: "Ονόματα", icon: TextSpellcheck, route: "/names", usesQuery: false },
   { id: "duplicates", label: "Διπλότυπα", short: "Διπλότυπα", icon: Copy, route: "/duplicates", usesQuery: false },
   // The files the quality check calls suspect (pages/ReplaceList.tsx); new in 2026-12, so its address is new too.
-  { id: "replace", label: "Λίστα αντικατάστασης", short: "Ποιότητα", icon: FileAlert, route: "/replace-list", usesQuery: false },
+  { id: "replace", label: "Λίστα αντικατάστασης", short: "Ποιότητα", icon: Replace, route: "/replace-list", usesQuery: false },
 ];
 
 /** Which views each library profile has, in the switcher's order. In the DJ profile the tags stay the «Ετικέτες» drawer;

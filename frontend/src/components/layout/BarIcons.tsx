@@ -1,9 +1,9 @@
 import { forwardRef, useImperativeHandle, useRef, type ReactNode } from "react";
 import { LazyMotion, domMin, m, useAnimationControls, useReducedMotionConfig, type Variants } from "motion/react";
 import {
-  Activity, AudioWaveform, ChartLine, Clusters, Compass, Copy, FileAlert, HistoryIcon, List, ListFilter,
+  Activity, AudioWaveform, ChartLine, Clusters, Compass, Copy, HistoryIcon, List, ListFilter, ListMusic,
   Moon, Palette, PanelLeft, PanelRight, Piano, Puzzle, Repeat, Save, Scan, Search, SettingsIcon, SplitView,
-  StarHalf, Sun, Tags, TextSpellcheck, Volume2, Wrench, Zap, type AppIcon,
+  Replace, Star, Sun, Tags, TextSpellcheck, Volume2, Wrench, Zap, type AppIcon,
 } from "../../lib/icons";
 import { AnimatedNavIcon, NAV_ICON_SHAPES, SEARCH_SHAPE, at, CENTRE, type NavIconHandle, type Shape } from "./NavIcons";
 
@@ -135,10 +135,6 @@ const flash: Variants = {
   normal: { opacity: 1, scale: 1 },
   animate: { opacity: [1, 0.25, 1, 1], scale: [1, 0.95, 1.16, 1], transition: { duration: 0.45, times: [0, 0.18, 0.36, 1] } },
 };
-const shake: Variants = {
-  normal: { x: 0 },
-  animate: { x: [0, -1.5, 1.5, -0.75, 0], transition: { duration: 0.46, ease: "easeInOut" } },
-};
 const trace = (length: number): Variants => ({
   normal: { strokeDashoffset: 0 },
   animate: { strokeDashoffset: [0, -length, 0], transition: { duration: 0.62, ease: "easeInOut", times: [0, 0.23, 1] } },
@@ -174,12 +170,13 @@ const COPY: Shape = [
   { d: "M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666", v: slide(2) },
   { d: "M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" },
 ];
-const FILE_ALERT: Shape = [{ v: shake, parts: [
-  { d: "M14 3v4a1 1 0 0 0 1 1h4" },
-  { d: "M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" },
-  { d: "M12 17l.01 0" },
-  { d: "M12 11l0 3" },
-] }];
+// «Λίστα αντικατάστασης»: the two boxes stay, each arrow runs towards the other box and back.
+const REPLACE: Shape = [
+  { d: "M3 4a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" },
+  { d: "M15 16a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" },
+  { d: "M21 11v-3a2 2 0 0 0 -2 -2h-6l3 3m0 -6l-3 3", v: slide(-1.5) },
+  { d: "M3 13v3a2 2 0 0 0 2 2h6l-3 -3m0 6l3 -3", v: slide(1.5) },
+];
 const BOLT: Shape = [
   { d: "M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11", v: flash, o: at(12, 12) },
 ];
@@ -236,9 +233,9 @@ const SAVE: Shape = [
 export const BAR_ICON_SHAPES: ReadonlyMap<AppIcon, Shape> = new Map<AppIcon, Shape>([
   [Palette, PALETTE], [Sun, SUN], [Moon, MOON], [Volume2, VOLUME], [Repeat, REPEAT], [Compass, COMPASS], [AudioWaveform, WAVEFORM],
   [PanelLeft, PANEL_LEFT], [PanelRight, PANEL_RIGHT], [SplitView, SPLIT], [SettingsIcon, NAV_ICON_SHAPES["/settings"]], [Search, SEARCH_SHAPE],
-  [List, LIST], [Piano, PIANO], [Puzzle, PUZZLE], [Copy, COPY], [FileAlert, FILE_ALERT], [Zap, BOLT],
+  [List, LIST], [Piano, PIANO], [Puzzle, PUZZLE], [Copy, COPY], [Replace, REPLACE], [Zap, BOLT],
   [TextSpellcheck, SPELLCHECK], [Tags, TAGS], [Clusters, CLUSTERS], [ChartLine, CHART_LINE], [Activity, ACTIVITY],
-  [HistoryIcon, HISTORY], [StarHalf, NAV_ICON_SHAPES["/tag"]], [ListFilter, FILTER_LINES], [Wrench, WRENCH], [Scan, SCAN], [Save, SAVE],
+  [HistoryIcon, HISTORY], [Star, NAV_ICON_SHAPES["/tag"]], [ListMusic, NAV_ICON_SHAPES["/sets"]], [ListFilter, FILTER_LINES], [Wrench, WRENCH], [Scan, SCAN], [Save, SAVE],
 ]);
 
 /** An icon the bar has no shape for, moved whole: 2 px towards `dir` and back. */

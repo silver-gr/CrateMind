@@ -231,7 +231,8 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(css).toContain("--cm-views-corner-size: var(--radius-2xl) var(--cm-views-corner-h);");
     expect(css).toContain("mask-composite: add, intersect,\n    add, add, exclude, exclude,");
     expect(css).toContain("-webkit-mask-composite: source-over, source-in,\n    source-over, source-over, xor, xor,");
-    expect(css).toMatch(/:root\[data-see-through\] main\[data-library-views-shape\][^{]*\{[^}]*background: var\(--cm-views-ground\);/);
+    // Since 2026-12-12 the Library's tint stands on its boxes (tests/seeThroughShapes.test.ts), so <main> paints none.
+    expect(css).toContain(":root[data-see-through] main[data-library-views-shape] { background: none; }");
     expect(css).toMatch(/:root\[data-see-through\] \[data-page-mark\]:has\(\+ main\[data-library-views-shape\]\) \{[^}]*mask: var\(--cm-views-ground\);/);
     const watch = hook.slice(hook.indexOf("export function watchLibraryViewsShape"), hook.indexOf("const MIXER_SHAPE"));
     expect(watch).toContain('const page = strip?.closest("main");');

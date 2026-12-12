@@ -24,7 +24,7 @@ import {
   SettingsIcon,
   ShieldCheck,
   SlidersHorizontal,
-  StarHalf,
+  Star,
 } from "../../lib/icons";
 
 type SubItem = { to: string; label: string; short: string; icon: typeof LayoutDashboard };
@@ -63,7 +63,7 @@ const GROUPS: Group[] = [
     heading: "Εργαλεία DJ",
     tools: true,
     items: [
-      { to: "/tag", label: "Χαρακτηρισμός tracks", short: "Αξιολόγηση", icon: StarHalf },
+      { to: "/tag", label: "Χαρακτηρισμός tracks", short: "Αξιολόγηση", icon: Star },
       { to: "/sets", label: "Χτίσιμο set", short: "Sets", icon: ListMusic },
     ],
   },

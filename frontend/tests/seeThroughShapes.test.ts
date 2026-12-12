@@ -8,7 +8,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
 const facts = (over: Partial<ShapeFacts> = {}): ShapeFacts => ({
   radius: 14, factsRadius: 14, ultra: 0.04, keep: 0.6, meter: null, nextUp: null, facts: null, column: null, strip: null,
-  sideColumn: true, dock: null, dockWedge: false, dockWedgeRight: false, ...over,
+  sideColumn: true, junction: null, dock: null, dockWedge: false, dockWedgeRight: false, ...over,
 });
 
 describe("shape paths", () => {
@@ -66,6 +66,17 @@ describe("chromeShapes", () => {
     expect(chromeShapes(facts({ ...edge, sideColumn: true, nextUp: box(0, 428, 2400, 474) })).shapes.at(-1)).toMatchObject({ alpha: 0.6 });
   });
 
+  test("the notch between the table's and the split's rounded corners shows what stands right over it", () => {
+    const column = box(44, 474, 2070, 1038);
+    const notch = (over: Partial<ShapeFacts> = {}) => chromeShapes(facts({ column, junction: 1090, ...over })).shapes.filter(shape => shape.kind === "wedge" && shape.x !== 2056);
+    expect(notch()).toEqual([
+      { kind: "wedge", corner: "tr", x: 1076, y: 474, r: 14, alpha: 0.6 },
+      { kind: "wedge", corner: "tl", x: 1090, y: 474, r: 14, alpha: 0.6 },
+    ]);
+    expect(notch({ nextUp: box(0, 428, 2070, 474) }).map(shape => shape.alpha)).toEqual([0.04, 0.04]);
+    expect(chromeShapes(facts({ column })).shapes).toHaveLength(1);
+  });
+
   test("the bit outside the dock's top right corner is see-through like the dock, wherever the page's ground filled it", () => {
     const dock = box(0, 1038, 2070, 1300);
     expect(chromeShapes(facts({ dock, dockWedgeRight: true }))).toEqual({
@@ -103,9 +114,13 @@ test("the mask takes the two images above its own layers, and nothing changes wi
   expect(read("../src/components/NextUpStrip.tsx")).toContain("<div data-next-up-box ");
   expect(read("../src/components/layout/AppShell.tsx")).toContain("useLayoutEffect(() => watchSeeThroughShapes(mainRef.current, dockRef.current), []);");
   // The split's part stands in the table's frame, so the column's right corner is rounded with or without it.
-  expect(read("../src/components/library/LibrarySplitColumn.tsx")).toContain('<span aria-hidden data-library-split-frame className="pointer-events-none absolute inset-0 z-20 rounded-tr-2xl border border-cm-border" />');
-  // Table (or view) and split read as one box: the inner corners are square, so no notch stands between them.
-  expect(css).toContain('[data-library-part]:has(~ [data-library-split]:not([hidden])) :is([data-library-table] [role="table"], [data-table-frame], [data-library-view], [data-library-view-frame]) { border-top-right-radius: 0; }');
+  // The split's part is a rounded box like the table (no bottom line: the dock and the mixer start right under it).
+  const split = read("../src/components/library/LibrarySplitColumn.tsx");
+  expect(split).toContain('<span aria-hidden data-library-split-frame className="pointer-events-none absolute inset-0 z-20 rounded-t-2xl border border-b-0 border-cm-border" />');
+  expect(split).toContain('className="relative flex h-full min-h-0 shrink-0 flex-col rounded-t-2xl">');
+  // The page's tint stands on the Library's boxes, inside their own rounded corners, never on <main>.
+  expect(css).toContain(':root[data-see-through] main[data-library-views-shape] :is([data-library-table] [role="table"], [data-library-view], [data-library-split]):not(:is(.light *, [data-theme="light"] *)) {');
+  expect(css).not.toContain("border-top-right-radius: 0;");
   expect(css).toContain(':root[data-see-through][data-dock-right-bare] .cm-dock-wedge[data-dock-wedge="right"] { display: none; }');
   // The module only writes while the window is see-through.
   const module = read("../src/lib/seeThroughShapes.ts");
