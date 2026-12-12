@@ -202,7 +202,7 @@ export default function MiniPlayer({
   const telemetryRef = useRef({ current, cues: cueState.cues, slots: padLayout.slots, loading, seeking, fx });
   telemetryRef.current = { current, cues: cueState.cues, slots: padLayout.slots, loading, seeking, fx };
   // Suggested cues on empty pads («Προτεινόμενα cues από τη δομή», on by default; off: always none).
-  const padGhosts = usePadGhosts(current?.id ?? null, grid, duration, padLayout.slots, cueState.cues, cueState.loaded && !cueState.loading && !cueState.error);
+  const padGhosts = usePadGhosts(current?.id ?? null, grid, duration, padLayout.slots, cueState.cues, cueState.loaded && !cueState.loading && !cueState.error, time);
   const padGhostsRef = useRef(padGhosts);
   padGhostsRef.current = padGhosts;
   const hasTrack = current != null;

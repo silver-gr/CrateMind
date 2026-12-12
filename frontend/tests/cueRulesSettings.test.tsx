@@ -9,6 +9,7 @@ import { DEFAULT_PREFS, setPref } from "../src/lib/prefs";
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const render = () => renderToString(createElement(CueRulesSettings));
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&quot;/g, "\"").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+const flags = (html: string) => [...html.matchAll(/data-cue-preview-flag="(\d+)" data-time="([^"]+)"/g)].map(m => ({ pad: Number(m[1]), time: Number(m[2]) }));
 // The `aria-pressed` of the chip whose text is `label`.
 const pressed = (html: string, label: string) => {
   const at = html.indexOf(label);
@@ -19,6 +20,7 @@ const pressed = (html: string, label: string) => {
 afterEach(() => {
   setPref("cuePointsOff", DEFAULT_PREFS.cuePointsOff);
   setPref("cuePreDrop", DEFAULT_PREFS.cuePreDrop);
+  setPref("cuePadsFollow", DEFAULT_PREFS.cuePadsFollow);
   setPref("cueSuggestMode", DEFAULT_PREFS.cueSuggestMode);
   setPref("cuePartCount", DEFAULT_PREFS.cuePartCount);
 });
@@ -58,6 +60,19 @@ describe("the cue placement rows", () => {
     expect(pressed(html, "Break · pad 6")).toBe("false");
     expect(pressed(html, "Πρώτο μπάσο · pad 5")).toBe("true");
   });
+  test("the deck-following choice defaults on and the example stays whole-track", () => {
+    const html = render();
+    const t = text(html);
+    expect(t).toContain("Προτάσεις στα pads 6-7");
+    expect(t).toContain("οι προτάσεις για τα pads 6 και 7 αλλάζουν ανάλογα με τη θέση του deck");
+    expect(t).toContain("Αν ένα από τα δύο έχει ήδη cue, η πρόταση πάει στο πρώτο ελεύθερο pad από το 1 ως το 4.");
+    expect(pressed(html, "Ακολουθούν το deck")).toBe("true");
+    expect(pressed(html, "Το μεγαλύτερο break")).toBe("false");
+    setPref("cuePadsFollow", "longest");
+    const longest = render();
+    expect(pressed(longest, "Το μεγαλύτερο break")).toBe("true");
+    expect(flags(longest)).toEqual(flags(html));
+  });
   test("«Στο drop» names the third chip «Drop»", () => {
     setPref("cuePreDrop", "0");
     const t = text(render());
@@ -75,7 +90,6 @@ describe("the cue placement rows", () => {
 });
 
 describe("the live example track", () => {
-  const flags = (html: string) => [...html.matchAll(/data-cue-preview-flag="(\d+)" data-time="([^"]+)"/g)].map(m => ({ pad: Number(m[1]), time: Number(m[2]) }));
   test("mix flags follow the selected points and pre-drop timing", () => {
     expect(flags(render())).toEqual([{ pad: 5, time: 32 }, { pad: 6, time: 96 }, { pad: 7, time: 144 }, { pad: 8, time: 208 }]);
     setPref("cuePreDrop", "4");

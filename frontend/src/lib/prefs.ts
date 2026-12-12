@@ -134,6 +134,7 @@ export interface Prefs {
   preTriggerShiftPad: boolean; // «Shift + cue pad: άλμα στο τέλος του μέρους»: on the controller, Shift + a cue pad queues the jump instead of deleting the cue (lib/midi.ts)
   dropGapBars: "4" | "8"; // «Drop μετά από παύση μπάσου»: bars without bass before a return is named «Drop» (lib/trackStructure.ts setDropGapBeats; anything else reads as 8)
   cuePreDrop: "0" | "4" | "8" | "16"; // «Cue πριν το drop»: bars before the bass returns for the suggested cue of pad 7 (lib/trackStructure.ts cueRulesFrom)
+  cuePadsFollow: "deck" | "longest"; // «Προτάσεις στα pads 6-7»: pads 6-7 follow the deck's position, or the track's longest break as before (lib/partCues.ts cuePadsFollowOf; anything else stored reads as "deck")
   cuePointsOff: ("first-bass" | "break" | "pre-drop" | "last-bass")[]; // «Σημεία που προτείνονται»: the suggested cue points switched off; empty = all four
   cuePartCount: "2" | "4" | "8"; // Maximum structure suggestions on empty pads; saved cues always keep their slots.
   cueSuggestMode: "mix" | "parts"; // «Τι προτείνουν τα pads»: the empty pads suggest the mix points of pads 5–8, or each part's start on every empty pad (anything else stored reads as "mix")
@@ -241,6 +242,7 @@ export const DEFAULT_PREFS: Prefs = {
   preTriggerShiftPad: false,
   dropGapBars: "8",
   cuePreDrop: "8",
+  cuePadsFollow: "deck",
   cuePointsOff: [],
   cuePartCount: "8",
   cueSuggestMode: "mix",

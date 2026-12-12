@@ -233,6 +233,17 @@ export function cueRulesFrom(p: { cuePreDrop?: unknown; cuePointsOff?: unknown }
   return { off: new Set(CUE_POINT_IDS.filter(id => listed.includes(id))), preDropBars };
 }
 
+type CueStructure = Pick<TrackStructure, "quality" | "sections" | "anchors">;
+
+function cueGridPoints(grid: BeatGrid, anchors: readonly number[]) {
+  const apart = (a: number, b: number) => Math.abs(beatPosition(grid, a) - beatPosition(grid, b));
+  const cleanStep = (t: number) => anchors.some(a => apart(a, t) <= 1 + BEAT_EPS);
+  const bar = (t: number) => snapToBar(grid, t, "nearest");
+  const at = (slot: number, label: string, time_s: number, source_s: number): CueSuggestion =>
+    ({ slot, label, time_s, source_s, beat_s: shiftByBeats(grid, time_s, 1) });
+  return { apart, cleanStep, bar, at };
+}
+
 /**
  * The cues suggested for pads 5–8, each on the grid's nearest bar line: «Πρώτο μπάσο» (the first drop, not a build-up
  * before it), «Break» (start of the longest break), «Πριν το drop» (N bars before the bass returns from it, N from
@@ -244,7 +255,7 @@ export function cueRulesFrom(p: { cuePreDrop?: unknown; cuePointsOff?: unknown }
  * track with no long break gets the first and the last only; a break no longer than N bars gets no «Πριν το drop» (it
  * would sit on or before «Break»). `DEFAULT_CUE_RULES` gives the suggestions from before the rules existed.
  */
-export function cueSuggestions(structure: Pick<TrackStructure, "quality" | "sections" | "anchors">, grid: BeatGrid | null, duration: number, rules: CueRules = DEFAULT_CUE_RULES): CueSuggestion[] {
+function staticCueSuggestions(structure: CueStructure, grid: BeatGrid | null, duration: number, rules: CueRules): CueSuggestion[] {
   const { sections, anchors } = structure;
   if (!grid || grid.estimated || structure.quality < STRUCTURE_SURE) return [];
   const kinds = sectionKinds(sections);
@@ -253,8 +264,7 @@ export function cueSuggestions(structure: Pick<TrackStructure, "quality" | "sect
   if (first < 1 || outro < 0) return [];
   const half = (duration > 0 ? duration : structureDuration(sections)) / 2;
   const beats = (from: number, to: number) => sections.slice(from, to).reduce((n, s) => n + s.beats, 0);
-  const apart = (a: number, b: number) => Math.abs(beatPosition(grid, a) - beatPosition(grid, b));
-  const cleanStep = (t: number) => anchors.some(a => apart(a, t) <= 1 + BEAT_EPS);
+  const { apart, cleanStep, bar, at } = cueGridPoints(grid, anchors);
   const firstS = sections[first].start_s;
   const lastS = sections[outro].start_s;
   if (beats(0, first) < LEAD_IN_BEATS || firstS > half || !cleanStep(firstS)) return [];
@@ -268,10 +278,7 @@ export function cueSuggestions(structure: Pick<TrackStructure, "quality" | "sect
   if (returnS != null && !cleanStep(returnS)) return [];
 
   const sources = [firstS, lastS, ...(longest == null || returnS == null ? [] : [sections[longest].start_s, returnS])];
-  const bar = (t: number) => snapToBar(grid, t, "nearest");
   if (sources.some(t => apart(t, bar(t)) > 1 + BEAT_EPS)) return [];
-  const at = (slot: number, label: string, time_s: number, source_s: number): CueSuggestion =>
-    ({ slot, label, time_s, source_s, beat_s: shiftByBeats(grid, time_s, 1) });
   const out = [at(4, "Πρώτο μπάσο", bar(firstS), firstS)];
   if (longest != null && returnS != null) {
     const breakS = bar(sections[longest].start_s);
@@ -289,15 +296,86 @@ export function cueSuggestions(structure: Pick<TrackStructure, "quality" | "sect
   return out.filter(s => !rules.off.has(CUE_POINT_IDS[s.slot - 4]));
 }
 
+type DeckCueCandidates = {
+  firstBass: CueSuggestion | undefined;
+  breaks: CueSuggestion[];
+  entries: CueSuggestion[];
+  lastBass: CueSuggestion | undefined;
+};
+
+/** Prepare the deck's fixed points and the eligible breaks and entries in track order. */
+export function deckCueCandidates(structure: CueStructure, grid: BeatGrid, duration: number, rules: CueRules): DeckCueCandidates | null {
+  if (grid.estimated || structure.quality < STRUCTURE_SURE) return null;
+  const { sections, anchors } = structure;
+  const fixed = staticCueSuggestions(structure, grid, duration, rules);
+  const kinds = sectionKinds(sections);
+  const drops = realDrops(sections);
+  const { apart, cleanStep, bar, at } = cueGridPoints(grid, anchors);
+  const breaks: CueSuggestion[] = [];
+  const entries: CueSuggestion[] = [];
+  const n = rules.preDropBars;
+  let leadIn = 0;
+  for (const [i, section] of sections.entries()) {
+    const start = section.start_s;
+    if (kinds[i] === "break" && section.beats >= LONG_BREAK_BEATS) {
+      const line = bar(start);
+      if (apart(start, line) <= 1 + BEAT_EPS) breaks.push(at(5, "Break", line, start));
+    }
+    if (kinds[i] !== "main") continue;
+    const leadInStart = sections[leadIn].start_s;
+    leadIn = i + 1;
+    if (!drops[i] || !cleanStep(start)) continue;
+    const line = bar(start);
+    if (apart(start, line) > 1 + BEAT_EPS) continue;
+    const entry = n > 0 ? timeAfterBars(grid, line, -n) : line;
+    if (entry > leadInStart + BEAT_EPS) {
+      entries.push(at(6, n > 0 ? "Πριν το drop" : DROP_LABEL, entry, n > 0 ? entry : start));
+    }
+  }
+  return {
+    firstBass: fixed.find(s => s.slot === 4),
+    breaks: rules.off.has("break") ? [] : breaks,
+    entries: rules.off.has("pre-drop") ? [] : entries,
+    lastBass: fixed.find(s => s.slot === 7),
+  };
+}
+
+/** The two candidate references stay stable until the playhead passes their one-beat threshold. */
+export function nextDeckCues(candidates: DeckCueCandidates, grid: BeatGrid, from: number) {
+  const after = from + shiftByBeats(grid, from, 1);
+  return [candidates.breaks.find(s => s.time_s > after), candidates.entries.find(s => s.time_s > after)] as const;
+}
+
+export function deckCueSuggestions(candidates: DeckCueCandidates, nextBreak: CueSuggestion | undefined, nextEntry: CueSuggestion | undefined): CueSuggestion[] {
+  return [candidates.firstBass, nextBreak, nextEntry, candidates.lastBass].filter(s => s !== undefined);
+}
+
+/** Prep and Phrase Finder use the whole track. A deck can select the next break and entry from its position. */
+export function cueSuggestions(structure: CueStructure, grid: BeatGrid | null, duration: number, rules: CueRules = DEFAULT_CUE_RULES, from?: number): CueSuggestion[] {
+  if (from === undefined) return staticCueSuggestions(structure, grid, duration, rules);
+  if (!grid) return [];
+  const candidates = deckCueCandidates(structure, grid, duration, rules);
+  return candidates ? deckCueSuggestions(candidates, ...nextDeckCues(candidates, grid, from)) : [];
+}
+
 /**
  * The suggestions that show, one entry per pad: only on an empty pad, and never where a saved cue already sits within
- * a beat of the point.
+ * a beat of the point. In deck mode a saved pad 6 or 7 can move its suggestion to a free pad 1–4.
  */
-export function ghostPads(suggestions: readonly CueSuggestion[], slots: readonly (number | null)[], cues: readonly { id: number; position_ms: number }[]): (CueSuggestion | null)[] {
+export function ghostPads(suggestions: readonly CueSuggestion[], slots: readonly (number | null)[], cues: readonly { id: number; position_ms: number }[], moving = false): (CueSuggestion | null)[] {
   const ghosts: (CueSuggestion | null)[] = slots.map(() => null);
+  const displaced: CueSuggestion[] = [];
   for (const s of suggestions) {
-    const taken = cues.some(cue => cue.id === slots[s.slot] || Math.abs(cue.position_ms / 1000 - s.time_s) <= s.beat_s + BEAT_EPS);
-    if (!taken && s.slot < ghosts.length) ghosts[s.slot] = s;
+    if (cues.some(cue => Math.abs(cue.position_ms / 1000 - s.time_s) <= s.beat_s + BEAT_EPS)) continue;
+    if (cues.some(cue => cue.id === slots[s.slot])) {
+      if (moving && (s.slot === 5 || s.slot === 6)) displaced[s.slot - 5] = s;
+    } else if (s.slot < ghosts.length) ghosts[s.slot] = s;
+  }
+  for (const s of displaced) {
+    if (!s) continue;
+    const slot = slots.findIndex((id, i) => i < 4 && ghosts[i] === null && !cues.some(cue => cue.id === id));
+    if (slot === -1) break;
+    ghosts[slot] = { ...s, slot };
   }
   return ghosts;
 }

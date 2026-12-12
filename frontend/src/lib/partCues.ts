@@ -1,7 +1,5 @@
 // «Τι προτείνουν τα pads» › «Μέρη του track» (djay Pro 6's Magic Cue Points): each part's start suggested on the empty pads,
-// in the part's colour, on top of the saved cues (never a pad bank of their own). Pure; `ghostsFor` is the one place that
-// picks between these and the mix suggestions of pads 5–8, for the pads (lib/padGhosts.ts) and a queued pad press
-// (lib/preTriggerStore.ts).
+// in the part's colour, on top of the saved cues (never a pad bank of their own). `ghostsFor` resolves either suggestion mode.
 import { shiftByBeats, type BeatGrid } from "./beatGrid";
 import { phraseBlocks, type PhraseBlocks, type PhrasePart } from "./phraseBlocks";
 import { DROP_LABEL, cueSuggestions, ghostPads, type CueRules, type CueSuggestion, type TrackStructure } from "./trackStructure";
@@ -65,9 +63,12 @@ export function partCueSuggestions(pb: PhraseBlocks | null, slots: readonly (num
   return out;
 }
 
-/** The suggestion each pad shows in a mode: «mix» is the mix points exactly as before, «parts» the parts' starts. */
+/** «Προτάσεις στα pads 6-7»: "longest", else "deck" (the default). */
+export const cuePadsFollowOf = (value: unknown): "deck" | "longest" => (value === "longest" ? "longest" : "deck");
+
+/** The suggestion each pad shows: mix points (optionally following the deck) or parts' starts. */
 export function ghostsFor(mode: CueSuggestMode, structure: TrackStructure, grid: BeatGrid | null, duration: number, rules: CueRules,
-  slots: readonly (number | null)[], cues: readonly { id: number; position_ms: number }[], count: 2 | 4 | 8 = 8): (CueSuggestion | null)[] {
+  slots: readonly (number | null)[], cues: readonly { id: number; position_ms: number }[], count: 2 | 4 | 8 = 8, from?: number): (CueSuggestion | null)[] {
   if (mode === "parts") return partCueSuggestions(phraseBlocks(structure, grid, duration), slots, cues, count);
-  return ghostPads(cueSuggestions(structure, grid, duration, rules), slots, cues);
+  return ghostPads(cueSuggestions(structure, grid, duration, rules, from), slots, cues, from !== undefined);
 }

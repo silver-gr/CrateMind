@@ -1,6 +1,6 @@
 // Settings › Decks: the empty pads' suggestions and the placement rules shared with «Γρήγορη προετοιμασία».
 import type { BeatGrid } from "../lib/beatGrid";
-import { cuePartCountOf, cueSuggestModeOf, ghostsFor } from "../lib/partCues";
+import { cuePadsFollowOf, cuePartCountOf, cueSuggestModeOf, ghostsFor } from "../lib/partCues";
 import { usePref } from "../lib/prefs";
 import { SECTION_COLOR, sectionSpans } from "../lib/sectionSpans";
 import { CUE_POINT_IDS, cueRulesFrom, formatClock, type CuePointId, type TrackStructure } from "../lib/trackStructure";
@@ -29,6 +29,7 @@ const EXAMPLE_SLOTS = Array<null>(8).fill(null);
 export function CueRulesSettings() {
   const [cuePointsOff, setOff] = usePref("cuePointsOff");
   const [cuePreDrop, setPreDrop] = usePref("cuePreDrop");
+  const [cuePadsFollow, setFollow] = usePref("cuePadsFollow");
   const [cueSuggestMode, setMode] = usePref("cueSuggestMode");
   const [cuePartCount, setPartCount] = usePref("cuePartCount");
   const [dropGapBars, setDropGap] = usePref("dropGapBars");
@@ -99,8 +100,12 @@ export function CueRulesSettings() {
         </div>
         <p className="mt-2 text-2xs leading-relaxed text-cm-muted">{mode === "parts" ? "Κάθε σημαία δείχνει την αρχή ενός μέρους. Το cue παίρνει το χρώμα του pad όταν το κρατήσεις." : "Οι σημαίες ακολουθούν τα σημεία και τα bars που επιλέγεις παρακάτω."}</p>
       </figure>
-      <SettingRow label="Σημεία που προτείνονται" help="Για τα «Σημεία μίξης» και τη «Γρήγορη προετοιμασία». Τα cues που έχεις ήδη κρατήσει μένουν.">
+      <SettingRow label="Σημεία που προτείνονται" help="Για τα «Σημεία μίξης» και τη «Γρήγορη προετοιμασία». Με την επιλογή «Ακολουθούν το deck», οι προτάσεις για τα pads 6 και 7 αλλάζουν ανάλογα με τη θέση του deck. Τα cues που έχεις ήδη κρατήσει μένουν.">
         {CUE_POINT_IDS.map(id => <SmartChip key={id} tone="muted" active={!rules.off.has(id)} onClick={() => toggle(id)}>{chipText[id]}</SmartChip>)}
+      </SettingRow>
+      <SettingRow label="Προτάσεις στα pads 6-7" help="Ακολουθούν το deck: το pad 6 δείχνει το επόμενο break και το pad 7 το σημείο πριν από το επόμενο drop, από εκεί που στέκεται ή παίζει το deck. Αν ένα από τα δύο έχει ήδη cue, η πρόταση πάει στο πρώτο ελεύθερο pad από το 1 ως το 4. Το μεγαλύτερο break: όπως πριν, για όλο το track.">
+        <ChoiceGroup ariaLabel="Προτάσεις στα pads 6-7" value={cuePadsFollowOf(cuePadsFollow)} onChange={setFollow}
+          options={[{ value: "deck", label: "Ακολουθούν το deck" }, { value: "longest", label: "Το μεγαλύτερο break" }]} />
       </SettingRow>
       <SettingRow label="Drop μετά από παύση μπάσου" help="Πόσα bars χωρίς μπάσο πρέπει να περάσουν για να λέγεται «Drop» η επιστροφή του· μια μικρότερη παύση είναι «Groove». Μετά από build-up είναι πάντα «Drop». Ισχύει για τα tracks που φορτώνονται από εδώ και πέρα.">
         <ChoiceGroup ariaLabel="Drop μετά από παύση μπάσου" value={dropGapBars === "4" ? "4" : "8"} onChange={setDropGap}

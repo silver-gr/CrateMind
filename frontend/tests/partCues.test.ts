@@ -132,7 +132,8 @@ describe("the two modes", () => {
     const src = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
     expect(src("lib/padGhosts.ts")).toContain("ghostsFor(mode, structure, grid, duration, rules, slots, cues, cuePartCountOf(count))");
     expect(src("lib/padGhosts.ts")).toContain('usePref("cueSuggestMode")');
-    expect(src("lib/preTriggerStore.ts")).toContain('ghostsFor(cueSuggestModeOf(getPref("cueSuggestMode"))');
+    expect(src("lib/preTriggerStore.ts")).toContain("const mode = cueSuggestModeOf(prefs.cueSuggestMode);");
+    expect(src("lib/preTriggerStore.ts")).toContain("ghostsFor(mode, structure, t.grid, t.duration, cueRulesFrom(prefs), slots, t.cues, cuePartCountOf(prefs.cuePartCount), from)");
     expect(src("pages/Prep.tsx")).not.toContain("ghostsFor");
     expect(src("lib/cueBatch.ts")).not.toContain("ghostsFor");
   });
