@@ -1,0 +1,49 @@
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
+import "@fontsource-variable/ibm-plex-sans";
+import "@fontsource-variable/literata/opsz.css";
+import "@fontsource-variable/jetbrains-mono";
+import "./lab.css";
+import { Button } from "@/components/ui/button";
+import { ChoiceSwitch } from "@/components/ui/ChoiceSwitch";
+import { useTheme } from "@/lib/theme";
+import { Headphones, LayoutGrid, ListMusic, Moon, Palette, RotateCcw, Split, Sun } from "@/lib/icons";
+import { Gallery } from "./Gallery";
+import { Workspace } from "./Workspace";
+
+const views = [
+  { value: "dense", label: <><ListMusic />Πυκνή λίστα</> },
+  { value: "audition", label: <><Headphones />Ακρόαση</> },
+  { value: "balanced", label: <><LayoutGrid />Ισορροπία</> },
+  { value: "gallery", label: <><Palette />Στοιχεία</> },
+] as const;
+
+function Lab() {
+  const [view, setView] = useState(() => views.find(v => "#" + v.value === location.hash)?.value ?? "dense");
+  const [theme, setTheme] = useTheme();
+  return <div className="flex h-full min-w-[940px] flex-col bg-cm-bg text-cm-text">
+    <header className="flex shrink-0 items-center justify-between gap-3 border-b border-cm-border bg-cm-bg-2 px-6 py-3">
+      <div className="flex items-center gap-2 text-sm font-semibold">
+        <img src="/icons/icon-192.png" className="size-7 rounded-md" alt="CrateMind" />Design Lab
+      </div>
+      <ChoiceSwitch className="[&_button]:flex [&_button]:items-center [&_button]:gap-1.5 [&_svg]:size-4" ariaLabel="Προβολή" options={views} value={view} onChange={value => {
+        history.replaceState(null, "", "#" + value);
+        setView(value);
+      }} />
+      <div className="flex items-center gap-1 text-xs text-cm-muted">
+        <span className="mr-2">Δείγμα χωρίς ήχο</span>
+        {window.self === window.top && <Button asChild size="icon-sm" variant="ghost">
+          <a href="./compare.html" title="Σύγκριση διαστάσεων" aria-label="Σύγκριση διαστάσεων"><Split /></a>
+        </Button>}
+        <Button size="icon-sm" variant="ghost" title="Αλλαγή θέματος" aria-label="Αλλαγή θέματος" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+          {theme === "dark" ? <Sun /> : <Moon />}
+        </Button>
+        <Button size="icon-sm" variant="ghost" title="Επαναφορά δείγματος" aria-label="Επαναφορά δείγματος" onClick={() => location.reload()}><RotateCcw /></Button>
+      </div>
+    </header>
+    <Workspace layout={view === "gallery" ? null : view} />
+    {view === "gallery" && <Gallery />}
+  </div>;
+}
+
+createRoot(document.getElementById("root")!).render(<Lab />);

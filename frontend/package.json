@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "lab": "vite --config design-lab/vite.config.ts --mode design-lab",
     "lint": "tsc --noEmit",
     "lint:js": "bunx oxlint@1.96.0 src",
     "build": "tsc --noEmit && vite build",
