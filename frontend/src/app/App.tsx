@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { CapabilitiesProvider, canAccessRoute, useCapabilities, viewAliasHref } from "../lib/capabilities";
 import AppShell from "../components/layout/AppShell";
@@ -13,6 +13,8 @@ import { ErrorBoundary } from "../components/ErrorBoundary";
 import { usePref } from "../lib/prefs";
 import { CHANGELOG_PATH } from "../lib/appInfo";
 import type { LibraryViewId } from "../lib/libraryViews";
+import { parsePrepSource, PREP_PATH } from "../lib/prepQueue";
+import { openPrep } from "../lib/prepWindow";
 
 const CollectionProvenance = lazy(() => import("../pages/CollectionProvenance"));
 const Recovery = lazy(() => import("../pages/Recovery"));
@@ -24,7 +26,6 @@ const SetBuilder = lazy(() => import("../pages/SetBuilder"));
 const TaggingQueue = lazy(() => import("../pages/TaggingQueue"));
 const Artists = lazy(() => import("../pages/Artists"));
 const PlayHistory = lazy(() => import("../pages/PlayHistory"));
-const Prep = lazy(() => import("../pages/Prep"));
 
 /**
  * The old address of a screen that is now a view of «Αρχεία» redirects to the view (`viewAliasHref`), still behind
@@ -32,6 +33,12 @@ const Prep = lazy(() => import("../pages/Prep"));
  */
 function ViewAlias({ id }: { id: LibraryViewId }) {
   return <Navigate to={viewAliasHref(id, useLocation().search)} replace />;
+}
+
+function PrepRoute() {
+  const { search } = useLocation();
+  useEffect(() => { openPrep(parsePrepSource(search)); }, [search]);
+  return <Navigate to="/library" replace />;
 }
 
 function AppContent() {
@@ -78,7 +85,7 @@ function AppContent() {
             <Route path="/settings" element={<SettingsRoute />} />
             <Route path="/glossary" element={<GlossaryRoute />} />
             <Route path={CHANGELOG_PATH} element={<ReleaseHistoryRoute />} />
-            <Route path="/prep" element={<Prep />} />
+            <Route path={PREP_PATH} element={<PrepRoute />} />
             <Route path="/names" element={<ViewAlias id="names" />} />
           </Routes> : (
             <div className="p-6 text-sm text-cm-text">

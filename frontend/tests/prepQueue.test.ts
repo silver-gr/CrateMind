@@ -370,17 +370,22 @@ describe("the keys", () => {
 
 describe("the page writes only through the decks' stores", () => {
   const page = readFileSync(new URL("../src/pages/Prep.tsx", import.meta.url), "utf8");
+  const dialog = readFileSync(new URL("../src/components/PrepDialog.tsx", import.meta.url), "utf8");
   test("no direct cue or downbeat request: the stores announce the change to the decks", () => {
     for (const call of ["api.createTrackCue", "api.deleteTrackCue", "api.updateTrackCue", "api.setTrackDownbeat", "api.deleteTrackDownbeat"]) {
       expect(page).not.toContain(call);
+      expect(dialog).not.toContain(call);
     }
     expect(page).toContain("useTrackCues(id)");
     expect(page).toContain("useDownbeat(id)");
     expect(page).toContain("useCuePadLayout(id");
   });
-  test("a deck is loaded paused, never played", () => {
+  test("a deck is loaded paused and audition uses the chosen deck's transport command", () => {
     expect(page).toContain("play: false");
     expect(page).not.toMatch(/play: true|playRouted|\.play\(/);
+    expect(page).toContain('transport?.trackId !== id');
+    expect(page).toContain('new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd: "toggle", value: 0 } })');
+    expect(page).toContain("onToggleDeck={toggleDeck}");
   });
 });
 

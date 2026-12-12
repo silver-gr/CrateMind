@@ -10,6 +10,8 @@ import { energyMapTitle } from "../lib/energyMapAxes";
 import { getPref, usePref } from "../lib/prefs";
 import { CHANGELOG_TITLE, openAbout, openReleaseHistory } from "../lib/appInfo";
 import { openGlossary } from "../lib/glossary";
+import { PREP_DEFAULT_QUERY, PREP_PATH } from "../lib/prepQueue";
+import { openPrep } from "../lib/prepWindow";
 import { openFirstSteps } from "../lib/firstSteps";
 import { openShortcuts } from "../lib/shortcutsWindow";
 import { openWhatsNew, WHATS_NEW_TITLE } from "../lib/tour";
@@ -119,7 +121,7 @@ export const NAV = [
   { to: "/tag", label: "Χαρακτηρισμός tracks", icon: ClipboardCheck, keywords: ["αξιολόγηση", "tagging"] },
   { to: "/sets", label: "Χτίσιμο set", icon: ListMusic, keywords: ["set builder", "sets"] },
   // «Γρήγορη προετοιμασία» (pages/Prep.tsx): without a list it walks the tracks that need a downbeat.
-  { to: "/prep", label: "Γρήγορη προετοιμασία", icon: ListCheck, keywords: ["downbeat", "cues", "προετοιμασία", "gig", "prep"] },
+  { to: PREP_PATH, label: "Γρήγορη προετοιμασία", icon: ListCheck, keywords: ["downbeat", "cues", "προετοιμασία", "gig", "prep"] },
   { to: "/library?panel=history", label: "Ιστορικό", icon: HistoryIcon },
   // Views of «Αρχεία» (lib/libraryViews.ts), reached by their old addresses, which redirect to the view, so the profile
   // filter below still works on them.
@@ -389,7 +391,8 @@ export default function CommandPalette() {
     setOpen(false);
     if (nav.some(n => n.to === to)) remember(`nav:${to}`); // the rows «Πρόσφατα» can show again
     // «Ρυθμίσεις» and «Επιλογή φόντου» open the Settings window over the page instead of leaving it.
-    if (!openSettingsHref(to)) navigate(viewFromLibraryHref(to, here.pathname, here.search));
+    if (to === PREP_PATH) openPrep({ kind: "query", q: PREP_DEFAULT_QUERY });
+    else if (!openSettingsHref(to)) navigate(viewFromLibraryHref(to, here.pathname, here.search));
   }
 
   function settings(id: string) {

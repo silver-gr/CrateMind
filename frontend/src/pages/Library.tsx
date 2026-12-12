@@ -66,7 +66,8 @@ import { useArtistNames, useSearchSuggest } from "../lib/useSearchSuggest";
 import { SuggestionsAnchor } from "../components/SearchSuggestions";
 import { mapMenu } from "../lib/menus/entries";
 import { trackLine } from "../lib/menus/trackMenu";
-import { handOffTracks, prepHref } from "../lib/prepQueue";
+import { handOffTracks, PREP_MAX } from "../lib/prepQueue";
+import { openPrep } from "../lib/prepWindow";
 import { useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
 import { columnMenuEntries } from "../lib/menus/columnMenu";
 import { tablePreferenceStore, useTablePreferences } from "../lib/useTablePreferences";
@@ -968,7 +969,12 @@ export default function Library() {
       void applyBulkProfile(ids, patch, what, () => reloadKeeping.current(ids));
     } : undefined,
     clearSelection: () => setSelectedIds(new Set()),
-    prep: isDj ? list => { handOffTracks(list); navigate(prepHref({ kind: "tracks", ids: list.map(track => track.id) })); } : undefined,
+    prep: isDj ? list => {
+      handOffTracks(list);
+      const ids = list.slice(0, PREP_MAX).map(track => track.id);
+      openPrep({ kind: "tracks", ids, cut: list.length > PREP_MAX ? true : undefined },
+        tableBox.current?.querySelector<HTMLButtonElement>("[data-track-index][data-menu-target] [data-playback-toggle]"));
+    } : undefined,
     remove: list => void removal.request({
       scope: "tracks", track_ids: list.map(track => track.id), name: list.length === 1 ? trackLine(list[0]) : undefined,
     }),

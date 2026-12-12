@@ -170,7 +170,7 @@ function SetSplitColumn({
   const actions: SetMenuActions = {
     busy: !loaded || editor.savingOrder || exporting,
     gigPrep: { disabled: !loaded, run: () => setGigPrep(true) },
-    prep: libraryProfile === "dj" && activeSetId !== null ? () => navigate(prepHref({ kind: "set", setId: activeSetId })) : undefined,
+    prep: libraryProfile === "dj" && activeSetId !== null ? () => void import("../../lib/prepWindow").then(({ openPrep }) => openPrep({ kind: "set", setId: activeSetId }, document.querySelector<HTMLButtonElement>('[data-split-head] [data-tour="set-menu"]'))) : undefined,
     exportAs: fmt => void handleExport(fmt),
     exportRekordbox: all => { if (activeSetId !== null) void exportForRekordbox(all ? { all_sets: true } : { set_ids: [activeSetId] }); },
     duplicate: () => void withSavedTitle(duplicate),

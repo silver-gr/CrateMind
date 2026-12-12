@@ -19,6 +19,8 @@ import { getMixSession } from "../lib/mix/mixSession";
 import { anyWindowOpen, isWindowOpen, useAnyWindowOpen, type AppWindow } from "../lib/openWindows";
 import { usePlayer, useTwoDeck } from "../lib/player";
 import { getPref, getPrefs, usePref } from "../lib/prefs";
+import { PREP_DEFAULT_QUERY } from "../lib/prepQueue";
+import { openPrep } from "../lib/prepWindow";
 import { recordingActive, useRecording } from "../lib/recorder";
 import { anchorDomId } from "../lib/settingsSections";
 import { openSettings, toggleSettings } from "../lib/settingsWindow";
@@ -180,6 +182,7 @@ export default function TourCoach() {
       if (to) go(to);
     } else if (target.kind === "settings") openSettings(target.target);
     else if (target.kind === "palette") window.dispatchEvent(new Event("cm:palette"));
+    else if (target.kind === "prep") openPrep({ kind: "query", q: PREP_DEFAULT_QUERY });
   }, []);
 
   const hideAmbient = useCallback(() => {

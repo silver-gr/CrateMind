@@ -25,6 +25,7 @@ export type TourTarget =
   /** `rows`: the labels of the rows it is about, scrolled to and lit in the walk (else the whole group is). */
   | { kind: "settings"; target: string; rows?: readonly string[] }                            // a SETTINGS_SECTIONS id or SETTINGS_ANCHORS id
   | { kind: "palette" }                                              // dispatches the existing window event "cm:palette"
+  | { kind: "prep" }
   | { kind: "stay" };                                                // the control is on every page (the decks)
 
 /** A real control. `file` is relative to frontend/src; `text` is a literal that must occur in that file (tested as text). */

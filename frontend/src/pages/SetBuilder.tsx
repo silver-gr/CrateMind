@@ -21,7 +21,7 @@ import { useSetEditor } from "../lib/useSetEditor";
 import { planFor } from "../lib/setClock";
 import { useSetClockDrift } from "../lib/useSetClockDrift";
 import SetActions from "../components/SetActions";
-import { prepHref } from "../lib/prepQueue";
+import { openPrep } from "../lib/prepWindow";
 import { SET_EXPORTS, setMenuEntries, type SetExportFormat } from "../lib/menus/setMenu";
 import { deleteSetAndCleanUp, duplicateSetById } from "../lib/setActions";
 import AddToOtherSetMenu from "../components/AddToOtherSetMenu";
@@ -482,7 +482,8 @@ export default function SetBuilder() {
       run: () => { if (setId !== null) setReordering({ id: setId, title: sets.find(set => set.id === setId)?.title ?? "" }); },
     } : undefined,
     gigPrep: { disabled: setId === null || loadedSetId !== setId, run: () => setGigPrep(true) },
-    prep: libraryProfile === "dj" && setId !== null ? () => navigate(prepHref({ kind: "set", setId })) : undefined,
+    prep: libraryProfile === "dj" && setId !== null ? () => openPrep({ kind: "set", setId },
+      document.querySelector<HTMLButtonElement>('[data-rail-head] [data-tour="set-menu"]')) : undefined,
     exportAs: fmt => void doExport(fmt),
     exportRekordbox: all => { if (all) void exportForRekordbox({ all_sets: true }); else if (setId !== null) void exportForRekordbox({ set_ids: [setId] }); },
     duplicate: () => void duplicateSet(),

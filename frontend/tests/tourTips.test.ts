@@ -165,7 +165,7 @@ describe("targets", () => {
     expect(byId.get("quality")?.action).toEqual({ label: "Άνοιξε τη λίστα", target: { kind: "go", path: "/library", view: "replace" } });
     expect(byId.get("families")?.action).toEqual({ label: "Δες τις οικογένειες", target: { kind: "go", path: "/library", view: "families" } });
     expect(byId.get("palette")?.action).toEqual({ label: "Άνοιξέ την", target: { kind: "palette" } });
-    expect(byId.get("prep")?.action).toEqual({ label: "Άνοιξέ τη", target: { kind: "go", path: "/prep" } });
+    expect(byId.get("prep")?.action).toEqual({ label: "Άνοιξέ τη", target: { kind: "prep" } });
   });
 
   test("only defaults has no «Δείξε μου»", () => {
