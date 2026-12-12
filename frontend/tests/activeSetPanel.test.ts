@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 const panel = readFileSync(new URL("../src/components/library/ActiveSetPanel.tsx", import.meta.url), "utf8");
 const column = readFileSync(new URL("../src/components/library/SetSplitColumn.tsx", import.meta.url), "utf8");
 const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
+const builder = readFileSync(new URL("../src/pages/SetBuilder.tsx", import.meta.url), "utf8");
 
 test("the panel reloads its set on every change that moves its rows, analysis or tracks, and stops listening", () => {
   for (const event of ["SET_CHANGED", "TRACKS_REMOVED", '"cratemind:pair-note"', "ANALYSIS_FINISHED", "PROFILE_UPDATED", "BPM_UPDATED", "PLAY_LOGGED"]) {
@@ -13,21 +14,25 @@ test("the panel reloads its set on every change that moves its rows, analysis or
     expect(panel).toContain(`window.removeEventListener(${event},`);
   }
   expect(panel).toContain("const RELOAD_AFTER_MS = 200;");
-  expect(column).toMatch(/await api\.logSetPlay\(id, \{\}\);\s+window\.dispatchEvent\(new Event\(PLAY_LOGGED\)\);/);
+  expect(builder).toMatch(/await api\.logSetPlay\(setId, \{\}\);\s+window\.dispatchEvent\(new Event\(PLAY_LOGGED\)\);/);
+  expect(column).not.toContain("logSetPlay");
 });
 
-test("the tab starts with cards, while the split owns the select, stats, menu and dialogs", () => {
+test("the tab starts with cards, while the split owns the select, stats, action buttons and set dialogs", () => {
   for (const part of ["<LoadingLine", "Δοκίμασε ξανά", "<SetInfoCards", "<SetKeyWheelCard", "showStatTiles={false}"]) {
     expect(panel).toContain(part);
   }
   expect(panel).not.toContain("data-active-set-title");
-  for (const part of ["<SetSelect", "<SetStatsLine", "<SetActions", "<ManageSetsDialog", "<GigPrepDialog", "<DeleteSetDialog", "<RenameSetDialog"]) {
+  for (const part of ["<SetSelect", "<SetStatsLine", "<SetSplitActions", "<SetRenameField", "<GigPrepDialog", "<DeleteSetDialog"]) {
     expect(panel).not.toContain(part);
     expect(column).toContain(part);
   }
-  expect(column).toContain("<SetActions onNew={onCreateSet} onManage={() => setManaging(true)} entries={entries} tooltip />");
+  expect(column).not.toMatch(/<SetActions|ManageSetsDialog|RenameSetDialog|Νέο set|markPlayed|Διαχείριση sets/);
+  for (const part of ["<SetActions onNew={newSet}", "<ManageSetsDialog", "<RenameSetDialog"]) expect(builder).toContain(part);
   expect(column).toContain("const loaded = activeSetId !== null && editor.loadedSetId === activeSetId;");
-  expect(column).toContain("if (activeSetId === null || !loaded) return;\n    setDeleting({ id: activeSetId, title, trackCount: editor.rows.length });");
+  expect(column).toMatch(/async function withSavedTitle[^\n]*\n\s*if \(activeSetId === null \|\| !loaded\) return;/);
+  expect(column).toContain("remove: () => void withSavedTitle(requestDelete)");
+  expect(column).toContain("setDeleting({ id, title: savedTitle, trackCount: editor.rows.length });");
   expect(panel).toContain('action={<Button type="button" size="sm" onClick={onCreateSet}>Νέο set</Button>}');
   // No drift timer, and the planner stays in «Χτίσιμο set».
   expect(panel).not.toContain("useSetClockDrift");

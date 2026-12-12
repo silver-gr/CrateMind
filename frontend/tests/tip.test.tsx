@@ -201,12 +201,10 @@ test("the Library's side-panel icon buttons and the set rows' grip and play use 
   expect(timeline).toContain('<Tip text={<TipWithKey shortcut="↑ / ↓">{REORDER_TIP}</TipWithKey>}>');
   expect(timeline).toContain('const REORDER_TIP = "Σύρε για αλλαγή θέσης ή χρησιμοποίησε τα βέλη";');
   expect(timeline).not.toContain("title={REORDER_TIP}");
-  const column = read("components/library/SetSplitColumn.tsx");
-  const actions = read("components/SetActions.tsx");
-  expect(column).toMatch(/<SetActions [^\n]+ entries=\{entries\} tooltip \/>/);
-  expect(actions).toContain('const label = "Ενέργειες set";');
-  expect(actions).toContain("<Tip text={label}>{trigger}</Tip>");
-  expect(actions).toContain("title={tooltip ? undefined : label}");
+  const actions = read("components/library/SetSplitActions.tsx");
+  expect(actions).toMatch(/<Tip text=\{label\}>\s*<DropdownMenuTrigger asChild>/);
+  expect(actions).toMatch(/<Tip key=\{label\} text=\{label\}>\s*<Button/);
+  expect(actions).not.toContain("title=");
 });
 
 test("Tip with `off` keeps the child mounted in the same place and shows no text", () => {

@@ -35,7 +35,7 @@ describe("set menu", () => {
     return { exportAs: rec("export"), exportRekordbox: rec("rekordbox"), duplicate: rec("duplicate"), rename: rec("rename"), remove: rec("remove"), ...over };
   }
 
-  test("Library: «παιγμένο», gig and quick prep, then export, rename, copy and delete", () => {
+  test("the menu builder supports «παιγμένο», gig and quick prep, then export, rename, copy and delete", () => {
     const calls: Calls = [];
     const rec = recorder(calls);
     const entries = setMenuEntries(actions({

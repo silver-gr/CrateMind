@@ -1,5 +1,5 @@
 // Set Builder › «Προετοιμασία gig…»: the set's checklist and «Αντιγραφή σε φάκελο / USB» in one window.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "../lib/api";
@@ -18,10 +18,11 @@ import { LoadingLine } from "./ui/LoadingLine";
 
 const POLL_MS = 500;
 
-export default function GigPrepDialog({ setId, open, onOpenChange }: {
+export default function GigPrepDialog({ setId, open, onOpenChange, onCloseAutoFocus }: {
   setId: number | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus?: ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
 }) {
   const navigate = useNavigate();
   const { load } = usePlayer();
@@ -125,7 +126,7 @@ export default function GigPrepDialog({ setId, open, onOpenChange }: {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-3xl">
+      <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-3xl" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Checklist size={20} aria-hidden="true" className="text-cm-cyan" />{GIG_TITLE}</DialogTitle>
           <DialogDescription>{GIG_DESCRIPTION}</DialogDescription>

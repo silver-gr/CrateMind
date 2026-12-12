@@ -137,8 +137,9 @@ test("the editor submits on Enter and blur, cancels on Escape and stays open on 
   expect(editor).toMatch(/event.key === "Enter"[^\n]*\n\s*event.preventDefault\(\);\s*void finish\(input.current.value, true\)/);
   expect(editor).toMatch(/event.key === "Escape"[^\n]*\n\s*event.preventDefault\(\);\s*void finish\(null, true\)/);
   expect(editor).toContain("if (!event.currentTarget.contains(event.relatedTarget) && input.current) void finish(input.current.value, false);");
-  expect(editor).toMatch(/if \(submitting.current\) return;\s*submitting.current = true;/);
-  expect(editor).toMatch(/if \(result.status === "failed"\) \{\s*toast.error\("Δεν ήταν δυνατή η μετονομασία του set", \{ description: result.message \}\);\s*setSaving\(false\);\s*submitting.current = false;\s*return;\s*\}\s*onClose\(/);
+  expect(editor).toMatch(/if \(submission.current\) return submission.current;\s*setSaving\(true\);\s*submission.current = submitSetRename/);
+  expect(editor).toMatch(/if \(result.status === "failed"\) \{\s*toast.error\("Δεν ήταν δυνατή η μετονομασία του set", \{ description: result.message \}\);\s*setSaving\(false\);\s*submission.current = null;\s*return null;\s*\}\s*onClose\(/);
+  expect(editor).toContain("return result.set.title;");
 });
 
 test("set summaries follow row writes, catalog writes and track removal independently of the filter", () => {
