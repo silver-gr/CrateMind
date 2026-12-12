@@ -599,8 +599,8 @@ export default function TopBar() {
             <LoudnessBarButton outside={outside} />
             {/* «Automix» (a fixed width), then REC, which grows to the right, so neither the meter nor «Automix» moves.
                 Both stand in the box `useRightGroup` measures, so the right group gives way to them. */}
-            {/* 8 px after the meter and between Automix and REC (the owner, 2026-12-12: half of the 15 px before). */}
-            <div ref={rec} className="absolute inset-y-0 left-full ml-[8px] flex items-center gap-[8px]">
+            {/* 6 px after the meter and between Automix and REC (the owner, 2026-12-12; 15 px before). */}
+            <div ref={rec} className="absolute inset-y-0 left-full ml-[6px] flex items-center gap-[6px]">
               <AutomixBarButton wordClassName={AUTOMIX_WORD} />
               <TopBarRecord outside={outside} />
             </div>

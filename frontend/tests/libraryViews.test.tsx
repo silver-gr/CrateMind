@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { LibraryViewSwitch } from "../src/components/library/LibraryViewSwitch";
 import { ViewHead } from "../src/components/library/ViewHead";
 import { energyMapTitle } from "../src/lib/energyMapAxes";
-import { AudioWaveform, ChartLine, Clusters, Copy, ListMusic, Piano, Puzzle, Replace, Star, Tags, TextSpellcheck, Zap } from "../src/lib/icons";
+import { AudioWaveform, ChartLine, Clusters, Copy, ClipboardCheck, ListMusic, Piano, Puzzle, Replace, Tags, TextSpellcheck, Zap } from "../src/lib/icons";
 import { LIBRARY_PARTS } from "../src/lib/libraryParts";
 import { TABLE_VIEW_LABEL, libraryView, libraryViews, narrowQuery, queryHasLimit, viewFromLibraryHref, viewHref } from "../src/lib/libraryViews";
 
@@ -12,8 +12,9 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 
 function expectBarButtonLook(button: string) {
   const classes = /class="([^"]+)"/.exec(button)?.[1] ?? "";
-  // A 6 px inset on each side of the 40 px slot leaves the same 28 px highlight as the title bar.
-  for (const style of ["size-10", "before:inset-1.5", "before:rounded-md", "text-cm-muted", "hover:text-cm-text",
+  // A 6 px inset on each side of the 40 px wide slot leaves the same 28 px highlight as the title bar.
+  // 28 px tall slots: the lit boxes touch, with no gap between the icons (the owner, 2026-12-12).
+  for (const style of ["h-7", "w-10", "before:inset-x-1.5", "before:inset-y-0", "before:rounded-md", "text-cm-muted", "hover:text-cm-text",
     "hover:before:bg-cm-contrast/10", "aria-pressed:text-cm-cyan", "aria-pressed:before:bg-cm-cyan/15",
     "aria-pressed:hover:before:bg-cm-cyan/25", "focus-visible:before:outline-2", "focus-visible:before:outline-cm-cyan"]) {
     expect(classes.split(" ")).toContain(style);
@@ -37,7 +38,7 @@ test("each profile has its own views, in the switcher's order", () => {
 test("the views and parts use the Library's icon vocabulary", () => {
   expect(libraryViews("dj").map(view => view.icon)).toEqual([Zap, Piano, Puzzle, AudioWaveform, Clusters, ChartLine, TextSpellcheck, Copy, Replace]);
   expect(libraryViews("therapy").map(view => view.icon)).toEqual([Zap, Tags, Clusters, TextSpellcheck, Copy, Replace]);
-  expect(LIBRARY_PARTS.find(part => part.id === "tag")?.icon).toBe(Star);
+  expect(LIBRARY_PARTS.find(part => part.id === "tag")?.icon).toBe(ClipboardCheck);
   expect(LIBRARY_PARTS.find(part => part.id === "set")?.icon).toBe(ListMusic);
 });
 
@@ -145,7 +146,7 @@ test("the fixed parts sit below the views across a divider in both profiles, wit
       expect(parts).toContain('class="mt-2 flex shrink-0 flex-col items-center"><span aria-hidden="true" data-library-parts-rule="true" class="mb-2 h-px w-6 shrink-0 bg-cm-contrast/25"></span>');
       expect([...parts.matchAll(/data-library-part-toggle="([^"]+)"/g)].map(([, id]) => id)).toEqual(["status", "continue", "tag", "set"]);
       expect(parts.match(/data-library-parts-divider=/g)).toHaveLength(1);
-      expect(parts).toMatch(/data-library-part-toggle="continue".*?<\/button><span aria-hidden="true" data-library-parts-divider="true" class="my-1 h-px w-9 shrink-0 bg-linear-to-r from-transparent via-cm-contrast\/30 to-transparent"><\/span><button[^>]*data-library-part-toggle="tag"/);
+      expect(parts).toMatch(/data-library-part-toggle="continue".*?<\/button><span aria-hidden="true" data-library-parts-divider="true" class="my-1 h-px w-5 shrink-0 bg-linear-to-r from-transparent via-cm-contrast\/15 to-transparent"><\/span><button[^>]*data-library-part-toggle="tag"/);
       for (const [id, label, pressed] of [
         ["status", "Κατάσταση συλλογής", false],
         ["continue", "Συνέχεια: πρόσφατα φορτωμένα και παιγμένα", true],
@@ -220,7 +221,7 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   // The table stays mounted while a view shows: invisible, inert, out of the flow.
   expect(library).toContain('<div className={cn("min-h-0 min-w-0 flex-1", inView && "invisible absolute inset-0", splitShown && !inView && BROWSE_FOCUS_CLASS)} inert={inView} aria-hidden={inView || undefined} data-library-table {...browse.bind}>');
   expect(library).not.toMatch(/\{!inView && \(?\s*<div[^>]*data-library-table/);
-  const frame = 'className="pointer-events-none absolute inset-0 z-30 rounded-t-2xl border border-cm-border"';
+  const frame = 'className="pointer-events-none absolute inset-0 z-30 rounded-t-2xl border border-b-0 border-cm-border"';
   expect(read("../src/components/TrackTable.tsx")).toContain(`data-table-frame ${frame}`);
   // The views stand in the table's frame, each kept mounted out of sight once shown (LibraryViewHost).
   const host = read("../src/components/library/LibraryViewHost.tsx");

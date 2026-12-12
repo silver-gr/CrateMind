@@ -34,7 +34,7 @@ test("the split defaults to the set and unknown saved choices fall back to it", 
 test("the standalone tagging page keeps its header, queue management, and resizable right rail", () => {
   const queue = source("pages/TaggingQueue.tsx");
   const header = queue.slice(queue.indexOf("{!embedded && <PageHeader"), queue.indexOf('<div className="flex min-h-0 flex-1">'));
-  expect(header).toMatch(/<PageHeader\s+icon=\{Star\}\s+title="Χαρακτηρισμός tracks"/);
+  expect(header).toMatch(/<PageHeader\s+icon=\{ClipboardCheck\}\s+title="Χαρακτηρισμός tracks"/);
   expect(header).toContain("{queuePosition}");
   for (const action of ["Διαχείριση ουράς", "Προηγούμενο", "Επόμενο"]) expect(header).toContain(action);
   expect(queue).toContain('embedded ? "p-4 wrap-anywhere" : "p-6"');

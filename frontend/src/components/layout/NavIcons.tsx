@@ -70,9 +70,9 @@ const press = (dy: number): Variants => ({
   normal: { y: 0 },
   animate: { y: [0, dy, 0], transition: { duration: 0.6, ease: "easeInOut" } },
 });
-const star: Variants = {
-  normal: { rotate: 0, scale: 1 },
-  animate: { rotate: [0, -14, 6, 0], scale: [1, 1.17, 0.97, 1], transition: { duration: 0.55, ease: "easeInOut" } },
+const redraw: Variants = {
+  normal: { pathLength: 1 },
+  animate: { pathLength: [1, 0, 1], transition: { duration: 0.6, ease: "easeInOut", times: [0, 0.25, 1] } },
 };
 const note: Variants = {
   normal: { rotate: 0, y: 0 },
@@ -144,8 +144,11 @@ const UNIFIED: Shape = [
   { d: "M4 12l8 4l8 -4" },
   { d: "M4 16l8 4l8 -4", v: press(-2) },
 ];
+// «Αξιολόγηση»: a clipboard whose tick is drawn again (the owner, 2026-12-12: neither the half nor the whole star).
 const RATING: Shape = [
-  { d: "M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245", v: star, o: at(12, 12) },
+  { d: "M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2" },
+  { d: "M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2" },
+  { d: "M9 14l2 2l4 -4", v: redraw },
 ];
 const SETS: Shape = [
   { v: note, o: at(17, 17), parts: [{ d: "M11 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" }, { d: "M17 17v-13h4" }] },

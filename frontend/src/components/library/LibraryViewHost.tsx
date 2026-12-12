@@ -32,7 +32,7 @@ export function LibraryViewHost({ view, ...props }: LibraryViewProps & { view: L
     return (
       <div key={`${kept.id}:${kept.key}`} {...(shown ? { "data-library-view": kept.id } : { "data-library-view-kept": kept.id })}
         className={cn("@container/view relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-t-2xl", shown ? "flex" : "hidden")}>
-        <span aria-hidden data-library-view-frame className="pointer-events-none absolute inset-0 z-30 rounded-t-2xl border border-cm-border" />
+        <span aria-hidden data-library-view-frame className="pointer-events-none absolute inset-0 z-30 rounded-t-2xl border border-b-0 border-cm-border" />
         <HeldView shown={shown} view={kept.id} {...props} />
       </div>
     );

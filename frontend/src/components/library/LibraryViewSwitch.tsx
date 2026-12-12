@@ -52,7 +52,7 @@ export function LibraryViewSwitch({ value, profile, onChange, drawer, split, onP
         <span aria-hidden data-library-parts-rule className="mb-2 h-px w-6 shrink-0 bg-cm-contrast/25" />
         {LIBRARY_PARTS.map(({ id, name, icon, kind }, index) => (
           <Fragment key={id}>
-            {index === 2 && <span aria-hidden data-library-parts-divider className="my-1 h-px w-9 shrink-0 bg-linear-to-r from-transparent via-cm-contrast/30 to-transparent" />}
+            {index === 2 && <span aria-hidden data-library-parts-divider className="my-1 h-px w-5 shrink-0 bg-linear-to-r from-transparent via-cm-contrast/15 to-transparent" />}
             <LibraryGlyphButton
               type="button"
               label={name}

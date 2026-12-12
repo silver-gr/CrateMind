@@ -1,9 +1,9 @@
 import { forwardRef, useImperativeHandle, useRef, type ReactNode } from "react";
 import { LazyMotion, domMin, m, useAnimationControls, useReducedMotionConfig, type Variants } from "motion/react";
 import {
-  Activity, AudioWaveform, ChartLine, Clusters, Compass, Copy, HistoryIcon, List, ListFilter, ListMusic,
+  Activity, AudioWaveform, ChartLine, ClipboardCheck, Clusters, Compass, Copy, HistoryIcon, List, ListFilter, ListMusic,
   Moon, Palette, PanelLeft, PanelRight, Piano, Puzzle, Repeat, Save, Scan, Search, SettingsIcon, SplitView,
-  Replace, Star, Sun, Tags, TextSpellcheck, Volume2, Wrench, Zap, type AppIcon,
+  Replace, Sun, Tags, TextSpellcheck, Volume2, Wrench, Zap, type AppIcon,
 } from "../../lib/icons";
 import { AnimatedNavIcon, NAV_ICON_SHAPES, SEARCH_SHAPE, at, CENTRE, type NavIconHandle, type Shape } from "./NavIcons";
 
@@ -235,7 +235,7 @@ export const BAR_ICON_SHAPES: ReadonlyMap<AppIcon, Shape> = new Map<AppIcon, Sha
   [PanelLeft, PANEL_LEFT], [PanelRight, PANEL_RIGHT], [SplitView, SPLIT], [SettingsIcon, NAV_ICON_SHAPES["/settings"]], [Search, SEARCH_SHAPE],
   [List, LIST], [Piano, PIANO], [Puzzle, PUZZLE], [Copy, COPY], [Replace, REPLACE], [Zap, BOLT],
   [TextSpellcheck, SPELLCHECK], [Tags, TAGS], [Clusters, CLUSTERS], [ChartLine, CHART_LINE], [Activity, ACTIVITY],
-  [HistoryIcon, HISTORY], [Star, NAV_ICON_SHAPES["/tag"]], [ListMusic, NAV_ICON_SHAPES["/sets"]], [ListFilter, FILTER_LINES], [Wrench, WRENCH], [Scan, SCAN], [Save, SAVE],
+  [HistoryIcon, HISTORY], [ClipboardCheck, NAV_ICON_SHAPES["/tag"]], [ListMusic, NAV_ICON_SHAPES["/sets"]], [ListFilter, FILTER_LINES], [Wrench, WRENCH], [Scan, SCAN], [Save, SAVE],
 ]);
 
 /** An icon the bar has no shape for, moved whole: 2 px towards `dir` and back. */

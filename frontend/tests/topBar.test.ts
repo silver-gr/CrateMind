@@ -245,7 +245,7 @@ describe("the bar over the title strip", () => {
     expect(hook).toContain("useState<RightGroup>(RIGHT_GROUP_ALL)");
     expect(hook).not.toContain("requestAnimationFrame");
     expect(bar).toContain('<div ref={centre} className="relative flex items-center">');
-    expect(bar).toContain('<div ref={rec} className="absolute inset-y-0 left-full ml-[8px] flex items-center gap-[8px]">');
+    expect(bar).toContain('<div ref={rec} className="absolute inset-y-0 left-full ml-[6px] flex items-center gap-[6px]">');
   });
   test("the panel buttons: the nav bar's at the bar's end of the top bar, the page's left panel after the corner, its right panel first on the right", () => {
     const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]"'));
@@ -270,7 +270,7 @@ describe("the bar over the title strip", () => {
     expect(centre.slice(0, status)).toContain('<div className="absolute inset-y-0 right-full mr-3 flex items-center">');
     expect(meter).toBeGreaterThan(status);
     expect(rec).toBeGreaterThan(meter);
-    expect(centre).toContain('<div ref={rec} className="absolute inset-y-0 left-full ml-[8px] flex items-center gap-[8px]">');
+    expect(centre).toContain('<div ref={rec} className="absolute inset-y-0 left-full ml-[6px] flex items-center gap-[6px]">');
     // «Automix» stands before REC, inside the box the right group is measured against; its word goes where the meter narrows.
     const automix = centre.indexOf("<AutomixBarButton wordClassName={AUTOMIX_WORD} />");
     expect(automix).toBeGreaterThan(centre.indexOf("<div ref={rec}"));

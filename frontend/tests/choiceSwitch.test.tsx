@@ -89,7 +89,7 @@ describe("markup", () => {
     expect(group({ size: "xs" })).toContain("h-6");
     expect(group({ size: "xs" })).not.toContain("flex-wrap");
   });
-  test("the bare vertical icon switch has 40 px buttons and no outer field, border or inset", () => {
+  test("the bare vertical icon switch has 40 px wide, 28 px tall buttons and no outer field, border or inset", () => {
     const html = group({ size: "icon", orientation: "vertical", bare: true });
     const outer = html.slice(0, html.indexOf(">") + 1);
     expect(outer).toContain('data-orientation="vertical"');
@@ -97,7 +97,7 @@ describe("markup", () => {
     expect(outer).not.toContain("surface-field");
     expect(outer).not.toContain("border");
     expect(outer).not.toContain("p-0.5");
-    expect(html.match(/size-10/g)!.length).toBe(3);
+    expect(html.match(/h-7 w-10/g)!.length).toBe(3);
     expect(html.match(/aria-pressed="true"/g)!.length).toBe(1);
   });
   test("an option's tone colours its own pressed state", () => {

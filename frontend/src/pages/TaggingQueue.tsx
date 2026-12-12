@@ -82,7 +82,7 @@ import {
   Spline,
   SUBSTYLE_ICON,
   Sun,
-  Star,
+  ClipboardCheck,
   Tags,
   Zap,
 } from "../lib/icons";
@@ -721,7 +721,7 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
       className={embedded ? "@container/tagging flex h-full min-h-0 min-w-0 flex-col" : "flex h-full flex-col"} {...browse.bind}>
       {(!embedded || splitVisible) && trackMenuDialogs}
       {!embedded && <PageHeader
-        icon={Star}
+        icon={ClipboardCheck}
         title="Χαρακτηρισμός tracks"
         subtitle="Δώσε σε κάθε κομμάτι τις τιμές του, γρήγορα και με το πληκτρολόγιο."
         actions={
@@ -803,7 +803,7 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
             <header data-tagging-split-head className="flex flex-col gap-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-base font-semibold">
-                  <Star aria-hidden="true" className="size-5 text-cm-cyan" />
+                  <ClipboardCheck aria-hidden="true" className="size-5 text-cm-cyan" />
                   Αξιολόγηση
                 </h2>
                 {queuePosition}

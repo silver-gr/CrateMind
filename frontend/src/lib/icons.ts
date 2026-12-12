@@ -61,6 +61,7 @@ export {
   IconPlayerEject as Eject,
   IconRepeat as Repeat,
   IconStar as Star,
+  IconClipboardCheck as ClipboardCheck,
   IconStarFilled as StarFilled,
   IconBan as Ban,
   IconPin as Pin,
