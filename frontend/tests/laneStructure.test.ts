@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { beatsInRange, type BeatGrid } from "../src/lib/beatGrid";
 import {
   LANE_LINE_PX, LANE_TAG_ALPHA, LANE_TAG_PAD_PX, LANE_TAG_UNSURE_ALPHA, LANE_TINT_ALPHA, LANE_TINT_UNSURE_ALPHA,
-  SECTION_STRIP_ALPHA, SECTION_STRIP_UNSURE_ALPHA, isPhraseDownbeat, laneBarLabel,
+  isPhraseDownbeat, laneBarLabel,
 } from "../src/lib/deckScroll";
 import { phraseBlocks, type PhraseBlocks } from "../src/lib/phraseBlocks";
 import type { StructureSection, TrackStructure } from "../src/lib/trackStructure";
@@ -124,8 +124,8 @@ describe("«Συνεχής», and no blocks", () => {
 });
 
 describe("the constants", () => {
-  test("a soft tint, fainter when unsure; a 2 px line where the bass plays; tags as strong as the old strip", () => {
-    expect([LANE_TINT_ALPHA, LANE_TINT_UNSURE_ALPHA, LANE_LINE_PX, LANE_TAG_PAD_PX]).toEqual([0.16, 0.08, 2, 2]);
-    expect([LANE_TAG_ALPHA, LANE_TAG_UNSURE_ALPHA]).toEqual([SECTION_STRIP_ALPHA, SECTION_STRIP_UNSURE_ALPHA]);
+  test("a soft tint, a 2 px bass line and a padded tag with a subdued fill over the ground", () => {
+    expect([LANE_TINT_ALPHA, LANE_TINT_UNSURE_ALPHA, LANE_LINE_PX, LANE_TAG_PAD_PX]).toEqual([0.16, 0.08, 2, 4]);
+    expect([LANE_TAG_ALPHA, LANE_TAG_UNSURE_ALPHA]).toEqual([0.25, 0.12]);
   });
 });
