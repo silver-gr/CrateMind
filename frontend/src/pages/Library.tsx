@@ -372,12 +372,20 @@ export default function Library() {
     const next = resolveActiveSet(rows, getPref("setsLastId"))?.id ?? null;
     if (next !== getPref("setsLastId")) setPref("setsLastId", next);
   }, []);
+  // Each list read takes a number and only the newest one's answer is applied, so a read issued before «Νέο set» never
+  // overwrites the new set or the active set (a create takes a number too).
+  const setsRead = useRef(0);
+  const readSets = useCallback(async (): Promise<DJSet[] | null> => {
+    const n = ++setsRead.current;
+    const rows = await api.listSets();
+    return n === setsRead.current ? rows : null;
+  }, []);
   const refreshSets = useCallback(() => {
-    api.listSets().then(applySets).catch(() => {
+    readSets().then(rows => { if (rows) applySets(rows); }).catch(() => {
       setSetsState(state => (state === "ready" ? state : "failed"));
       toast.error("Αποτυχία φόρτωσης sets");
     });
-  }, [applySets]);
+  }, [applySets, readSets]);
   // Deleted sets leave the list at once (no preference is written for them), then the list is read again.
   const onSetsChanged = useCallback((deleted?: number[]) => {
     if (deleted?.length) setSets(current => current.filter(set => !deleted.includes(set.id)));
@@ -815,10 +823,11 @@ export default function Library() {
     try {
       if (nameDialog.kind === "set") {
         const created = await api.createSet(name);
+        setsRead.current += 1; // a list read already under way predates the new set: its answer is dropped
         setSets(current => [created, ...current]);
         setPref("setsLastId", created.id);
         // Creation already succeeded; a failed refresh must not offer a duplicate retry.
-        const refreshed = await api.listSets().catch(() => null);
+        const refreshed = await readSets().catch(() => null);
         if (refreshed) applySets(refreshed);
       } else {
         await api.createSearch(name, nameDialog.query);
@@ -984,11 +993,13 @@ export default function Library() {
   // A column header: its sort (unless a `sort:` token rules), the «Στήλες» choices and the width resets.
   const columnSet = splitShown ? "split" : "main";
   const tablePreferences = useTablePreferences(columnSet);
+  const [hasSoundCloud] = usePref("hasSoundCloud");
   const headerMenu = {
     entries: (id: LibraryColumnId) => columnMenuEntries(id, {
       sort: soundOrder ? null : sort,
       setSort: serverSorted ? undefined : next => { soundSort.clear(); applySort(next); },
       visibility: tablePreferences.visibility,
+      hasSoundCloud,
       setVisible: (column, visible) => tablePreferenceStore.setVisible(column, visible, columnSet),
       resetWidth: column => tablePreferenceStore.resetWidths(column),
       resetWidths: () => tablePreferenceStore.resetWidths(),
@@ -1155,7 +1166,7 @@ export default function Library() {
       {presetsOpen && viewUsesQuery && (
         <section id="library-presets-bar" aria-label="Έτοιμα φίλτρα" data-presets-bar
           onMouseDown={searchOpen ? event => event.preventDefault() : undefined}
-          className={cn("cm-nav-panel pointer-events-auto grid min-w-0 flex-1 max-w-4xl grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2.5 shadow-cm-3 backdrop-blur-xl [&>*]:col-span-2 [&>*]:w-full [&>*]:justify-center", FADE_IN)}>
+          className={cn("cm-nav-panel pointer-events-auto grid max-h-[min(45vh,26rem)] min-w-0 flex-1 max-w-4xl grid-flow-row-dense overflow-y-auto grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2.5 shadow-cm-3 backdrop-blur-xl [&>*]:col-span-2 [&>*]:w-full [&>*]:justify-center", FADE_IN)}>
           {/* A brick grid (the owner, 2026-12-12: "a masonry grid thingie"): each chip spans one, two or three columns by
               the length of its name and fills them, rows close up densely, and the bar's edges are even on both sides. */}
           {libraryPresets().map((preset) => (

@@ -1,3 +1,4 @@
+import { columnOffered } from "../soundcloudSeen";
 import { ArrowUpDown, Columns3, Ear, RotateCcw, X } from "../icons";
 import { LIBRARY_COLUMNS, columnLabel, type LibraryColumnId } from "../tablePreferences";
 import type { SortKey } from "../trackSort";
@@ -13,6 +14,8 @@ export interface ColumnMenuContext {
   /** Absent while a `sort:` token orders the rows (the headers step aside then). */
   setSort?(next: Sort): void;
   visibility: Record<LibraryColumnId, boolean>;
+  /** SoundCloud data was seen: only then are its two columns offered, as in the table and the «Στήλες συλλογής» list. */
+  hasSoundCloud?: boolean;
   setVisible(id: LibraryColumnId, visible: boolean): void;
   resetWidth(id: LibraryColumnId): void;
   resetWidths(): void;
@@ -49,7 +52,7 @@ export function columnMenuEntries(id: LibraryColumnId, ctx: ColumnMenuContext): 
     {
       // Every column at once, in compact rows (the owner, 2026-12-12: the list scrolled).
       type: "sub", icon: Columns3, label: "Στήλες", fit: true,
-      entries: LIBRARY_COLUMNS.map((c): MenuEntry => ({
+      entries: LIBRARY_COLUMNS.filter(c => columnOffered(c.id, !!ctx.hasSoundCloud)).map((c): MenuEntry => ({
         type: "check", label: columnLabel(c), checked: ctx.visibility[c.id], disabled: c.id === "track",
         onSelect: () => ctx.setVisible(c.id, !ctx.visibility[c.id]),
       })),

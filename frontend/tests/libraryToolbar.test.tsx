@@ -38,7 +38,7 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(library.match(/\bsetToolbarTab\(/g)).toHaveLength(1);
   expect(library).toMatch(/data-presets-bar\s+onMouseDown=\{searchOpen \? event => event\.preventDefault\(\) : undefined\}/);
   // The bar is a brick grid: each chip spans 1-3 columns by its name, rows close up, both edges even (the owner, 2026-12-12).
-  expect(library).toContain("grid min-w-0 flex-1 max-w-4xl grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))]");
+  expect(library).toContain("grid max-h-[min(45vh,26rem)] min-w-0 flex-1 max-w-4xl grid-flow-row-dense overflow-y-auto grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))]");
   expect(library).toContain("[&>*]:col-span-2 [&>*]:w-full [&>*]:justify-center");
   expect(library).toContain("className={PRESET_SPAN[presetSpan(preset.label, preset.flagship)]}");
   // The presets bar rests on the search row beside the deck matches and the scan (the owner, 2026-12-12), and the whole
@@ -101,7 +101,7 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(library).toMatch(/const note = \(\) => setFloatHeight\(box.offsetHeight\);\s*note\(\);\s*const observer = new ResizeObserver\(note\);\s*observer.observe\(box\);/);
   expect(zone).not.toContain("marginRight");
   // The filters and FABs wrap within the table width, against its right edge.
-  expect(library).toContain("cm-nav-panel pointer-events-auto grid min-w-0 flex-1 max-w-4xl");
+  expect(library).toContain("cm-nav-panel pointer-events-auto grid max-h-[min(45vh,26rem)] min-w-0 flex-1 max-w-4xl");
   expect(library).toContain('<div ref={actionBox} className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">');
   expect(library).toContain("endRoom={24 + Math.max(40, floatHeight) + fabLift + (bulkShown ? 40 + searchLift : 0)}");
   for (const gone of ["data-library-tools", "data-tools-bar", "LibraryTools", "toolsPinned", "TOOLS_BAR_SPLIT", "bulkShift"]) {

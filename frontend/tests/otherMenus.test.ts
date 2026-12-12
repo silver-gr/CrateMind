@@ -222,9 +222,11 @@ describe("column header menu", () => {
     expect(labels(columnMenuEntries("track", ctx()))).not.toContain("Απόκρυψη στήλης");
     expect(labels(columnMenuEntries("bpm", ctx({ setSort: undefined })))).not.toContain("Ταξινόμηση");
     expect(labels(columnMenuEntries("wave", ctx()))).not.toContain("Ταξινόμηση");
-    const columns = sub(columnMenuEntries("bpm", ctx()), "Στήλες");
+    // The SoundCloud columns are offered only once SoundCloud data was seen, as in the table and the popover.
+    const columns = sub(columnMenuEntries("bpm", ctx({ hasSoundCloud: true })), "Στήλες");
     expect(columns).toHaveLength(LIBRARY_COLUMNS.length);
     expect(disabled(columns[0])).toBe(true);
+    expect(sub(columnMenuEntries("bpm", ctx()), "Στήλες")).toHaveLength(LIBRARY_COLUMNS.length - 2);
   });
 
   test("the sort radios follow this column's sort; «Χωρίς ταξινόμηση» clears only this column's sort", () => {
