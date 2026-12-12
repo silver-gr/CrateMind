@@ -6,35 +6,47 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ---
 
-## [Unreleased]
+## [1.0.0-rc.5] - 2026-12-13 — A new home in «Αρχεία», playlist import, mid-track mixing and visuals on a second screen
+
+CrateMind now opens in «Αρχεία». Keep the track list in sight while you rate music or build a set, import a playlist from another DJ app, or turn on Automix from the track already playing. The decks show changes within a groove and suggest the next break and drop as you play. «Οπτικά» can fill a second screen while you mix on the first.
+
+> **Updating from rc.4**
+>
+> - **Install rc.5 by hand.** Installed apps skip GitHub pre-releases. Download the Mac DMG or Windows installer from this release.
+> - **The desktop app backs up your collection** before adding the table that keeps the tracks in imported crates. Your audio files stay untouched. You can bring older transfer bundles into rc.5. Update the receiving device first, as rc.4 and earlier cannot import a bundle made by rc.5.
+> - **Run «Ανάλυση · μόνο νέα» once** to add the new sound changes to tracks you already analysed. The first run may take a while on a large collection.
+> - **For categories in MilkDrop**, download any preset packs you already have once more in «Ρυθμίσεις» › «Εμφάνιση» › «MilkDrop». The download keeps your existing presets.
+> - **Still to try** on the release downloads are a first run on a fresh Mac account, the new split controls and preset browser on both platforms, and AAC recording, MilkDrop, the Maximizer and the update prompts with a loaded deck or an active recording on Windows. The new mix points and transitions still need listening tests and a run on the Mixtrack. The alignment of exported grids in Rekordbox remains unconfirmed.
 
 ### Added
 
-- **A list of the MilkDrop presets** — every preset by category, like a projectM player's: a star and a play button on each row, the playing one lit, search, a favourites filter (it is «Μόνο αγαπημένα», so what the list shows is what plays) and shuffle or folder order. Open it in «Οπτικά» with the tree button in the bar or B, or from «Επιλογή φόντου» › «Presets MilkDrop» in the title bar, where a pick goes to the separate window, else the ProjectM background, else becomes the preset MilkDrop starts on. The categories come from the downloads: if you downloaded the packs earlier, download them once more in Settings › «MilkDrop» (nothing you have is replaced). The ProjectM background now follows «Σειρά φακέλου» too.
-
-- **Import an M3U8 or UTF-8 M3U playlist** from «Crates & sets» or «Χτίσιμο set». Review unmatched entries, keep order and repeats in a new set or create a fixed crate of unique tracks. «Ανάλυση μετά την εισαγωγή» lets you analyse just those tracks.
-
-- **More detail inside a groove** — «Ανάλυση · μόνο νέα» now marks sustained changes in the highs, mids and rhythm, even when the kick keeps playing. Review «Αλλαγές στον ήχο» on either deck. The waveforms, phrase blocks and suggested pads share section colours. «Μέρη του track» previews 2, 4 or 8 suggestions while protecting saved cues.
-
-- **Release history inside CrateMind** — open «Ιστορικό εκδόσεων» from About, Settings or the command palette to read Greek highlights for each version, offline.
-- **«ProjectM» as a background** — the MilkDrop presets of «Οπτικά», faint behind the whole app and moved by the music. Pick it under «Επιλογή φόντου» in the title bar or in Settings › «Εμφάνιση». The popup's switch «Μόνο όταν παίζει μουσική» (off by default) shows it only while a deck plays; a few seconds after the last track it fades to Quiet Void.
+- **Import M3U8 and UTF-8 M3U playlists.** Choose «Εισαγωγή M3U8» in «Crates & sets» or «Χτίσιμο set». Review which entries match your collection before saving. A new set keeps the order and repeats. A fixed crate keeps each matched track once. «Ανάλυση μετά την εισαγωγή» offers to analyse just those matches.
+- **Automix from the playing deck.** Press «Automix» beside REC to load the next suggestion on the other deck and mix it in as the track ends. It keeps going until you turn it off or load a track yourself on the prepared deck. Turning it off leaves the music playing.
+- **Changes within a groove.** «Δομή και φράσεις» marks sustained changes in the highs, mids and rhythm even when the kick keeps playing. Select a part on the map to inspect it without moving a deck. Use «Αλλαγές στον ήχο» to load a change on an idle deck. The waveforms, phrase blocks and suggested pads share section colours. «Μέρη του track» previews 2, 4 or 8 suggestions and protects saved cues.
+- **An intro before the bass swap.** In «Επεξεργασία μετάβασης», move «Είσοδος» by a beat or a bar. With «Χρονισμός από τη δομή» on, choose 16 or 32 bars under «Εισαγωγή» to hear the incoming track’s intro while keeping its first bass on the swap. CrateMind remembers the choice for that track on this device. A saved transition window takes priority.
+- **A second window for «Οπτικά».** Press W to move the picture to a separate window for a second display. Press ? or F1 for the shortcuts, double-click for full screen, and use N and P to step through MilkDrop presets.
+- **A searchable MilkDrop preset list.** Press B in «Οπτικά» or open «Επιλογή φόντου» › «Presets MilkDrop». Play a preset by name, star it, filter to favourites, and choose shuffle or folder order. A pick from the title bar goes to the separate window first, then to the ProjectM background if active. Otherwise it becomes the next starting preset.
+- **«ProjectM» as a background.** The same MilkDrop presets can react to the music behind the app. In the background picker, «Μόνο όταν παίζει μουσική» fades back to Quiet Void a few seconds after the music stops.
+- **Greek release history, offline.** Open «Ιστορικό εκδόσεων» from About, Settings or the command palette to read highlights for each version.
 
 ### Changed
 
-- **Pads 6 and 7 follow the deck** — with «Σημεία μίξης», pad 6 now shows the next break ahead of where the deck stands or plays, and pad 7 the point before the next drop, so mid-track mixing has its cues too. If either pad already holds a cue, the moving point shows on the first free pad from 1 to 4. Settings › Decks › «Προτάσεις στα pads 6-7» › «Το μεγαλύτερο break» keeps the pads as they were.
-- **«Βοηθός σημείου μίξης» in the middle of a track** — it counts down for the next drop ahead of the paused deck, not only its first, and aims it at the playing track's next break, 16 or 32 bars into its drop, or its closing part (Settings › Decks › «Mixer» › «Έξοδος του deck που παίζει»; «Break» by default). Click the target's name to step to the next exit; press «Cue για drop» again for the next drop.
-- **«Drop» only where the music drops** — the bass coming back is named «Drop» only after a build-up or after 8 bars or more without bass; after a shorter pause it reads «Groove». The deck menu's «Στο τέλος του μέρους» › «Επόμενο drop» aims at the next real drop. Settings › Decks › «Cues και βαθμολογία» › «Drop μετά από παύση μπάσου» lowers the pause to 4 bars. Checked against djay Pro 6's sections on 57 tracks: 65% of the drops CrateMind names are drops there too, up from 53%.
-- **A friendlier Mac installer window** — the DMG opens on a window with the CrateMind wordmark, «Σύρε το CrateMind στον φάκελο Applications» and an arrow from the app to the Applications folder, and the disk carries the app's icon.
-- **The quit question shows CrateMind's icon** — on the Mac, «Ένα deck παίζει. Κλείσιμο του CrateMind;» (and the question before «Εγκατάσταση τώρα») shows the app's icon in place of the yellow warning sign.
-- **Automix uses the set split's mix bar** — while the active set stands beside «Αρχεία», Automix and every «Αυτόματη μίξη» show their line (what plays, what comes next, the countdown and the transition) on the split's floating bar, with «Συνέχεια με προτάσεις», «Παράλειψη» and «Διακοπή» as round buttons, as a set mix does; the strip above the decks stays for the other pages.
-- **Scrollbars that take no room** — the Library's side lists show no scrollbar, and the track tables show a thin one only while you scroll or point at their right edge.
-- **A clearer shortcuts window** — «Συντομεύσεις πληκτρολογίου» (?) groups each screen's keys in boxes of three columns, names the screen you are on, sets «Παντού» and «Decks» side by side, shows the keys larger and puts each key's details in a lighter line.
+- **«Αρχεία» replaces the dashboard at startup.** The vertical bar beside the table holds the views, «Κατάσταση» for collection counts and items needing attention, and «Συνέχεια» for recent tracks. Search and scan are round buttons at the bottom right. The left panel brings crates and sets together in «Crates & sets».
+- **Rate or build a set beside the list.** «Αξιολόγηση» opens the rating queue in the same space as «Sets». Switch between them or toggle the last one with `⌘\` on Mac or `Ctrl+\` on Windows. The set header puts creation, ordering, preparation and export beside the set picker. «Γρήγορη προετοιμασία» opens over the page.
+- **Mix controls stay with the list.** In «Αρχεία», a floating bar shows what is playing, what comes next and the countdown for a set mix or Automix. It follows the open side column and stays in the main view when both columns are closed.
+- **Find tracks faster.** Returning to a recently opened view keeps your place while its data is current. Fold or expand all groups together. The command palette lists matching artists above tracks. Choose an artist to see their tracks in «Αρχεία».
+- **Pads 6 and 7 follow the deck by default.** With «Σημεία μίξης», they suggest the next break and the point before the next drop. If a cue occupies either pad, its suggestion moves to a free pad from 1 to 4. For the previous behaviour choose «Το μεγαλύτερο break» under «Προτάσεις στα pads 6-7».
+- **Mix from the middle of a track.** Turn on «Βοηθός σημείου μίξης» in «Ρυθμίσεις» › «Decks» › «Mixer». It lines up the paused deck’s next drop with a break, a point 16 or 32 bars into the playing deck’s drop, or its closing part. Click the target name to change the exit. Press «Cue για drop» again to pick the next drop.
+- **Short bass pauses lead back to «Groove».** A bass return counts as a «Drop» after a build-up or at least eight bars without bass. «Επόμενο drop» follows the same rule. Set «Drop μετά από παύση μπάσου» to four bars for shorter breaks.
+- **Controls and shortcuts.** The title bar offers «Ανάλυση · μόνο νέα» when analysis is waiting, plus search and Settings. Press ? for shortcuts grouped by the current screen, decks and global controls. The glossary opens over the current page. Track tables show a thin scrollbar on demand.
+- **Mac installation and prompts.** An arrow in the DMG window points from CrateMind to the Applications folder. The quit and install prompts use the app icon.
 
 ### Fixed
 
-- **«Αναπαραγωγή ως μίξη» is back beside «Αρχεία»** — the set split's round play button had disappeared whenever no mix was running.
-- **The first deck keeps its Sync without a controller** — a track loaded while one deck was open had no Sync, loop, key lock or pitch once the second deck opened, until it was loaded again. A paused Deck A now moves to the full engine by itself, at the place where it stood. One that is playing is left alone: load it again when it stops.
-- **A music-folder change no longer ends a recording** — adding, mapping or switching a music folder in Settings › «Συλλογή» restarts CrateMind's service, and it did so in the middle of a set recording: the file was closed there and the decks stopped. It is now refused with the reason while a set records, a YouTube video is made, a set or your music is being copied, or MilkDrop presets download, and the decks play on. The same goes for applying a library from another device («Μεταφορά πλήρους συλλογής»).
+- **Changing music folders no longer cuts a recording short.** CrateMind explains why a folder change or «Μεταφορά πλήρους συλλογής» must wait during a recording, video export, set or music copy, or MilkDrop download. The decks keep playing.
+- **A paused Deck A keeps its place when the second deck opens.** Without a controller, Sync, loop, key lock and pitch now work without reloading the track. A playing Deck A stays on its current player until you reload it after stopping.
+- **«Αναπαραγωγή ως μίξη» is visible again** beside «Αρχεία» when no mix is running.
+- **Switching tracks clears the old arrangement map** and its sound changes together. An analysis job also announces its completion only once.
 
 ---
 

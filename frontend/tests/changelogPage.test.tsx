@@ -43,9 +43,11 @@ test("an unrecognized version bookmark keeps the same archive", () => {
 
 test("the archive labels candidates and stable releases and keeps the tour and GitHub links", () => {
   const html = render();
-  const candidate = articleFor(html, "1.0.0-rc.4");
-  expect(candidate).toContain('Υποψήφια έκδοση <span class="font-mono">1.0.0-rc.4</span>');
-  expect(candidate).toContain(WHATS_NEW_TITLE);
-  expect(candidate).toContain(`href="${REPOSITORY}/releases" target="_blank"`);
+  for (const version of ["1.0.0-rc.5", "1.0.0-rc.4"]) {
+    const candidate = articleFor(html, version);
+    expect(candidate).toContain(`Υποψήφια έκδοση <span class="font-mono">${version}</span>`);
+    expect(candidate).toContain(WHATS_NEW_TITLE);
+    expect(candidate).toContain(`href="${REPOSITORY}/releases" target="_blank"`);
+  }
   expect(articleFor(html, "0.10.0")).toContain('Έκδοση <span class="font-mono">0.10.0</span>');
 });

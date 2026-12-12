@@ -50,7 +50,7 @@ function Release({ release }: { release: (typeof RELEASE_HISTORY)[number] }) {
         )}
 
         <footer className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-cm-border pt-4">
-          {(release.version === "1.0.0-rc.4" || release.version === "1.0.0") && (
+          {["1.0.0-rc.4", "1.0.0-rc.5", "1.0.0"].includes(release.version) && (
             <Button type="button" variant="outline" size="sm" onClick={openWhatsNew}>
               <Waypoints aria-hidden="true" />
               {WHATS_NEW_TITLE}
