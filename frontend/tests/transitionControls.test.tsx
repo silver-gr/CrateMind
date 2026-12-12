@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { DurationPicker, EntryNudges, TempoMatch, TransitionWarnings, WindowNudges, formatRate } from "../src/components/transitions/TransitionLength";
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import { DurationPicker, EntryNudges, IntroLead, TempoMatch, TransitionWarnings, WindowNudges, formatRate } from "../src/components/transitions/TransitionLength";
 import { TransitionOverview, overviewLayout, overviewViewport, clampViewCenter } from "../src/components/transitions/TransitionOverview";
 import { TransitionParams, PARAM_FIELDS, loopOptions } from "../src/components/transitions/TransitionParams";
 import { TransitionPresets, PRESET_HUE, PRESET_ORDER, presetColor } from "../src/components/transitions/TransitionPresets";
@@ -165,13 +166,13 @@ describe("the stage's controls", () => {
     </>,
   );
 
-  test("DurationPicker, WindowNudges, EntryNudges: eight Greek-labelled buttons; −1 bar disabled at 1, +1 bar at 32", () => {
+  test("DurationPicker, WindowNudges, EntryNudges: ten Greek-labelled buttons; −1 bar disabled at 1, +1 bar at 32", () => {
     const labels = [
       CONTROL_COPY.barsLess, CONTROL_COPY.barsMore,
       CONTROL_COPY.windowBarBack, CONTROL_COPY.windowBeatBack, CONTROL_COPY.windowBeatFwd, CONTROL_COPY.windowBarFwd,
-      CONTROL_COPY.inBeatBack, CONTROL_COPY.inBeatFwd,
+      CONTROL_COPY.inBarBack, CONTROL_COPY.inBeatBack, CONTROL_COPY.inBeatFwd, CONTROL_COPY.inBarFwd,
     ];
-    expect(new Set(labels).size).toBe(8);
+    expect(new Set(labels).size).toBe(10);
     const mid = render(8);
     for (const label of labels) {
       expect(label).toMatch(greek);
@@ -192,6 +193,41 @@ describe("the stage's controls", () => {
     for (const group of [CONTROL_COPY.length, CONTROL_COPY.window, CONTROL_COPY.incoming]) expect(mid).toContain(`role="group" aria-label="${group}"`);
   });
 
+  test("EntryNudges sends a bar, a beat, a beat, a bar, in lane directions", () => {
+    const calls: [number, string][] = [];
+    const tree = EntryNudges({ onNudge: (dir, unit) => calls.push([dir, unit]) });
+    const nudges = elements(tree).filter(e => typeof e.props.onClick === "function");
+    expect(nudges.map(e => e.props.label)).toEqual([
+      "Μετακίνηση εισόδου 1 bar αριστερά", CONTROL_COPY.inBeatBack, CONTROL_COPY.inBeatFwd, "Μετακίνηση εισόδου 1 bar δεξιά",
+    ]);
+    for (const nudge of nudges) nudge.props.onClick!();
+    expect(calls).toEqual([[-1, "bar"], [-1, "beat"], [1, "beat"], [1, "bar"]]);
+  });
+
+  test("IntroLead: all three choices, compact current values and a per-track callback", () => {
+    const changes: (16 | 32 | null)[] = [];
+    const tree = IntroLead({ bars: null, onChange: bars => changes.push(bars) });
+    const nodes = elements(tree);
+    const select = nodes.find(e => typeof e.props.onValueChange === "function")!;
+    const items = nodes.filter(e => ["0", "16", "32"].includes(e.props.value) && typeof e.props.children === "string");
+    expect(items.map(e => [e.props.value, e.props.children])).toEqual([["0", "Χωρίς"], ["16", "16 bars"], ["32", "32 bars"]]);
+    for (const value of ["16", "32", "0"]) select.props.onValueChange!(value);
+    expect(changes).toEqual([16, 32, null]);
+    for (const bars of [null, 16, 32] as const) {
+      const html = renderToStaticMarkup(<IntroLead bars={bars} onChange={noop} />);
+      expect(html).toContain('aria-label="Εισαγωγή πριν το μπάσο για αυτό το track (bars)"');
+      expect(html).toContain(`>${bars ?? "—"}</span>`);
+      expect(html).toContain("@max-[900px]/stage:hidden");
+      expect(html).not.toContain('disabled=""');
+      expect(html).not.toContain("Δεν ισχύει σε αυτή τη μετάβαση");
+    }
+    const own = renderToStaticMarkup(<IntroLead bars={16} onChange={noop} ownWindow />);
+    expect(own).toContain("opacity-50");
+    expect(own).toContain('data-tip="Δεν ισχύει σε αυτή τη μετάβαση: έχει δικό της παράθυρο.');
+    expect(own).toContain("Ισχύει σε κάθε μετάβαση προς αυτό το track που δεν έχει δικό της παράθυρο.");
+    expect(own).not.toContain('disabled=""');
+  });
+
   test("TempoMatch: a labelled switch that shows the rate", () => {
     const html = renderToStaticMarkup(<TempoMatch on onChange={noop} rateText="95,2 %" />);
     expect(html).toMatch(/<label[^>]*for="[^"]+"[^>]*>Ταίριασμα tempo<\/label>/);
@@ -203,6 +239,15 @@ describe("the stage's controls", () => {
     expect(renderToStaticMarkup(<TempoMatch on onChange={noop} rateText="—" disabled />)).toMatch(/role="switch"[^>]*disabled=""/);
   });
 });
+
+/** Inspect the controls' public element props without mounting Radix or introducing a DOM test dependency. */
+interface ControlProps {
+  onClick?: () => void; onValueChange?: (value: string) => void; value?: string; label?: string; children?: ReactNode;
+}
+function elements(node: ReactNode): ReactElement<ControlProps>[] {
+  return Children.toArray(node).flatMap(child => isValidElement<ControlProps>(child)
+    ? [child, ...elements(child.props.children)] : []);
+}
 
 describe("TransitionOverview", () => {
   const grid: BeatGrid = { kind: "straight", anchor: 0, period: 0.5, estimated: false, overridden: false };

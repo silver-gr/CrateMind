@@ -12,7 +12,7 @@ import {
   LANE_GAP, LANE_HEIGHT, STAGE_HEIGHT, STRIP_HEIGHT, VIEW_MAX_BARS, VIEW_MIN_BARS, WAVEFORM_COPY, wheelGate, zoomStep, type LaneSpec, type WheelGesture,
 } from "../src/lib/transitions/dualWaveform";
 import {
-  BODY_PAD_Y, DIALOG_BORDER, EDITOR_HEIGHT, EDITOR_HEIGHT_CSS, EDITOR_TOP, HEADER_HEIGHT, LEFT_COLUMN_WIDTH, OVERVIEW_HEIGHT, PLAY_ROW_HEIGHT, PLAY_SIZE, TOAST_BAND,
+  BODY_PAD_Y, DIALOG_BORDER, EDITOR_HEIGHT, EDITOR_HEIGHT_CSS, EDITOR_TOP, HEADER_HEIGHT, LEFT_COLUMN_WIDTH, OVERVIEW_HEIGHT, OVERVIEW_GAP, PLAY_SIZE, TOAST_BAND,
 } from "../src/lib/transitions/editorLayout";
 
 /** The compact transition editor (the owner, 2026-12-10): a fixed 552 px window whose lanes never change size. */
@@ -26,9 +26,10 @@ describe("heights: one fixed number each", () => {
   test("the stage, the editor and where it stands", () => {
     expect(STAGE_HEIGHT).toBe(2 * LANE_HEIGHT + LANE_GAP + STRIP_HEIGHT);
     expect(EDITOR_HEIGHT).toBe(552);
-    expect(EDITOR_HEIGHT).toBe(HEADER_HEIGHT + 2 * BODY_PAD_Y + OVERVIEW_HEIGHT + PLAY_ROW_HEIGHT + STAGE_HEIGHT + DIALOG_BORDER);
+    expect(EDITOR_HEIGHT).toBe(HEADER_HEIGHT + 2 * BODY_PAD_Y + OVERVIEW_HEIGHT + OVERVIEW_GAP + STAGE_HEIGHT + DIALOG_BORDER);
     expect(EDITOR_HEIGHT).toBeLessThanOrEqual(560);
-    expect(PLAY_ROW_HEIGHT).toBe(PLAY_SIZE);
+    expect(OVERVIEW_GAP).toBe(36);
+    expect(PLAY_SIZE).toBe(36);
     expect(EDITOR_HEIGHT_CSS).toBe("min(552px, calc(100dvh - var(--cm-titlebar-height) - 2rem))");
     expect(EDITOR_TOP).toBe("max(calc(var(--cm-titlebar-height) + 1rem), min(calc((100dvh + var(--cm-titlebar-height) - 552px) / 2), calc(100dvh - 656px)))");
   });
@@ -62,7 +63,7 @@ describe("the stage", () => {
     <TransitionWaveform out={lane(1, 120)} in={lane(2, 16)} window={{ outStartS: 120, bars: 8 }} view={{ centerAudioS: 8, bars: 16 }}
       curves={null} loopBeats={null} playhead={() => null} drawRef={createRef() as React.MutableRefObject<(() => void) | null>}
       onWindowChange={noop} onViewChange={noop}
-      slots={{ outCorner: <i data-slot="out" />, inStart: <i data-slot="in-start" />, inCorner: <i data-slot="in" />, stripStart, stripCenter: <i data-slot="center" /> }} />,
+      slots={{ outCorner: <i data-slot="out" />, inStart: <i data-slot="in-start" />, inCorner: <i data-slot="in" />, stripStart, stripCenter: <i data-slot="center" />, stripEnd: <i data-slot="end" /> }} />,
   );
 
   test("a dark screen of 394 px; every control is a sibling of the lanes, never inside them", () => {
@@ -89,10 +90,15 @@ describe("the stage", () => {
     for (const label of ["Ένα", "Δύο", "Τρία"]) expect(strip).toContain(label);
   });
 
-  test("StageStrip alone: three cells, the end one empty", () => {
+  test("StageStrip: three cells keep the duration centred, and hide only an empty end cell", () => {
     const html = renderToStaticMarkup(<StageStrip start={<b>α</b>} center={<b>β</b>} />);
     expect(html).toContain("height:36px");
-    expect(html).toMatch(/<div aria-hidden="true"><\/div><\/div>$/);
+    expect(html).toContain("grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]");
+    expect(html).toMatch(/<div aria-hidden="true" class="flex min-w-0 items-center gap-1\.5 overflow-hidden"><\/div><\/div>$/);
+    const filled = renderToStaticMarkup(<StageStrip start={<b>α</b>} center={<b>β</b>} end={<b>γ</b>} />);
+    expect(filled).not.toContain("aria-hidden");
+    expect(filled).toMatch(/<div class="flex min-w-0 items-center gap-1\.5 overflow-hidden"><b>γ<\/b><\/div><\/div>$/);
+    expect(render()).toContain('data-slot="end"');
   });
 });
 
@@ -212,15 +218,28 @@ describe("header and the unsaved-changes card", () => {
     expect(block.slice(block.lastIndexOf("<Button", save))).toMatch(/^<Button autoFocus/);
   });
 
-  test("the preview button has a row of its own between the overview and the stage", () => {
-    const row = dialog.indexOf("data-play-row");
-    expect(row).toBeGreaterThan(dialog.indexOf("<TransitionOverview"));
-    expect(row).toBeLessThan(dialog.indexOf("<TransitionWaveform"));
-    const tag = dialog.slice(dialog.lastIndexOf("<div", row), dialog.indexOf(">", row));
-    expect(tag).not.toContain("absolute");
-    const body = dialog.slice(dialog.indexOf(">", row) + 1, dialog.indexOf("</div>", row));
-    expect(body.match(/<Button/g)?.length).toBe(1);
-    expect(body).toContain("onClick={togglePreview}");
+  test("the preview button follows both switches in the parameter column; the overview keeps its gap", () => {
+    expect(dialog).not.toContain("data-play-row");
+    const params = dialog.indexOf("data-editor-params");
+    const overview = dialog.indexOf("<TransitionOverview");
+    const button = dialog.indexOf("data-play-button");
+    const tempo = dialog.indexOf("<TempoMatch", params);
+    const structure = dialog.indexOf("<TransitionStructureTiming", params);
+    expect(params).toBeGreaterThan(0);
+    expect(tempo).toBeGreaterThan(params);
+    expect(structure).toBeGreaterThan(tempo);
+    expect(button).toBeGreaterThan(structure);
+    expect(button).toBeLessThan(overview);
+    const control = dialog.slice(dialog.lastIndexOf("<Button", button), dialog.indexOf("</Button>", button));
+    expect(control).toContain("onClick={togglePreview}");
+    expect(control).toContain('aria-keyshortcuts="Space"');
+    expect(control).toContain("disabled={!mixable && !previewing}");
+    const gap = dialog.indexOf("data-overview-gap");
+    expect(gap).toBeGreaterThan(overview);
+    expect(gap).toBeLessThan(dialog.indexOf("<TransitionWaveform"));
+    const gapTag = dialog.slice(dialog.lastIndexOf("<div", gap), dialog.indexOf("/>", gap));
+    expect(gapTag).toContain('aria-hidden="true"');
+    expect(gapTag).toContain("height: OVERVIEW_GAP");
   });
 });
 

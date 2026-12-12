@@ -36,6 +36,7 @@ export const REASON_LABELS: Record<ReasonCode, string> = {
   bpm_unknown: "άγνωστο BPM", profile_cut: "το προφίλ επιτρέπει cut",
   no_grid: "χωρίς beatgrid", no_room: "δεν χωρά παράθυρο", exit_cue: "από το exit cue", entry_cue: "στο entry cue",
   grid_estimated: "εκτιμώμενο grid", structure_out: "έξοδος από τη δομή", structure_in: "είσοδος από τη δομή",
+  structure_intro: "με εισαγωγή πριν το μπάσο", intro_skipped: "χωρίς εισαγωγή",
 };
 
 /** Status strip, pill and editor strings. */
@@ -67,6 +68,7 @@ export const CONTROL_COPY = {
   windowBarBack: "Μετακίνηση παραθύρου 1 bar πίσω", windowBeatBack: "Μετακίνηση παραθύρου 1 beat πίσω",
   windowBeatFwd: "Μετακίνηση παραθύρου 1 beat μπροστά", windowBarFwd: "Μετακίνηση παραθύρου 1 bar μπροστά",
   inBeatBack: "Μετακίνηση εισόδου 1 beat αριστερά", inBeatFwd: "Μετακίνηση εισόδου 1 beat δεξιά",
+  inBarBack: "Μετακίνηση εισόδου 1 bar αριστερά", inBarFwd: "Μετακίνηση εισόδου 1 bar δεξιά",
   autoLocked: "Η μετάβαση είναι αποθηκευμένη: για Αυτόματο πάτα «Επαναφορά σε Αυτόματο»",
   rate: "Ρυθμός εισόδου",
   zoom: "Ζουμ προβολής", zoomIn: "Μεγέθυνση", zoomOut: "Σμίκρυνση", zoomReset: "Επαναφορά προβολής", zoomWheel: "Shift + ροδέλα",
@@ -93,12 +95,18 @@ export const STRUCTURE_COPY = {
   toggle: "Χρονισμός από τη δομή", scope: "για όλες τις μεταβάσεις", scopeTip: "Ισχύει για όλες τις μεταβάσεις",
   outPhrase: "Έξοδος: σε γραμμή φράσης", outSame: "Έξοδος: όπως πριν",
   inBass: "Είσοδος: το πρώτο μπάσο στην εναλλαγή", inSame: "Είσοδος: όπως πριν",
+  inIntro: (n: number) => `Είσοδος: το πρώτο μπάσο στην εναλλαγή αλλά με ${n} μπάρες εισαγωγή πριν το μπάσο`,
+  introSkipped: "χωρίς εισαγωγή",
   anchored: "Η μετάβαση έχει δικό της παράθυρο", firstBass: "Πρώτο μπάσο", bassEnd: "Τέλος μπάσου",
 } as const;
 
 /** What the structure decided for a pair, from the planner's reasons; `anchored`: the draft holds both anchors. */
-export const structureHint = (reasons: readonly string[], anchored: boolean): string => anchored ? STRUCTURE_COPY.anchored
-  : `${reasons.includes("structure_out") ? STRUCTURE_COPY.outPhrase : STRUCTURE_COPY.outSame} · ${reasons.includes("structure_in") ? STRUCTURE_COPY.inBass : STRUCTURE_COPY.inSame}`;
+export const structureHint = (reasons: readonly string[], anchored: boolean, intro?: number): string => {
+  if (anchored) return STRUCTURE_COPY.anchored;
+  const incoming = reasons.includes("structure_in") && reasons.includes("structure_intro") && intro != null ? STRUCTURE_COPY.inIntro(intro)
+    : reasons.includes("structure_in") ? STRUCTURE_COPY.inBass : STRUCTURE_COPY.inSame;
+  return `${reasons.includes("structure_out") ? STRUCTURE_COPY.outPhrase : STRUCTURE_COPY.outSame} · ${incoming}${reasons.includes("intro_skipped") ? ` · ${STRUCTURE_COPY.introSkipped}` : ""}`;
+};
 
 export interface StretchChip { tone: "amber" | "rose"; label: string; title: string }
 /**

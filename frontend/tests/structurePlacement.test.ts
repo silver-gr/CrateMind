@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import { eqAt } from "../src/lib/transitions/curves";
-import { bassEntryS, bassStopS, phraseBars, structureInStart, structureOutStart, swapBar, type LaneStructure } from "../src/lib/transitions/structurePlacement";
-import { EQ_CURVES, type EqCurve } from "../src/lib/transitions/types";
+import { barsForIntro, bassEntryS, bassStopS, phraseBars, structureInStart, structureOutStart, swapBar, type LaneStructure } from "../src/lib/transitions/structurePlacement";
+import { EQ_CURVES, FILTER_CURVES, type EqCurve } from "../src/lib/transitions/types";
 
 /** 120 BPM: 2 s bars, 16 s phrases. */
 const grid = (phrases?: number[]): BeatGrid => ({ kind: "straight", anchor: 0, period: 0.5, estimated: false, overridden: false, phrases });
@@ -35,6 +35,21 @@ describe("swapBar", () => {
       }
       expect(Math.abs(cross - swapBar(eq, "none", 8) / 8)).toBeLessThanOrEqual(0.1);
     }
+  });
+});
+
+describe("barsForIntro", () => {
+  test("every EQ/filter family: end swaps take k, centre swaps 2k, start swaps cannot hold an intro", () => {
+    for (const eq of EQ_CURVES) for (const filter of FILTER_CURVES) for (const k of [1, 4, 8, 16, 17, 32, 33]) {
+      const end = ["hpf_in", "hpf_in_hpf_out", "hpf_in_lpf_out"].includes(filter);
+      const start = ["bass_swap_start", "fade_out_start"].includes(eq);
+      const centre = ["bass_swap_center", "bass_swap_staged", "three_band"].includes(eq);
+      const bars = end ? k : start ? null : centre ? 2 * k : k;
+      expect(barsForIntro(k, eq, filter)).toBe(bars != null && bars <= 32 ? bars : null);
+    }
+  });
+  test("zero, negative, fractional and nonfinite leads cannot hold an intro", () => {
+    for (const k of [0, -1, 1.5, NaN, Infinity]) expect(barsForIntro(k, "bass_swap_center", "none")).toBeNull();
   });
 });
 

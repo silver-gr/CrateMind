@@ -10,6 +10,7 @@ import { Button } from "../ui/button";
 import { TipWithKey } from "../ui/KeyboardHint";
 import { SmartChip } from "../ui/SmartChip";
 import { ScrubField, parseDecimal } from "../ui/ScrubField";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Slider } from "../ui/slider";
 import { Switch } from "../ui/switch";
 import { Tip } from "../ui/tooltip";
@@ -95,13 +96,39 @@ export function WindowNudges({ onNudge }: { onNudge(dir: Dir, unit: Unit): void 
   );
 }
 
-/** «Είσοδος»: the incoming track a beat earlier or later under the window. */
-export function EntryNudges({ onNudge }: { onNudge(dir: Dir): void }) {
+/** «Είσοδος»: the incoming track a bar or a beat earlier or later under the window. */
+export function EntryNudges({ onNudge }: { onNudge(dir: Dir, unit: Unit): void }) {
   return (
     <div role="group" aria-label={CONTROL_COPY.incoming} className={CLUSTER}>
       <span aria-hidden="true" className={cn(LEGEND, "@max-[560px]/stage:hidden")}>{CONTROL_COPY.incoming}</span>
-      <Nudge label={CONTROL_COPY.inBeatBack} onClick={() => onNudge(-1)}>{left}beat</Nudge>
-      <Nudge label={CONTROL_COPY.inBeatFwd} onClick={() => onNudge(1)}>beat{right}</Nudge>
+      <Nudge label={CONTROL_COPY.inBarBack} onClick={() => onNudge(-1, "bar")}>{left}bar</Nudge>
+      <Nudge label={CONTROL_COPY.inBeatBack} onClick={() => onNudge(-1, "beat")}>{left}beat</Nudge>
+      <Nudge label={CONTROL_COPY.inBeatFwd} onClick={() => onNudge(1, "beat")}>beat{right}</Nudge>
+      <Nudge label={CONTROL_COPY.inBarFwd} onClick={() => onNudge(1, "bar")}>bar{right}</Nudge>
+    </div>
+  );
+}
+
+/** A per-track choice, still editable when this pair has its own saved window and ignores it. */
+export function IntroLead({ bars, onChange, ownWindow = false }: {
+  bars: 16 | 32 | null; onChange(bars: 16 | 32 | null): void; ownWindow?: boolean;
+}) {
+  const tip = `${ownWindow ? "Δεν ισχύει σε αυτή τη μετάβαση: έχει δικό της παράθυρο. " : ""}Το track που μπαίνει παίζει 16 ή 32 bars από την εισαγωγή του πριν το πρώτο μπάσο. Η «Διάρκεια» γίνεται όσο η εισαγωγή. Ισχύει σε κάθε μετάβαση προς αυτό το track που δεν έχει δικό της παράθυρο.`;
+  return (
+    <div className={cn("flex min-w-0 items-center gap-1", ownWindow && "opacity-50")}>
+      <span aria-hidden="true" className={cn(LEGEND, "@max-[900px]/stage:hidden")}>Εισαγωγή</span>
+      <Select value={bars == null ? "0" : String(bars)} onValueChange={value => onChange(value === "16" ? 16 : value === "32" ? 32 : null)}>
+        <Tip text={tip}>
+          <SelectTrigger size="sm" aria-label="Εισαγωγή πριν το μπάσο για αυτό το track (bars)" className="min-w-0 shrink-0 gap-1 px-2 font-mono text-2xs tabular-nums">
+            <SelectValue>{bars ?? "—"}</SelectValue>
+          </SelectTrigger>
+        </Tip>
+        <SelectContent>
+          <SelectItem value="0">Χωρίς</SelectItem>
+          <SelectItem value="16">16 bars</SelectItem>
+          <SelectItem value="32">32 bars</SelectItem>
+        </SelectContent>
+      </Select>
     </div>
   );
 }

@@ -166,6 +166,9 @@ export function stepBeat(grid: BeatGrid, t: number, dir: 1 | -1): number {
  *  beat earlier in the track, as when dragging it. Shared by Alt+←/→ and the «Είσοδος» buttons. */
 export const nudgeInLane = (grid: BeatGrid, inStartS: number, dir: 1 | -1) => stepBeat(grid, inStartS, dir === 1 ? -1 : 1);
 
+/** The same lane direction for a whole bar, following the incoming grid's tempo and keeping the place in the bar. */
+export const nudgeInLaneBar = (grid: BeatGrid, inStartS: number, dir: 1 | -1) => timeAfterBars(grid, inStartS, dir === 1 ? -1 : 1);
+
 /**
  * The window snapped onto the grids and kept inside both tracks, in source time:
  * the outgoing start on a bar (`unit` "bar") or beat line, `bars` a whole number in 1..32, the outgoing end ≤ its duration,

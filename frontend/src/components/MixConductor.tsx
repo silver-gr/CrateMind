@@ -12,6 +12,7 @@ import { usePlayer } from "../lib/player";
 import { excludedTracks, sessionDeckLoads } from "../lib/nextUp";
 import { getPref } from "../lib/prefs";
 import { peekTrackStructure } from "../lib/trackStructureStore";
+import { introFor } from "../lib/transitions/introLead";
 
 /** Drives the «Αναπαραγωγή ως μίξη» session (lib/mix/mixSession.ts) from the app shell, across routes; renders only the
  *  «Αυτόματη μίξη» dialog, which portals. */
@@ -39,6 +40,7 @@ export default function MixConductor() {
       announce: announceMix,
       // Read on every call: the conductor is built once, the switch can change under it.
       structure: id => (getPref("transitionStructureTiming") ? peekTrackStructure(id) : null),
+      intro: id => (getPref("transitionStructureTiming") ? introFor(getPref("transitionIntroLeads"), id) : null),
     });
     conductor.current = c;
     return () => { c.dispose(); conductor.current = null; };

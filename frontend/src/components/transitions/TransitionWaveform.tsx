@@ -12,7 +12,7 @@ import { phraseBars } from "../../lib/transitions/structurePlacement";
 import type { LoopBeats } from "../../lib/transitions/types";
 import {
   audioToSource, audioToX, clampViewBars, curveLevel, curvePolyline, DRAG_THRESHOLD_PX, hitTestWindow, LANE_GAP, LANE_HEIGHT, LANES_HEIGHT,
-  laneBeats, laneColumns, nudgeInLane, playheadXs, rubberband, snapWindow, sourceToAudio, STAGE_HEIGHT, stepBars, stepBeat, STRIP_HEIGHT,
+  laneBeats, laneColumns, nudgeInLane, nudgeInLaneBar, playheadXs, rubberband, snapWindow, sourceToAudio, STAGE_HEIGHT, stepBars, stepBeat, STRIP_HEIGHT,
   viewGeometry, WAVEFORM_COPY, wheelGate, windowAudioS, windowDescription, xToAudio, zoomStep,
   type LaneMap, type LaneSpec, type ViewGeometry, type WheelGesture, type WindowHit, type WindowState,
 } from "../../lib/transitions/dualWaveform";
@@ -60,6 +60,7 @@ export interface StageSlots {
   inCorner?: ReactNode;
   stripStart?: ReactNode;
   stripCenter?: ReactNode;
+  stripEnd?: ReactNode;
 }
 
 type DragMode = "body" | "in" | "start" | "end" | "click";
@@ -587,7 +588,8 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     let next: WindowState | null = null;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       const dir = e.key === "ArrowRight" ? 1 : -1;
-      if (e.altKey) next = { ...ws, inStartS: nudgeInLane(P.in.grid, ws.inStartS, dir) };
+      if (e.altKey && e.shiftKey) next = { ...ws, inStartS: nudgeInLaneBar(P.in.grid, ws.inStartS, dir) };
+      else if (e.altKey) next = { ...ws, inStartS: nudgeInLane(P.in.grid, ws.inStartS, dir) };
       else if (e.shiftKey) next = { ...ws, outStartS: timeAfterBars(P.out.grid, ws.outStartS, dir) };
       else next = { ...ws, outStartS: stepBeat(P.out.grid, ws.outStartS, dir) };
     } else if ((e.key === "[" || e.key === "]") && !e.metaKey && !e.ctrlKey) {
@@ -644,7 +646,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
         tabIndex={0}
         aria-label={WAVEFORM_COPY.label}
         aria-describedby={describedBy}
-        aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Alt+ArrowLeft Alt+ArrowRight [ ]"
+        aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Alt+ArrowLeft Alt+ArrowRight Alt+Shift+ArrowLeft Alt+Shift+ArrowRight [ ]"
         data-transition-waveform
         className="absolute inset-x-0 top-0 touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         style={{ height: LANES_HEIGHT }}
@@ -663,19 +665,19 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       {slots?.outCorner && <div data-lane-corner="out" className="absolute top-1.5 right-1.5">{slots.outCorner}</div>}
       {slots?.inStart && <div data-lane-corner="in-start" className="absolute left-1.5" style={{ bottom: STRIP_HEIGHT + 6 }}>{slots.inStart}</div>}
       {slots?.inCorner && <div data-lane-corner="in" className="absolute right-1.5" style={{ bottom: STRIP_HEIGHT + 6 }}>{slots.inCorner}</div>}
-      <StageStrip start={slots?.stripStart} center={slots?.stripCenter} />
+      <StageStrip start={slots?.stripStart} center={slots?.stripCenter} end={slots?.stripEnd} />
     </div>
   );
 }
 
-/** The strip under the lanes: the warnings at its start, «Διάρκεια» fixed at its centre, an empty end cell that keeps the
- *  centre at the centre. Its cells never wrap: a chip that does not fit is cut, the strip never grows. */
-export function StageStrip({ start, center }: { start?: ReactNode; center?: ReactNode }) {
+/** The strip under the lanes: warnings, «Διάρκεια» fixed at the centre, then the optional intro choice. Its cells never
+ *  wrap: content that does not fit is cut, the strip never grows. */
+export function StageStrip({ start, center, end }: { start?: ReactNode; center?: ReactNode; end?: ReactNode }) {
   return (
     <div data-stage-strip className="absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-2" style={{ height: STRIP_HEIGHT }}>
       <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">{start}</div>
       <div className="flex items-center">{center}</div>
-      <div aria-hidden="true" />
+      <div aria-hidden={end == null ? true : undefined} className="flex min-w-0 items-center gap-1.5 overflow-hidden">{end}</div>
     </div>
   );
 }

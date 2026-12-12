@@ -16,7 +16,7 @@ export type EditorAction =
   | { type: "load"; row: SetTransition }
   /** «Επαναφορά σε Αυτόματο»: the server's Auto row after the delete; anchors are re-resolved. */
   | { type: "reset"; row: SetTransition }
-  /** The server's row after a save; `sent` is what was posted, so an edit made while the save was on its way stays. */
+  /** The server's row after a save; `sent` is the draft used for the request, so edits made during the save stay. */
   | { type: "saved"; row: SetTransition; sent: TransitionParams }
   | { type: "preset"; preset: Preset }
   /** A curve or loop change from the parameter rows; the preset follows (`presetFor`). */
@@ -24,8 +24,8 @@ export type EditorAction =
   | { type: "bars"; bars: number }
   | { type: "window"; outStartS: number; bars: number; inStartS?: number }
   | { type: "tempoMatch"; on: boolean }
-  /** The anchors `resolveAnchors` picked, for a row that has none yet; part of the baseline, not an edit. */
-  | { type: "setAnchors"; outStartS: number; inStartS: number };
+  /** The planner's anchors and intro length, filled in as part of the baseline. */
+  | { type: "setAnchors"; outStartS: number; inStartS: number; bars?: number };
 
 const KEYS = ["preset", "bars", "volume_curve", "eq_curve", "filter_curve", "loop_beats", "out_anchor_s", "in_anchor_s", "tempo_match"] as const;
 
@@ -71,6 +71,8 @@ export function editorReducer(s: EditorState, a: EditorAction): EditorState {
       if (a.preset === "auto") {
         // A saved non-Auto row does not know what Auto resolves to: «Επαναφορά σε Αυτόματο» loads it from the server.
         if (!s.auto) return s;
+        // A frozen intro belongs to its longer window. Let Auto place it again from the preference.
+        if (s.clean.bars !== s.auto.bars) return withDraft(s, { ...s.auto, out_anchor_s: null, in_anchor_s: null });
         return withDraft(s, { ...s.auto, out_anchor_s: s.draft.out_anchor_s, in_anchor_s: s.draft.in_anchor_s });
       }
       return withDraft(s, applyPreset(a.preset, s.draft));
@@ -92,15 +94,19 @@ export function editorReducer(s: EditorState, a: EditorAction): EditorState {
     case "setAnchors": {
       if (s.draft.out_anchor_s != null && s.draft.in_anchor_s != null) return s;
       const fill = (p: TransitionParams): TransitionParams =>
-        ({ ...p, out_anchor_s: p.out_anchor_s ?? a.outStartS, in_anchor_s: p.in_anchor_s ?? a.inStartS });
+        ({ ...p, out_anchor_s: p.out_anchor_s ?? a.outStartS, in_anchor_s: p.in_anchor_s ?? a.inStartS, bars: a.bars ?? p.bars });
       return { ...s, clean: fill(s.clean), draft: fill(s.draft) };
     }
   }
 }
 
-/** The POST body: the draft's parameters for this pair. */
-export const savePayload = (s: EditorState): TransitionParams & { from_track_id: number; to_track_id: number } =>
-  ({ ...paramsOf(s.draft), from_track_id: s.row.from_track_id, to_track_id: s.row.to_track_id });
+/** Freeze a visible intro for the request even when the edit only touched curves or tempo. */
+export function savePayload(s: EditorState, intro?: { outStartS: number; inStartS: number; bars: number }):
+  TransitionParams & { from_track_id: number; to_track_id: number } {
+  const draft = intro ? editorReducer(s, { type: "setAnchors", ...intro }).draft : s.draft;
+  const preset = draft.preset === "auto" && draft.bars !== s.auto?.bars ? presetFor(draft) : draft.preset;
+  return { ...paramsOf(draft), preset, from_track_id: s.row.from_track_id, to_track_id: s.row.to_track_id };
+}
 
 /** The row the preview plays: the unsaved draft for the same pair. */
 export const draftTransition = (s: EditorState): SetTransition => ({ ...s.row, ...paramsOf(s.draft) });

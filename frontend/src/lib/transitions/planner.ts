@@ -1,10 +1,11 @@
 // Plans one transition from the two decks' grids and cues (pure). Bars are counted on the outgoing grid in SOURCE seconds;
 // the window lasts `windowAudioS` of audio at the outgoing rate, during which the incoming deck consumes source at `rateIn ?? 1`.
-import { barSeconds, snapToBar, timeAfterBars, type BeatGrid } from "../beatGrid";
+import { barSeconds, beatPosition, snapToBar, timeAfterBars, type BeatGrid } from "../beatGrid";
+import { STRUCTURE_SURE } from "../trackStructure";
 import type { TrackCue } from "../types";
-import { sampleCurves, type CurveSet } from "./curves";
+import { sampleCurves, volumeAt, type CurveSet } from "./curves";
 import { echoWindow, type EchoWindow } from "./echoOut";
-import { bassEntryS, structureInStart, structureOutStart, swapBar, type LaneStructure } from "./structurePlacement";
+import { barsForIntro, bassEntryS, structureInStart, structureOutStart, swapBar, type LaneStructure } from "./structurePlacement";
 import { BARS_MAX, BARS_MIN, type TransitionParams } from "./types";
 
 export interface LaneInput {
@@ -13,6 +14,8 @@ export interface LaneInput {
   structure?: LaneStructure | null;
   /** Outgoing lane: a structure window may not start before this (the playhead in a set mix). */
   notBeforeS?: number;
+  /** Incoming lane: whole bars of intro to play before its first bass, when structure timing can place them. */
+  introBars?: 16 | 32;
 }
 
 export interface TransitionPlan {
@@ -103,7 +106,45 @@ function outAnchor(out: LaneInput, grid: BeatGrid, params: TransitionParams, bar
   return s;
 }
 
-interface Fit { outStartS: number; outEndS: number; inStartS: number; inEndS: number; windowAudioS: number; bars: number; rateIn: number | null; reasons: string[] }
+interface Fit { outStartS: number; outEndS: number; inStartS: number; inEndS: number; windowAudioS: number; bars: number; rateIn: number | null; reasons: string[]; intro?: number }
+
+/** Try one whole intro window, reducing only a lead whose swap cannot fit the supported bar range. */
+function fitIntro(out: LaneInput, inn: LaneInput, params: TransitionParams, structure: LaneStructure, todayInS: number, requestedBars: number, base: string[]): Fit | null {
+  const outGrid = out.grid!, inGrid = inn.grid!;
+  const bass = bassEntryS(structure, inGrid, inn.duration);
+  if (!((structure.quality ?? 0) >= STRUCTURE_SURE) || bass == null) return null;
+  const todayOutS = outAnchor(out, outGrid, params, requestedBars, []);
+  const rateAt = (outS: number, inS: number) => params.tempo_match
+    ? tempoMatchRate(60 / beatS(outGrid, outS), out.rate, 60 / beatS(inGrid, inS)) : null;
+  const available = Math.floor((beatPosition(inGrid, bass) - beatPosition(inGrid, todayInS)) / 4 + EPS);
+  for (let intro = Math.min(inn.introBars!, available); intro >= 4; intro--) {
+    const inStartS = timeAfterBars(inGrid, bass, -intro);
+    const leadAudioS = (bass - inStartS) / (rateAt(todayOutS, inStartS) ?? 1);
+    const k = Math.round(leadAudioS / (barSeconds(outGrid, todayOutS) / out.rate));
+    const bars = barsForIntro(k, params.eq_curve, params.filter_curve);
+    if (bars == null) continue;
+    // At an end swap k/(2·bars) is exactly the cut: these two curves still leave the intro's first half silent.
+    if (params.volume_curve === "center_cut" || params.volume_curve === "echo_out" || volumeAt(params.volume_curve, k / (2 * bars)).in <= 0) return null;
+    const reasons = [...base];
+    const outStartS = outAnchor(out, outGrid, params, bars, reasons);
+    const outEndS = timeAfterBars(outGrid, outStartS, bars);
+    const windowAudioS = (outEndS - outStartS) / out.rate;
+    const rateIn = rateAt(outStartS, inStartS);
+    const inEndS = inStartS + windowAudioS * (rateIn ?? 1);
+    const swapAudioS = (timeAfterBars(outGrid, outStartS, k) - outStartS) / out.rate;
+    // Automation stretches across elapsed audio, so a changing grid must fit both its bar line and the audible swap.
+    const curveSwapAudioS = (k / bars) * windowAudioS;
+    const bassAudioS = (bass - inStartS) / (rateIn ?? 1);
+    const toleranceAudioS = barSeconds(inGrid, bass) / (2 * (rateIn ?? 1));
+    if (inStartS < todayInS - EPS || outStartS < Math.max(0, out.notBeforeS ?? 0) - EPS || !(windowAudioS > 0)
+      || outEndS > out.duration + EPS || inEndS > inn.duration + EPS || Math.abs(swapAudioS - bassAudioS) > toleranceAudioS + EPS
+      || Math.abs(curveSwapAudioS - bassAudioS) > toleranceAudioS + EPS) return null;
+    if (params.tempo_match && rateIn == null) reasons.push("bpm_out_of_range");
+    reasons.push("structure_in", "structure_intro");
+    return { outStartS, outEndS, inStartS, inEndS, windowAudioS, bars, rateIn, reasons, intro };
+  }
+  return null;
+}
 
 /** The anchors and window for the requested bars, halving the bars (down to 1) until both tracks hold it; null window = no room/grid. */
 function fitWindow(out: LaneInput, inn: LaneInput, params: TransitionParams): { fit: Fit | null; inStartS: number; reasons: string[] } {
@@ -117,6 +158,11 @@ function fitWindow(out: LaneInput, inn: LaneInput, params: TransitionParams): { 
   const inStructure = params.in_anchor_s == null && !base.includes("entry_cue") ? structureOf(inn) : null;
   // `|| BARS_MIN`: a missing or NaN bars value would never fit and never halve, looping forever.
   let bars = clamp(Math.round(params.bars) || BARS_MIN, BARS_MIN, BARS_MAX);
+  if (inn.introBars != null && inStructure && params.preset !== "none" && params.bars > 0 && out.onEngine && inn.onEngine) {
+    const fit = fitIntro(out, inn, params, inStructure, todayInS, bars, base);
+    if (fit) return { fit, inStartS: fit.inStartS, reasons: fit.reasons };
+    base.push("intro_skipped");
+  }
   for (;;) {
     const reasons = [...base];
     const outStartS = outAnchor(out, outGrid, params, bars, reasons);
@@ -146,9 +192,9 @@ function fitWindow(out: LaneInput, inn: LaneInput, params: TransitionParams): { 
 }
 
 /** Where the window sits in each track and how many bars fit (0 bars when it does not fit or a grid is missing). */
-export function resolveAnchors(out: LaneInput, inn: LaneInput, params: TransitionParams): { outStartS: number; inStartS: number; bars: number; reasons: string[] } {
+export function resolveAnchors(out: LaneInput, inn: LaneInput, params: TransitionParams): { outStartS: number; inStartS: number; bars: number; reasons: string[]; intro?: number } {
   const { fit, inStartS, reasons } = fitWindow(out, inn, params);
-  return fit ? { outStartS: fit.outStartS, inStartS: fit.inStartS, bars: fit.bars, reasons } : { outStartS: out.duration, inStartS, bars: 0, reasons };
+  return fit ? { outStartS: fit.outStartS, inStartS: fit.inStartS, bars: fit.bars, reasons, ...(fit.intro != null && { intro: fit.intro }) } : { outStartS: out.duration, inStartS, bars: 0, reasons };
 }
 
 const cutPlan = (out: LaneInput, inStartS: number, reasons: string[]): TransitionPlan => ({
