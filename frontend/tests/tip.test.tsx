@@ -203,7 +203,7 @@ test("the Library's side-panel icon buttons and the set rows' grip and play use 
   expect(timeline).not.toContain("title={REORDER_TIP}");
   const actions = read("components/library/SetSplitActions.tsx");
   expect(actions).toMatch(/<Tip text=\{label\}>\s*<DropdownMenuTrigger asChild>/);
-  expect(actions).toMatch(/<Tip key=\{label\} text=\{label\}>\s*<Button/);
+  expect(actions).toMatch(/<Tip text=\{label\}>\s*<Button/);
   expect(actions).not.toContain("title=");
 });
 

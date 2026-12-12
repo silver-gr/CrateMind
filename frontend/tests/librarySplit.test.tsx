@@ -37,8 +37,9 @@ describe("«Ενεργό set δίπλα στα Αρχεία»: widths and room",
     expect(column).toContain("@container/set-rows");
     expect(actions).toContain("flex flex-col gap-y-1 @min-[44rem]/set-rows:flex-row");
     expect(actions).toContain("min-w-40 flex-1");
-    expect(actions).toMatch(/\{selector\}[\s\S]*?entries\.slice\(0, beforeStats\)[\s\S]*?\{stats\}[\s\S]*?entries\.slice\(afterStats \+ 1\)/);
-    expect(head).toContain("border-b border-cm-border");
+    expect(actions).toMatch(/\{selector\}[\s\S]*?entries\.slice\(0, beforeStats\)[\s\S]*?\{stats\}[\s\S]*?entries\.slice\(beforeStats \+ 2\)/);
+    for (const style of ["cm-page-header", "panel-head-edge", "bg-cm-bg", "py-3"]) expect(head).toContain(style);
+    expect(column).toContain("[&_.scroll-fade-y]:[scrollbar-width:none] [&_.scroll-fade-y::-webkit-scrollbar]:hidden");
     expect(head).toContain("w-full min-w-0");
     expect(head).toContain("[&>span]:truncate");
     expect(head).toMatch(/<SetSelect[\s\S]*?stats=\{loaded && editor\.analysis && <SetStatsLine analysis=\{editor\.analysis\} rows=\{editor\.rows\}/);
@@ -134,13 +135,22 @@ describe("the set column", () => {
     const buttons = read("../src/components/library/SetSplitActions.tsx");
     const field = read("../src/components/ManageSetsList.tsx").split("export function ManageSetRow")[0];
     expect(column).toContain("Μετονομασία: renameButton");
-    expect(buttons).toMatch(/ref=\{buttonRefs\?\.\[label\]\}[\s\S]*?onClick=\{entry\.onSelect\}/);
+    expect(buttons).toContain("buttonRef={buttonRefs?.[entry.label]}");
+    expect(buttons).toMatch(/ref=\{buttonRef\}[\s\S]*?onClick=\{\(\) => \{ glyph\.play\(\); entry\.onSelect\(\); \}\}/);
     expect(column).toContain("rename: () => { if (activeSet) setRenaming(current => current ?? activeSet); }");
     expect(column).toMatch(/selector=\{renaming && renaming\.id === activeSetId \? \(\s*<SetRenameField ref=\{renameField\} set=\{renaming\}[\s\S]*?\) : \(\s*<SetSelect/);
     expect(field).toMatch(/event.key === "Escape"[^\n]*\n\s*event.preventDefault\(\);\s*void finish\(null, true\)/);
     expect(column).toMatch(/onClose=\{restoreFocus => \{\s*if \(restoreFocus\) renameButton.current\?\.focus\(\{ preventScroll: true \}\);\s*setRenaming\(current => current === renaming \? null : current\);/);
     expect(column).toMatch(/onRenamed=\{set => \{\s*const listed = currentListedSet.current;\s*if \(listed\?\.id === set.id\) setRenameOverride\(\{ set, previousTitle: listed.title \}\);\s*onSetsChanged\(\);/);
     expect(column).not.toContain("RenameSetDialog");
+  });
+  test("the split opens both DJ dialogs and activates either new set after requesting the list refresh", () => {
+    expect(column).toMatch(/autoSet: libraryProfile === "dj" \?/);
+    expect(column).toMatch(/improveOrder: libraryProfile === "dj" \? \{\s*disabled: !loaded \|\| editor\.savingOrder \|\| editor\.rows\.length < 4/);
+    expect(column).toMatch(/offer\("selection"[\s\S]*?offer\("deck-a"[\s\S]*?offer\("deck-b"[\s\S]*?offer\("last"/);
+    expect(column).toContain("starts={autoSet ?? []} onCreated={activateCreatedSet}");
+    expect(column).toContain("onSaved={created => { setReordering(null); activateCreatedSet(created); }}");
+    expect(column).toMatch(/function activateCreatedSet\(created: DJSet\) \{\s*onSetsChanged\(\);\s*onActiveSetChange\(created\.id\);/);
   });
   test("the context menu uses the buttons' actions and releases focus before opening inline rename", () => {
     expect(column).toContain('const headTarget = loaded ? activeSetId : "empty";');

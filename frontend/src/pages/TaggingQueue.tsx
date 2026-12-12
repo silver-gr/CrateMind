@@ -258,6 +258,9 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
   const [trackTags, setTrackTags] = useState<Tag[]>([]);
   const [tagInput, setTagInput] = useState("");
   const [qmOpen, setQmOpen] = useState(false);
+  useEffect(() => {
+    if (embedded && !splitVisible) setQmOpen(false);
+  }, [embedded, splitVisible]);
   const [facetBusy, setFacetBusy] = useState(false);
   const { facets, loaded: facetsLoaded } = useFacets();
   const filters = queueFilters(facets);
@@ -650,6 +653,19 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
       </div>
     </div>
   );
+  const folderSelect = (
+    <Select value={folder || ALL_FOLDERS} onValueChange={v => setFolder(v === ALL_FOLDERS ? "" : v)}>
+      <SelectTrigger size="sm" className={cn("h-7 max-w-[320px] text-xs", embedded && "min-w-0 max-w-full")} aria-label="Από φάκελο">
+        <SelectValue placeholder="Από φάκελο…" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL_FOLDERS}>Όλοι οι φάκελοι</SelectItem>
+        {folders.map(f => (
+          <SelectItem key={f.path} value={f.path}>{f.path} ({f.count.toLocaleString("el-GR")})</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
   const queueControls = (
     <div className="flex flex-wrap items-center gap-2">
       {filters.map((f) => (
@@ -672,18 +688,77 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
       >
         Τυχαία σειρά
       </SmartChip>
-      <Select value={folder || ALL_FOLDERS} onValueChange={v => setFolder(v === ALL_FOLDERS ? "" : v)}>
-        <SelectTrigger size="sm" className={cn("h-7 max-w-[320px] text-xs", embedded && "min-w-0 max-w-full")} aria-label="Από φάκελο">
-          <SelectValue placeholder="Από φάκελο…" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL_FOLDERS}>Όλοι οι φάκελοι</SelectItem>
-          {folders.map(f => (
-            <SelectItem key={f.path} value={f.path}>{f.path} ({f.count.toLocaleString("el-GR")})</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {folderSelect}
     </div>
+  );
+  const queueNavigation = (
+    <div className="flex items-center gap-2">
+      <Button variant="outline" size="sm" onClick={() => move(-1)} disabled={!current || idx === 0}>
+        <ChevronLeft className="h-4 w-4" />
+        Προηγούμενο
+      </Button>
+      <Button variant="outline" size="sm" onClick={() => move(1)} disabled={!current || idx >= tracks.length - 1}>
+        Επόμενο
+        <ChevronRight className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+  const queueManagement = (
+    <Popover open={qmOpen} onOpenChange={setQmOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm">
+          <SlidersHorizontal />
+          Διαχείριση ουράς
+          <ChevronDown className="size-3 text-cm-faint" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className={cn("w-72 p-2", embedded && "max-h-(--radix-popover-content-available-height) overflow-y-auto")}>
+        <div className="px-2 pb-1.5 micro-label text-cm-faint">Ουρές</div>
+        <div className="flex flex-col gap-0.5">
+          {filters.map((f) => {
+            const Icon = FILTER_ICONS[f.q] ?? Tags;
+            const active = queue === f.q;
+            return (
+              <button
+                key={f.q}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setQueue(f.q);
+                  setQmOpen(false);
+                }}
+                className="menu-item flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm text-cm-muted transition"
+              >
+                <span className="flex items-center gap-2 whitespace-nowrap">
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  {f.label}
+                </span>
+                {active && <CheckCircle2 className="h-3.5 w-3.5" />}
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-2 border-t border-cm-contrast/10 pt-2">
+          <div className="px-2 pb-1.5 micro-label text-cm-faint">Σειρά</div>
+          <button
+            type="button"
+            onClick={() => setShuffle((s) => !s)}
+            aria-pressed={shuffle}
+            className="menu-item flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm text-cm-muted transition"
+          >
+            <span className="flex items-center gap-2">
+              <Shuffle className="h-3.5 w-3.5" />
+              Τυχαία σειρά
+            </span>
+            {shuffle && <CheckCircle2 className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+        {embedded && <div className="mt-2 border-t border-cm-contrast/10 px-2 pt-2">
+          <div className="pb-1.5 micro-label text-cm-faint">Από φάκελο</div>
+          {folderSelect}
+        </div>}
+      </PopoverContent>
+    </Popover>
   );
   const railCards = (
     <div className="flex shrink-0 flex-col gap-3">
@@ -730,92 +805,40 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
         <div className="flex flex-wrap items-center gap-4">
           {queuePosition}
 
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => move(-1)} disabled={!current || idx === 0}>
-              <ChevronLeft className="h-4 w-4" />
-              Προηγούμενο
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => move(1)} disabled={!current || idx >= tracks.length - 1}>
-              Επόμενο
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-
-          <Popover open={qmOpen} onOpenChange={setQmOpen}>
-            <PopoverTrigger asChild>
-              <Button variant="outline" size="sm">
-                <SlidersHorizontal />
-                Διαχείριση ουράς
-                <ChevronDown className="size-3 text-cm-faint" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-72 p-2">
-              <div className="px-2 pb-1.5 micro-label text-cm-faint">Ουρές</div>
-              <div className="flex flex-col gap-0.5">
-                {filters.map((f) => {
-                  const Icon = FILTER_ICONS[f.q] ?? Tags;
-                  const active = queue === f.q;
-                  return (
-                    <button
-                      key={f.q}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setQueue(f.q);
-                        setQmOpen(false);
-                      }}
-                      className="menu-item flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm text-cm-muted transition"
-                    >
-                      <span className="flex items-center gap-2 whitespace-nowrap">
-                        <Icon className="h-3.5 w-3.5 shrink-0" />
-                        {f.label}
-                      </span>
-                      {active && <CheckCircle2 className="h-3.5 w-3.5" />}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="mt-2 border-t border-cm-contrast/10 pt-2">
-                <div className="px-2 pb-1.5 micro-label text-cm-faint">Σειρά</div>
-                <button
-                  type="button"
-                  onClick={() => setShuffle((s) => !s)}
-                  aria-pressed={shuffle}
-                  className="menu-item flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm text-cm-muted transition"
-                >
-                  <span className="flex items-center gap-2">
-                    <Shuffle className="h-3.5 w-3.5" />
-                    Τυχαία σειρά
-                  </span>
-                  {shuffle && <CheckCircle2 className="h-3.5 w-3.5" />}
-                </button>
-              </div>
-            </PopoverContent>
-          </Popover>
+          {queueNavigation}
+          {queueManagement}
         </div>
         }
       />}
+
+      {embedded && splitVisible && (
+        <header data-tagging-split-head
+          className="cm-page-header panel-head-edge flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-t-2xl bg-cm-bg px-4 py-3">
+          <div className="flex min-w-0 flex-1 basis-52 items-center gap-3">
+            <div aria-hidden className="grid size-8 shrink-0 place-items-center rounded-md bg-cm-contrast/6 text-cm-muted ring-1 ring-cm-contrast/10 ring-inset">
+              <ClipboardCheck className="size-4" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="title-display text-xl leading-7 text-cm-text">Αξιολόγηση</h2>
+              <p className="text-xs leading-5 text-pretty text-cm-muted">
+                Όσο είναι ανοιχτή η Αξιολόγηση, τα plays δεν καταγράφονται στο «Ιστορικό».
+              </p>
+            </div>
+          </div>
+          {queuePosition}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {queueNavigation}
+            {queueManagement}
+          </div>
+        </header>
+      )}
 
       <div className="flex min-h-0 flex-1">
         <QueueScroller data-tagging-scroll={embedded || undefined}
           className={cn("scroll-fade-y min-w-0 flex-1 overflow-y-auto", embedded ? "p-4 wrap-anywhere" : "p-6")}>
           {/* At most 1,200 px wide and centred: on a wide screen the card and the grids stretched too far. */}
           <div className="mx-auto flex min-h-full w-full max-w-[1200px] flex-col gap-5">
-          {embedded ? (
-            <header data-tagging-split-head className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-base font-semibold">
-                  <ClipboardCheck aria-hidden="true" className="size-5 text-cm-cyan" />
-                  Αξιολόγηση
-                </h2>
-                {queuePosition}
-              </div>
-              {queueControls}
-              <p className="text-xs leading-relaxed text-cm-muted">
-                Όσο είναι ανοιχτή η Αξιολόγηση, τα plays δεν καταγράφονται στο «Ιστορικό».
-              </p>
-            </header>
-          ) : queueControls}
+          {!embedded && queueControls}
 
           {therapy && facetsLoaded && facets.length === 0 && (
             <EmptyState icon={Tags} title="Δεν υπάρχει λεξιλόγιο ακόμη" className="w-full">

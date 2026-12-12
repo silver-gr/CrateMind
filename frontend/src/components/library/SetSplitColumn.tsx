@@ -16,7 +16,7 @@ import { exportForRekordbox } from "../../lib/rekordboxExport";
 import { apiMessage } from "../../lib/facets";
 import { GIG_MENU } from "../../lib/gigPrep";
 import { deleteSetAndCleanUp, duplicateSetById } from "../../lib/setActions";
-import { SET_EXPORTS, splitSetMenuEntries, type SetExportFormat, type SetMenuActions } from "../../lib/menus/setMenu";
+import { SET_EXPORTS, splitSetMenuEntries, type SetExportFormat } from "../../lib/menus/setMenu";
 import { SplitMixControls } from "./SplitMixControls";
 import SetSplitActions from "./SetSplitActions";
 import { SetRenameField, type SetRenameHandle } from "../ManageSetsList";
@@ -24,6 +24,8 @@ import GigPrepDialog from "../GigPrepDialog";
 import DeleteSetDialog from "../DeleteSetDialog";
 import { ActionContextMenu } from "../ui/context-menu";
 import SetStatsLine from "../SetStatsLine";
+import AutoSetDialog, { type PlanStart } from "../AutoSetDialog";
+import SetReorderDialog from "../SetReorderDialog";
 import { useSetMixButton } from "../../lib/mix/useSetMixButton";
 import { useSetEditor } from "../../lib/useSetEditor";
 import { useBrowseList } from "../../lib/browseTarget";
@@ -61,7 +63,7 @@ function SetSplitColumn({
   onDropTrack: (track: Track) => Promise<void> | void;
 }) {
   const editor = useSetEditor(activeSetId, { followOutsideWrites: true });
-  const { play, playingTrackId } = usePlayer();
+  const { play, playingTrackId, slots } = usePlayer();
   const navigate = useNavigate();
   const [libraryProfile] = usePref("libraryProfile");
   const [setClocks] = usePref("setClocks");
@@ -90,6 +92,9 @@ function SetSplitColumn({
   const setSelector = useRef<HTMLButtonElement>(null);
   const splitHead = useRef<HTMLDivElement>(null);
   const [gigPrep, setGigPrep] = useState(false);
+  const [autoSet, setAutoSet] = useState<PlanStart[] | null>(null);
+  const [startingAutoSet, setStartingAutoSet] = useState(false);
+  const [reordering, setReordering] = useState<Pick<DJSet, "id" | "title"> | null>(null);
   useEffect(() => {
     if (renaming && (room === null || renaming.id !== activeSetId)) setRenaming(null);
   }, [activeSetId, renaming, room]);
@@ -167,9 +172,55 @@ function SetSplitColumn({
     }
   }
 
-  const actions: SetMenuActions & { create(): void } = {
+  async function autoSetStarts(): Promise<PlanStart[]> {
+    const deckA = slots.A.track;
+    const deckB = slots.B.track;
+    const rows = loaded ? editor.rows : NO_ROWS;
+    let selection = rows.find(row => row.track.id === selectedTrackId)?.track
+      ?? [deckA, deckB].find(track => track?.id === selectedTrackId);
+    if (!selection && selectedTrackId != null) {
+      try {
+        selection = (await api.getTrack(selectedTrackId)).track;
+      } catch (e) {
+        toast.error("Δεν ήταν δυνατή η φόρτωση του επιλεγμένου track", { description: apiMessage(e) });
+      }
+    }
+
+    const starts: PlanStart[] = [];
+    const offer = (key: string, label: string, track: Track | null | undefined) => {
+      if (track && !starts.some(start => start.track.id === track.id)) starts.push({ key, label, track });
+    };
+    offer("selection", "Επιλεγμένο", selection);
+    offer("deck-a", "Deck A", deckA);
+    offer("deck-b", "Deck B", deckB);
+    offer("last", "Τελευταίο του set", rows[rows.length - 1]?.track);
+    return starts;
+  }
+
+  async function openAutoSet() {
+    if (startingAutoSet) return;
+    setStartingAutoSet(true);
+    try {
+      const starts = await autoSetStarts();
+      if (splitHead.current) setAutoSet(starts);
+    } finally {
+      setStartingAutoSet(false);
+    }
+  }
+
+  function activateCreatedSet(created: DJSet) {
+    onSetsChanged();
+    onActiveSetChange(created.id);
+  }
+
+  const actions: Parameters<typeof splitSetMenuEntries>[0] = {
     create: onCreateSet,
     busy: !loaded || editor.savingOrder || exporting,
+    autoSet: libraryProfile === "dj" ? { disabled: startingAutoSet, run: () => void openAutoSet() } : undefined,
+    improveOrder: libraryProfile === "dj" ? {
+      disabled: !loaded || editor.savingOrder || editor.rows.length < 4,
+      run: () => { if (activeSetId !== null) setReordering({ id: activeSetId, title }); },
+    } : undefined,
     gigPrep: { disabled: !loaded, run: () => setGigPrep(true) },
     prep: libraryProfile === "dj" && activeSetId !== null ? () => void import("../../lib/prepWindow").then(({ openPrep }) => openPrep({ kind: "set", setId: activeSetId }, quickPrepButton.current)) : undefined,
     exportAs: fmt => void handleExport(fmt),
@@ -233,7 +284,8 @@ function SetSplitColumn({
               setRenaming(current => current ?? target);
             }
           }}>
-          <div ref={splitHead} data-split-head tabIndex={-1} className="flex shrink-0 flex-col gap-y-1 border-b border-cm-border px-3 py-1.5">
+          <div ref={splitHead} data-split-head tabIndex={-1}
+            className="cm-page-header panel-head-edge flex shrink-0 flex-col gap-y-1 rounded-t-2xl bg-cm-bg px-3 py-3">
             <SetSplitActions entries={splitSetMenuEntries(actions)} buttonRefs={{
               Μετονομασία: renameButton, [GIG_MENU]: gigPrepButton,
               "Γρήγορη προετοιμασία…": quickPrepButton, "Διαγραφή set…": deleteButton,
@@ -257,7 +309,7 @@ function SetSplitColumn({
           </div>
         </ActionContextMenu>
       )}
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 flex-1 flex-col [&_.scroll-fade-y]:[scrollbar-width:none] [&_.scroll-fade-y::-webkit-scrollbar]:hidden">
         {body}
         <SplitMixControls shown={room !== null} editor={editor} activeSetId={activeSetId}
           onActiveSetChange={onActiveSetChange} mixButton={mixButton} />
@@ -272,6 +324,12 @@ function SetSplitColumn({
           event.preventDefault();
           restoreActionFocus(gigPrepButton.current);
         }} />
+      {libraryProfile === "dj" && <>
+        <AutoSetDialog open={autoSet !== null} onOpenChange={open => { if (!open) setAutoSet(null); }}
+          starts={autoSet ?? []} onCreated={activateCreatedSet} />
+        <SetReorderDialog target={reordering} onClose={() => setReordering(null)}
+          onSaved={created => { setReordering(null); activateCreatedSet(created); }} />
+      </>}
     </div>
   );
 }
