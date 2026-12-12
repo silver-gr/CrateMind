@@ -93,6 +93,13 @@ describe("the lanes' popover", () => {
     expect(order.every(i => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
+
+  test("the waveform popover uses the 90% see-through surface", () => {
+    expect(read("src/components/WaveViewMenu.tsx")).toMatch(/<PopoverContent[^>]*className="cm-dense /);
+    const css = read("src/index.css");
+    expect(css.match(/--cm-overlay-dense: oklch\([^)]*\/ 0\.9\);/g)).toHaveLength(2);
+    expect(css).toContain(":root[data-see-through] .cm-dense { background: var(--cm-overlay-dense);");
+  });
 });
 
 describe("Settings' search", () => {

@@ -63,15 +63,12 @@ describe("waveform panel toggles", () => {
     const pill = slot.match(/<div data-waveform-view-toggles[\s\S]*?<\/div>/)?.[0] ?? "";
     expect(slot).toContain("data-deck-spine");
     expect(slot).toMatch(/<div data-deck-spine[^>]*onPointerDown=\{e => e\.stopPropagation\(\)\}/);
-    expect(pill).toContain('aria-label="Διαφανές πάνελ κυματομορφών"');
-    expect(pill).toContain('<TooltipContent side={tipSide}>Διαφανές πάνελ κυματομορφών</TooltipContent>');
-    expect(pill).toContain('aria-label="Έντονο beatgrid"');
-    expect(pill).toContain('<TooltipContent side={tipSide}>Έντονο beatgrid</TooltipContent>');
+    expect(pill).toContain('<SpineToggle label="Διαφανές πάνελ κυματομορφών" pressed={translucent} onClick={() => setTranslucent(!translucent)} icon={Blend} tipSide={tipSide} />');
+    expect(pill).toContain('<SpineToggle label="Έντονο beatgrid" pressed={strongGrid} onClick={() => setStrongGrid(!strongGrid)} icon={Columns3} tipSide={tipSide} />');
     // The app's tooltip, never a native title, on the fold button too.
     expect(slot).not.toMatch(/title=\{collapsed|title="Διαφανές|title="Έντονο/);
-    expect(slot).toContain('<TooltipContent side={tipSide}>{collapsed ? "Εμφάνιση κυματομορφών" : "Απόκρυψη κυματομορφών"}</TooltipContent>');
-    expect(pill).toContain("aria-pressed={translucent}");
-    expect(pill).toContain("aria-pressed={strongGrid}");
+    expect(slot).toContain('<Tip side={tipSide} text={foldLabel}>');
+    expect(slot).toContain("aria-label={label} aria-pressed={pressed}");
     expect(slot.match(/data-waveform-view-toggles/g)?.length).toBe(1);
     expect(slot).toMatch(/mode === "full" && \(\s*<div data-waveform-view-toggles/);
     // The centre cell is 132 px under the playhead; the fold button stays when the lanes are folded, and the cell's
@@ -80,7 +77,8 @@ describe("waveform panel toggles", () => {
     // Each cell of the row has its own glass, so the centre cell's saturation filter sees the page and not the row.
     expect(slot).toContain('const factsGlass = "bg-cm-bg-2/35 backdrop-blur-xl dark:bg-cm-bg-2/50";');
     expect(slot).toContain('<div data-deck-facts-row className="flex min-h-0 flex-1">');
-    expect(slot).toContain('aria-label={collapsed ? "Εμφάνιση κυματομορφών" : "Απόκρυψη κυματομορφών"}');
+    expect(slot).toContain('const foldLabel = collapsed ? "Εμφάνιση κυματομορφών" : "Απόκρυψη κυματομορφών";');
+    expect(slot).toContain("aria-label={foldLabel}");
     expect(slot).toContain('{mode !== "compact" && (');
     expect(wave).not.toContain("Διαφανές πάνελ κυματομορφών\"");
     expect(wave).not.toContain('aria-label="Έντονο beatgrid"');

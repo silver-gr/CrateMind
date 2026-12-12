@@ -123,18 +123,18 @@ export function FactsCentre() {
   const keys = keyRelation(soundingKey(decks.A.key, decks.A.shift), soundingKey(decks.B.key, decks.B.shift));
   const gap = tempoGapText(tempos.A, tempos.B);
   return (
-    <div className="flex h-[30px] shrink-0 flex-col items-center justify-center gap-1 whitespace-nowrap font-mono text-legend font-bold leading-none">
+    <div className="grid h-[30px] grid-rows-[18px_12px] place-items-center whitespace-nowrap font-mono text-legend font-bold leading-none">
       {keys && (
         <Tip side="bottom" text={keys.fit ? "Τα δύο keys ταιριάζουν" : "Τα δύο keys δεν ταιριάζουν"}>
-        <span className="text-cm-text/85">
+        <span className="row-start-1 text-cm-text/85">
           KEY <span className={keys.fit ? "text-emerald-400 light:text-emerald-700" : "text-cm-rose"}>{keys.fit ? "✓" : "✕"}</span> {keys.a} · {keys.b}
           <span className="sr-only">{keys.fit ? " (ταιριάζουν)" : " (δεν ταιριάζουν)"}</span>
         </span>
         </Tip>
       )}
       {follower
-        ? <span style={{ "--deck": follower === "A" ? "var(--cm-deck-a)" : "var(--cm-deck-b)" } as CSSProperties} className={cn("font-sans", deckInk)}>{follower} ακολουθεί {follower === "A" ? "B" : "A"}</span>
-        : gap && <span className="text-cm-muted">{gap}</span>}
+        ? <span style={{ "--deck": follower === "A" ? "var(--cm-deck-a)" : "var(--cm-deck-b)" } as CSSProperties} className={cn("row-start-2 font-sans", deckInk)}>{follower} ακολουθεί {follower === "A" ? "B" : "A"}</span>
+        : gap && <span className="row-start-2 text-cm-muted">{gap}</span>}
     </div>
   );
 }

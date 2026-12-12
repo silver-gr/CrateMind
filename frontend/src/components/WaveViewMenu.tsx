@@ -21,7 +21,7 @@ const LANE_COLOURS = [{ value: "frequency" as const, label: "Συχνότητε�
 const BAR_NUMBERS = [{ value: "phrase" as const, label: "Ανά φράση" }, { value: "continuous" as const, label: "Συνεχής" }];
 
 /**
- * «Ρυθμίσεις κυματομορφών»: the third small button of the facts row's centre cell (mode "full" only), a popover with the
+ * «Ρυθμίσεις κυματομορφών»: the top-right button of the facts row's centre cell (mode "full" only), a popover with the
  * lanes' view options. Both decks' lanes read the same preferences. It opens downwards, away from the lanes, where it
  * fits; with the panel at the bottom its five rows do not fit over the dock, and it opens upwards over the lanes.
  * The overview's choices are in Settings only.
@@ -40,11 +40,11 @@ export function WaveViewMenu({ tipSide, buttonClass }: { tipSide: "top" | "botto
       <Tip text="Ρυθμίσεις κυματομορφών" side={tipSide} off={open}>
         <PopoverTrigger asChild>
           <button type="button" aria-label="Ρυθμίσεις κυματομορφών" className={cn(buttonClass, "text-cm-muted aria-expanded:bg-cm-cyan/18 aria-expanded:text-cm-cyan")}>
-            <SlidersHorizontal className="size-3" aria-hidden="true" />
+            <SlidersHorizontal className="size-3.5" aria-hidden="true" />
           </button>
         </PopoverTrigger>
       </Tip>
-      <PopoverContent side="bottom" align="center" collisionPadding={8} className="w-72 max-w-[calc(100vw-1rem)] space-y-3">
+      <PopoverContent side="bottom" align="center" collisionPadding={8} className="cm-dense w-72 max-w-[calc(100vw-1rem)] space-y-3">
         <div className="space-y-1.5">
           <div className="flex items-baseline justify-between gap-2">
             <span className="micro-caption text-cm-faint">Ζουμ</span>
