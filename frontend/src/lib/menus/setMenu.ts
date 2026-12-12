@@ -1,4 +1,4 @@
-import { ArrowUpDown, CheckCircle2, Checklist, Copy, Download, ListCheck, ListPlus, Pencil, Play, Trash2, X, type AppIcon } from "../icons";
+import { ArrowUpDown, CheckCircle2, Checklist, Copy, Download, ListCheck, ListPlus, Pencil, Play, Spline, Trash2, X, type AppIcon } from "../icons";
 import { GIG_MENU } from "../gigPrep";
 import { MIX_COPY } from "../transitions/copy";
 import { REKORDBOX_ALL_SETS, REKORDBOX_LABEL } from "../rekordboxExport";
@@ -69,14 +69,17 @@ export function setMenuEntries(a: SetMenuActions): MenuEntry[] {
   ]);
 }
 
-/** The split header puts the set's name actions first and its readings between the first two dividers. */
-export function splitSetMenuEntries(a: SetMenuActions & { create(): void }): MenuEntry[] {
+/** The split header inserts the set readings between the adjacent dividers. */
+export function splitSetMenuEntries(a: SetMenuActions & { create(): void; autoSet?: { disabled: boolean; run(): void } }): MenuEntry[] {
   const entries = setMenuEntries(a);
   const action = (icon: AppIcon) => entries.find(entry => "icon" in entry && entry.icon === icon);
   const ordered: (MenuEntry | undefined)[] = [
     { type: "item", icon: ListPlus, label: "Νέο set", onSelect: a.create },
     action(Pencil),
     action(Copy),
+    (a.autoSet || a.improveOrder) ? SEPARATOR : undefined,
+    a.autoSet && { type: "item", icon: Spline, label: "Αυτόματο set…", disabled: a.autoSet.disabled, onSelect: a.autoSet.run },
+    action(ArrowUpDown),
     SEPARATOR,
     SEPARATOR,
     action(Checklist),

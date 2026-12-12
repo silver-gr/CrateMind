@@ -1,9 +1,10 @@
 import { forwardRef, useImperativeHandle, useRef, type ReactNode } from "react";
 import { LazyMotion, domMin, m, useAnimationControls, useReducedMotionConfig, type Variants } from "motion/react";
 import {
-  Activity, AudioWaveform, ChartLine, ClipboardCheck, Clusters, Compass, Copy, HistoryIcon, Link2, List, ListFilter, ListMusic,
-  Moon, Palette, PanelLeft, PanelRight, Piano, Plus, Puzzle, Repeat, Save, Scan, Search, SettingsIcon, SplitView,
-  Replace, Sun, Tags, TextSpellcheck, Volume2, Wrench, Zap, type AppIcon,
+  Activity, ArrowBackUp, ArrowUpDown, AudioWaveform, ChartLine, Checklist, ClipboardCheck, Clusters, Compass, Copy, Download,
+  HistoryIcon, Link2, List, ListCheck, ListFilter, ListMusic, ListPlus, Moon, Palette, PanelLeft, PanelRight, Pencil, Piano,
+  Play, Plus, Puzzle, Repeat, Replace, Save, Scan, Search, SettingsIcon, SkipForward, SlidersHorizontal, Spline, SplitView,
+  Sun, Tags, TextSpellcheck, Trash2, Volume2, Wrench, X, Zap, type AppIcon,
 } from "../../lib/icons";
 import { AnimatedNavIcon, NAV_ICON_SHAPES, SEARCH_SHAPE, at, CENTRE, type NavIconHandle, type Shape } from "./NavIcons";
 
@@ -249,6 +250,131 @@ const LINK: Shape = [
   { d: "M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463", v: pull(-1) },
 ];
 
+// Set actions and mix controls. Keep the Tabler geometry while adapting the AnimateIcons motion to its parts.
+const listRow: Variants = {
+  normal: { scaleX: 1 },
+  animate: (i: number) => ({ scaleX: [1, 0.7, 1], transition: { duration: 0.5, ease: "easeInOut", delay: i * 0.1 } }),
+};
+const quarterSwell: Variants = {
+  normal: { rotate: 0, scale: 1, transition: { duration: 0 } },
+  animate: { rotate: [0, 90], scale: [1, 1.2, 1], transition: { duration: 0.5, ease: "easeInOut" } },
+};
+const LIST_PLUS: Shape = [
+  { d: "M19 8h-14", v: listRow, custom: 0, o: at(5, 8) },
+  { d: "M5 12h9", v: listRow, custom: 1, o: at(5, 12) },
+  { d: "M11 16h-6", v: listRow, custom: 2, o: at(5, 16) },
+  { v: quarterSwell, o: at(18, 16), parts: [{ d: "M15 16h6" }, { d: "M18 13v6" }] },
+];
+const write: Variants = {
+  normal: { rotate: 0 },
+  animate: { rotate: [0, -4.5, 4, -2, 0], transition: { duration: 0.7, ease: "easeInOut" } },
+};
+const PENCIL: Shape = [{
+  v: write, o: at(4, 20), parts: [
+    { d: "M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" },
+    { d: "M13.5 6.5l4 4" },
+  ],
+}];
+const drawSpline: Variants = {
+  normal: { pathLength: 1, opacity: 1 },
+  animate: { pathLength: [0, 1], opacity: [0, 1], transition: { delay: 0.3, duration: 0.8, ease: "easeOut" } },
+};
+const SPLINE: Shape = [
+  { d: "M17 4a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -2" },
+  { d: "M3 18a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -2" },
+  { d: "M17 5c-6.627 0 -12 5.373 -12 12", v: drawSpline },
+];
+const moveArrow = (y: number): Variants => ({
+  normal: { y: 0 },
+  animate: { y: [0, y, 0], transition: { duration: 0.6, ease: "easeInOut" } },
+});
+const ARROW_UP_DOWN: Shape = [
+  { v: moveArrow(-3), parts: [{ d: "M7 3l0 18" }, { d: "M10 6l-3 -3l-3 3" }] },
+  { v: moveArrow(3), parts: [{ d: "M20 18l-3 3l-3 -3" }, { d: "M17 21l0 -18" }] },
+];
+const drawCheck = (delay: number): Variants => ({
+  normal: { pathLength: 1, opacity: 1 },
+  animate: { pathLength: [0, 1], opacity: [0, 1], transition: { duration: 0.4, ease: "easeOut", delay } },
+});
+const CHECKLIST: Shape = [
+  { d: "M9.615 20h-2.615a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8" },
+  { d: "M14 19l2 2l4 -4", v: drawCheck(0.15) },
+  { d: "M9 8h4", v: squeeze, custom: 0, o: at(9, 8) },
+  { d: "M9 12h2", v: squeeze, custom: 1, o: at(9, 12) },
+];
+const LIST_CHECK: Shape = [
+  { d: "M3.5 5.5l1.5 1.5l2.5 -2.5", v: drawCheck(0.15) },
+  { d: "M3.5 11.5l1.5 1.5l2.5 -2.5", v: drawCheck(0.25) },
+  { d: "M3.5 17.5l1.5 1.5l2.5 -2.5", v: drawCheck(0.35) },
+  { d: "M11 6l9 0", v: listRow, custom: 0, o: at(11, 6) },
+  { d: "M11 12l9 0", v: listRow, custom: 1, o: at(11, 12) },
+  { d: "M11 18l9 0", v: listRow, custom: 2, o: at(11, 18) },
+];
+const downloadArrow: Variants = {
+  normal: { y: 0, opacity: 1 },
+  animate: { y: [0, 4, -4, 0], opacity: [1, 0, 0, 1], transition: { duration: 0.8, ease: "easeInOut", times: [0, 0.4, 0.5, 1] } },
+};
+const tray: Variants = {
+  normal: { y: 0 },
+  animate: { y: [0, 0, 1, 0], transition: { duration: 0.8, ease: "easeInOut", times: [0, 0.75, 0.9, 1] } },
+};
+const DOWNLOAD: Shape = [
+  { d: "M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2", v: tray },
+  { v: downloadArrow, parts: [{ d: "M7 11l5 5l5 -5" }, { d: "M12 4l0 12" }] },
+];
+const lid: Variants = {
+  normal: { rotate: 0 },
+  animate: { rotate: [0, -24, -24, 0], transition: { duration: 0.9, ease: "easeInOut", times: [0, 0.2, 0.55, 1] } },
+};
+const bin: Variants = {
+  normal: { scaleY: 1, y: 0 },
+  animate: { scaleY: [1, 1, 0.94, 1], y: [0, 0, 1, 0], transition: { duration: 0.9, ease: "easeOut", times: [0, 0.55, 0.75, 1] } },
+};
+const binBars: Variants = {
+  normal: { y: 0, opacity: 1 },
+  animate: { y: [0, 5, 5, 0], opacity: [1, 0, 0, 1], transition: { duration: 0.9, ease: "easeInOut", times: [0, 0.35, 0.6, 1] } },
+};
+const TRASH: Shape = [
+  { v: lid, o: at(4, 7), parts: [{ d: "M4 7l16 0" }, { d: "M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" }] },
+  { v: binBars, parts: [{ d: "M10 11l0 6" }, { d: "M14 11l0 6" }] },
+  { d: "M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12", v: bin, o: at(12, 7) },
+];
+const SKIP_FORWARD: Shape = [
+  { d: "M4 5v14l12 -7l-12 -7", v: push(1.5) },
+  { d: "M20 5l0 14", v: push(0.8, 0.1) },
+];
+const sliderTrack: Variants = {
+  normal: { opacity: 1 },
+  animate: { opacity: [1, 0.6, 1], transition: { duration: 0.6, ease: "easeInOut" } },
+};
+const knob: Variants = {
+  normal: { x: 0 },
+  animate: (i: number) => ({ x: [0, i === 1 ? 3 : -2, 0], transition: { duration: 0.7, ease: "easeInOut", delay: i * 0.05 } }),
+};
+const SLIDERS: Shape = [
+  { d: "M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", v: knob, custom: 0 },
+  { v: sliderTrack, parts: [{ d: "M4 6l8 0" }, { d: "M16 6l4 0" }] },
+  { d: "M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", v: knob, custom: 1 },
+  { v: sliderTrack, parts: [{ d: "M4 12l2 0" }, { d: "M10 12l10 0" }] },
+  { d: "M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", v: knob, custom: 2 },
+  { v: sliderTrack, parts: [{ d: "M4 18l11 0" }, { d: "M19 18l1 0" }] },
+];
+const undo: Variants = {
+  normal: { rotate: 0 },
+  animate: { rotate: [0, -12, 3, 0], transition: { duration: 0.7, ease: "easeInOut", times: [0, 0.35, 0.7, 1] } },
+};
+const ARROW_BACK_UP: Shape = [{
+  v: undo, o: at(5, 10), parts: [{ d: "M9 14l-4 -4l4 -4" }, { d: "M5 10h11a4 4 0 1 1 0 8h-1" }],
+}];
+const launch: Variants = {
+  normal: { x: 0, scale: 1 },
+  animate: { x: [0, 3, -0.6, 0], scale: [1, 1.1, 1, 1], transition: { duration: 0.6, ease: "easeInOut", times: [0, 0.4, 0.75, 1] } },
+};
+const PLAY: Shape = [{ d: "M7 4v16l13 -8l-13 -8", v: launch, o: CENTRE }];
+const CROSS: Shape = [{
+  v: quarterSwell, o: at(12, 12), parts: [{ d: "M18 6l-12 12" }, { d: "M6 6l12 12" }],
+}];
+
 /** Animated glyphs by the stationary icon they replace. */
 export const BAR_ICON_SHAPES: ReadonlyMap<AppIcon, Shape> = new Map<AppIcon, Shape>([
   [Palette, PALETTE], [Sun, SUN], [Moon, MOON], [Volume2, VOLUME], [Repeat, REPEAT], [Compass, COMPASS], [AudioWaveform, WAVEFORM],
@@ -257,6 +383,9 @@ export const BAR_ICON_SHAPES: ReadonlyMap<AppIcon, Shape> = new Map<AppIcon, Sha
   [TextSpellcheck, SPELLCHECK], [Tags, TAGS], [Clusters, CLUSTERS], [ChartLine, CHART_LINE], [Activity, ACTIVITY],
   [HistoryIcon, HISTORY], [ClipboardCheck, NAV_ICON_SHAPES["/tag"]], [ListMusic, NAV_ICON_SHAPES["/sets"]], [ListFilter, FILTER_LINES], [Wrench, WRENCH], [Scan, SCAN], [Save, SAVE],
   [Plus, PLUS], [Link2, LINK],
+  [ListPlus, LIST_PLUS], [Pencil, PENCIL], [Spline, SPLINE], [ArrowUpDown, ARROW_UP_DOWN], [Checklist, CHECKLIST],
+  [ListCheck, LIST_CHECK], [Download, DOWNLOAD], [Trash2, TRASH], [SkipForward, SKIP_FORWARD], [SlidersHorizontal, SLIDERS],
+  [ArrowBackUp, ARROW_BACK_UP], [Play, PLAY], [X, CROSS],
 ]);
 
 /** An icon the bar has no shape for, moved whole: 2 px towards `dir` and back. */

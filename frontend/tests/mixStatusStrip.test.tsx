@@ -83,9 +83,11 @@ describe("the mix inside the set split (2026-12-12)", () => {
     const controls = readFileSync(new URL("../src/components/library/SplitMixControls.tsx", import.meta.url), "utf8");
     expect(controls).toContain("const hosting = shown && setMix;");
     expect(controls).toContain("useEffect(() => (hosting ? hostMixInSplit() : undefined), [hosting]);");
-    expect(controls).toContain('aria-label="Πίσω στο set που παίζει" onClick={() => onActiveSetChange(s.setId!)}');
-    expect(controls).toContain('aria-label="Επεξεργασία μετάβασης" onClick={() => editor.editTransition(pair)}');
-    expect(controls).toContain("onClick={skippable ? skipToTransition : undefined}");
+    expect(controls).toContain('aria-label="Πίσω στο set που παίζει"');
+    expect(controls).toContain('{...backGlyph.hover} onClick={() => { backGlyph.play(); onActiveSetChange(s.setId!); }}');
+    expect(controls).toContain('aria-label="Επεξεργασία μετάβασης"');
+    expect(controls).toContain('{...editGlyph.hover} onClick={() => { editGlyph.play(); editor.editTransition(pair); }}');
+    expect(controls).toContain("onClick={skippable ? () => { skipGlyph.play(); skipToTransition(); } : undefined}");
     const split = readFileSync(new URL("../src/components/library/SetSplitColumn.tsx", import.meta.url), "utf8");
     expect(split).toContain("<SplitMixControls shown={room !== null} editor={editor} activeSetId={activeSetId}");
   });

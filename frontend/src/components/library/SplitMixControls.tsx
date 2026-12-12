@@ -6,6 +6,7 @@ import { canSkip, mixClock, mixOutPlaying, skipToTransition, useMixSession } fro
 import type { SetEditor } from "../../lib/useSetEditor";
 import { MIX_COPY } from "../../lib/transitions/copy";
 import { MixStatusLine } from "../MixStatusStrip";
+import { BarIcon, useIconPlay } from "../layout/BarIcons";
 import { Tip } from "../ui/tooltip";
 import { FAB, FAB_PLAIN } from "./LibraryActionFabs";
 
@@ -24,6 +25,9 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
   mixButton: ReactNode;
 }) {
   const s = useMixSession();
+  const backGlyph = useIconPlay();
+  const editGlyph = useIconPlay();
+  const skipGlyph = useIconPlay();
   const setMix = s.mode === "set" && s.setId !== null && s.status !== "idle";
   const hosting = shown && setMix;
   useEffect(() => (hosting ? hostMixInSplit() : undefined), [hosting]);
@@ -48,9 +52,10 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
       {hosting && s.setId !== activeSetId && s.setId !== null && (
         <div className="pointer-events-none absolute top-3 right-4 z-30">
           <Tip side="left" text={`Πίσω στο set που παίζει: «${s.setTitle}»`}>
-            <button type="button" data-mix-back aria-label="Πίσω στο set που παίζει" onClick={() => onActiveSetChange(s.setId!)}
+            <button type="button" data-mix-back aria-label="Πίσω στο set που παίζει"
+              {...backGlyph.hover} onClick={() => { backGlyph.play(); onActiveSetChange(s.setId!); }}
               className={cn(FAB, FAB_PLAIN, "w-10 border-cm-cyan/50 text-cm-cyan hover:text-cm-cyan")}>
-              <ArrowBackUp aria-hidden="true" className="size-4" />
+              <BarIcon ref={backGlyph.icon} icon={ArrowBackUp} className="size-4" />
             </button>
           </Tip>
         </div>
@@ -65,9 +70,10 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
       <div className="pointer-events-none absolute right-4 bottom-3 z-30 flex flex-col items-center gap-2">
         {own && pair >= 0 && (
           <Tip side="left" text="Επεξεργασία μετάβασης">
-            <button type="button" data-mix-edit aria-label="Επεξεργασία μετάβασης" onClick={() => editor.editTransition(pair)}
+            <button type="button" data-mix-edit aria-label="Επεξεργασία μετάβασης"
+              {...editGlyph.hover} onClick={() => { editGlyph.play(); editor.editTransition(pair); }}
               className={cn(FAB, FAB_PLAIN, "w-10")}>
-              <SlidersHorizontal aria-hidden="true" className="size-4" />
+              <BarIcon ref={editGlyph.icon} icon={SlidersHorizontal} className="size-4" />
             </button>
           </Tip>
         )}
@@ -75,9 +81,10 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
           <Tip side="left" text="Μετάβαση στο επόμενο track από την επόμενη μπάρα">
             {/* aria-disabled, not disabled: a disabled button gets no hover or focus, so its tooltip would be unreachable. */}
             <button type="button" data-mix-skip aria-label={MIX_COPY.skip} aria-disabled={!skippable}
-              onClick={skippable ? skipToTransition : undefined}
+              {...(skippable ? skipGlyph.hover : undefined)}
+              onClick={skippable ? () => { skipGlyph.play(); skipToTransition(); } : undefined}
               className={cn(FAB, FAB_PLAIN, "w-10 aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}>
-              <SkipForward aria-hidden="true" className="size-4" />
+              <BarIcon ref={skipGlyph.icon} icon={SkipForward} className="size-4" />
             </button>
           </Tip>
         )}

@@ -217,7 +217,8 @@ describe("Set Builder wiring", () => {
     expect(column).not.toMatch(/\bmix:/);
     expect(mix).toContain("MIX_COPY.playAsMix");
     expect(mix).toContain("MIX_COPY.stopMix");
-    expect(mix).toContain("onClick={toggle} disabled={disabled}");
+    expect(mix).toMatch(/\{\.\.\.glyph\.hover\} onClick=\{\(\) => \{\s*toggle\(\);[\s\S]*?requestAnimationFrame\(glyph\.play\);\s*\}\} disabled=\{disabled\}/);
+    expect(mix).toContain('<BarIcon ref={glyph.icon} icon={state === "idle" ? Play : X}');
     const toggle = mix.match(/\n  function toggle\(\) \{([\s\S]+?)\n  \}/)?.[1] ?? "";
     expect(toggle).not.toMatch(/\bawait\b/);
     expect(toggle).toContain('if (state === "active") { stopMixSession("user"); return; }');

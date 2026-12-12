@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { toast } from "sonner";
+import { BarIcon, useIconPlay } from "../../components/layout/BarIcons";
 import { Play, X } from "../icons";
 import { getMixer } from "../mixer";
 import { usePlayer } from "../player";
@@ -12,6 +13,7 @@ import { createSecondPress, shouldRequireSecondPress, startSetMix, useSetMixStat
 export function useSetMixButton({ setId, loadedSetId, rows, savingOrder, transitions }: SetEditor, title: string) {
   const { load, slots, deckIsPlaying } = usePlayer();
   const mixPress = useRef(createSecondPress());
+  const glyph = useIconPlay();
   const state = useSetMixState(setId);
   const canStart = setId !== null && loadedSetId === setId && rows.length >= 2 && !savingOrder;
   const disabled = state === "stopping" || (state === "idle" && !canStart);
@@ -30,9 +32,13 @@ export function useSetMixButton({ setId, loadedSetId, rows, savingOrder, transit
   }
 
   const button = (
-    <button type="button" onClick={toggle} disabled={disabled} aria-label={label} title={label}
+    <button type="button" {...glyph.hover} onClick={() => {
+      toggle();
+      // Starting a mix swaps Play for X. Animate the glyph rendered after the press.
+      requestAnimationFrame(glyph.play);
+    }} disabled={disabled} aria-label={label} title={label}
       className={`pointer-events-auto flex size-10 items-center justify-center rounded-full border shadow-lg surface-menu transition focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95 disabled:cursor-default disabled:opacity-40 ${state === "idle" ? "border-cm-cyan/40 text-cm-cyan enabled:hover:bg-cm-cyan/12" : "border-cm-rose/50 text-cm-rose enabled:hover:bg-cm-rose/12"}`}>
-      {state === "idle" ? <Play aria-hidden="true" className="ml-0.5 size-4" /> : <X aria-hidden="true" className="size-4" />}
+      <BarIcon ref={glyph.icon} icon={state === "idle" ? Play : X} className={state === "idle" ? "ml-0.5 size-4" : "size-4"} />
     </button>
   );
   return { state, disabled, toggle, button };
