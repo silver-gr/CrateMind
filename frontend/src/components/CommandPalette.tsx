@@ -49,9 +49,12 @@ import { deckTransportOf, transportOwnerOf } from "../lib/mix/deckTransport";
 import { getMixSession, useMixStatus } from "../lib/mix/mixSession";
 import { useSyncLock } from "../lib/mixer";
 import type { DeckCommand } from "../lib/midi";
+import { markRange } from "../lib/searchSuggest";
+import { useArtistNames } from "../lib/useSearchSuggest";
 import {
-  PALETTE_TRACKS, REASONS, RECENT_KEY, addSetReason, alreadyHolds, changeText, commandAction, commandFromKey, commandKey, commandLabel,
-  completeCommand, describeCommand, loadReason, matchTracks, namesAPage, needsServerSearch, paletteEntries, parseCommands, parseRecent,
+  ARTIST_VALUE_PREFIX, PALETTE_TRACKS, REASONS, RECENT_KEY, addSetReason, alreadyHolds, artistLibraryHref, changeText, commandAction,
+  commandFromKey, commandKey, commandLabel, completeCommand, describeCommand, loadReason, matchArtists, matchTracks, namesAPage,
+  needsServerSearch, paletteEntries, paletteResultOrder, parseCommands, parseRecent,
   pushRecent, rowsById, shownValues, trackLine,
   type PaletteCommand, type PaletteWorld,
 } from "../lib/paletteCommands";
@@ -248,12 +251,11 @@ const EXTRA_PAGE_NAMES = [
 const COMMAND_VALUE = "cmd:";
 
 /**
- * cmdk's filter for the palette: the track and command rows are matched already (matchTracks, parseCommands), so each
- * scores the same and keeps the order the palette gave it; a score cmdk computed against an earlier search would
- * otherwise reorder them. Every other row is filtered as cmdk always did.
+ * The palette matches artists, tracks and commands itself. Give those rows the same score so cmdk keeps their order.
  */
 function paletteFilter(value: string, search: string, keywords?: string[]): number {
-  return TRACK_VALUE.test(value) || value.startsWith(COMMAND_VALUE) ? 1 : defaultFilter(value, search, keywords);
+  return TRACK_VALUE.test(value) || value.startsWith(ARTIST_VALUE_PREFIX) || value.startsWith(COMMAND_VALUE)
+    ? 1 : defaultFilter(value, search, keywords);
 }
 
 const readRecent = (): string[] => { try { return parseRecent(preferenceStorage.getItem(RECENT_KEY)); } catch { return []; } };
@@ -289,6 +291,8 @@ export default function CommandPalette() {
   const [recent, setRecent] = useState<string[]>([]);
   const [found, setFound] = useState<{ text: string; tracks: Track[] }>({ text: "", tracks: [] });
   const searchText = search.trim();
+  const { entries: artistNames, request: requestArtistNames } = useArtistNames();
+  const artists = useMemo(() => open && !page ? matchArtists(searchText, artistNames) : [], [open, page, searchText, artistNames]);
 
   // Tracks come from the Library's list in memory (no request per keystroke, and the 3-4 s blank list is never fetched
   // for this). Without that list, or for the Library's search language (a field, a negation, quotes), the typed text is
@@ -313,9 +317,11 @@ export default function CommandPalette() {
 
   // The palette stays mounted, so every way of closing it starts the next ⌘K empty, on its first list.
   useEffect(() => {
-    if (open) setRecent(readRecent());
-    else { setSearch(""); setPage(null); setBefore(""); setHighlighted(""); }
-  }, [open]);
+    if (open) {
+      setRecent(readRecent());
+      requestArtistNames();
+    } else { setSearch(""); setPage(null); setBefore(""); setHighlighted(""); }
+  }, [open, requestArtistNames]);
 
   // The one active set, read fresh once per open (never per keystroke): until it lands the stored id stands in, so a
   // stored id whose set is gone is corrected to the newest set, or to none, as soon as the list is read.
@@ -416,6 +422,11 @@ export default function CommandPalette() {
     navigate(`/library?${params.toString()}`);
   }
 
+  function openArtist(query: string) {
+    setOpen(false);
+    navigate(artistLibraryHref(query, here.pathname, here.search));
+  }
+
   function loadOn(deck: DeckId, track: Track) {
     if (!runLoad(deck, track, readWorld(), io)) return;
     setOpen(false);
@@ -471,13 +482,13 @@ export default function CommandPalette() {
     ...nav.map(n => [n.label, ...("keywords" in n && n.keywords ? n.keywords : [])]),
     ...EXTRA_PAGE_NAMES, ...SETTINGS_SECTIONS.map(section => [section.label]), ...presets.map(p => [p.label]),
   ]);
-  // cmdk highlights the first row in the list, so the order of the groups below is what Enter acts on. Pages first
-  // when the text names one (so «sets» still goes to Sets), else the tracks. A command typed in full stands before
-  // both. A verb alone or a partial word stands after them when the text names a page or a track (so «ενέργεια» still
-  // opens the energy maps and a name being typed its track), else first; either way a plain Enter never runs it
-  // (`enterHeld`).
-  const pagesFirst = tracks.length === 0 || namesPage;
-  const commandsFirst = complete || (!namesPage && tracks.length === 0);
+  const { pagesFirst, commandsFirst, firstArtist } = paletteResultOrder({
+    hasTracks: tracks.length > 0, hasArtists: artists.length > 0, namesPage, complete,
+  });
+  // Artist names can arrive after cmdk has already selected a track or page for this text.
+  useEffect(() => {
+    if (firstArtist && !moved.current) setHighlighted(firstArtist);
+  }, [artists, firstArtist]);
   const enterHeld = !complete && !moved.current && highlighted.startsWith(COMMAND_VALUE);
   const recentRows = world && !page && searchText === "" ? recent.map(key => recentRow(key)).filter(row => row !== null) : [];
   const alt = isMacPlatform() ? "⌥" : "Alt+";
@@ -551,6 +562,32 @@ export default function CommandPalette() {
     </CommandGroup>
   );
 
+  const artistGroup = artists.length > 0 && (
+    <CommandGroup heading="Καλλιτέχνες" forceMount>
+      {artists.map(({ name, needle, count, query }, index) => {
+        const value = `${ARTIST_VALUE_PREFIX}${index}`;
+        const range = markRange(name, needle);
+        return (
+          <CommandItem key={value} value={value} forceMount onSelect={() => openArtist(query)}>
+            <UserRound aria-hidden="true" className="h-4 w-4" />
+            <span className="min-w-0 flex-1 truncate">
+              {range ? (
+                <>
+                  {name.slice(0, range[0])}
+                  <mark className="bg-transparent font-semibold text-cm-cyan">{name.slice(range[0], range[1])}</mark>
+                  {name.slice(range[1])}
+                </>
+              ) : name}
+            </span>
+            <span className="shrink-0 font-mono text-2xs tabular-nums text-cm-faint">
+              {count}<span className="sr-only">{count === 1 ? " κομμάτι" : " κομμάτια"}</span>
+            </span>
+          </CommandItem>
+        );
+      })}
+    </CommandGroup>
+  );
+
   const trackGroup = tracks.length > 0 && (
     <CommandGroup heading="Tracks" forceMount>
       {tracks.map(track => (
@@ -569,7 +606,7 @@ export default function CommandPalette() {
       open={open}
       onOpenChange={setOpen}
       title="Εντολές"
-      description="Πλοήγηση, tracks και εντολές για τα decks"
+      description="Πλοήγηση, καλλιτέχνες, tracks και εντολές για τα decks"
       // A fixed height (the user's, or about 70% of the window) with a fixed top: filtering never moves or resizes the box.
       // transition-none: the content's duration-240 would otherwise animate every height step of a drag.
       // 768 px (the owner, 2026-12-12): at the shared 576 px a track's key hints broke into two lines.
@@ -588,12 +625,12 @@ export default function CommandPalette() {
           <span className="min-w-0 truncate text-cm-text">{trackLine(page)}</span>
         </div>
       )}
-      <CommandInput placeholder={page ? "Τι να γίνει με αυτό το track;" : "Σελίδα, track ή εντολή: «ενέργεια 4», «sync A», «επόμενο»…"}
+      <CommandInput placeholder={page ? "Τι να γίνει με αυτό το track;" : "Σελίδα, καλλιτέχνης, track ή εντολή: «ενέργεια 4», «sync A», «επόμενο»…"}
         value={search} onValueChange={setSearch} onKeyDown={onInputKey} />
       <CommandList className="max-h-none min-h-0 flex-1" onPointerMove={() => { moved.current = true; }}>
         {page ? trackActions(page) : (
           <>
-            {tracks.length === 0 && commands.length === 0 && <CommandEmpty>Κανένα αποτέλεσμα.</CommandEmpty>}
+            {tracks.length === 0 && artists.length === 0 && commands.length === 0 && <CommandEmpty>Κανένα αποτέλεσμα.</CommandEmpty>}
             {recentRows.length > 0 && (
               <>
                 <CommandGroup heading="Πρόσφατα">{recentRows}</CommandGroup>
@@ -601,6 +638,7 @@ export default function CommandPalette() {
               </>
             )}
             {commandsFirst && commandGroup}
+            {!pagesFirst && artistGroup}
             {!pagesFirst && trackGroup}
             <CommandGroup heading="Πλοήγηση">
               {nav.map((n) => (
@@ -689,6 +727,7 @@ export default function CommandPalette() {
               ))}
             </CommandGroup>
             {!commandsFirst && commandGroup}
+            {pagesFirst && artistGroup}
             {pagesFirst && trackGroup}
           </>
         )}

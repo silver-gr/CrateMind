@@ -12,7 +12,7 @@
  */
 import { fieldLabel, statusLabel, statusValues, valueLabel } from "./labels";
 import type { LibraryProfile } from "./prefs";
-import { bestMatch, looseFold, MIN_NEEDLE, type TrackEntry } from "./searchSuggest";
+import { artistSuggestions, bestMatch, looseFold, MIN_NEEDLE, quotable, type ArtistEntry, type TrackEntry } from "./searchSuggest";
 import { BANDS, ROLE_LABEL, ROLE_VALUES, bandOf, type BandScale, type RoleValue } from "./tasteProfile";
 import { bandAction, roleAction, writeLabel, type TagKeyAction } from "./tagKeys";
 import { statusAction } from "./fastRating";
@@ -102,6 +102,29 @@ export function rowsById(rows: readonly Track[]): Map<number, Track> {
 
 /** Text the palette must leave to the server's search (the Library's search language: a field, a negation, quotes). */
 export const needsServerSearch = (text: string): boolean => /[:"]/.test(text) || /(^|\s)-\S/.test(text);
+
+// --- artists ----------------------------------------------------------------------------------------------------
+
+export const ARTIST_VALUE_PREFIX = "artist-";
+
+/** The first five artist suggestions whose names can be used in a Library query. */
+export function matchArtists(text: string, entries: readonly ArtistEntry[] | null) {
+  if (!entries || needsServerSearch(text)) return [];
+  return artistSuggestions(text, entries).flatMap(option => {
+    if (option.kind !== "artist") return [];
+    const name = quotable(option.name);
+    return name === null ? [] : [{ name: option.name, count: option.count, needle: option.needle, query: `artist:"${name}"` }];
+  }).slice(0, 5);
+}
+
+export function artistLibraryHref(query: string, pathname: string, search: string): string {
+  const params = new URLSearchParams(pathname === "/library" ? search : "");
+  params.delete("view");
+  params.delete("section");
+  params.delete("track");
+  params.set("q", query);
+  return `/library?${params.toString()}`;
+}
 
 // --- commands ---------------------------------------------------------------------------------------------------
 
@@ -476,8 +499,7 @@ export function pushRecent(list: readonly string[], key: string): string[] {
 
 /**
  * Whether the typed text names a page or a setting: a word of a row's name or keywords starts with it (folded). Then the
- * palette lists the pages before the tracks, so «sets» still goes to Sets and never to a track called «Sunsets»;
- * otherwise the tracks come first and the first one is highlighted.
+ * palette lists the pages before artists and tracks, so «sets» still goes to Sets.
  */
 export function namesAPage(text: string, rows: readonly (readonly string[])[]): boolean {
   const needle = looseFold(text);
@@ -486,4 +508,18 @@ export function namesAPage(text: string, rows: readonly (readonly string[])[]): 
     const loose = looseFold(name);
     return loose.startsWith(needle) || loose.includes(` ${needle}`);
   }));
+}
+
+/** A complete command goes first, then a named page. Artists lead the music results. */
+export function paletteResultOrder({ hasTracks, hasArtists, namesPage, complete }: {
+  hasTracks: boolean;
+  hasArtists: boolean;
+  namesPage: boolean;
+  complete: boolean;
+}) {
+  const hasMusic = hasTracks || hasArtists;
+  const pagesFirst = namesPage || !hasMusic;
+  const commandsFirst = complete || (!namesPage && !hasMusic);
+  const firstArtist = hasArtists && !pagesFirst && !commandsFirst ? `${ARTIST_VALUE_PREFIX}0` : null;
+  return { pagesFirst, commandsFirst, firstArtist };
 }
