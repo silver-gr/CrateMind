@@ -6,6 +6,7 @@ import { CuePads } from "../src/components/CuePads";
 import type { CueState } from "../src/components/PlayerCues";
 import { PAD_BANK_ICON, PAD_MODE_HELP, bankPadFaces, bankPadPress, padBankMenuEntries } from "../src/lib/bankPads";
 import { ROLE_LOOK, STATUS_LOOK } from "../src/lib/roleLook";
+import { Ban, CheckCircle2, Crosshair } from "../src/lib/icons";
 import { JUMP_BAR_LABELS, PART_JUMP_LABELS } from "../src/lib/jumpPads";
 import { createMidiState, decodeMidi } from "../src/lib/midi";
 import { PAD_BANKS, PAD_BANK_BUTTON, PAD_BANK_CODE, PAD_BANK_LABEL, getPadBank, getPadShift, resetPadBanks, setPadBank, setPadShift, type PadBank } from "../src/lib/padBank";
@@ -103,12 +104,14 @@ describe("what the on-screen pads show and send", () => {
     const upper = bankPadFaces("tag", true, "dj");
     expect(upper.slice(0, 5).map(face => face.meter)).toEqual([1, 2, 3, 4, 5].map(band => ({ scale: "darkness", band })));
     expect(upper.slice(5).map(face => [face.color, face.icon, face.meter])).toEqual([STATUS_LOOK.approved, STATUS_LOOK.weapon, STATUS_LOOK.avoid].map(look => [{ tone: look.tone }, look.icon, undefined]));
+    expect(upper.slice(5).map(face => face.icon)).toEqual([CheckCircle2, Crosshair, Ban]);
     // The statuses keep StatusBadge's tones.
     const badge = readFileSync(new URL("../src/components/ui/StatusBadge.tsx", import.meta.url), "utf8");
     for (const [status, look] of Object.entries(STATUS_LOOK)) expect(badge).toContain(`${status}: { tone: "${look.tone}" }`);
     const status = bankPadFaces("status", false, "dj");
     const looks = [STATUS_LOOK.approved, STATUS_LOOK.weapon, STATUS_LOOK.avoid, ROLE_LOOK.bridge, ROLE_LOOK.opener, ROLE_LOOK.reset, ROLE_LOOK.closer];
     expect(status.slice(0, 7).map(face => [face.color, face.icon])).toEqual(looks.map(look => [{ tone: look.tone }, look.icon]));
+    expect(status.slice(0, 3).map(face => face.icon)).toEqual([CheckCircle2, Crosshair, Ban]);
     expect(status.map(face => face.caption)).toEqual(["κατάσταση", "κατάσταση", "κατάσταση", "ρόλος", "ρόλος", "ρόλος", "ρόλος", ""]);
     expect(status[7]).toMatchObject({ off: true, color: { tone: "muted" } });
     expect(status[7].icon).toBeUndefined();

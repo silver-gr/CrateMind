@@ -1,6 +1,5 @@
 import { getPref, type LibraryProfile } from "./prefs";
 import { BANDS, OLD_ROLE_LABEL, ROLE_LABEL } from "./tasteProfile";
-import { STATUS_VALUES } from "./types";
 
 export type Axis = "energy" | "darkness" | "valence";
 
@@ -23,9 +22,11 @@ const THERAPY_STATUS_LABELS: Record<string, string> = {
   avoid: "Αποφυγή",
 };
 
+const EDITOR_STATUSES = ["testing", "approved", "weapon", "avoid"] as const;
+
 /** The statuses offered by editors; therapy has no "weapon". */
-export function statusValues(profile: LibraryProfile = getPref("libraryProfile")): string[] {
-  return profile === "therapy" ? STATUS_VALUES.filter(status => status !== "weapon") : [...STATUS_VALUES];
+export function statusValues(profile: LibraryProfile = getPref("libraryProfile")): (typeof EDITOR_STATUSES)[number][] {
+  return profile === "therapy" ? EDITOR_STATUSES.filter(status => status !== "weapon") : [...EDITOR_STATUSES];
 }
 
 /** The status an editor shows as selected: therapy has no "weapon", so a DJ weapon shows as approved. */

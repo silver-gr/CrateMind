@@ -3,7 +3,7 @@
 // mixer in lib/mixer.ts, the limiters in lib/audio/masterBus.ts, the transition chips in lib/transitions/planner.ts, the
 // meter's peak hold in lib/masterMeter.ts, the facts row in lib/deckFacts.ts).
 // Text between backticks is search syntax, shown as code. `id` is the anchor other pages link to (/glossary#lufs).
-import { statusLabel } from "./labels";
+import { statusLabel, statusValues } from "./labels";
 import type { LibraryProfile } from "./prefs";
 import { normalizeSearch } from "./settingsSections";
 import { optionKeyName } from "./tagKeys";
@@ -12,7 +12,6 @@ import {
   ROLE_MEANING, ROLE_VALUES, SCALE_MEANING, STATUS_FIELD_MEANING, STATUS_MEANING, VOICE_FIELD_MEANING, VOICE_LABEL,
   VOICE_MEANING, VOICE_VALUES, bandRange, type BandScale,
 } from "./tasteProfile";
-import { STATUS_VALUES } from "./types";
 
 export interface GlossaryTerm {
   id: string;
@@ -60,7 +59,7 @@ const TASTE_TERMS: readonly GlossaryTerm[] = [
     aka: "status banger εγκεκριμένο δοκιμή αποσυρμένο απόφυγε άγνωστο",
     djOnly: true,
     what: STATUS_FIELD_MEANING,
-    hear: lines(STATUS_VALUES.map(status => ({ name: statusLabel(status, "dj"), meaning: STATUS_MEANING[status] }))),
+    hear: lines(statusValues("dj").map(status => ({ name: statusLabel(status, "dj"), meaning: STATUS_MEANING[status] }))),
     act: "Τη διαλέγεις στο «Track» των Αρχείων, στο «Χαρακτηρισμός tracks» και, με τη «Γρήγορη βαθμολογία», κάτω από κάθε deck. Οι προτάσεις για το επόμενο κομμάτι προτιμούν τα εγκεκριμένα και τα bangers και δεν δείχνουν ποτέ τα αποσυρμένα και τα «απόφυγε». Πλήκτρα W, A, X· στον controller pads 1–3 της ομάδας «Κατάσταση» ή Shift + pads 6–8 της «Βαθμολόγηση».",
     see: ["energy", "floor-risk"],
   },

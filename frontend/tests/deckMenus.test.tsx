@@ -59,6 +59,17 @@ describe("deck menu", () => {
     expect(calls.map(call => call.args[1])).toEqual([0.5, 2]);
   });
 
+  test("the deck's status submenu offers only the current choices in either profile", () => {
+    for (const profile of ["dj", "therapy"] as const) for (const personal_status of ["unknown", "retired"]) {
+      const status = find(deckMenuEntries("A", track({ personal_status }), trackContext({ profile }), () => {}), "Κατάσταση");
+      if (status.type !== "sub") throw new Error("not a submenu");
+      expect(labels(status.entries)).toEqual(profile === "dj"
+        ? ["δοκιμή", "εγκεκριμένο", "banger", "απόφυγε"]
+        : ["Υπό δοκιμή", "Εγκεκριμένο", "Αποφυγή"]);
+      expect(status.entries.filter(entry => entry.type === "radio" && entry.checked)).toEqual([]);
+    }
+  });
+
   test("eject ejects; the other deck loads the same track", () => {
     const calls: Calls = [];
     let ejected = 0;

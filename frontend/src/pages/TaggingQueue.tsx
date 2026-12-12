@@ -24,9 +24,10 @@ import { isTaggingScreen } from "../lib/playHistory";
 import { bandAction, digitFromEvent, isCueJumpKey, optionDigitAction, queueShortcuts, roleAction, tagKeyAction } from "../lib/tagKeys";
 import { GROUP_LABEL, OLD_ROLE_MEANING, ROLE_LABEL, ROLE_MEANING, oldRoleText, roleParts, type BandScale, type RoleValue } from "../lib/tasteProfile";
 import type { ChipTone } from "../lib/queryChips";
+import { STATUS_LOOK } from "../lib/roleLook";
 import type { Facet, FacetValue, FolderCount, Profile, Track, Tag } from "../lib/types";
 import { BPM_UPDATED, type BpmUpdatedDetail } from "../lib/bpmUpdates";
-import { announceProfile, type ProfileUpdatedDetail } from "../lib/fastRating";
+import { announceProfile, statusAction, type ProfileUpdatedDetail } from "../lib/fastRating";
 import { ActionContextMenu } from "../components/ui/context-menu";
 import { useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
 import { QUEUE_PAGE, appendPage, hasMorePages, patchQueueRow, progressLine, queueCounts, queueRowFields, queueFilters, queueQuery, queryableFolder, rememberedQueue, shouldFetchNextPage } from "../lib/queuePaging";
@@ -57,13 +58,11 @@ import { ResizeHandle } from "../components/ui/ResizeHandle";
 import {
   Activity,
   AudioWaveform,
-  Ban,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleDot,
-  Crosshair,
   Eye,
   GitBranch,
   Gauge,
@@ -129,19 +128,19 @@ type Action = {
   hint?: string;
   /** What the tooltip says under the name (a role's meaning). */
   meaning?: string;
-  /** Lit, when the patch alone cannot say (a lit role's press takes the role away). */
+  /** Lit, when the patch alone cannot say (a lit status or role's press takes it away). */
   on?: boolean;
 };
 
 /**
- * On-screen status buttons. Each calls the same patch and flash as its key (A / W / X); «Δοκιμή» has no key, so it
- * shows no key badge.
+ * On-screen status buttons. «Δοκιμή» has no key, so it shows no key badge. A lit card clears the status;
+ * the A / W / X keys and controller pads keep writing their status.
  */
 const STATUS_ACTIONS: Action[] = [
-  { label: "Δοκιμή", tone: "cyan", icon: Headphones, patch: { personal_status: "testing" }, flash: "δοκιμή" },
-  { label: "Εγκεκριμένο", tone: "chartreuse", icon: CheckCircle2, patch: { personal_status: "approved" }, flash: "εγκεκριμένο", hint: "A" },
-  { label: "Banger", tone: "magenta", icon: Crosshair, patch: { personal_status: "weapon" }, flash: "BANGER", hint: "W" },
-  { label: "Απόφυγε", tone: "rose", icon: Ban, patch: { personal_status: "avoid" }, flash: "απόφυγε", hint: "X" },
+  { label: "Δοκιμή", ...STATUS_LOOK.testing, patch: { personal_status: "testing" }, flash: "δοκιμή" },
+  { label: "Εγκεκριμένο", ...STATUS_LOOK.approved, patch: { personal_status: "approved" }, flash: "εγκεκριμένο", hint: "A" },
+  { label: "Banger", ...STATUS_LOOK.weapon, patch: { personal_status: "weapon" }, flash: "BANGER", hint: "W" },
+  { label: "Απόφυγε", ...STATUS_LOOK.avoid, patch: { personal_status: "avoid" }, flash: "απόφυγε", hint: "X" },
 ];
 
 /** The four roles the DJ profile offers (lib/tasteProfile.ts). A press on a lit role takes it away. */
@@ -164,13 +163,18 @@ function roleActions(stored: string | null | undefined): Action[] {
   });
 }
 
-/** Therapy keeps only the status actions it has (no weapon, no roles). */
-const THERAPY_ACTION_STATUSES = new Set(["testing", "approved", "avoid"]);
-
-function profileActions(therapy: boolean): Action[] {
-  if (!therapy) return STATUS_ACTIONS;
-  return STATUS_ACTIONS.filter(a => a.patch.personal_status && THERAPY_ACTION_STATUSES.has(a.patch.personal_status))
-    .map(a => ({ ...a, label: statusLabel(a.patch.personal_status), flash: statusLabel(a.patch.personal_status) }));
+/** Therapy keeps only its offered status actions; a lit card clears the displayed status. */
+function profileActions(therapy: boolean, stored: string | null | undefined): Action[] {
+  const libraryProfile = therapy ? "therapy" : "dj";
+  const offered = statusValues(libraryProfile);
+  const actions = STATUS_ACTIONS.filter(a => offered.some(status => status === a.patch.personal_status))
+    .map(a => therapy ? { ...a, label: statusLabel(a.patch.personal_status, libraryProfile), flash: statusLabel(a.patch.personal_status, libraryProfile) } : a);
+  const selected = editorStatus(stored, libraryProfile);
+  const cleared = statusAction("unknown", libraryProfile);
+  return actions.map(a => {
+    const on = selected === a.patch.personal_status;
+    return { ...a, on, patch: on ? cleared.patch : a.patch, flash: on ? cleared.label : a.flash };
+  });
 }
 
 const ACTION_TONE: Record<ChipTone, string> = {
@@ -558,20 +562,19 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
   /** A field of the current track as shown: its loaded profile, and the queue row until that is in. */
   const shown = <K extends "energy" | "darkness" | "melody" | "set_role">(key: K): Profile[K] | Track[K] | undefined =>
     current && profile?.track_id === current.id && profile[key] !== undefined ? profile[key] : current?.[key];
+  const shownStatus = current && profile?.track_id === current.id ? profile.personal_status : current?.personal_status;
+  const therapyStatuses = statusValues("therapy");
+  const therapyStatus = editorStatus(shownStatus, "therapy");
 
   const actionButton = (a: Action) => {
     if (!current) return null;
     const Icon = a.icon;
-    const selected = profile?.track_id === current.id && (a.on ?? Object.entries(a.patch)
-      .every(([field, value]) => (field === "personal_status" ? editorStatus(profile.personal_status) : profile[field as keyof Profile]) === value));
-    // Only the therapy weapon shown as approved is skipped; any other click (re)writes, so a failed write can be retried.
-    const shownStatus = profile?.track_id === current.id ? profile.personal_status : current.personal_status;
-    const shownOnly = writesOnlyShownStatus(shownStatus, a.patch.personal_status);
+    const selected = a.on === true && (a.patch.personal_status !== undefined || profile?.track_id === current.id);
     return (
       <Tip key={a.label} text={a.meaning}>
       <button
         type="button"
-        onClick={() => { if (!shownOnly) rate(a.patch, a.flash); }}
+        onClick={() => rate(a.patch, a.flash)}
         onKeyDown={(e) => {
           if (e.key === " " || e.key === "Enter") e.stopPropagation();
         }}
@@ -918,7 +921,7 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
                 <div className="@container min-w-0 space-y-4">
               {therapy ? <>
               <div className="grid grid-cols-2 gap-2.5 @[22rem]:grid-cols-3">
-                {profileActions(true).map(actionButton)}
+                {profileActions(true, shownStatus).map(actionButton)}
               </div>
 
               <div className="grid grid-cols-1 gap-4">
@@ -988,12 +991,8 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
               <div>
                 <div className="mb-1.5 micro-caption text-cm-faint">Κατάσταση</div>
                 <div className="grid grid-cols-2 gap-2.5 @[22rem]:grid-cols-4">
-                  {profileActions(false).map(actionButton)}
+                  {profileActions(false, shownStatus).map(actionButton)}
                 </div>
-                {/* The four buttons are the keys' statuses; the list holds all of them. */}
-                <GlassPanel className="mt-2.5 p-4">
-                  <ProfileSelect label="Όλες οι καταστάσεις" value={editorStatus(profile?.personal_status)} options={statusValues()} format={v=>statusLabel(v)} onChange={v=>rate({personal_status:v},statusLabel(v))}/>
-                </GlassPanel>
               </div>
               <div className="grid grid-cols-1 gap-4">
                 {bandPanel("energy", Zap, "text-cm-chartreuse")}
@@ -1023,7 +1022,7 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
                   {therapy ? <GlassPanel className="space-y-4 p-4">
                     <h2 className="micro-label text-cm-faint">Κατάσταση</h2>
                     <div className="grid grid-cols-2 gap-3">
-                      <ProfileSelect label="Κατάσταση" value={editorStatus(profile?.personal_status)} options={statusValues()} format={v=>statusLabel(v)} onChange={v=>rate({personal_status:v},statusLabel(v))}/>
+                      <ProfileSelect label="Κατάσταση" value={therapyStatuses.some(status => status === therapyStatus) ? therapyStatus : ""} options={therapyStatuses} placeholder="—" format={v=>statusLabel(v)} onChange={v=>rate({personal_status:v},statusLabel(v))}/>
                     </div>
                   </GlassPanel> : <h2 className="micro-label text-cm-faint">{GROUP_LABEL.optional}</h2>}
                   {!therapy && <GlassPanel className="space-y-3 p-4">

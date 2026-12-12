@@ -10,24 +10,30 @@ describe("profile-aware axis and status labels", () => {
     expect(editorStatus("testing", "therapy")).toBe("testing");
     expect(editorStatus(null, "therapy")).toBe("");
     const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
-    expect(source("components/ProfileEditor.tsx").includes("active={editorStatus(draft.personal_status) === s}")).toBe(true);
+    const editor = source("components/ProfileEditor.tsx");
+    expect(editor).toContain('const shownStatus = editorStatus(draft.personal_status, "therapy");');
+    expect(editor).toContain("active={shownStatus === s}");
     const queue = source("pages/TaggingQueue.tsx");
-    expect(queue.includes("value={editorStatus(profile?.personal_status)}")).toBe(true);
-    expect(queue.includes('field === "personal_status" ? editorStatus(profile.personal_status)')).toBe(true);
+    expect(queue).toContain('const therapyStatus = editorStatus(shownStatus, "therapy");');
+    expect(queue).toContain('value={therapyStatuses.some(status => status === therapyStatus) ? therapyStatus : ""}');
   });
 
-  test("clicking or keying the status already shown never rewrites a DJ weapon as approved", () => {
+  test("a lit therapy chip clears the draft and saves the clear", () => {
+    const editor = readFileSync(new URL("../src/components/ProfileEditor.tsx", import.meta.url), "utf8");
+    expect(editor).toMatch(/statusValues\("therapy"\)\.map\(\(s\) => \(\s*<SmartChip[\s\S]*?onClick=\{\(\) => quickStatus\(s\)\}/);
+    expect(editor).toContain('const next = shownStatus === status ? "unknown" : status;');
+    expect(editor).toContain("set({ personal_status: next });");
+    expect(editor).toContain("await save({ personal_status: next });");
+  });
+
+  test("keying the status already shown never rewrites a DJ weapon as approved", () => {
     const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
-    // Only the shown-only status is skipped, so a retry after a failed optimistic write still writes.
-    expect(source("components/ProfileEditor.tsx").includes("if (writesOnlyShownStatus(draft.personal_status, status)) return;")).toBe(true);
     const queue = source("pages/TaggingQueue.tsx");
     // Before the current track's profile loads, the queue row's stored status decides.
-    const shown = "const shownStatus = profile?.track_id === current.id ? profile.personal_status : current.personal_status;";
-    expect(queue.split(shown).length - 1).toBe(2);
-    expect(queue.includes("const shownOnly = writesOnlyShownStatus(shownStatus, a.patch.personal_status);")).toBe(true);
-    expect(queue.includes("onClick={() => { if (!shownOnly) rate(a.patch, a.flash); }}")).toBe(true);
+    expect(queue).toContain("const shownStatus = profile?.track_id === current.id ? profile.personal_status : current.personal_status;");
     expect(queue.includes("const shownOnly = writesOnlyShownStatus(shownStatus, tag.patch.personal_status);")).toBe(true);
     expect(queue.includes("if (shownOnly) { e.preventDefault(); return; }")).toBe(true);
+    expect(queue).toContain("if (tag.optimistic) rate(tag.patch, tag.label);");
     expect(queue.includes("}, [current, profile, apply, rate, move]);")).toBe(true);
   });
 
@@ -58,9 +64,9 @@ describe("profile-aware axis and status labels", () => {
     expect(statusLabel("weapon", "dj")).toBe("banger");
   });
 
-  test("statusValues drops weapon in therapy", () => {
-    expect(statusValues("therapy")).toEqual(["unknown", "testing", "approved", "retired", "avoid"]);
-    expect(statusValues("dj")).toEqual(["unknown", "testing", "approved", "weapon", "retired", "avoid"]);
+  test("statusValues offers only the four DJ choices and the three therapy choices", () => {
+    expect(statusValues("therapy")).toEqual(["testing", "approved", "avoid"]);
+    expect(statusValues("dj")).toEqual(["testing", "approved", "weapon", "avoid"]);
   });
 
   test("fieldLabel lower-cases the axis label", () => {

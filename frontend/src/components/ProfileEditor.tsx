@@ -7,10 +7,11 @@ import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { usePlayer } from "../lib/player";
 import type { Facet, FacetValue, Profile, SoundCloudTrackDetail } from "../lib/types";
-import { editorStatus, statusLabel, statusValues, writesOnlyShownStatus } from "../lib/labels";
+import { editorStatus, statusLabel, statusValues } from "../lib/labels";
 import { apiMessage, notifyFacetsChanged, tagDisplayName, useFacets } from "../lib/facets";
 import { changedProfileFields, numFields, type NumField } from "../lib/profileFields";
 import { getPref } from "../lib/prefs";
+import { STATUS_LOOK } from "../lib/roleLook";
 import { FacetEditor } from "./FacetEditor";
 import { Artwork } from "./ui/Artwork";
 import { GlassPanel } from "./ui/GlassPanel";
@@ -21,7 +22,7 @@ import { InspectorSection } from "./InspectorSection";
 import { SoundCloudCard } from "./SoundCloudCard";
 import CanonicalTrackCard from "./CanonicalTrackCard";
 import { TrackNotes } from "./TrackNotes";
-import { DjOptionalPanel, DjRatingPanel, DjTrackFacts, STATUS_TONE } from "./DjRatingPanel";
+import { DjOptionalPanel, DjRatingPanel, DjTrackFacts } from "./DjRatingPanel";
 import { MeasuredFactChips } from "./MeasuredFacts";
 import { SoundFamilyChip } from "./SoundFamilyChip";
 import { usePref } from "../lib/prefs";
@@ -135,6 +136,7 @@ export default function ProfileEditor({
   const facetKeys = new Set(facets.map(f => f.key));
   // The page remounts on a profile switch, so reading the pref here is enough.
   const therapy = getPref("libraryProfile") === "therapy";
+  const shownStatus = editorStatus(draft.personal_status, "therapy");
   const { play } = usePlayer();
   const bpm = effectiveBpm(detail.track);
   const tempoSource = bpmSource(detail.track);
@@ -167,10 +169,9 @@ export default function ProfileEditor({
   }
 
   async function quickStatus(status: string) {
-    // In therapy a DJ weapon reads as approved; clicking that chip would erase the weapon.
-    if (writesOnlyShownStatus(draft.personal_status, status)) return;
-    set({ personal_status: status });
-    await save({ personal_status: status });
+    const next = shownStatus === status ? "unknown" : status;
+    set({ personal_status: next });
+    await save({ personal_status: next });
   }
 
   async function toggleFacet(_facet: Facet, value: FacetValue, next: boolean) {
@@ -481,15 +482,15 @@ export default function ProfileEditor({
             <fieldset>
               <legend className="mb-1.5 text-xs text-cm-muted">Κατάσταση</legend>
               <div className="flex flex-wrap gap-1.5">
-                {statusValues().map((s) => (
+                {statusValues("therapy").map((s) => (
                   <SmartChip
                     key={s}
-                    tone={STATUS_TONE[s] ?? "muted"}
-                    active={editorStatus(draft.personal_status) === s}
-                    pressed={editorStatus(draft.personal_status) === s}
+                    tone={STATUS_LOOK[s].tone}
+                    active={shownStatus === s}
+                    pressed={shownStatus === s}
                     onClick={() => quickStatus(s)}
                   >
-                    {statusLabel(s)}
+                    {statusLabel(s, "therapy")}
                   </SmartChip>
                 ))}
               </div>

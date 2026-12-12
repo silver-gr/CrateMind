@@ -1,8 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { DjOptionalPanel, DjRatingPanel, DjTrackFacts, restorable, rolePress, shownValues } from "../src/components/DjRatingPanel";
+import * as choicePill from "../src/components/ui/ChoicePill";
+import * as fastRating from "../src/lib/fastRating";
 import { floorRiskAction, voiceAction } from "../src/lib/fastRating";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 import { bandAction, roleAction } from "../src/lib/tagKeys";
@@ -52,14 +54,41 @@ describe("the DJ inspector's rating panel", () => {
     expect(html.match(/Τι σημαίνει;/g)).toHaveLength(1);
   });
 
-  test("six status chips with their meanings, the stored one pressed; no status reads «άγνωστο»", () => {
+  test("four status pills with their meanings, and a stored offered status is pressed", () => {
     const html = render({ personal_status: "approved" });
-    for (const [status, label] of [["unknown", "άγνωστο"], ["testing", "δοκιμή"], ["approved", "εγκεκριμένο"], ["weapon", "banger"], ["retired", "αποσυρμένο"], ["avoid", "απόφυγε"]]) {
+    for (const [status, label] of [["testing", "Δοκιμή"], ["approved", "Εγκεκριμένο"], ["weapon", "BANGER"], ["avoid", "Απόφυγε"]]) {
       const button = chip(html, label);
       expect(button).toContain(`data-tip="${STATUS_MEANING[status]}"`);
       expect(button).toContain(`aria-pressed="${status === "approved"}"`);
     }
-    expect(chip(render(null), "άγνωστο")).toContain('aria-pressed="true"');
+    for (const stored of [null, { personal_status: "unknown" }, { personal_status: "retired" }]) {
+      const row = render(stored).match(/aria-label="Κατάσταση"[^>]*>(.*?)<\/div>/)?.[1] ?? "";
+      expect(row.match(/aria-pressed="false"/g)).toHaveLength(4);
+      expect(row).not.toMatch(/άγνωστο|αποσυρμένο/i);
+    }
+  });
+
+  test("pressing the lit status clears it and preserves the previous value for undo", () => {
+    const renderPill = choicePill.ChoicePill;
+    const presses = new Map<string, () => void>();
+    const pills = spyOn(choicePill, "ChoicePill").mockImplementation(props => {
+      presses.set(String(props.children), props.onClick);
+      return renderPill(props);
+    });
+    const write = spyOn(fastRating, "writeRating").mockResolvedValue(true);
+    try {
+      render({ personal_status: "approved" });
+      presses.get("Εγκεκριμένο")!();
+      expect(write).toHaveBeenNthCalledWith(1,
+        { patch: { personal_status: "unknown" }, label: "καμία κατάσταση", optimistic: true },
+        { id: 7, title: "Song" }, { personal_status: "approved" }, "dj");
+      presses.get("BANGER")!();
+      expect(write).toHaveBeenNthCalledWith(2, fastRating.statusAction("weapon", "dj"),
+        { id: 7, title: "Song" }, { personal_status: "approved" }, "dj");
+    } finally {
+      pills.mockRestore();
+      write.mockRestore();
+    }
   });
 
   test("three labelled band meters; an older value reads in its band with the stored number", () => {
@@ -76,16 +105,16 @@ describe("the DJ inspector's rating panel", () => {
 
   test("four role chips; an older stored role lights none and is printed as «Παλιός ρόλος»", () => {
     const reset = render({ set_role: "reset" });
-    for (const label of ["άνοιγμα", "γέφυρα", "ανάσα", "κλείσιμο"]) {
-      expect(chip(reset, label)).toContain(`aria-pressed="${label === "ανάσα"}"`);
+    for (const label of ["Άνοιγμα", "Γέφυρα", "Ανάσα", "Κλείσιμο"]) {
+      expect(chip(reset, label)).toContain(`aria-pressed="${label === "Ανάσα"}"`);
     }
     expect(reset).not.toContain("Παλιός ρόλος");
     const peak = render({ set_role: "peak" });
-    expect(["άνοιγμα", "γέφυρα", "ανάσα", "κλείσιμο"].every(label => chip(peak, label).includes('aria-pressed="false"'))).toBe(true);
+    expect(["Άνοιγμα", "Γέφυρα", "Ανάσα", "Κλείσιμο"].every(label => chip(peak, label).includes('aria-pressed="false"'))).toBe(true);
     expect(peak).toMatch(/Παλιός ρόλος: (<!-- -->)?κορύφωση/);
     expect(peak).not.toContain(">κορύφωση</button>");
     const both = render({ set_role: "bridge,peak" });
-    expect(chip(both, "γέφυρα")).toContain('aria-pressed="true"');
+    expect(chip(both, "Γέφυρα")).toContain('aria-pressed="true"');
     expect(both).toMatch(/Παλιός ρόλος: (<!-- -->)?κορύφωση/);
   });
 

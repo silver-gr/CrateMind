@@ -8,7 +8,6 @@ import { preferenceStorage } from "../src/lib/preferenceStorage";
 import { resetPrefs, setPref } from "../src/lib/prefs";
 import { STATUS_LOOK, ROLE_LOOK } from "../src/lib/roleLook";
 import { bandValue, FLOOR_RISK_VALUES, ROLE_VALUES, VOICE_VALUES } from "../src/lib/tasteProfile";
-import { STATUS_VALUES } from "../src/lib/types";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 // ProfileEditor.tsx does not load under bun test: its SUBSTYLES list is read as text.
@@ -19,7 +18,7 @@ const field = (key: string) => fields.find(f => f.key === key)!;
 describe("the DJ profile's bulk fields", () => {
   test("eight fields in the inspector's order, each value one the profile routes take", () => {
     expect(fields.map(f => f.label)).toEqual(["Κατάσταση", "Υποείδος", "Ρόλος στο set", "Ενέργεια", "Σκοτεινότητα", "Μελωδία", "Φωνή", "Ρίσκο για το floor"]);
-    expect(field("personal_status").options.map(o => o.value)).toEqual([...STATUS_VALUES]);
+    expect(field("personal_status").options.map(o => o.value)).toEqual(["testing", "approved", "weapon", "avoid"]);
     expect(field("set_role").options.map(o => o.value)).toEqual([...ROLE_VALUES]);
     expect(field("vocal_density").options.map(o => o.value)).toEqual([...VOICE_VALUES]);
     expect(field("crowd_risk").options.map(o => o.value)).toEqual([...FLOOR_RISK_VALUES]);
@@ -30,10 +29,10 @@ describe("the DJ profile's bulk fields", () => {
   });
 
   test("the app's icons where they exist, and Greek words, never a stored key", () => {
-    expect(field("personal_status").options.map(o => o.icon)).toEqual(STATUS_VALUES.map(s => STATUS_LOOK[s as keyof typeof STATUS_LOOK].icon));
+    expect(field("personal_status").options.map(o => o.icon)).toEqual([STATUS_LOOK.testing, STATUS_LOOK.approved, STATUS_LOOK.weapon, STATUS_LOOK.avoid].map(look => look.icon));
     expect(field("set_role").options.map(o => o.icon)).toEqual(ROLE_VALUES.map(r => ROLE_LOOK[r].icon) as never);
     expect(field("psy_substyle").options.every(o => o.icon)).toBe(true);
-    expect(field("personal_status").options.map(o => o.label)).toEqual(["Άγνωστο", "Δοκιμή", "Εγκεκριμένο", "Banger", "Αποσυρμένο", "Απόφυγε"]);
+    expect(field("personal_status").options.map(o => o.label)).toEqual(["Δοκιμή", "Εγκεκριμένο", "Banger", "Απόφυγε"]);
     for (const f of fields) for (const o of f.options) {
       expect(o.label).not.toContain("_");
       if (f.key !== "psy_substyle") expect(o.label).not.toBe(String(o.value));
@@ -46,7 +45,8 @@ describe("the DJ profile's bulk fields", () => {
     expect(plain.map(e => e.type)).toEqual(Array(8).fill("sub"));
     const status = plain[0] as Extract<MenuEntry, { type: "sub" }>;
     expect(status.entries.every(e => e.type === "item")).toBe(true);
-    (status.entries[3] as { onSelect(): void }).onSelect();
+    expect(status.entries.map(e => e.type !== "separator" && e.label)).toEqual(["Δοκιμή", "Εγκεκριμένο", "Banger", "Απόφυγε"]);
+    (status.entries[2] as { onSelect(): void }).onSelect();
     expect(picks).toEqual(["personal_status=weapon"]);
     const drafted = bulkFieldEntries(fields, () => {}, { energy: 8 })[3] as Extract<MenuEntry, { type: "sub" }>;
     expect(drafted.entries.map(e => (e.type === "radio" ? e.checked : null))).toEqual([false, false, false, true, false]);

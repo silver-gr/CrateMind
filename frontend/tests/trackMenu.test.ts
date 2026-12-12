@@ -129,9 +129,8 @@ describe("track menu", () => {
     const status = sub(trackMenuEntries(t, context({}, calls)), "Κατάσταση");
     expect(status.entries.every(e => e.type === "radio")).toBe(true);
     // Every status carries its icon, the pads' own for the three a pad writes.
-    expect(status.entries.map(e => e.type === "radio" && e.icon)).toEqual(["unknown", "testing", "approved", "weapon", "retired", "avoid"].map(s => STATUS_LOOK[s as keyof typeof STATUS_LOOK].icon));
-    expect(labels(status.entries)).toContain("banger");
-    expect(labels(status.entries)).toContain("εγκεκριμένο");
+    expect(status.entries.map(e => e.type === "radio" && e.icon)).toEqual([STATUS_LOOK.testing, STATUS_LOOK.approved, STATUS_LOOK.weapon, STATUS_LOOK.avoid].map(look => look.icon));
+    expect(labels(status.entries)).toEqual(["δοκιμή", "εγκεκριμένο", "banger", "απόφυγε"]);
     expect(status.entries.filter(e => e.type === "radio" && e.checked).map(e => e.type !== "separator" && e.label)).toEqual(["εγκεκριμένο"]);
     select(find(status.entries, "εγκεκριμένο"));
     expect(calls).toEqual([]);
@@ -142,11 +141,20 @@ describe("track menu", () => {
   test("therapy: no «banger», and a DJ banger shows as approved without being overwritten", () => {
     const calls: Calls = [];
     const status = sub(trackMenuEntries(track({ personal_status: "weapon" }), context({ profile: "therapy" }, calls)), "Κατάσταση");
-    expect(labels(status.entries)).not.toContain("banger");
+    expect(labels(status.entries)).toEqual(["Υπό δοκιμή", "Εγκεκριμένο", "Αποφυγή"]);
     const approved = status.entries.find(e => e.type === "radio" && e.checked);
     expect(approved).toBeDefined();
     select(approved!);
     expect(calls).toEqual([]);
+  });
+
+  test("stored unknown and retired statuses add no option or checked replacement", () => {
+    for (const profile of ["dj", "therapy"] as const) for (const personal_status of ["unknown", "retired"]) {
+      const status = sub(trackMenuEntries(track({ personal_status }), context({ profile })), "Κατάσταση");
+      expect(status.entries).toHaveLength(profile === "dj" ? 4 : 3);
+      expect(status.entries.filter(e => e.type === "radio" && e.checked)).toEqual([]);
+      for (const label of ["άγνωστο", "αποσυρμένο", "Αταξινόμητο", "Αποσυρμένο"]) expect(labels(status.entries)).not.toContain(label);
+    }
   });
 
   test("«Κατάσταση» is disabled for the track open in the inspector, and shows the place's keys", () => {
@@ -270,6 +278,7 @@ describe("selection menu: «Μαζική επεξεργασία» in the DJ prof
     expect(labels(bulk.entries)).toEqual([
       "Κατάσταση", "Υποείδος", "Ρόλος στο set", "Ενέργεια", "Σκοτεινότητα", "Μελωδία", "Φωνή", "Ρίσκο για το floor", "—", "Περισσότερα στη μπάρα",
     ]);
+    expect(labels(sub(bulk.entries, "Κατάσταση").entries)).toEqual(["Δοκιμή", "Εγκεκριμένο", "Banger", "Απόφυγε"]);
     select(find(sub(bulk.entries, "Κατάσταση").entries, "Banger"));
     select(find(sub(bulk.entries, "Ενέργεια").entries, "Ώθηση"));
     select(find(sub(bulk.entries, "Ρόλος στο set").entries, "Γέφυρα"));
