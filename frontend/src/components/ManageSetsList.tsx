@@ -1,23 +1,23 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { apiMessage } from "../lib/facets";
 import {
-  SET_SORT_LABELS, deleteSetsMessage, deleteSetsOneByOne, deleteSetsSummary, emptySetIds, nextSetSort, selectSetRow, setShownDate, visibleSets,
+  SET_SORT_LABELS, deleteSetsMessage, deleteSetsOneByOne, deleteSetsSummary, emptySetIds, nextSetSort, selectSetRow, setShownDate, submitSetRename, visibleSets,
   type SetSort, type SetSortKey,
 } from "../lib/manageSets";
 import { SET_CATALOG_CHANGED, SET_CHANGED } from "../lib/setChanges";
 import { TRACKS_REMOVED } from "../lib/libraryRemoval";
 import { formatSetDuration } from "../lib/setDuration";
-import { Pencil, Plus, Search, X } from "../lib/icons";
+import { ArrowUpDown, ListMusic, Pencil, Plus, Search, X } from "../lib/icons";
 import { isMacPlatform } from "../lib/settingsWindow";
-import type { SetSummary } from "../lib/types";
-import RenameSetDialog from "./RenameSetDialog";
+import type { DJSet, SetSummary } from "../lib/types";
 import { FAB, FAB_PLAIN } from "./library/LibraryActionFabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Button } from "./ui/button";
 import { ChoiceSwitch } from "./ui/ChoiceSwitch";
+import { Input } from "./ui/input";
 import { LoadingLine } from "./ui/LoadingLine";
 import { Tip } from "./ui/tooltip";
 import { useListMotion } from "../lib/useListMotion";
@@ -25,6 +25,7 @@ import { useListMotion } from "../lib/useListMotion";
 interface Props {
   active?: boolean;
   dialog?: { open: boolean; onOpenChange(open: boolean): void };
+  panelHeadingAction?: ReactNode;
   openSetId: number | null;
   onSelectSet?(id: number): void;
   onCreateSet?(): void;
@@ -42,15 +43,82 @@ function shownDate(set: SetSummary): string {
     : date.toLocaleDateString("el-GR", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export function ManageSetRow({ set, current, selected, sortKey, onRename, onSelect }: {
+export function SetRenameField({ set, onClose, onRenamed }: {
+  set: Pick<SetSummary, "id" | "title">;
+  onClose(restoreFocus: boolean): void;
+  onRenamed(set: DJSet): void;
+}) {
+  const editor = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  // Enter can be followed by blur before the request returns. Treat both as one submission.
+  const submitting = useRef(false);
+  const [saving, setSaving] = useState(false);
+
+  useLayoutEffect(() => {
+    input.current?.focus();
+    input.current?.select();
+  }, []);
+
+  async function finish(draft: string | null, restoreFocus: boolean) {
+    if (submitting.current) return;
+    submitting.current = true;
+    setSaving(true);
+    const result = await submitSetRename(set, draft);
+    if (result.status === "failed") {
+      toast.error("Δεν ήταν δυνατή η μετονομασία του set", { description: result.message });
+      setSaving(false);
+      submitting.current = false;
+      return;
+    }
+    onClose(restoreFocus && !!editor.current?.contains(document.activeElement));
+    if (result.status === "renamed") {
+      toast.success(`Το set λέγεται τώρα «${result.set.title}»`);
+      onRenamed(result.set);
+    }
+  }
+
+  return (
+    <div ref={editor} data-set-rename-field aria-busy={saving}
+      onClick={event => event.stopPropagation()}
+      onKeyUp={event => event.stopPropagation()}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget) && input.current) void finish(input.current.value, false);
+      }}
+      onKeyDown={event => {
+        event.stopPropagation();
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          void finish(null, true);
+        } else if (event.key === "Enter" && event.target === input.current) {
+          event.preventDefault();
+          void finish(input.current.value, true);
+        }
+      }}>
+      <Input ref={input} aria-label="Νέο όνομα set" defaultValue={set.title} readOnly={saving}
+        autoComplete="off" autoCorrect="off" spellCheck={false} className="h-7 px-2 text-sm select-text" />
+    </div>
+  );
+}
+
+export function ManageSetRow({ set, current, selected, sortKey, onRenamed, onSelect }: {
   set: SetSummary;
   current: boolean;
   selected: boolean;
   sortKey?: SetSortKey;
-  onRename(): void;
+  onRenamed(set: DJSet): void;
   onSelect(keys: { shift: boolean; toggle: boolean }): void;
 }) {
   const titleId = useId();
+  const rowButton = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  const [editing, setEditing] = useState(false);
+  useLayoutEffect(() => {
+    if (!editing && restoreFocus.current) {
+      restoreFocus.current = false;
+      rowButton.current?.focus({ preventScroll: true });
+    }
+  }, [editing]);
   const date = shownDate(set);
   const length = set.track_count ? `${tracks(set.track_count)} · ${formatSetDuration(set.duration_seconds)}` : "κενό";
   const detailClass = "min-w-0 truncate text-xs text-cm-faint";
@@ -58,36 +126,53 @@ export function ManageSetRow({ set, current, selected, sortKey, onRename, onSele
     <li role="row" aria-selected={selected} className={cn("group/set-row relative min-w-0 select-none",
       current ? "row-current" : "hover:bg-cm-contrast/5",
       selected && "aria-selected:bg-cm-cyan/[0.14] aria-selected:hover:bg-cm-cyan/[0.18] dark:aria-selected:bg-cm-cyan/[0.12] dark:aria-selected:hover:bg-cm-cyan/[0.15]")}>
-      <div role="gridcell">
-        <button type="button" aria-current={current || undefined} aria-labelledby={titleId}
-          aria-describedby={`${titleId}-detail`}
-          onMouseDown={event => { if (event.shiftKey) event.preventDefault(); }}
-          onClick={event => {
-            const mac = isMacPlatform();
-            if (mac && event.ctrlKey) return;
-            onSelect({ shift: event.shiftKey, toggle: mac ? event.metaKey : event.ctrlKey });
-          }}
-          onKeyDown={event => {
-            if (event.key !== " " && event.key !== "Enter") return;
-            event.preventDefault();
-            if (!event.repeat) onSelect({ shift: false, toggle: event.key === " " });
-          }}
-          className="block w-full min-w-0 cursor-pointer px-2 py-2 text-left text-sm text-cm-text group-hover/set-row:pr-8 group-has-[:focus-visible]/set-row:pr-8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cm-cyan">
-          <span className="flex items-baseline gap-1">
-            <span id={titleId} title={set.title} className="min-w-0 truncate">{set.title}</span>
-            {!sortKey && <span id={`${titleId}-detail`} className={cn(detailClass, "hidden max-w-[calc(100%-1.25rem)] shrink-0 text-2xs", ROW_REVEAL)}>{length} · {date}</span>}
-          </span>
-          {sortKey && <span id={`${titleId}-detail`} className={cn(detailClass, "block")}>{sortKey === "date" ? date : length}</span>}
-        </button>
-      </div>
-      <div role="gridcell" className="pointer-events-none absolute inset-y-0 right-1 flex items-center">
-        <Tip text="Μετονομασία…">
-          <Button type="button" size="icon-sm" variant="ghost" className={cn("pointer-events-none size-7 opacity-0 motion-safe:transition-opacity motion-safe:duration-150", RENAME_SHOWN)}
-            aria-label={`Μετονομασία «${set.title}»`} onClick={onRename}>
-            <Pencil aria-hidden="true" />
-          </Button>
-        </Tip>
-      </div>
+      {editing ? (
+        <div role="gridcell" className="px-2 py-1">
+          <SetRenameField set={set} onRenamed={onRenamed} onClose={focusRow => {
+            restoreFocus.current = focusRow;
+            setEditing(false);
+          }} />
+          {sortKey && <span className={cn(detailClass, "block")}>{sortKey === "date" ? date : length}</span>}
+        </div>
+      ) : (
+        <>
+          <div role="gridcell">
+            <button ref={rowButton} type="button" aria-current={current || undefined} aria-labelledby={titleId}
+              aria-describedby={`${titleId}-detail`}
+              onMouseDown={event => { if (event.shiftKey) event.preventDefault(); }}
+              onClick={event => {
+                const mac = isMacPlatform();
+                if (mac && event.ctrlKey) return;
+                onSelect({ shift: event.shiftKey, toggle: mac ? event.metaKey : event.ctrlKey });
+              }}
+              onKeyDown={event => {
+                if (event.key === "F2") {
+                  event.preventDefault();
+                  if (!event.repeat) setEditing(true);
+                  return;
+                }
+                if (event.key !== " " && event.key !== "Enter") return;
+                event.preventDefault();
+                if (!event.repeat) onSelect({ shift: false, toggle: event.key === " " });
+              }}
+              className="block w-full min-w-0 cursor-pointer px-2 py-2 text-left text-sm text-cm-text group-hover/set-row:pr-8 group-has-[:focus-visible]/set-row:pr-8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cm-cyan">
+              <span className="flex items-baseline gap-1">
+                <span id={titleId} title={set.title} className="min-w-0 truncate">{set.title}</span>
+                {!sortKey && <span id={`${titleId}-detail`} className={cn(detailClass, "hidden max-w-[calc(100%-1.25rem)] shrink-0 text-2xs", ROW_REVEAL)}>{length} · {date}</span>}
+              </span>
+              {sortKey && <span id={`${titleId}-detail`} className={cn(detailClass, "block")}>{sortKey === "date" ? date : length}</span>}
+            </button>
+          </div>
+          <div role="gridcell" className="pointer-events-none absolute inset-y-0 right-1 flex items-center">
+            <Tip text="Μετονομασία">
+              <Button type="button" size="icon-sm" variant="ghost" className={cn("pointer-events-none size-7 opacity-0 motion-safe:transition-opacity motion-safe:duration-150", RENAME_SHOWN)}
+                aria-label={`Μετονομασία «${set.title}»`} onClick={() => setEditing(true)}>
+                <Pencil aria-hidden="true" />
+              </Button>
+            </Tip>
+          </div>
+        </>
+      )}
     </li>
   );
 }
@@ -152,14 +237,13 @@ export function SetSelectionBar({ count, emptyCount, pending, onSelectEmpty, onC
 }
 
 /** The list and its actions, shared by the left panel and the management dialog. */
-export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, onCreateSet, onChanged }: Props) {
+export function ManageSetsList({ active = true, dialog, panelHeadingAction, openSetId, onSelectSet, onCreateSet, onChanged }: Props) {
   const shownNow = dialog?.open ?? active;
   const [sets, setSets] = useState<SetSummary[] | null>(null);
   const [filter, setFilter] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [sort, setSort] = useState<SetSort>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [renaming, setRenaming] = useState<SetSummary | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [refreshing, setRefreshing] = useState(true);
@@ -169,7 +253,8 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
   const selectionAnchor = useRef<number | null>(null);
   const searchBox = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
-  // A deleted set fades out and the rows under it slide up; a new filter or order swaps the list at once (its key).
+  const listScroll = useRef<HTMLDivElement>(null);
+  const [listRevision, setListRevision] = useState(0);
   const rows = useListMotion<HTMLUListElement>();
 
   const dialogOpen = dialog?.open;
@@ -234,6 +319,22 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
     setSearchOpen(false);
   }
 
+  function resetListMotion() {
+    // Ordinarily, sort and filter remount the list so a whole-list change does not animate.
+    // Keep an editor in any row that stays visible so it can still show a failed blur save.
+    if (!listScroll.current?.querySelector("[data-set-rename-field]")) setListRevision(current => current + 1);
+  }
+
+  function updateFilter(next: string) {
+    resetListMotion();
+    setFilter(next);
+  }
+
+  function renameComplete(renamed: DJSet) {
+    setSets(current => current?.map(set => set.id === renamed.id ? { ...set, title: renamed.title } : set) ?? null);
+    onChanged([]);
+  }
+
   async function deleteChosen() {
     if (pending || !chosen.length) return;
     setDeleting(true);
@@ -248,44 +349,63 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
     setDeleting(false);
   }
 
+  const sortSwitch = (
+    <div className="flex min-w-0 items-center gap-1">
+      <ArrowUpDown aria-hidden="true" className="size-3.5 shrink-0 text-cm-muted" />
+      <ChoiceSwitch size="xs" value={sort?.key ?? ""} onChange={key => {
+        if (!key) return;
+        resetListMotion();
+        setSort(current => nextSetSort(current, key));
+      }}
+        ariaLabel="Ταξινόμηση" className="max-w-full flex-wrap"
+        options={sortKeys.map(key => {
+          const picked = sort?.key === key;
+          const label = <>{SET_SORT_LABELS[key]}{picked && <span aria-hidden="true">{sort.desc ? " ↓" : " ↑"}</span>}</>;
+          return {
+            value: key,
+            label,
+            renderButton: props => (
+              <Tip text={picked && !sort.desc ? "Πάτα ξανά για κατάργηση ταξινόμησης" : "Πάτα ξανά για αντίστροφη σειρά"} off={!picked}>
+                <button {...props} className={cn(props.className, !dialog && "px-1 whitespace-nowrap")}>{label}</button>
+              </Tip>
+            ),
+          };
+        })} />
+    </div>
+  );
+
   const list = (
     <div data-manage-sets={dialog ? "dialog" : "panel"} aria-busy={refreshing} className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {!dialog && (
+        <div className="panel-head-edge flex shrink-0 flex-wrap items-center justify-between gap-x-1 gap-y-0.5 py-1.5 pr-1.5 pl-3">
+          <h2 className="flex shrink-0 items-center gap-1 text-sm font-semibold">
+            <ListMusic aria-hidden="true" className="size-4 shrink-0 text-cm-muted" />
+            Sets
+          </h2>
+          <div className="flex max-w-full items-center gap-1">
+            {sortSwitch}
+            {panelHeadingAction}
+          </div>
+        </div>
+      )}
       {/* Below the list's minimum, the outer rail scrolls so the FABs stay clear of the head and status bar. */}
       <div className={cn("relative flex flex-1 flex-col", dialog ? "min-h-0" : "min-h-30")}>
-        <div className={cn("scroll-fade-y min-h-0 flex-1 overflow-y-auto scroll-pb-16", dialog && "overscroll-contain")}>
-          <div className="space-y-2 px-1.5 pt-2 pb-16">
-            <ChoiceSwitch size="xs" value={sort?.key ?? ""} onChange={key => { if (key) setSort(current => nextSetSort(current, key)); }}
-              ariaLabel="Ταξινόμηση" className="ml-1.5 max-w-full flex-wrap"
-              options={sortKeys.map(key => {
-                const picked = sort?.key === key;
-                const label = <>{SET_SORT_LABELS[key]}{picked && <span aria-hidden="true">{sort.desc ? " ↓" : " ↑"}</span>}</>;
-                return {
-                  value: key,
-                  label,
-                  renderButton: props => (
-                    <Tip text={picked && !sort.desc ? "Πάτα ξανά για κατάργηση ταξινόμησης" : "Πάτα ξανά για αντίστροφη σειρά"} off={!picked}>
-                      <button {...props}>{label}</button>
-                    </Tip>
-                  ),
-                };
-              })} />
-            <div className="rounded-lg border border-cm-contrast/10">
-              {failed && (
-                <Button type="button" size="xs" variant="outline" className="m-2" onClick={() => reload.current?.()}>Επανάληψη φόρτωσης</Button>
+        <div ref={listScroll} className={cn("scroll-fade-y min-h-0 flex-1 overflow-y-auto px-1.5 pt-2", dialog && "overscroll-contain")}>
+          {dialog && <div className="mb-2 ml-1.5">{sortSwitch}</div>}
+          {failed && (
+            <Button type="button" size="xs" variant="outline" className="m-2" onClick={() => reload.current?.()}>Επανάληψη φόρτωσης</Button>
+          )}
+          {sets === null ? (!failed && <LoadingLine label="Φόρτωση sets…" className="py-6" />)
+            : !shown.length ? <p className="p-3 text-sm text-cm-faint">{sets.length ? "Κανένα set δεν ταιριάζει στο φίλτρο." : "Δεν υπάρχουν sets."}</p>
+              : (
+                <ul key={listRevision} ref={rows} role="grid" aria-label="Sets" aria-multiselectable="true"
+                  className="divide-y divide-cm-contrast/8">
+                  {shown.map(set => (
+                    <ManageSetRow key={set.id} set={set} current={set.id === openSetId} selected={selected.has(set.id)} sortKey={sort?.key}
+                      onRenamed={renameComplete} onSelect={keys => select(set.id, keys)} />
+                  ))}
+                </ul>
               )}
-              {sets === null ? (!failed && <LoadingLine label="Φόρτωση sets…" className="py-6" />)
-                : !shown.length ? <p className="p-3 text-sm text-cm-faint">{sets.length ? "Κανένα set δεν ταιριάζει στο φίλτρο." : "Δεν υπάρχουν sets."}</p>
-                  : (
-                    <ul key={`${filter}|${sort?.key}|${sort?.desc}`} ref={rows} role="grid" aria-label="Sets" aria-multiselectable="true"
-                      className="divide-y divide-cm-contrast/8">
-                      {shown.map(set => (
-                        <ManageSetRow key={set.id} set={set} current={set.id === openSetId} selected={selected.has(set.id)} sortKey={sort?.key}
-                          onRename={() => setRenaming(set)} onSelect={keys => select(set.id, keys)} />
-                      ))}
-                    </ul>
-                  )}
-            </div>
-          </div>
         </div>
         <div data-set-fabs className="pointer-events-none absolute inset-x-3 bottom-2 z-10 flex min-w-0 items-center justify-end gap-2">
           <div ref={searchBox} data-set-search={searchOpen ? "open" : "closed"}
@@ -305,13 +425,13 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
             )}
             <input ref={searchInput} type="search" value={filter} tabIndex={searchOpen ? 0 : -1}
               aria-label="Φίλτρο sets" placeholder="Όνομα set…" autoComplete="off" autoCorrect="off" spellCheck={false}
-              onFocus={() => setSearchOpen(true)} onChange={event => setFilter(event.target.value)}
+              onFocus={() => setSearchOpen(true)} onChange={event => updateFilter(event.target.value)}
               className={cn("appearance-none text-sm text-cm-text outline-none placeholder:text-cm-faint [&::-webkit-search-cancel-button]:appearance-none",
                 searchOpen ? "min-w-0 flex-1" : "w-0 opacity-0")} />
             {hasFilter && (
               <Tip text="Καθαρισμός αναζήτησης" side="top">
                 <button type="button" aria-label="Καθαρισμός αναζήτησης" onMouseDown={event => event.preventDefault()}
-                  onClick={() => { if (searchOpen) searchInput.current?.focus(); setFilter(""); }}
+                  onClick={() => { if (searchOpen) searchInput.current?.focus(); updateFilter(""); }}
                   className={cn("grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-cm-faint hover:bg-cm-contrast/10 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan",
                     !searchOpen && "mx-1")}>
                   <X aria-hidden="true" className="size-3.5" />
@@ -339,7 +459,11 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
       {dialog ? (
         <Dialog open={dialog.open} onOpenChange={next => { if (!deleting) dialog.onOpenChange(next); }}>
           <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl"
-            onEscapeKeyDown={event => { if (searchOpen) { event.preventDefault(); closeSearch(); } }}>
+            onEscapeKeyDown={event => {
+              // Radix sees Escape in capture, before the editor can handle it.
+              if (event.target instanceof Element && event.target.closest("[data-set-rename-field]")) event.preventDefault();
+              else if (searchOpen) { event.preventDefault(); closeSearch(); }
+            }}>
             <DialogHeader>
               <DialogTitle>Διαχείριση sets</DialogTitle>
               <DialogDescription>Επίλεξε sets για διαγραφή ή πάτησε το μολύβι για μετονομασία.</DialogDescription>
@@ -366,10 +490,6 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <RenameSetDialog target={renaming} onCancel={() => setRenaming(null)} onRenamed={() => {
-        setRenaming(null);
-        onChanged([]);
-      }} />
     </>
   );
 }

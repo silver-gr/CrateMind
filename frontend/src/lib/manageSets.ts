@@ -1,7 +1,8 @@
+import { api } from "./api";
 import { apiMessage } from "./facets";
 import { clickSelect } from "./selection";
 import { deleteSetAndCleanUp } from "./setActions";
-import type { SetSummary } from "./types";
+import type { DJSet, SetSummary } from "./types";
 
 export type SetSortKey = "date" | "duration";
 export type SetSort = { key: SetSortKey; desc: boolean } | null;
@@ -42,6 +43,21 @@ export function selectSetRow(
   const rangeStart = anchor !== null && ids.includes(anchor) ? anchor : activeId;
   const next = clickSelect(ids, selected, rangeStart, ids.indexOf(id), keys);
   return { selected: next.open && !canActivate ? new Set([id]) : next.selected, anchor: id, open: next.open && canActivate };
+}
+
+type SetRenameResult = { status: "cancelled" } | { status: "renamed"; set: DJSet } | { status: "failed"; message: string };
+
+/** Escape supplies no draft. Enter and blur submit the field's current value. */
+export async function submitSetRename(
+  set: Pick<SetSummary, "id" | "title">, draft: string | null, rename = api.renameSet,
+): Promise<SetRenameResult> {
+  const title = draft?.trim();
+  if (!title || title === set.title) return { status: "cancelled" };
+  try {
+    return { status: "renamed", set: await rename(set.id, title) };
+  } catch (error) {
+    return { status: "failed", message: apiMessage(error) };
+  }
 }
 
 export function deleteSetsMessage(count: number): string {

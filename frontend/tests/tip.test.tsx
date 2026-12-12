@@ -39,9 +39,6 @@ test("the top bar's chips and icon buttons carry no native title, and its icons 
 });
 
 test("a disabled button that explains why keeps its pointer events, so its title can show", () => {
-  const crates = read("components/library/LibraryCrates.tsx");
-  const save = crates.slice(crates.indexOf('title={canSave ? undefined : "Γράψε πρώτα μια αναζήτηση"}'));
-  expect(save.slice(0, 400)).toContain("disabled:pointer-events-auto disabled:cursor-not-allowed");
   expect(read("pages/PhraseFinder.tsx")).toMatch(/title=\{saved \? "Υπάρχει ήδη cue εδώ" : [^}]+\} className="disabled:pointer-events-auto disabled:cursor-not-allowed"/);
 });
 

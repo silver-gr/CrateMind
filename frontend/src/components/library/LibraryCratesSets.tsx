@@ -74,16 +74,15 @@ export function LibraryCratesSets({ active, crates, activeSetId, onSelectSet, on
             className="relative z-10 bg-cm-contrast/[0.03] ring-1 ring-inset ring-cm-border/60" {...handleProps} />
         </Tip>
         <section aria-label="Sets" className="flex min-h-0 min-w-0 flex-col">
-          <div className="panel-head-edge flex shrink-0 flex-wrap items-center gap-x-1 gap-y-0.5 px-3 py-1.5">
-            <h2 className="mr-auto text-sm font-semibold">Sets</h2>
-            <Tip text="Άνοιγμα σε παράθυρο">
-              <Button type="button" size="icon-xs" variant="ghost" aria-label="Άνοιγμα διαχείρισης sets σε παράθυρο"
-                onClick={() => setManaging(true)}>
-                <ExternalLink aria-hidden="true" />
-              </Button>
-            </Tip>
-          </div>
-          <ManageSetsList active={active} openSetId={activeSetId} onSelectSet={onSelectSet} onCreateSet={onCreateSet} onChanged={onSetsChanged} />
+          <ManageSetsList active={active} openSetId={activeSetId} onSelectSet={onSelectSet} onCreateSet={onCreateSet} onChanged={onSetsChanged}
+            panelHeadingAction={(
+              <Tip text="Άνοιγμα σε παράθυρο">
+                <Button type="button" size="icon-xs" variant="ghost" aria-label="Άνοιγμα διαχείρισης sets σε παράθυρο"
+                  onClick={() => setManaging(true)}>
+                  <ExternalLink aria-hidden="true" />
+                </Button>
+              </Tip>
+            )} />
         </section>
       </div>
       <ManageSetsDialog open={managing} onOpenChange={setManaging} openSetId={activeSetId} onChanged={onSetsChanged} />

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { deleteSetsMessage, deleteSetsOneByOne, deleteSetsSummary, emptySetIds, nextSetSort, selectSetRow, visibleSets } from "../src/lib/manageSets";
+import { deleteSetsMessage, deleteSetsOneByOne, deleteSetsSummary, emptySetIds, nextSetSort, selectSetRow, submitSetRename, visibleSets } from "../src/lib/manageSets";
 import type { SetSummary } from "../src/lib/types";
 
 const set = (id: number, title: string, track_count: number, created_at: string, over: Partial<SetSummary> = {}): SetSummary =>
@@ -75,6 +75,38 @@ describe("set row selection", () => {
     expect(selectSetRow(rows, first.selected, first.anchor, 3, range, 2, true).selected).toEqual(new Set([3, 1]));
     expect(selectSetRow(rows, new Set(), 10, 4, range, 2, false).selected).toEqual(new Set([4, 2]));
     expect(selectSetRow(rows, new Set(), null, 3, range, 10, false).selected).toEqual(new Set([3]));
+  });
+});
+
+describe("inline set rename", () => {
+  test("Enter and blur send the trimmed name and return the saved set", async () => {
+    const calls: [number, string][] = [];
+    const result = await submitSetRename(SETS[0], "  Νέο όνομα  ", async (id, title) => {
+      calls.push([id, title]);
+      return { id, title };
+    });
+    expect(calls).toEqual([[1, "Νέο όνομα"]]);
+    expect(result).toEqual({ status: "renamed", set: { id: 1, title: "Νέο όνομα" } });
+  });
+
+  test("Escape, an empty draft and an unchanged name cancel without an API request", async () => {
+    let calls = 0;
+    const rename = async (id: number, title: string) => {
+      calls += 1;
+      return { id, title };
+    };
+    for (const draft of [null, "", "  ", "  Goa night  "]) {
+      expect(await submitSetRename(SETS[0], draft, rename)).toEqual({ status: "cancelled" });
+    }
+    expect(calls).toBe(0);
+  });
+
+  test("a failed request returns the Greek error and the same draft can be submitted again", async () => {
+    const draft = "Νέο όνομα";
+    const failure = await submitSetRename(SETS[0], draft, async () => { throw new Error("Το set δεν βρέθηκε"); });
+    expect(failure).toEqual({ status: "failed", message: "Το set δεν βρέθηκε" });
+    expect(await submitSetRename(SETS[0], draft, async (id, title) => ({ id, title })))
+      .toEqual({ status: "renamed", set: { id: 1, title: draft } });
   });
 });
 
