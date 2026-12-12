@@ -32,7 +32,7 @@ test("the top bar's chips and icon buttons carry no native title, and its icons 
   expect(controls.match(/<Tip side="bottom"/g)).toHaveLength(4);
   expect(controls).toMatch(/export const barIcon = "[^"]*motion-safe:active:scale-\[0\.94\][^"]*\[&_svg\]:size-\[18px\]"/);
   expect(read("components/RecordingControls.tsx")).not.toMatch(/\btitle=/);
-  expect(read("components/RecordingControls.tsx").match(/<Tip side="bottom" text=\{label\}>/g)).toHaveLength(2);
+  expect(read("components/RecordingControls.tsx").match(/<Tip side="bottom" text=\{label\}( off=\{state\.armed\})?>/g)).toHaveLength(2);
   const bar = read("components/layout/TopBar.tsx");
   expect(bar).toContain('<Tip side="bottom" text={label}>');
   expect(bar).not.toMatch(/<button[^>]*\btitle=/);

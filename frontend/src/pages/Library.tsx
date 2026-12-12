@@ -1,7 +1,7 @@
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { resolveActiveSet } from "../lib/activeSet";
 import { setOpenTrack } from "../lib/openTrack";
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -39,7 +39,6 @@ import { FAB, FAB_PLAIN, LibraryActionFab, SaveSearchFab, ScanMusicFab, SoundClo
 import { TableSizeButton } from "../components/library/TableSizeButton";
 import { NamesQuickFilters } from "../components/NamesQuickFilters";
 import { PinnedCrateChips } from "../components/library/PinnedCrateChips";
-import { TagCloudBody, useTagList } from "../components/TagCloudBody";
 import FlowFinderPanel from "../components/FlowFinderPanel";
 import SimilarSoundPanel from "../components/SimilarSoundPanel";
 import { SIMILAR_TITLE } from "../lib/similarSound";
@@ -49,7 +48,7 @@ import { useSetTrackAddition } from "../lib/useSetTrackAddition";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isTypingTarget } from "../lib/keyboardGuard";
 import { BROWSE_FOCUS_CLASS, focusBrowseList, useBrowseList } from "../lib/browseTarget";
-import { Archive, BarChart3, Calendar, ChevronsDown, ChevronsUp, CircleDot, Ear, Flame, Folder, Gauge, Hash, KeyRound, Layers, List, ListFilter, ListMusic, Music2, Search, SplitView, Tags, Waypoints, Workflow, X } from "../lib/icons";
+import { Archive, BarChart3, Calendar, ChevronsDown, ChevronsUp, CircleDot, Ear, Flame, Folder, Gauge, KeyRound, Layers, List, ListFilter, ListMusic, Loader2, Music2, Search, SplitView, Tags, Waypoints, Workflow, X } from "../lib/icons";
 import { FADE_IN } from "../lib/fadeIn";
 import { Tip } from "../components/ui/tooltip";
 import { useActiveDeckKey } from "../lib/activeDeckKey";
@@ -129,15 +128,11 @@ function markScrollEdges(el: HTMLElement) {
   if (el.dataset.atBottom !== btmVal) el.dataset.atBottom = btmVal;
 }
 
-/** The «Ετικέτες» drawer body: tags load each time the drawer opens. */
-function TagsDrawerBody({ appliedQuery, onPick }: { appliedQuery: string; onPick: (q: string) => void }) {
-  const { tags, loading } = useTagList();
-  return (
-    <div className="p-4">
-      <TagCloudBody bare tags={tags} loading={loading} activeQuery={appliedQuery} onPick={onPick} />
-    </div>
-  );
+/** How many columns of the «Έτοιμα φίλτρα» grid a chip takes, from its name's length (about 6.6 px a letter at 12 px). */
+export function presetSpan(label: string, icon = false): 1 | 2 | 3 {
+  return Math.min(3, Math.max(1, Math.ceil((label.length * 6.6 + (icon ? 50 : 34)) / 94))) as 1 | 2 | 3;
 }
+const PRESET_SPAN = { 1: "col-span-1", 2: "col-span-2", 3: "col-span-3" } as const;
 
 /** «Ομαδοποίηση»'s choices each carry the glyph the app uses for that field elsewhere (the track menu's «Κατάσταση» and
  *  «BPM», the nav bar's «Energy» and «Key», the crate card's box); only in the list, the field keeps its own. */
@@ -168,7 +163,7 @@ export default function Library() {
     const initial = params.get("tab");
     return initial === "sets" ? "sets" : "track";
   });
-  const [drawer, setDrawer] = useState<"tags" | "flow" | "sound" | LibraryDrawerPart | null>(null);
+  const [drawer, setDrawer] = useState<"flow" | "sound" | LibraryDrawerPart | null>(null);
   const [crateRevision, setCrateRevision] = useState(0);
   const [pinRevision, setPinRevision] = useState(0);
   // «Ομαδοποίηση»: the persisted choice; a failed first crate fetch falls back to «Καμία» here only.
@@ -183,7 +178,6 @@ export default function Library() {
   const [membershipRevision, setMembershipRevision] = useState(0);
   const bumpMembership = useCallback(() => setMembershipRevision(r => r + 1), []);
   const hasMembership = useRef(false);
-  const tagsButtonRef = useRef<HTMLButtonElement>(null);
   const flowButtonRef = useRef<HTMLButtonElement>(null);
   const soundButtonRef = useRef<HTMLButtonElement>(null);
   const { facets } = useFacets();
@@ -202,6 +196,7 @@ export default function Library() {
   const [profileFooter, setProfileFooter] = useState<HTMLDivElement | null>(null);
   const selectionRequest = useRef(0);
   const [loading, setLoading] = useState(() => blankList(appliedQuery) === null);
+  const [queryPending, startQuery] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" } | null>(() => {
     try {
@@ -242,12 +237,10 @@ export default function Library() {
   const searchOpen = searchMode !== "closed";
   const searchGlyph = useIconPlay();
   const presetsGlyph = useIconPlay();
-  const tagsGlyph = useIconPlay();
-  // A view that ignores the search hides its controls: the search folds and the «Ετικέτες» drawer closes with them.
+  // A view that ignores the search hides its controls: the search folds with them.
   useEffect(() => {
     if (viewUsesQuery) return;
     setSearchMode("closed");
-    setDrawer(current => (current === "tags" ? null : current));
   }, [viewUsesQuery]);
   // The floating layer's own height, for the room the table leaves after its last row.
   const floatBox = useRef<HTMLDivElement>(null);
@@ -350,7 +343,8 @@ export default function Library() {
     setQuery(appliedQuery);
     setSelectedIds(new Set());
     const cached = blankList(appliedQuery);
-    if (cached) { setTracks(cached.rows); setTotal(cached.total === undefined ? cached.rows.length : cached.total); setLoading(false); }
+    // The cached blank list is a large render: in the same transition, so the old rows stay dimmed until it is drawn.
+    if (cached) startQuery(() => { setTracks(cached.rows); setTotal(cached.total === undefined ? cached.rows.length : cached.total); setLoading(false); });
     load(appliedQuery, cached !== null);
   }, [appliedQuery, load]);
 
@@ -526,7 +520,10 @@ export default function Library() {
     if (!keepView) { next.delete("view"); next.delete("section"); }
     return next;
   }, []);
-  const runQuery = (q: string) => setParams(searchParams(q, viewUsesQuery));
+  /* A new search renders the whole page again (and the table's rows, from the cached blank list at once): in a
+     transition, so the old rows stay on screen dimmed and the search shows its spinner from the click on (the owner,
+     2026-12-12: clearing the search or picking a preset "seems stuck" without them). `loading` then covers the fetch. */
+  const runQuery = (q: string) => startQuery(() => setParams(searchParams(q, viewUsesQuery)));
   // A view's own link into the list: the search runs and the table comes back.
   const queryFromView = useCallback((q: string) => setParams(searchParams(q, false)), [setParams, searchParams]);
   // The switcher: only `view` changes (and the names view's `section` goes when it is left), so the search stays.
@@ -1133,6 +1130,7 @@ export default function Library() {
   /* The Library's floating controls sit at the table's bottom right. The search shows the current query's chips and
      opens on focus. Filters open above the row. While the bulk editor shows, the search sits above the other buttons. */
   const presetsOpen = libraryPresetsOpen(toolbarTab, searchMode);
+  const busy = loading || queryPending;
   const togglePresets = () => {
     presetsGlyph.play();
     // A manual dismissal lasts through this focus session; only a manual change updates the saved choice.
@@ -1147,9 +1145,11 @@ export default function Library() {
     <div ref={floatBox} data-library-float className="pointer-events-none absolute inset-x-3 z-30 flex flex-col items-end gap-2"
       style={{ bottom: `calc(${12 + fabLift}px + ${NAV_RISE})` }}>
       {presetsOpen && viewUsesQuery && (
-        <section id="library-presets-bar" aria-label="Έτοιμα φίλτρα" data-presets-bar style={{ marginBottom: bulkShown ? searchLift + 40 : 0 }}
+        <section id="library-presets-bar" aria-label="Έτοιμα φίλτρα" data-presets-bar
           onMouseDown={searchOpen ? event => event.preventDefault() : undefined}
-          className={cn("cm-nav-panel pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2 shadow-cm-3 backdrop-blur-xl", FADE_IN)}>
+          className={cn("cm-nav-panel pointer-events-auto grid w-full max-w-4xl grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2.5 shadow-cm-3 backdrop-blur-xl [&>*]:justify-center", FADE_IN)}>
+          {/* A brick grid (the owner, 2026-12-12: "a masonry grid thingie"): each chip spans one, two or three columns by
+              the length of its name and fills them, rows close up densely, and the bar's edges are even on both sides. */}
           {libraryPresets().map((preset) => (
                   <SmartChip
                     key={preset.label}
@@ -1157,6 +1157,7 @@ export default function Library() {
                     icon={preset.flagship ? Flame : undefined}
                     active={query.trim() === preset.q.trim()}
                     onClick={() => runQuery(preset.q)}
+                    className={PRESET_SPAN[presetSpan(preset.label, preset.flagship)]}
                   >
                     {preset.label}
                   </SmartChip>
@@ -1165,6 +1166,11 @@ export default function Library() {
                 <PinnedCrateChips query={query} onApply={runQuery} revision={pinRevision} />
         </section>
       )}
+      {/* The deck matches and the scan stand each on a line of their own above the row (the owner, 2026-12-12). */}
+      <div data-library-fab-lines className="flex flex-col items-end gap-2" style={{ marginBottom: bulkShown ? searchLift + 40 : 0 }}>
+        {viewUsesQuery && <DeckMatchFabs query={appliedQuery} onApply={runQuery} />}
+        <ScanMusicFab />
+      </div>
       <div data-library-fabs className="relative flex w-full flex-wrap items-center justify-end gap-2">
             {/* Search controls stay over the table and over views that read the search. */}
             {viewUsesQuery && <form
@@ -1186,7 +1192,11 @@ export default function Library() {
                 onClick={() => { searchGlyph.play(); suggest.inputRef.current?.focus(); }}
                 className={cn("flex h-10 items-center rounded-full border border-cm-border-hi bg-cm-bg-2/85 px-3 shadow-cm-3 backdrop-blur-md transition-[border-color,box-shadow] duration-150 focus-within:border-cm-cyan/50 focus-within:ring-[3px] focus-within:ring-cm-cyan/15",
                   searchOpen ? "gap-2" : "cursor-pointer hover:border-cm-cyan/40")}>
-                <BarIcon ref={searchGlyph.icon} icon={Search} className={cn("size-4 shrink-0", query.trim() ? "text-cm-cyan" : "text-cm-muted")} />
+                {/* While a search runs (over 200 ms), a spinner stands in the magnifier's place. */}
+                <span data-search-busy={busy || undefined} className="relative grid size-4 shrink-0 place-items-center">
+                  <BarIcon ref={searchGlyph.icon} icon={Search} className={cn("size-4 transition-opacity duration-150", query.trim() ? "text-cm-cyan" : "text-cm-muted", busy && "opacity-0 delay-200")} />
+                  <Loader2 aria-hidden="true" className={cn("absolute size-4 animate-spin text-cm-cyan opacity-0 transition-opacity duration-150", busy && "opacity-100 delay-200")} />
+                </span>
                 <Input
                   ref={suggest.inputRef}
                   {...suggest.inputProps}
@@ -1243,15 +1253,6 @@ export default function Library() {
               <BarIcon ref={presetsGlyph.icon} icon={ListFilter} className="size-4" />
             </button>
           </Tip>}
-          {isDj && (
-            viewUsesQuery && <Tip side="top" text="Ετικέτες">
-              <button ref={tagsButtonRef} type="button" aria-label="Ετικέτες" aria-expanded={drawer === "tags"} aria-controls="library-tags-drawer"
-                {...tagsGlyph.hover} onClick={() => { tagsGlyph.play(); toggleDrawer("tags"); }} className={cn(FAB, FAB_PLAIN, "w-10")}>
-                <BarIcon ref={tagsGlyph.icon} icon={Tags} className="size-4" />
-              </button>
-            </Tip>
-          )}
-          {viewUsesQuery && <DeckMatchFabs query={appliedQuery} onApply={runQuery} />}
           <SoundCloudReviewFab pending={soundCloudSummary?.pending_candidates ?? 0}
             onReview={providerWorkflows ? () => setSoundCloudReviewOpen(true) : undefined} />
           {!wide && <LibraryActionFab label="Μετάβαση στο κομμάτι" tip="Μετάβαση στο κομμάτι κάτω από τη λίστα"
@@ -1262,7 +1263,6 @@ export default function Library() {
               inspectorRef.current?.focus({ preventScroll: true });
             }} />}
           {viewUsesQuery && <SaveSearchFab canSave={Boolean(query.trim())} onSave={saveCrate} />}
-          <ScanMusicFab />
         </div>
       </div>
     </div>
@@ -1357,7 +1357,8 @@ export default function Library() {
             ref={tableRef}
             matchKey={deckKey}
             tracks={view}
-            loading={loading}
+            loading={loading || queryPending}
+            onClearSearch={appliedQuery.trim() ? () => runQuery("") : undefined}
             selectedId={selected?.track.id}
             onSelect={selectFromUser}
             onPlay={playFromTable}
@@ -1500,19 +1501,6 @@ export default function Library() {
       </div>
       {isDj && (
         <>
-          <LibraryDrawer
-            open={drawer === "tags"}
-            id="library-tags-drawer"
-            title="Ετικέτες"
-            icon={Hash}
-            right={drawerRight}
-            width={drawerWidth(rightPanelWidth)}
-            onClose={() => setDrawer(null)}
-            returnFocus={() => tagsButtonRef.current}
-            fallbackFocus={() => inspectorRef.current}
-          >
-            <TagsDrawerBody appliedQuery={appliedQuery} onPick={runQuery} />
-          </LibraryDrawer>
           <LibraryDrawer
             open={drawer === "flow"}
             id="library-flow-drawer"

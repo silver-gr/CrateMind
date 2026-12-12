@@ -5,6 +5,8 @@ import { deckMatchTerms, termsActive, toggleTerms } from "../../lib/libraryExtra
 import { usePlayer, type DeckId } from "../../lib/player";
 import { usePref } from "../../lib/prefs";
 import { FAB } from "./LibraryActionFabs";
+import { BarIcon, useIconPlay } from "../layout/BarIcons";
+import type { Track } from "../../lib/types";
 
 /* A round button in its deck's colour: an outline at rest, filled while its filter is in the query; under the pointer
    the colour fills in and the letters take the filled button's dark ink (the owner, 2026-12-04). */
@@ -31,13 +33,20 @@ export function DeckMatchFabs({ query, onApply }: { query: string; onApply: (q: 
   return (
     <>
       {decks.map(({ deck, track, terms, on }) => (
-        <Tip key={deck} side="top" text={`Ταιριάζει με το Deck ${deck}: κομμάτια με παρόμοιο BPM και συμβατό κλειδί${terms.some(term => term.includes(" OR ")) ? " ή «υφή», με" : " με"} το «${track.title || track.file_name}» (${terms.join(" ")})`}>
-          <button type="button" data-deck-match-button={deck} aria-pressed={on} aria-label={`Ταιριάζει με το Deck ${deck}`}
-            onClick={() => onApply(toggleTerms(query, terms))} className={cn(FAB, "gap-1 px-3 font-mono text-sm font-bold", on ? TONE[deck].on : TONE[deck].rest)}>
-            <Link2 aria-hidden="true" className="size-4" />{deck}
-          </button>
-        </Tip>
+        <DeckMatchFab key={deck} deck={deck} track={track} terms={terms} on={on} onPress={() => onApply(toggleTerms(query, terms))} />
       ))}
     </>
+  );
+}
+
+function DeckMatchFab({ deck, track, terms, on, onPress }: { deck: DeckId; track: Track; terms: string[]; on: boolean; onPress: () => void }) {
+  const glyph = useIconPlay();
+  return (
+    <Tip side="left" text={`Ταιριάζει με το Deck ${deck}: κομμάτια με παρόμοιο BPM και συμβατό κλειδί${terms.some(term => term.includes(" OR ")) ? " ή «υφή», με" : " με"} το «${track.title || track.file_name}» (${terms.join(" ")})`}>
+      <button type="button" data-deck-match-button={deck} aria-pressed={on} aria-label={`Ταιριάζει με το Deck ${deck}`} {...glyph.hover}
+        onClick={() => { glyph.play(); onPress(); }} className={cn(FAB, "gap-1 px-3 font-mono text-sm font-bold", on ? TONE[deck].on : TONE[deck].rest)}>
+        <BarIcon ref={glyph.icon} icon={Link2} className="size-4" />{deck}
+      </button>
+    </Tip>
   );
 }

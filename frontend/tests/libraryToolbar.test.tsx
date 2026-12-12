@@ -36,7 +36,12 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(library).toContain('{...presetsGlyph.hover} onMouseDown={searchOpen ? event => event.preventDefault() : undefined} onClick={togglePresets}');
   expect(library).toMatch(/const togglePresets = \(\) => \{[\s\S]*?presetsGlyph\.play\(\);[\s\S]*?if \(searchOpen\) setSearchMode\("filters-dismissed"\);\s+const next = toggleToolbarTab\(presetsOpen \? "presets" : null, "presets"\);\s+if \(next !== toolbarTab\) setToolbarTab\(next\);/);
   expect(library.match(/\bsetToolbarTab\(/g)).toHaveLength(1);
-  expect(library).toMatch(/data-presets-bar style=\{\{ marginBottom: bulkShown \? searchLift \+ 40 : 0 \}\}\s+onMouseDown=\{searchOpen \? event => event\.preventDefault\(\) : undefined\}/);
+  expect(library).toMatch(/data-presets-bar\s+onMouseDown=\{searchOpen \? event => event\.preventDefault\(\) : undefined\}/);
+  // The bar is a brick grid: each chip spans 1-3 columns by its name, rows close up, both edges even (the owner, 2026-12-12).
+  expect(library).toContain("grid w-full max-w-4xl grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))]");
+  expect(library).toContain("className={PRESET_SPAN[presetSpan(preset.label, preset.flagship)]}");
+  // While the bulk bar shows, the lines over the row (deck matches, scan) lift with the search.
+  expect(library).toContain('<div data-library-fab-lines className="flex flex-col items-end gap-2" style={{ marginBottom: bulkShown ? searchLift + 40 : 0 }}>');
   expect(library).toContain('onClick={() => runQuery(preset.q)}');
   expect(library).toContain('<NamesQuickFilters query={query} onApply={runQuery} />');
   expect(library).toContain('<PinnedCrateChips query={query} onApply={runQuery} revision={pinRevision} />');
@@ -65,11 +70,12 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(zone).not.toContain("translate");
   // A mixer with no size leaves no measurements, so the bar falls back to the page column.
   expect(readFileSync(new URL("../src/lib/seeThrough.ts", import.meta.url), "utf8")).toContain("if (box.width <= 0) { for (const name of MIXER_SHAPE) root.removeProperty(name); return; }");
-  // The floating row at the table's bottom right: the search, «Ετικέτες» (an icon, its name in a tooltip) and the deck buttons.
+  // The floating row at the table's bottom right: the search, «Έτοιμα φίλτρα» and the library actions; the deck matches and
+  // the scan each on a line above it; no «Ετικέτες» button (its tags are in «Φίλτρα» since 2026-12-12).
   const row = library.slice(library.indexOf("data-library-fabs className"));
-  const order = ["data-library-search", 'aria-label="Έτοιμα φίλτρα"', 'aria-label="Ετικέτες"', "<DeckMatchFabs", "<SoundCloudReviewFab", "<LibraryActionFab", "<SaveSearchFab", "<ScanMusicFab"].map(part => row.indexOf(part));
+  const order = ["data-library-search", 'aria-label="Έτοιμα φίλτρα"', "<SoundCloudReviewFab", "<LibraryActionFab", "<SaveSearchFab"].map(part => row.indexOf(part));
   expect(order.every((at, i) => at > -1 && (i === 0 || at > order[i - 1]))).toBe(true);
-  expect(library).toContain('<Tip side="top" text="Ετικέτες">');
+  expect(library).not.toMatch(/aria-label="Ετικέτες"|library-tags-drawer|TagsDrawerBody/);
   // The search is a round button until its field has the focus; the field is always in the page, so any focus opens it.
   expect(library).toContain('onFocus={() => setSearchMode(mode => mode === "closed" ? "open" : mode)}');
   expect(library).toContain('onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchMode("closed"); }}');
@@ -92,7 +98,7 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   expect(library).toMatch(/const note = \(\) => setFloatHeight\(box.offsetHeight\);\s*note\(\);\s*const observer = new ResizeObserver\(note\);\s*observer.observe\(box\);/);
   expect(zone).not.toContain("marginRight");
   // The filters and FABs wrap within the table width, against its right edge.
-  expect(library).toContain("pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 rounded-2xl");
+  expect(library).toContain("cm-nav-panel pointer-events-auto grid w-full max-w-4xl");
   expect(library).toContain('<div ref={actionBox} className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">');
   expect(library).toContain("endRoom={24 + Math.max(40, floatHeight) + fabLift + (bulkShown ? 40 + searchLift : 0)}");
   for (const gone of ["data-library-tools", "data-tools-bar", "LibraryTools", "toolsPinned", "TOOLS_BAR_SPLIT", "bulkShift"]) {

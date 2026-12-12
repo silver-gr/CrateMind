@@ -7,6 +7,8 @@ import { NumberCount } from "../ui/NumberCount";
 import { Tip } from "../ui/tooltip";
 
 export const FAB = "pointer-events-auto flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-full border shadow-cm-3 backdrop-blur-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cm-cyan";
+/** The side panel's floating buttons: 32 px (the owner, 2026-12-12: 40 px read too large in the narrow rail). */
+export const FAB_SMALL = "h-8";
 export const FAB_PLAIN = "border-cm-border-hi bg-cm-bg-2/85 text-cm-muted hover:text-cm-text aria-expanded:border-cm-cyan aria-expanded:bg-cm-cyan aria-expanded:text-black/85";
 
 export function LibraryActionFab({ label, tip = label, icon, onClick, disabledReason, controls, children }: {

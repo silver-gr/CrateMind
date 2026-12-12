@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
@@ -10,10 +10,11 @@ import {
 import { SET_CATALOG_CHANGED, SET_CHANGED } from "../lib/setChanges";
 import { TRACKS_REMOVED } from "../lib/libraryRemoval";
 import { formatSetDuration } from "../lib/setDuration";
-import { ArrowUpDown, ListMusic, Pencil, Plus, Search, X } from "../lib/icons";
+import { ArrowUpDown, ListMusic, Pencil, Plus, Search, Trash2, X } from "../lib/icons";
 import { isMacPlatform } from "../lib/settingsWindow";
 import type { DJSet, SetSummary } from "../lib/types";
-import { FAB, FAB_PLAIN } from "./library/LibraryActionFabs";
+import { FAB, FAB_PLAIN, FAB_SMALL } from "./library/LibraryActionFabs";
+import { BarIcon, useIconPlay } from "./layout/BarIcons";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Button } from "./ui/button";
 import { ChoiceSwitch } from "./ui/ChoiceSwitch";
@@ -25,7 +26,6 @@ import { useListMotion } from "../lib/useListMotion";
 interface Props {
   active?: boolean;
   dialog?: { open: boolean; onOpenChange(open: boolean): void };
-  panelHeadingAction?: ReactNode;
   openSetId: number | null;
   onSelectSet?(id: number): void;
   onCreateSet?(): void;
@@ -36,6 +36,7 @@ const tracks = (n: number) => (n === 1 ? "1 κομμάτι" : `${n} κομμάτ
 const sortKeys = Object.keys(SET_SORT_LABELS) as SetSortKey[];
 const RENAME_SHOWN = "group-hover/set-row:pointer-events-auto group-hover/set-row:opacity-100 group-has-[:focus-visible]/set-row:pointer-events-auto group-has-[:focus-visible]/set-row:opacity-100";
 const ROW_REVEAL = "group-hover/set-row:block group-has-[:focus-visible]/set-row:block";
+const SET_CURRENT = "shadow-[inset_2px_0_0_var(--color-cm-cyan)]";
 
 function shownDate(set: SetSummary): string {
   const date = new Date(setShownDate(set));
@@ -123,9 +124,11 @@ export function ManageSetRow({ set, current, selected, sortKey, onRenamed, onSel
   const length = set.track_count ? `${tracks(set.track_count)} · ${formatSetDuration(set.duration_seconds)}` : "κενό";
   const detailClass = "min-w-0 truncate text-xs text-cm-faint";
   return (
-    <li role="row" aria-selected={selected} className={cn("group/set-row relative min-w-0 select-none",
-      current ? "row-current" : "hover:bg-cm-contrast/5",
-      selected && "aria-selected:bg-cm-cyan/[0.14] aria-selected:hover:bg-cm-cyan/[0.18] dark:aria-selected:bg-cm-cyan/[0.12] dark:aria-selected:hover:bg-cm-cyan/[0.15]")}>
+    <li role="row" aria-selected={selected} data-current={current || undefined} className={cn("group/set-row relative min-w-0 select-none",
+      // The open set and a selected row look different (the owner, 2026-12-12): the open set has the cyan bar and its
+      // name in cyan and no fill; only a selected row is filled.
+      current && SET_CURRENT,
+      selected ? "aria-selected:bg-cm-cyan/[0.14] aria-selected:hover:bg-cm-cyan/[0.18] dark:aria-selected:bg-cm-cyan/[0.12] dark:aria-selected:hover:bg-cm-cyan/[0.15]" : "hover:bg-cm-contrast/5")}>
       {editing ? (
         <div role="gridcell" className="px-2 py-1">
           <SetRenameField set={set} onRenamed={onRenamed} onClose={focusRow => {
@@ -157,7 +160,7 @@ export function ManageSetRow({ set, current, selected, sortKey, onRenamed, onSel
               }}
               className="block w-full min-w-0 cursor-pointer px-2 py-2 text-left text-sm text-cm-text group-hover/set-row:pr-8 group-has-[:focus-visible]/set-row:pr-8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cm-cyan">
               <span className="flex items-baseline gap-1">
-                <span id={titleId} title={set.title} className="min-w-0 truncate">{set.title}</span>
+                <span id={titleId} title={set.title} className={cn("min-w-0 truncate", current && "font-semibold text-cm-cyan")}>{set.title}</span>
                 {!sortKey && <span id={`${titleId}-detail`} className={cn(detailClass, "hidden max-w-[calc(100%-1.25rem)] shrink-0 text-2xs", ROW_REVEAL)}>{length} · {date}</span>}
               </span>
               {sortKey && <span id={`${titleId}-detail`} className={cn(detailClass, "block")}>{sortKey === "date" ? date : length}</span>}
@@ -209,7 +212,7 @@ export function SetSelectionBar({ count, emptyCount, pending, onSelectEmpty, onC
   if (!count && !emptyCount) return null;
   const inline = count > 0 && emptyCount > 0 && fits;
   return (
-    <div data-set-selection-bar className="shrink-0 border-t border-cm-contrast/10 px-2 py-1.5">
+    <div data-set-selection-bar className="shrink-0 border-t border-cm-contrast/10 px-3 py-2">
       <div ref={bar} className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {emptyCount > 0 && (
           <Button ref={emptyButton} type="button" size="xs" variant="outline" disabled={pending} onClick={onSelectEmpty}
@@ -219,16 +222,17 @@ export function SetSelectionBar({ count, emptyCount, pending, onSelectEmpty, onC
         )}
         {count > 0 && (
           <div className={inline ? "contents" : "flex flex-1 items-center justify-between gap-2"}>
-            <div ref={summary} className="flex shrink-0 items-center gap-1">
-              <span className="whitespace-nowrap text-xs text-cm-faint" aria-live="polite">Επιλεγμένα: {count}</span>
+            <div ref={summary} className="flex shrink-0 items-center gap-2">
+              <span className="whitespace-nowrap text-xs text-cm-faint" aria-live="polite">Επιλεγμένα: <strong className="font-bold tabular-nums text-cm-text">{count}</strong></span>
               <Tip text="Καθαρισμός επιλογής" side="top">
-                <Button type="button" size="icon-xs" variant="ghost" aria-label="Καθαρισμός επιλογής" onClick={onClear}>
-                  <X aria-hidden="true" />
-                </Button>
+                <button type="button" aria-label="Καθαρισμός επιλογής" onClick={onClear}
+                  className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-cm-muted transition-colors hover:bg-cm-cyan/15 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan">
+                  <X aria-hidden="true" className="size-3.5" />
+                </button>
               </Tip>
             </div>
             <Button ref={deleteButton} type="button" variant="destructive" size="xs" disabled={pending} onClick={onDelete}
-              className={cn("ml-auto", inline && "order-2")}>Διαγραφή…</Button>
+              className={cn("ml-auto", inline && "order-2")}><Trash2 aria-hidden="true" />Διαγραφή…</Button>
           </div>
         )}
       </div>
@@ -237,7 +241,7 @@ export function SetSelectionBar({ count, emptyCount, pending, onSelectEmpty, onC
 }
 
 /** The list and its actions, shared by the left panel and the management dialog. */
-export function ManageSetsList({ active = true, dialog, panelHeadingAction, openSetId, onSelectSet, onCreateSet, onChanged }: Props) {
+export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, onCreateSet, onChanged }: Props) {
   const shownNow = dialog?.open ?? active;
   const [sets, setSets] = useState<SetSummary[] | null>(null);
   const [filter, setFilter] = useState("");
@@ -256,6 +260,8 @@ export function ManageSetsList({ active = true, dialog, panelHeadingAction, open
   const listScroll = useRef<HTMLDivElement>(null);
   const [listRevision, setListRevision] = useState(0);
   const rows = useListMotion<HTMLUListElement>();
+  const searchGlyph = useIconPlay();
+  const plusGlyph = useIconPlay();
 
   const dialogOpen = dialog?.open;
   useEffect(() => {
@@ -377,15 +383,14 @@ export function ManageSetsList({ active = true, dialog, panelHeadingAction, open
   const list = (
     <div data-manage-sets={dialog ? "dialog" : "panel"} aria-busy={refreshing} className="flex min-h-0 min-w-0 flex-1 flex-col">
       {!dialog && (
-        <div className="panel-head-edge flex shrink-0 flex-wrap items-center justify-between gap-x-1 gap-y-0.5 py-1.5 pr-1.5 pl-3">
+        <div className="panel-head-edge flex shrink-0 flex-wrap items-center justify-between gap-x-1 gap-y-0.5 border-b-0 py-1.5 pr-2 pl-3">
+          {/* The list under this head starts under a cap that is round at both ends (as «Καλλιτέχνες» and «Φίλτρα»). */}
+          <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-full h-4 rounded-t-2xl border-x border-t border-cm-border" />
           <h2 className="flex shrink-0 items-center gap-1 text-sm font-semibold">
             <ListMusic aria-hidden="true" className="size-4 shrink-0 text-cm-muted" />
             Sets
           </h2>
-          <div className="flex max-w-full items-center gap-1">
-            {sortSwitch}
-            {panelHeadingAction}
-          </div>
+          {sortSwitch}
         </div>
       )}
       {/* Below the list's minimum, the outer rail scrolls so the FABs stay clear of the head and status bar. */}
@@ -411,14 +416,14 @@ export function ManageSetsList({ active = true, dialog, panelHeadingAction, open
           <div ref={searchBox} data-set-search={searchOpen ? "open" : "closed"}
             onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}
             onKeyDown={event => { if (event.key === "Escape" && searchOpen) { event.preventDefault(); closeSearch(); } }}
-            className={cn(FAB, FAB_PLAIN, "min-w-0 cursor-auto", searchOpen ? "flex-1 gap-2 px-3 focus-within:border-cm-cyan/50 focus-within:ring-[3px] focus-within:ring-cm-cyan/15"
-              : hasFilter ? "max-w-full shrink" : "w-10")}>
+            className={cn(FAB, FAB_PLAIN, FAB_SMALL, "min-w-0 cursor-auto", searchOpen ? "flex-1 gap-2 px-3 focus-within:border-cm-cyan/50 focus-within:ring-[3px] focus-within:ring-cm-cyan/15"
+              : hasFilter ? "max-w-full shrink" : "w-8")}>
             {searchOpen ? <Search aria-hidden="true" className="size-4 shrink-0 text-cm-cyan" /> : (
               <Tip text="Αναζήτηση sets" side="top">
-                <button type="button" aria-label="Αναζήτηση sets" aria-expanded={false}
+                <button type="button" aria-label="Αναζήτηση sets" aria-expanded={false} {...searchGlyph.hover}
                   onFocus={() => searchInput.current?.focus()} onClick={() => searchInput.current?.focus()}
-                  className={cn("flex h-full min-w-0 cursor-pointer items-center justify-center gap-2 rounded-full px-3 text-sm", hasFilter && "pr-0 text-cm-cyan")}>
-                  <Search aria-hidden="true" className="size-4 shrink-0" />
+                  className={cn("flex h-full min-w-0 cursor-pointer items-center justify-center gap-2 rounded-full px-2 text-sm", hasFilter && "pr-0 text-cm-cyan")}>
+                  <BarIcon ref={searchGlyph.icon} icon={Search} className="size-4 shrink-0" />
                   {hasFilter && <span className="truncate" title={filter}>{filter}</span>}
                 </button>
               </Tip>
@@ -441,8 +446,9 @@ export function ManageSetsList({ active = true, dialog, panelHeadingAction, open
           </div>
           {!dialog && onCreateSet && (
             <Tip text="Νέο set" side="top">
-              <button type="button" aria-label="Νέο set" onClick={onCreateSet} className={cn(FAB, FAB_PLAIN, "w-10")}>
-                <Plus aria-hidden="true" className="size-4" />
+              <button type="button" aria-label="Νέο set" {...plusGlyph.hover} onClick={() => { plusGlyph.play(); onCreateSet(); }}
+                className={cn(FAB, FAB_PLAIN, FAB_SMALL, "w-8")}>
+                <BarIcon ref={plusGlyph.icon} icon={Plus} className="size-4" />
               </button>
             </Tip>
           )}
@@ -485,8 +491,8 @@ export function ManageSetsList({ active = true, dialog, panelHeadingAction, open
             {chosen.map(set => <li key={set.id}>{set.title} <span className="text-cm-faint">({tracks(set.track_count)})</span></li>)}
           </ul>
           <DialogFooter>
-            <Button ref={cancelButton} variant="outline" disabled={deleting} onClick={() => setConfirming(false)}>Ακύρωση</Button>
-            <Button variant="destructive" disabled={pending || !chosen.length} onClick={() => { void deleteChosen(); }}>{deleting ? "Διαγραφή…" : "Διαγραφή"}</Button>
+            <Button ref={cancelButton} variant="outline" disabled={deleting} onClick={() => setConfirming(false)}><X aria-hidden="true" />Ακύρωση</Button>
+            <Button variant="destructive" disabled={pending || !chosen.length} onClick={() => { void deleteChosen(); }}><Trash2 aria-hidden="true" />{deleting ? "Διαγραφή…" : "Διαγραφή"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

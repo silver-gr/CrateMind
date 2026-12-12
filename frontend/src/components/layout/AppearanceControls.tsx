@@ -82,7 +82,8 @@ function LoudnessPanel({ onGlossary }: { onGlossary: () => void }) {
  * 200 before), so the chip is as wide as the one the bar's tiers were measured with.
  */
 /** «MAX» while the Maximizer runs: the filled lamp in the app's cyan, its reduction bar on a dark track. */
-export const MAX_LAMP = `${LAMP} w-[70px] gap-[5px] bg-cm-cyan`;
+// An outline (the owner, 2026-12-12: the filled lamp read too strong beside the meter); «LIM» stays filled while it works.
+export const MAX_LAMP = `${LAMP} w-[70px] gap-[5px] border border-cm-cyan/70 text-cm-cyan light:text-cm-cyan`;
 
 export function LoudnessBarButton({ outside }: { outside: boolean }) {
   const { any, maximizer, label, tip } = useProcessing();
@@ -104,7 +105,7 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
           <MasterMeterBar live outside={outside} row={6} segment={4} className="w-[188px] @max-[1250px]/topbar:w-[108px]" />
           {maximizer && (
             <span className={MAX_LAMP}>
-              MAX<MaximizerReductionBar className="w-6 bg-black/30!" />
+              MAX<MaximizerReductionBar className="w-6" />
             </span>
           )}
         </button>
@@ -113,7 +114,7 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
       {/* Centred under the meter's button (the owner, 2026-12-04; it hung to the button's left before, clear of the
           lanes' playhead): it may cover the lanes while open. */}
       <PopoverContent side="bottom" align="center" sideOffset={2} collisionPadding={8}
-        className={cn("max-w-[calc(100vw-1rem)] p-3", MAXIMIZER_BUILT ? "w-[780px]" : "w-[500px]")}>
+        className={cn("cm-dense max-w-[calc(100vw-1rem)] p-3", MAXIMIZER_BUILT ? "w-[780px]" : "w-[500px]")}>
         <LoudnessPanel onGlossary={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
@@ -142,7 +143,7 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
           </button>
         </PopoverTrigger>
       </Tip>
-      <PopoverContent side="bottom" align="end" sideOffset={2} collisionPadding={8} className="w-72 max-w-[calc(100vw-1rem)]">
+      <PopoverContent side="bottom" align="end" sideOffset={2} collisionPadding={8} className="cm-dense w-72 max-w-[calc(100vw-1rem)]">
         <BackgroundPicker />
         <p className="mt-2 text-2xs text-cm-muted">Προσαρμόζεται στο θέμα της εφαρμογής. Η μειωμένη κίνηση κρατά το φόντο στατικό.</p>
         <Button type="button" variant="outline" size="sm" className="mt-3 w-full justify-start" data-visuals-open

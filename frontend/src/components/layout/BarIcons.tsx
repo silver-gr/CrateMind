@@ -1,8 +1,8 @@
 import { forwardRef, useImperativeHandle, useRef, type ReactNode } from "react";
 import { LazyMotion, domMin, m, useAnimationControls, useReducedMotionConfig, type Variants } from "motion/react";
 import {
-  Activity, AudioWaveform, ChartLine, ClipboardCheck, Clusters, Compass, Copy, HistoryIcon, List, ListFilter, ListMusic,
-  Moon, Palette, PanelLeft, PanelRight, Piano, Puzzle, Repeat, Save, Scan, Search, SettingsIcon, SplitView,
+  Activity, AudioWaveform, ChartLine, ClipboardCheck, Clusters, Compass, Copy, HistoryIcon, Link2, List, ListFilter, ListMusic,
+  Moon, Palette, PanelLeft, PanelRight, Piano, Plus, Puzzle, Repeat, Save, Scan, Search, SettingsIcon, SplitView,
   Replace, Sun, Tags, TextSpellcheck, Volume2, Wrench, Zap, type AppIcon,
 } from "../../lib/icons";
 import { AnimatedNavIcon, NAV_ICON_SHAPES, SEARCH_SHAPE, at, CENTRE, type NavIconHandle, type Shape } from "./NavIcons";
@@ -61,6 +61,10 @@ const bar: Variants = {
 const slide = (dx: number): Variants => ({
   normal: { x: 0 },
   animate: { x: [0, dx, dx * -0.2, 0], transition: { duration: 0.7, ease: "easeInOut", times: [0, 0.45, 0.8, 1] } },
+});
+const pull = (dir: number): Variants => ({
+  normal: { x: 0, y: 0 },
+  animate: { x: [0, dir * 1.5, 0], y: [0, dir * -1.5, 0], transition: { duration: 0.5, ease: "easeInOut" } },
 });
 const nudge: Variants = {
   normal: { x: 0 },
@@ -229,6 +233,22 @@ const SAVE: Shape = [
   { d: "M14 4l0 4l-6 0l0 -4", v: bar, custom: 0, o: at(11, 4) },
 ];
 
+// A plus looks the same after a quarter turn, so it ends there and goes back to 0 unseen (as the compass needle).
+const quarter: Variants = {
+  normal: { rotate: 0, transition: { duration: 0 } },
+  animate: { rotate: [0, 100, 86, 90], transition: { duration: 0.5, ease: "easeInOut", times: [0, 0.55, 0.8, 1] } },
+};
+const PLUS: Shape = [
+  { d: "M12 5l0 14", v: quarter, o: CENTRE },
+  { d: "M5 12l14 0", v: quarter, o: CENTRE },
+];
+// The link's two halves pull apart along the link and close again.
+const LINK: Shape = [
+  { d: "M9 15l6 -6" },
+  { d: "M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464", v: pull(1) },
+  { d: "M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463", v: pull(-1) },
+];
+
 /** Animated glyphs by the stationary icon they replace. */
 export const BAR_ICON_SHAPES: ReadonlyMap<AppIcon, Shape> = new Map<AppIcon, Shape>([
   [Palette, PALETTE], [Sun, SUN], [Moon, MOON], [Volume2, VOLUME], [Repeat, REPEAT], [Compass, COMPASS], [AudioWaveform, WAVEFORM],
@@ -236,6 +256,7 @@ export const BAR_ICON_SHAPES: ReadonlyMap<AppIcon, Shape> = new Map<AppIcon, Sha
   [List, LIST], [Piano, PIANO], [Puzzle, PUZZLE], [Copy, COPY], [Replace, REPLACE], [Zap, BOLT],
   [TextSpellcheck, SPELLCHECK], [Tags, TAGS], [Clusters, CLUSTERS], [ChartLine, CHART_LINE], [Activity, ACTIVITY],
   [HistoryIcon, HISTORY], [ClipboardCheck, NAV_ICON_SHAPES["/tag"]], [ListMusic, NAV_ICON_SHAPES["/sets"]], [ListFilter, FILTER_LINES], [Wrench, WRENCH], [Scan, SCAN], [Save, SAVE],
+  [Plus, PLUS], [Link2, LINK],
 ]);
 
 /** An icon the bar has no shape for, moved whole: 2 px towards `dir` and back. */

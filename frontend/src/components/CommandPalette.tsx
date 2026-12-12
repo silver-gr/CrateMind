@@ -684,24 +684,28 @@ export default function CommandPalette() {
           </>
         )}
       </CommandList>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-cm-border px-3 py-2 text-2xs text-cm-faint" data-palette-keys>
-        <span className="inline-flex items-center gap-1"><Kbd>↑↓</Kbd> επιλογή</span>
-        {footerTrack ? (
-          <>
-            {!page && <span className="inline-flex items-center gap-1"><Kbd>↵</Kbd> στα Αρχεία</span>}
-            <span className="inline-flex items-center gap-1"><Keys combo={`${alt}1`} /> Deck A</span>
-            <span className="inline-flex items-center gap-1"><Keys combo={`${alt}2`} /> Deck B</span>
-            <span className="inline-flex items-center gap-1"><Keys combo={`${alt}S`} /> στο set</span>
-            {page
-              ? <span className="inline-flex items-center gap-1"><Kbd>⌫</Kbd> πίσω</span>
-              : <span className="inline-flex items-center gap-1"><Kbd>Tab</Kbd> ενέργειες</span>}
-          </>
-        ) : enterHeld ? (
-          <span className="inline-flex items-center gap-1"><Kbd>↵</Kbd> γράψε την τιμή ή το deck, ή διάλεξε με <Kbd>↑↓</Kbd></span>
-        ) : (
-          <span className="inline-flex items-center gap-1"><Kbd>↵</Kbd> άνοιγμα</span>
-        )}
-        <span className="ml-auto inline-flex items-center gap-1"><Kbd>Esc</Kbd> {page ? "πίσω" : "κλείσιμο"}</span>
+      {/* Three zones (the owner, 2026-12-12: a track's hints read crowded): moving and opening on the left, the two decks
+          as one hint in the middle, the action list and Esc on the right. ⌥S and ⌫ still work, unlisted. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-4 border-t border-cm-border px-4 py-2.5 text-2xs text-cm-faint" data-palette-keys>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="inline-flex items-center gap-1"><Kbd>↑↓</Kbd> επιλογή</span>
+          {footerTrack ? (
+            !page && <span className="inline-flex items-center gap-1"><Kbd>↵</Kbd> στα Αρχεία</span>
+          ) : enterHeld ? (
+            <span className="inline-flex items-center gap-1"><Kbd>↵</Kbd> γράψε την τιμή ή το deck, ή διάλεξε με <Kbd>↑↓</Kbd></span>
+          ) : (
+            <span className="inline-flex items-center gap-1"><Kbd>↵</Kbd> άνοιγμα</span>
+          )}
+        </div>
+        <div data-palette-decks className="flex items-center justify-center">
+          {footerTrack && (
+            <span className="inline-flex items-center gap-1"><Keys combo={`${alt}1`} /><span aria-hidden="true">/</span><Kbd>2</Kbd> Deck A / B</span>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1">
+          {footerTrack && !page && <span className="inline-flex items-center gap-1"><Kbd>Tab</Kbd> ενέργειες</span>}
+          <span className="inline-flex items-center gap-1"><Kbd>Esc</Kbd> {page ? "πίσω" : "κλείσιμο"}</span>
+        </div>
       </div>
       {size.frame && size.height !== null && (
         // The bottom edge: drag, arrows or Home / End change the height; a double-click returns to the default.

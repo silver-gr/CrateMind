@@ -180,7 +180,9 @@ describe("the bar over the title strip", () => {
     // Short icon buttons that take the pointer back; the background's popover hangs under the bar from the button's right edge.
     const controls = read("../src/components/layout/AppearanceControls.tsx");
     expect(controls).toMatch(/export const barIcon = "pointer-events-auto flex size-\[28px\] /);
-    expect(controls).toContain('<PopoverContent side="bottom" align="end" sideOffset={2} collisionPadding={8} className="w-72');
+    // 90% filled under the see-through, as the volume panel (the owner, 2026-12-12).
+    expect(controls).toContain('<PopoverContent side="bottom" align="end" sideOffset={2} collisionPadding={8} className="cm-dense w-72');
+    expect(controls).toContain('className={cn("cm-dense max-w-[calc(100vw-1rem)] p-3", MAXIMIZER_BUILT');
     // The background button wears a palette (a photo until 2026-12-11); search opens the palette, settings the window.
     expect(controls).toContain("<BarIcon ref={glyph.icon} icon={Palette} />");
     expect(controls).not.toContain("ImageIcon");
@@ -340,12 +342,13 @@ describe("the bar over the title strip", () => {
   test("buttons take the pointer back; REC keeps its width while recording", () => {
     expect(read("../src/components/RecordingControls.tsx")).toContain('export const barChip = "pointer-events-auto');
     const rec = read("../src/components/RecordingControls.tsx");
-    // As short as its words and the confirm button's 64 px slot (the owner, 2026-12-04): no fixed width any more.
-    expect(rec).not.toContain("w-[205px]");
-    expect(rec).toContain('<span data-rec-stop-slot className="flex w-[64px] shrink-0 items-center justify-end gap-1.5">');
-    // The stop button is a square that keeps its right edge; the second press, on «Σίγουρα;», stops.
-    expect(rec).toContain('state.armed && state.status !== "stopping" ? "w-[64px] bg-cm-rose text-white" : "w-[20px] bg-cm-contrast/8 text-cm-rose hover:bg-cm-rose/20"');
-    expect(rec).toContain(': state.armed ? "Σίγουρα;" : <StopSquare aria-hidden className="size-[11px]" />}');
+    // As short as its words: the stop square right after the time, 2 px from the edge (the owner, 2026-12-12: no empty slot).
+    expect(rec).not.toMatch(/w-\[205px\]|data-rec-stop-slot|w-\[64px\]/);
+    expect(rec).toContain('"pointer-events-auto mr-[2px] flex size-[20px] shrink-0 items-center justify-center rounded-[4px]');
+    // The confirmation stands outside the box, under it; the square's second press and «Σίγουρα;» both stop.
+    expect(rec).toMatch(/<button type="button" data-rec-confirm aria-label="Σίγουρα; Διακοπή εγγραφής" \{\.\.\.stopClick\}\s+className="pointer-events-auto absolute top-full right-0 mt-1\.5/);
+    expect(rec).toContain("{dot(false)}REC");
+    expect(rec).toContain('"cursor-pointer font-bold tracking-wider hover:bg-cm-contrast/10 hover:text-cm-text');
     expect(rec).not.toContain('"Διακοπή"');
   });
 });

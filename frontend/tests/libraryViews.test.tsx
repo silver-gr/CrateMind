@@ -143,10 +143,11 @@ test("the fixed parts sit below the views across a divider in both profiles, wit
         drawer="continue" split={split} onPartToggle={() => {}} />);
       const parts = html.slice(html.indexOf("data-library-parts"));
       // Two dividers (the owner, 2026-12-12): a short line with sharp ends above the four, a fading one between the pairs.
-      expect(parts).toContain('class="mt-2 flex shrink-0 flex-col items-center"><span aria-hidden="true" data-library-parts-rule="true" class="mb-2 h-px w-6 shrink-0 bg-cm-contrast/25"></span>');
+      // 5 px between the icons (the owner, 2026-12-12).
+      expect(parts).toContain('class="mt-2 flex shrink-0 flex-col items-center gap-[5px]"><span aria-hidden="true" data-library-parts-rule="true" class="mb-[3px] h-px w-6 shrink-0 bg-cm-contrast/25"></span>');
       expect([...parts.matchAll(/data-library-part-toggle="([^"]+)"/g)].map(([, id]) => id)).toEqual(["status", "continue", "tag", "set"]);
       expect(parts.match(/data-library-parts-divider=/g)).toHaveLength(1);
-      expect(parts).toMatch(/data-library-part-toggle="continue".*?<\/button><span aria-hidden="true" data-library-parts-divider="true" class="my-1 h-px w-5 shrink-0 bg-linear-to-r from-transparent via-cm-contrast\/15 to-transparent"><\/span><button[^>]*data-library-part-toggle="tag"/);
+      expect(parts).toMatch(/data-library-part-toggle="continue".*?<\/button><span aria-hidden="true" data-library-parts-divider="true" class="h-px w-5 shrink-0 bg-linear-to-r from-transparent via-cm-contrast\/15 to-transparent"><\/span><button[^>]*data-library-part-toggle="tag"/);
       for (const [id, label, pressed] of [
         ["status", "Κατάσταση συλλογής", false],
         ["continue", "Συνέχεια: πρόσφατα φορτωμένα και παιγμένα", true],
@@ -200,7 +201,7 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   expect(library).toContain("flashId={flash?.id ?? null}");
   expect(read("../src/components/TrackTable.tsx")).toContain('flashId === t.id && "cm-row-flash"');
   // A search keeps a view that reads it; from one that ignores it, and from a view's own link, the table comes back.
-  expect(library).toContain("const runQuery = (q: string) => setParams(searchParams(q, viewUsesQuery));");
+  expect(library).toContain("const runQuery = (q: string) => startQuery(() => setParams(searchParams(q, viewUsesQuery)));");
   expect(library).toContain("const queryFromView = useCallback((q: string) => setParams(searchParams(q, false)), [setParams, searchParams]);");
   expect(library).toContain('if (!keepView) { next.delete("view"); next.delete("section"); }');
   expect(library).toContain('if (id === "table") next.delete("view"); else next.set("view", id);');
@@ -241,9 +242,11 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   // The search, the ready filters, the tags and the deck buttons stand only where the search decides what shows.
   expect(library).toContain("{viewUsesQuery && <form");
   expect(library).toContain('{viewUsesQuery && <Tip side="top" text="Έτοιμα φίλτρα">');
-  expect(library).toContain('viewUsesQuery && <Tip side="top" text="Ετικέτες">');
+  expect(library).not.toContain('text="Ετικέτες"');
   expect(library).toContain("{viewUsesQuery && <DeckMatchFabs query={appliedQuery} onApply={runQuery} />}");
   expect(library).toContain("{presetsOpen && viewUsesQuery && (");
-  // The search-save FAB follows the search controls. The scan is available in every view.
-  expect(library).toMatch(/\{viewUsesQuery && <SaveSearchFab [^>]*\/>\}\s*<ScanMusicFab \/>/);
+  // The search-save FAB follows the search controls. The scan is available in every view, on a line of its own with
+  // the deck matches (the owner, 2026-12-12).
+  expect(library).toMatch(/\{viewUsesQuery && <SaveSearchFab [^>]*\/>\}\s*<\/div>/);
+  expect(library).toMatch(/data-library-fab-lines[^>]*>\s*\{viewUsesQuery && <DeckMatchFabs [^>]*\/>\}\s*<ScanMusicFab \/>\s*<\/div>/);
 });

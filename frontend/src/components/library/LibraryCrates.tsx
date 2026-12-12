@@ -30,7 +30,8 @@ import {
 import { Archive, AudioWaveform, Boxes, Pin, Star, Trash2, Save, Loader2, Wrench } from "../../lib/icons";
 import { Tip } from "../ui/tooltip";
 import { HoldButton } from "../ui/HoldButton";
-import { FAB, FAB_PLAIN } from "./LibraryActionFabs";
+import { FAB, FAB_PLAIN, FAB_SMALL } from "./LibraryActionFabs";
+import { BarIcon, useIconPlay } from "../layout/BarIcons";
 
 function sortSearches(list: SavedSearch[]): SavedSearch[] {
   return [...list].sort((a, b) => {
@@ -77,6 +78,7 @@ export default function LibraryCrates({
   const [analyzeOpen, setAnalyzeOpen] = useState(false);
 
   // Separate refs so each section animates its own items
+  const saveGlyph = useIconPlay();
   const pinnedRef = useListMotion<HTMLDivElement>();
   const unpinnedRef = useListMotion<HTMLDivElement>();
 
@@ -164,7 +166,9 @@ export default function LibraryCrates({
 
   return (
     <section id="library-crates" aria-label="Crates" className="relative flex min-h-0 min-w-0 flex-col">
-      <div data-tour="library-crates" className="panel-head-edge flex shrink-0 items-center justify-between px-3 py-1.5">
+      <div data-tour="library-crates" className="panel-head-edge flex shrink-0 items-center justify-between border-b-0 px-3 py-1.5">
+        {/* The list under this head starts under a cap that is round at both ends (as «Καλλιτέχνες» and «Φίλτρα»). */}
+        <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-full h-4 rounded-t-2xl border-x border-t border-cm-border" />
         <h2 className="flex items-center gap-1.5 text-sm font-semibold">
           <Boxes aria-hidden="true" className="size-4 shrink-0 text-cm-muted" />
           Crates
@@ -246,9 +250,9 @@ export default function LibraryCrates({
       </div>
       {canSave && (
         <Tip text="Αποθήκευση αναζήτησης ως crate" side="top">
-          <button type="button" onClick={onSave} aria-label="Αποθήκευση αναζήτησης ως crate"
-            className={cn(FAB, FAB_PLAIN, "absolute right-3 bottom-2 z-10 w-10")}>
-            <Save aria-hidden="true" className="size-4" />
+          <button type="button" {...saveGlyph.hover} onClick={() => { saveGlyph.play(); onSave(); }} aria-label="Αποθήκευση αναζήτησης ως crate"
+            className={cn(FAB, FAB_PLAIN, FAB_SMALL, "absolute right-3 bottom-2 z-10 w-8")}>
+            <BarIcon ref={saveGlyph.icon} icon={Save} className="size-4" />
           </button>
         </Tip>
       )}

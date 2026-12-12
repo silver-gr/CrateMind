@@ -122,6 +122,7 @@ export interface Prefs {
   overviewBlocks: boolean; // «Γραμμή φράσεων»: a row of phrase blocks under each deck's seek overview, 16 px (lib/phraseBlocks.ts)
   laneColor: "frequency" | "sections"; // «Χρώμα στις μεγάλες κυματομορφές»: the deck lanes in the waveform palette or each part in its flat colour (anything else stored reads as "frequency")
   laneBarNumbers: "phrase" | "continuous"; // «Αρίθμηση bars»: the deck lanes number bars from 1 in each phrase block, or from the track's start (anything else stored reads as "phrase")
+  libraryTagPick: "add" | "only"; // Library «Φίλτρα» › «Ετικέτες»: a tag is added to the search ("add") or becomes the whole search ("only", the old «Ετικέτες» drawer's way; the owner, 2026-12-12); anything else stored reads as "add"
   tableRatings: "bands" | "bar"; // Settings › «Εμφάνιση» › «Πίνακας των Αρχείων»: energy, darkness and melody in the Library table as their bands or as the 1-10 bar (DJ profile; anything else stored reads as bands)
   libraryFontSize: TableFontSize; // Settings › «Εμφάνιση» › «Πίνακας των Αρχείων» and the size button of the Library tools: the table's text size (lib/tableLook.ts; anything unknown reads as "normal")
   libraryRowSize: TableRowSize; // the same places: the table's row height, raised where larger text needs it (lib/tableLook.ts tableRowHeight)
@@ -225,6 +226,7 @@ export const DEFAULT_PREFS: Prefs = {
   overviewBlocks: true,
   laneColor: "frequency",
   laneBarNumbers: "phrase",
+  libraryTagPick: "add",
   tableRatings: "bands",
   libraryFontSize: "normal",
   libraryRowSize: "normal",

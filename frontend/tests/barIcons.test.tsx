@@ -5,8 +5,8 @@ import { renderToString } from "react-dom/server";
 import { BAR_ICON_SHAPES, BarIcon, roundedRect } from "../src/components/layout/BarIcons";
 import type { Shape } from "../src/components/layout/NavIcons";
 import {
-  Activity, AudioWaveform, ChartLine, ClipboardCheck, Clusters, Compass, Copy, Heart, HistoryIcon, List, ListFilter,
-  Moon, Palette, PanelLeft, PanelRight, Piano, Puzzle, Repeat, Save, Scan, Search, SettingsIcon, SplitView,
+  Activity, AudioWaveform, ChartLine, ClipboardCheck, Clusters, Compass, Copy, Heart, HistoryIcon, Link2, List, ListFilter,
+  Moon, Palette, PanelLeft, PanelRight, Piano, Plus, Puzzle, Repeat, Save, Scan, Search, SettingsIcon, SplitView,
   Replace, Sun, Tags, TextSpellcheck, Volume2, Wrench, Zap, type AppIcon,
 } from "../src/lib/icons";
 
@@ -33,7 +33,7 @@ describe("the top bar and Library's animated glyphs", () => {
       ["Activity", Activity], ["ChartLine", ChartLine], ["Clusters", Clusters], ["Copy", Copy], ["Replace", Replace],
       ["HistoryIcon", HistoryIcon], ["List", List], ["ListFilter", ListFilter], ["Piano", Piano], ["Puzzle", Puzzle],
       ["ClipboardCheck", ClipboardCheck], ["Tags", Tags], ["TextSpellcheck", TextSpellcheck], ["Wrench", Wrench], ["Zap", Zap],
-      ["Scan", Scan], ["Save", Save]];
+      ["Scan", Scan], ["Save", Save], ["Plus", Plus], ["Link2", Link2]];
     for (const [alias, icon] of tabler) expect(paths(shapeOf(icon)).sort(), alias).toEqual(tablerPaths(tablerName(alias)).sort());
   });
 
@@ -88,7 +88,6 @@ describe("the top bar and Library's animated glyphs", () => {
     const library = read("../src/pages/Library.tsx");
     for (const [glyph, icon, action] of [
       ["searchGlyph", "Search", "suggest.inputRef.current?.focus();"],
-      ["tagsGlyph", "Tags", 'toggleDrawer("tags");'],
     ]) {
       expect(library).toContain(`{...${glyph}.hover}`);
       expect(library).toContain(`onClick={() => { ${glyph}.play(); ${action} }}`);

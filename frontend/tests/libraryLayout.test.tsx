@@ -38,7 +38,7 @@ test("the Library sidebar tabs stay mounted, and the drawers are DJ-only", () =>
   // The list reloads on the query only, so stripping ?tab= never refetches or clears the selection.
   expect(library).toContain("}, [appliedQuery, load]);");
   expect(library).toContain('next.delete("tab");');
-  expect(library.match(/\{isDj && \(/g)).toHaveLength(2);
+  expect(library.match(/\{isDj && \(/g)).toHaveLength(1);
   // «Flow Finder» is a button among the track card's own, so it exists only with a selected track, and only for a DJ.
   expect(library).toContain('flowFinder={isDj ? { open: drawer === "flow", controls: "library-flow-drawer"');
   expect(library).not.toContain("διάλεξε Track A");

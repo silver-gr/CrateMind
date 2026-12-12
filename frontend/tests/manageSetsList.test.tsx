@@ -12,8 +12,7 @@ const set: SetSummary = {
 };
 
 test("the panel renders the closed search and create FABs, two unlit sorts and no empty bulk bar", () => {
-  const panel = renderToStaticMarkup(<ManageSetsList active openSetId={8} onSelectSet={noop} onCreateSet={noop} onChanged={noop}
-    panelHeadingAction={<button type="button">Άνοιγμα σε παράθυρο</button>} />);
+  const panel = renderToStaticMarkup(<ManageSetsList active openSetId={8} onSelectSet={noop} onCreateSet={noop} onChanged={noop} />);
   expect(panel).toContain('data-manage-sets="panel"');
   expect(panel).toContain('data-set-search="closed"');
   expect(panel).toMatch(/<input[^>]*tabindex="-1"[^>]*aria-label="Φίλτρο sets"[^>]*opacity-0/);
@@ -25,7 +24,14 @@ test("the panel renders the closed search and create FABs, two unlit sorts and n
   expect(panel).toMatch(/relative flex flex-1 flex-col min-h-30[\s\S]*data-set-fabs/);
   const heading = panel.split('class="relative flex flex-1 flex-col')[0];
   expect(heading).toMatch(/panel-head-edge[^>]*flex-wrap[\s\S]*<h2[^>]*><svg[^>]*tabler-icon-playlist[^>]*size-4[^>]*text-cm-muted[^>]*aria-hidden="true"[\s\S]*Sets<\/h2>/);
-  expect(heading).toMatch(/tabler-icon-arrows-up-down[^>]*aria-hidden="true"[\s\S]*aria-label="Ταξινόμηση"[\s\S]*Άνοιγμα σε παράθυρο/);
+  expect(heading).toMatch(/tabler-icon-arrows-up-down[^>]*aria-hidden="true"[\s\S]*aria-label="Ταξινόμηση"/);
+  // No «Άνοιγμα σε παράθυρο» (the owner, 2026-12-12), and the list starts under a rounded cap.
+  expect(panel).not.toContain("παράθυρο");
+  expect(heading).toMatch(/data-list-top="true" class="pointer-events-none absolute inset-x-0 top-full h-4 rounded-t-2xl border-x border-t border-cm-border"/);
+  // The two floating buttons are 32 px and their glyphs move.
+  expect(panel).not.toMatch(/class="[^"]*\bh-10\b/);
+  expect(panel.match(/class="[^"]*\bh-8\b/g) ?? []).toHaveLength(2);
+  expect(panel).toContain('d="M12 5l0 14"'); // the animated plus (BarIcons' PLUS), drawn path for path
   expect(panel.match(/data-slot="choice-switch"/g)).toHaveLength(1);
 });
 
@@ -35,14 +41,15 @@ test("the dialog places the same sort switch first inside the scrolling list", (
   expect(dialog).not.toContain("onCreateSet");
   const list = read("components/ManageSetsList.tsx");
   expect(list).toMatch(/<ArrowUpDown aria-hidden="true"[^>]*\/>\s*<ChoiceSwitch[\s\S]*ariaLabel="Ταξινόμηση"/);
-  expect(list).toMatch(/\{!dialog && \(\s*<div className="panel-head-edge[\s\S]*\{sortSwitch\}\s*\{panelHeadingAction\}/);
+  expect(list).toMatch(/\{!dialog && \(\s*<div className="panel-head-edge[\s\S]*\{sortSwitch\}\s*<\/div>/);
+  expect(list).not.toContain("panelHeadingAction");
   expect(list).toMatch(/overflow-y-auto[^\n]*>\s*\{dialog && <div[^>]*>\{sortSwitch\}<\/div>\}/);
   expect(list).toContain('<span aria-hidden="true">{sort.desc ? " ↓" : " ↑"}</span>');
 
   const panes = read("components/library/LibraryCratesSets.tsx");
   expect(panes).toContain('<section aria-label="Sets"');
   expect(panes).toContain("<ManageSetsList active={active} openSetId={activeSetId} onSelectSet={onSelectSet} onCreateSet={onCreateSet}");
-  expect(panes).toMatch(/panelHeadingAction=\{\(\s*<Tip text="Άνοιγμα σε παράθυρο">/);
+  expect(panes).not.toMatch(/panelHeadingAction|ManageSetsDialog|παράθυρο/);
   expect(panes).toContain('className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain"');
 });
 
@@ -52,7 +59,13 @@ const row = (sortKey?: "date" | "duration", data = set) => renderToStaticMarkup(
 
 test("the unsorted row has a truncated title and one inline detail revealed by hover or keyboard focus", () => {
   const html = row();
-  expect(html).toMatch(/role="row" aria-selected="true"[^>]*row-current[^>]*aria-selected:bg-cm-cyan/);
+  // The open set has its bar and its name in cyan, a selected row its fill: two looks (the owner, 2026-12-12).
+  expect(html).toMatch(/role="row" aria-selected="true" data-current="true"[^>]*shadow-\[inset_2px_0_0_var\(--color-cm-cyan\)\][^>]*aria-selected:bg-cm-cyan/);
+  expect(html).not.toContain("row-current");
+  expect(html).toMatch(/font-semibold text-cm-cyan[^>]*>Ένα set για δοκιμή/);
+  const plain = renderToStaticMarkup(<ManageSetRow set={set} current={false} selected onRenamed={noop} onSelect={noop} />);
+  expect(plain).not.toMatch(/data-current|inset_2px|text-cm-cyan/);
+  expect(plain).toContain("aria-selected:bg-cm-cyan/[0.14]");
   expect(html).toMatch(/<button[^>]+aria-current="true"[^>]+aria-labelledby=/);
   expect(html).toMatch(/truncate[^>]*>Ένα set για δοκιμή με μεγάλο όνομα<\/span><span[^>]*hidden[^>]*group-hover\/set-row:block[^>]*focus-visible[^>]*>13 κομμάτια · 1ω 36&#x27; · 11 Δεκ 2026<\/span><\/span>/);
   expect(html).toMatch(/<button[^>]*pointer-events-none size-7 opacity-0[^>]*group-hover\/set-row:pointer-events-auto[^>]*focus-visible[^>]*aria-label="Μετονομασία/);
@@ -81,21 +94,22 @@ test("the bottom bar shows applicable actions only and keeps selected controls t
   expect(bar(0, 2)).not.toMatch(/Επιλεγμένα|Καθαρισμός επιλογής|Διαγραφή/);
   const selected = bar(3, 0);
   expect(selected).not.toContain("Επιλογή κενών");
-  expect(selected).toMatch(/Επιλεγμένα: 3[\s\S]*aria-label="Καθαρισμός επιλογής"[\s\S]*>Διαγραφή…/);
+  expect(selected).toMatch(/Επιλεγμένα: <strong class="font-bold tabular-nums text-cm-text">3<\/strong>[\s\S]*aria-label="Καθαρισμός επιλογής"[^>]*hover:bg-cm-cyan\/15 hover:text-cm-cyan[\s\S]*tabler-icon-trash[\s\S]*Διαγραφή…/);
   expect(selected).toContain('data-variant="destructive"');
   const both = bar(3, 2, true);
-  expect(both).toMatch(/flex-wrap[\s\S]*Επιλογή κενών \(2\)[\s\S]*justify-between[\s\S]*Επιλεγμένα: 3/);
+  expect(both).toMatch(/flex-wrap[\s\S]*Επιλογή κενών \(2\)[\s\S]*justify-between[\s\S]*Επιλεγμένα: <strong[^>]*>3</);
   expect(both).toMatch(/<button[^>]*disabled=""[^>]*>Επιλογή κενών \(2\)/);
-  expect(both).toMatch(/<button[^>]*disabled=""[^>]*>Διαγραφή…/);
+  expect(both).toMatch(/<button[^>]*disabled=""[^>]*>(?:<svg[\s\S]*?<\/svg>)?Διαγραφή…/);
 });
 
 test("Crates uses the crates icon and the save FAB appears only with a usable search", () => {
   const crates = read("components/library/LibraryCrates.tsx");
   expect(crates).toMatch(/<h2[^>]*>\s*<Boxes aria-hidden="true" className="size-4 shrink-0 text-cm-muted" \/>\s*Crates\s*<\/h2>/);
-  expect(crates).toMatch(/\{canSave && \(\s*<Tip text="Αποθήκευση αναζήτησης ως crate" side="top">\s*<button type="button" onClick=\{onSave\}/);
+  expect(crates).toMatch(/\{canSave && \(\s*<Tip text="Αποθήκευση αναζήτησης ως crate" side="top">\s*<button type="button" \{\.\.\.saveGlyph\.hover\} onClick=\{\(\) => \{ saveGlyph\.play\(\); onSave\(\); \}\}/);
+  expect(crates).toContain("data-list-top");
   expect(crates).not.toContain("disabled={!canSave}");
   expect(read("pages/Library.tsx")).toContain("canSave: Boolean(query.trim())");
-  expect(crates).toContain('cn(FAB, FAB_PLAIN, "absolute right-3 bottom-2');
+  expect(crates).toContain('cn(FAB, FAB_PLAIN, FAB_SMALL, "absolute right-3 bottom-2 z-10 w-8")');
 });
 
 test("the sets grid has only row dividers and neither list reserves room under the rows", () => {

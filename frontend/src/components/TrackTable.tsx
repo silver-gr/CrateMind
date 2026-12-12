@@ -55,6 +55,8 @@ export interface TrackTableHandle {
 interface Props {
   tracks: Track[];
   loading?: boolean;
+  /** The empty result's «Καθαρισμός φίλτρων»: empties the search (the Library's own table only). */
+  onClearSearch?: () => void;
   selectedId?: number;
   onSelect: (id: number) => void;
   onPlay?: (track: Track) => void;
@@ -195,7 +197,7 @@ function MetricValue({ value, metric }: { value?: number | null; metric: "energy
 }
 
 const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
-  { tracks, loading = false, selectedId, onSelect, onPlay, onPlayAt, matchKey, flashId, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0, trackHeadNote, columnSet = "main" },
+  { tracks, loading = false, onClearSearch, selectedId, onSelect, onPlay, onPlayAt, matchKey, flashId, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0, trackHeadNote, columnSet = "main" },
   ref,
 ) {
   const selectionAnchor = useRef<number | null>(null);
@@ -468,6 +470,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
           // Full: no scroll-fade mask, as a masked ancestor stops the sticky header's backdrop blur (rows would show through its glass).
           "min-h-0 min-w-0 flex-1 overflow-y-scroll [scrollbar-gutter:stable]",
           compact ? "scroll-fade-y overflow-x-hidden" : "overflow-x-auto",
+          // An empty result stands in the middle of the table's height.
+          !loading && rowCount === 0 && "flex flex-col",
         )}
         aria-busy={loading}
         style={textVars}
@@ -480,11 +484,15 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
           compact ? <LoadingLine label="Φόρτωση tracks…" /> : <CatalogLoading title="Φόρτωση συλλογής…" />
         ) : rowCount === 0 ? (
           // An empty library says how to add music; with tracks in the library, no row means the filter matched nothing.
-          <EmptyLibraryGate className="m-4">
-            <EmptyState icon={ListFilter} title="Δεν βρέθηκαν κομμάτια" className="m-4">
-              Κανένα κομμάτι δεν ταιριάζει εδώ. Χαλάρωσε το φίλτρο ή άλλαξε την αναζήτηση.
-            </EmptyState>
-          </EmptyLibraryGate>
+          <div data-empty-result className="flex flex-1 items-center justify-center p-4">
+            <EmptyLibraryGate className="w-full max-w-[500px]">
+              <EmptyState icon={ListFilter} title="Δεν βρέθηκαν κομμάτια" titleClassName="text-sm" className="w-full max-w-[500px] py-8">
+                Κανένα κομμάτι δεν ταιριάζει εδώ. Χαλάρωσε το φίλτρο ή άλλαξε την αναζήτηση.
+                {onClearSearch && <>{" "}<button type="button" onClick={onClearSearch}
+                  className="cursor-pointer rounded-sm font-medium text-cm-cyan underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-cm-cyan">Καθαρισμός φίλτρων</button></>}
+              </EmptyState>
+            </EmptyLibraryGate>
+          </div>
         ) : (
           <div role="rowgroup" className={cn(STALE_FADE, loading && STALE_DIM)} style={{ height: virtualizer.getTotalSize(), width: "100%", minWidth: compact ? undefined : fullWidth, position: "relative" }}>
             {virtualizer.getVirtualItems().map((vi) => {

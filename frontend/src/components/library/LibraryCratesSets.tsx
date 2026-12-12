@@ -1,13 +1,10 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
-import { ExternalLink } from "../../lib/icons";
 import {
   cratesSetsPixels, cratesShareFromPixels, DEFAULT_CRATES_SHARE, MIN_CRATES_SETS_HEIGHT, readCratesShare,
 } from "../../lib/cratesSetsSplit";
 import { preferenceStorage } from "../../lib/preferenceStorage";
 import { useResizable } from "../../lib/useResizable";
-import ManageSetsDialog from "../ManageSetsDialog";
 import { ManageSetsList } from "../ManageSetsList";
-import { Button } from "../ui/button";
 import { ResizeHandle } from "../ui/ResizeHandle";
 import { Tip } from "../ui/tooltip";
 import LibraryCrates from "./LibraryCrates";
@@ -33,7 +30,6 @@ export function LibraryCratesSets({ active, crates, activeSetId, onSelectSet, on
   const box = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(MIN_CRATES_SETS_HEIGHT);
   const [share, setShare] = useState(loadShare);
-  const [managing, setManaging] = useState(false);
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -74,18 +70,9 @@ export function LibraryCratesSets({ active, crates, activeSetId, onSelectSet, on
             className="relative z-10 bg-cm-contrast/[0.03] ring-1 ring-inset ring-cm-border/60" {...handleProps} />
         </Tip>
         <section aria-label="Sets" className="flex min-h-0 min-w-0 flex-col">
-          <ManageSetsList active={active} openSetId={activeSetId} onSelectSet={onSelectSet} onCreateSet={onCreateSet} onChanged={onSetsChanged}
-            panelHeadingAction={(
-              <Tip text="Άνοιγμα σε παράθυρο">
-                <Button type="button" size="icon-xs" variant="ghost" aria-label="Άνοιγμα διαχείρισης sets σε παράθυρο"
-                  onClick={() => setManaging(true)}>
-                  <ExternalLink aria-hidden="true" />
-                </Button>
-              </Tip>
-            )} />
+          <ManageSetsList active={active} openSetId={activeSetId} onSelectSet={onSelectSet} onCreateSet={onCreateSet} onChanged={onSetsChanged} />
         </section>
       </div>
-      <ManageSetsDialog open={managing} onOpenChange={setManaging} openSetId={activeSetId} onChanged={onSetsChanged} />
     </div>
   );
 }

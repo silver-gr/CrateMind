@@ -5,7 +5,8 @@ import { cn } from "../lib/cn";
 import { FACETS_CHANGED, tagQuery, useFacets } from "../lib/facets";
 import { ChevronDown } from "../lib/icons";
 import { axisLabel, type Axis } from "../lib/labels";
-import { getPref, setPref, usePref, type LibraryProfile } from "../lib/prefs";
+import { usePref, type LibraryProfile, type Prefs } from "../lib/prefs";
+import { ChoiceSwitch } from "./ui/ChoiceSwitch";
 import {
   boundsFromQuery, facetTokenActive, foldText, setRangeToken, toggleFacetToken, tokenizeQuery,
 } from "../lib/queryGrammar";
@@ -109,18 +110,19 @@ function Section({ id, title, open, onToggle, children }: {
 }) {
   const bodyId = `facet-panel-${id}`;
   return (
-    <section className="border-b border-cm-border/60 py-2 last:border-b-0">
+    // Each section is a rounded container of its own (the owner, 2026-12-12: "use the modern containers").
+    <section data-filter-section={id} className="rounded-xl border border-cm-border bg-cm-contrast/[0.025] px-1.5 py-1">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={onToggle}
-        className="flex w-full cursor-pointer items-center gap-1.5 rounded px-1 py-1 text-left micro-label text-cm-faint hover:text-cm-text"
+        className="flex w-full cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1.5 text-left micro-label text-cm-faint hover:text-cm-text"
       >
         <ChevronDown aria-hidden="true" className={cn("h-3 w-3 shrink-0 transition-transform", !open && "-rotate-90")} />
         <span className="min-w-0 truncate">{title}</span>
       </button>
-      <div id={bodyId} hidden={!open} className="mt-1">{children}</div>
+      <div id={bodyId} hidden={!open} className="mt-0.5 px-0.5 pb-1.5">{children}</div>
     </section>
   );
 }
@@ -248,18 +250,33 @@ export function toggleTagTerm(draft: string, tagQuery: string): string {
 }
 
 /** The «Ετικέτες» section: the chips of the Library's «Ετικέτες» drawer, toggling their tag in the query. */
-function TagValues({ tags, loading, draft, onApply }: { tags: readonly Tag[]; loading: boolean; draft: string; onApply(next: string): void }) {
+function TagValues({ tags, loading, draft, mode, onMode, onApply }: {
+  tags: readonly Tag[]; loading: boolean; draft: string; mode: TagPick; onMode(mode: TagPick): void; onApply(next: string): void;
+}) {
   if (loading) return <p role="status" className="px-1 text-xs text-cm-faint">Φόρτωση ετικετών…</p>;
   if (tags.length === 0) return <p className="px-1 text-xs text-cm-faint">Δεν υπάρχουν ετικέτες ακόμη.</p>;
+  // «Μόνο αυτή» is the old «Ετικέτες» drawer's way: a tag becomes the whole search, and a second press clears it.
+  const only = mode === "only";
   return (
     <div className="px-1 pb-1">
-      <TagCloudBody bare tags={[...tags]} loading={false} isActive={q => termsActive(draft, [q])} onPick={q => onApply(toggleTagTerm(draft, q))} />
+      <ChoiceSwitch size="xs" value={mode} onChange={next => { if (next) onMode(next as TagPick); }} ariaLabel="Πάτημα σε ετικέτα"
+        className="mb-2" options={[
+          { value: "add", label: "Προσθήκη στην αναζήτηση" },
+          { value: "only", label: "Μόνο αυτή" },
+        ]} />
+      <TagCloudBody bare tags={[...tags]} loading={false}
+        isActive={q => (only ? draft.trim() === q.trim() : termsActive(draft, [q]))}
+        onPick={q => onApply(only ? (draft.trim() === q.trim() ? "" : q) : toggleTagTerm(draft, q))} />
     </div>
   );
 }
 
+type TagPick = Prefs["libraryTagPick"];
+/** The sections folded when «Φίλτρα» opens (the owner, 2026-12-12): BPM, «Φωνή · Ρίσκο», «Ετικέτες». */
+export const DEFAULT_FOLDED: readonly string[] = ["bpm", "voice", TAGS_SECTION];
+
 /** The panel body, without data fetching (rendered directly by tests). */
-export function FacetFilterView({ facets, counts, draft, profile, collapsed, onToggleSection, onApply, tags = [], tagsLoading = false }: {
+export function FacetFilterView({ facets, counts, draft, profile, collapsed, onToggleSection, onApply, tags = [], tagsLoading = false, tagPick = "add", onTagPick = () => {} }: {
   facets: readonly Facet[];
   counts: Record<string, number> | null;
   draft: string;
@@ -270,6 +287,8 @@ export function FacetFilterView({ facets, counts, draft, profile, collapsed, onT
   /** Every tag (the drawer's list); the vocabularies' values are dropped here. */
   tags?: readonly Tag[];
   tagsLoading?: boolean;
+  tagPick?: TagPick;
+  onTagPick?(mode: TagPick): void;
 }) {
   const specs = rangeSpecs(profile);
   const shownTags = plainTags(tags, facets);
@@ -281,9 +300,7 @@ export function FacetFilterView({ facets, counts, draft, profile, collapsed, onT
   );
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="panel-head-edge flex shrink-0 justify-end border-b-0 px-3 pt-2 pb-1.5">
-        {/* The list under this head starts under a cap that is round at both ends, in place of a straight hairline (as «Καλλιτέχνες»). */}
-        <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-full h-4 rounded-t-2xl border-x border-t border-cm-border" />
+      <div className="panel-head-edge flex shrink-0 justify-end border-b-0 px-3 pt-2 pb-1.5 shadow-none">
         {/* aria-disabled, not `disabled`: clearing empties the panel, and a natively disabled button would drop focus. */}
         <button
           type="button"
@@ -298,7 +315,7 @@ export function FacetFilterView({ facets, counts, draft, profile, collapsed, onT
           Καθαρισμός φίλτρων
         </button>
       </div>
-      <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]">
+      <div className="scroll-fade-y min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-3 pt-1 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]">
         {specs.map(spec => (
           <Section key={spec.field} id={spec.field} title={spec.label}
             open={!collapsed.includes(spec.field)} onToggle={() => onToggleSection(spec.field)}>
@@ -314,7 +331,7 @@ export function FacetFilterView({ facets, counts, draft, profile, collapsed, onT
         {dj && section("voice", `Φωνή · ${FLOOR_RISK_LABEL}`, <VoiceRiskFilter draft={draft} onApply={onApply} />)}
         {section("key", "Key", <KeyFilter draft={draft} onApply={onApply} />)}
         <Section id="tags" title="Ετικέτες" open={!collapsed.includes(TAGS_SECTION)} onToggle={() => onToggleSection(TAGS_SECTION)}>
-          <TagValues tags={shownTags} loading={tagsLoading} draft={draft} onApply={onApply} />
+          <TagValues tags={shownTags} loading={tagsLoading} draft={draft} mode={tagPick} onMode={onTagPick} onApply={onApply} />
         </Section>
         {facets.length === 0 && <p className="px-1 py-2 text-xs text-cm-faint">Δεν υπάρχουν λεξιλόγια ακόμη.</p>}
         {facets.map(facet => (
@@ -341,7 +358,10 @@ export function FacetFilterPanel({ active, draft, applied, onApply }: {
   const { facets } = useFacets();
   const { tags, loading: tagsLoading } = useTagList(active);
   const [profile] = usePref("libraryProfile");
-  const [panel] = usePref("libraryFacetPanel");
+  const [tagPickPref, setTagPick] = usePref("libraryTagPick");
+  // «Φίλτρα» opens with the same sections folded each time (the owner, 2026-12-12), so a fold is kept only while it shows.
+  const [collapsed, setCollapsed] = useState<readonly string[]>(DEFAULT_FOLDED);
+  useEffect(() => { if (active) setCollapsed(DEFAULT_FOLDED); }, [active]);
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const loader = useMemo(
     () => createLatestLoader((q: string) => api.facetCounts(q), result => setCounts(result.counts), () => setCounts(null)),
@@ -363,11 +383,7 @@ export function FacetFilterPanel({ active, draft, applied, onApply }: {
   }, [loader, applied, active]);
 
   function toggleSection(id: string) {
-    const current = getPref("libraryFacetPanel");
-    const collapsed = current.collapsed.includes(id)
-      ? current.collapsed.filter(c => c !== id)
-      : [...current.collapsed, id];
-    setPref("libraryFacetPanel", { ...current, collapsed });
+    setCollapsed(current => (current.includes(id) ? current.filter(c => c !== id) : [...current, id]));
   }
 
   return (
@@ -376,11 +392,13 @@ export function FacetFilterPanel({ active, draft, applied, onApply }: {
       counts={counts}
       draft={draft}
       profile={profile}
-      collapsed={panel.collapsed}
+      collapsed={collapsed}
       onToggleSection={toggleSection}
       onApply={onApply}
       tags={tags}
       tagsLoading={tagsLoading}
+      tagPick={tagPickPref === "only" ? "only" : "add"}
+      onTagPick={setTagPick}
     />
   );
 }

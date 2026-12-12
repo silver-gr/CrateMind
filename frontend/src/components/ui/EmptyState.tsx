@@ -8,6 +8,7 @@ export function EmptyState({
   children,
   action,
   className,
+  titleClassName,
   celebrate = false,
 }: {
   icon?: ComponentType<{ className?: string }>;
@@ -15,6 +16,7 @@ export function EmptyState({
   children?: ReactNode;
   action?: ReactNode;
   className?: string;
+  titleClassName?: string;
   /** Rare success moment (e.g. a queue confirmed empty): the glyph pops in and its ring pulses twice. Off by default. */
   celebrate?: boolean;
 }) {
@@ -37,7 +39,7 @@ export function EmptyState({
           <Icon className="size-5" />
         </div>
       )}
-      <div className="text-base font-semibold text-balance text-cm-text">{title}</div>
+      <div className={cn("text-base font-semibold text-balance text-cm-text", titleClassName)}>{title}</div>
       {children && <div className="max-w-sm text-xs leading-relaxed text-pretty text-cm-muted">{children}</div>}
       {action && <div className="mt-3">{action}</div>}
     </div>

@@ -20,8 +20,16 @@ export function onSetVideoRequest(listener: (file: string | undefined) => void):
  *  runner, which cannot show a folder, the YouTube button is the toast's only one. */
 export function savedActions(file: string, reveal: { label: string; onClick: () => void } | undefined) {
   const youtube = { label: "Πακέτο για YouTube…", onClick: () => openSetVideo(file) };
-  return reveal ? { action: reveal, cancel: youtube } : { action: youtube };
+  return reveal ? { action: reveal, cancel: youtube, className: STACKED_ACTIONS } : { action: youtube };
 }
+
+/** A toast with two buttons stacks them at its right end, the plain one over the cyan one, so the title and the file
+ *  name keep the width (the owner, 2026-12-12: side by side, the recording's toast broke into four lines). */
+export const STACKED_ACTIONS = "grid! grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 "
+  + "[&>[data-icon]]:row-span-2 [&>[data-content]]:row-span-2 "
+  + "[&>[data-cancel]]:col-start-3 [&>[data-cancel]]:row-start-1 [&>[data-cancel]]:ml-0! "
+  + "[&>[data-action]]:col-start-3 [&>[data-action]]:row-start-2 [&>[data-action]]:ml-0! "
+  + "[&>[data-button]]:justify-self-stretch [&>[data-button]]:justify-center";
 
 /** YouTube's own rules for chapters in a description (the backend's MIN_CHAPTER_S and MIN_CHAPTERS). */
 export const MIN_CHAPTER_S = 10;

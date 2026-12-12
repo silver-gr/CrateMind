@@ -69,7 +69,7 @@ export function TopBarRecord({ outside }: { outside: boolean }) {
     return (
       <Tip side="bottom" text={label}>
         <button type="button" aria-label={label} disabled={state.status === "starting"} {...startClick}
-          className={cn(barChip, "font-bold tracking-wider hover:text-cm-text disabled:opacity-60", outside && "opacity-45")}>
+          className={cn(barChip, "cursor-pointer font-bold tracking-wider hover:bg-cm-contrast/10 hover:text-cm-text disabled:opacity-60", outside && "opacity-45")}>
           {dot(false)}REC
         </button>
       </Tip>
@@ -78,27 +78,32 @@ export function TopBarRecord({ outside }: { outside: boolean }) {
   const label = stopLabel(state);
   return (
     <div role="status" aria-live="off"
-      className={cn(barChip, "pointer-events-none border-cm-rose/60 bg-cm-rose/10 pr-0.5 font-bold text-cm-rose tabular-nums shadow-[0_0_8px_-3px_var(--color-cm-rose)] dark:border-cm-rose/60")}>
+      className={cn(barChip, "pointer-events-none relative border-cm-rose/60 bg-cm-rose/10 pr-0 font-bold text-cm-rose tabular-nums shadow-[0_0_8px_-3px_var(--color-cm-rose)] dark:border-cm-rose/60")}>
       {dot(true)}
       {/* The red dot and the time alone, with no «REC» word (the owner, 2026-12-04: shorter still). Two minute digits
           from the start («00:01»), so the box keeps its width until the hour. */}
       <span data-rec-time className="whitespace-nowrap tracking-wider">{formatElapsed(state.seconds).padStart(5, "0")}</span>
-      <span data-rec-stop-slot className="flex w-[64px] shrink-0 items-center justify-end gap-1.5">
-      {state.clipped > 0 && !state.armed && (
+      {state.clipped > 0 && (
         <Hint side="bottom" text={`Κάποια σημεία ψαλιδίστηκαν· ${CLIP_ADVICE}`}>
           <span role="img" aria-label="Ψαλίδισμα" data-rec-clipped className="pointer-events-auto flex shrink-0 text-cm-amber"><TriangleAlert aria-hidden className="size-4" /></span>
         </Hint>
       )}
-      <Tip side="bottom" text={label}>
+      {/* The stop square right after the time, 2 px from the box's edge (the owner, 2026-12-12: no empty slot). Its
+          confirmation stands outside it, under the box; a second press on the square stops too. */}
+      <Tip side="bottom" text={label} off={state.armed}>
         <button type="button" disabled={state.status === "stopping"} aria-label={label} {...stopClick}
           data-rec-stop={state.status === "stopping" ? "saving" : state.armed ? "armed" : "idle"}
-          className={cn("pointer-events-auto flex h-[16px] shrink-0 items-center justify-center rounded-[4px] text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:opacity-60",
-            state.armed && state.status !== "stopping" ? "w-[64px] bg-cm-rose text-white" : "w-[20px] bg-cm-contrast/8 text-cm-rose hover:bg-cm-rose/20")}>
-          {state.status === "stopping" ? <Loader2 aria-hidden className="size-[12px] motion-safe:animate-spin" />
-            : state.armed ? "Σίγουρα;" : <StopSquare aria-hidden className="size-[11px]" />}
+          className={cn("pointer-events-auto mr-[2px] flex size-[20px] shrink-0 items-center justify-center rounded-[4px] transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan disabled:opacity-60",
+            state.armed && state.status !== "stopping" ? "bg-cm-rose text-white" : "bg-cm-contrast/8 text-cm-rose hover:bg-cm-rose/20")}>
+          {state.status === "stopping" ? <Loader2 aria-hidden className="size-[12px] motion-safe:animate-spin" /> : <StopSquare aria-hidden className="size-[11px]" />}
         </button>
       </Tip>
-      </span>
+      {state.armed && state.status !== "stopping" && (
+        <button type="button" data-rec-confirm aria-label="Σίγουρα; Διακοπή εγγραφής" {...stopClick}
+          className="pointer-events-auto absolute top-full right-0 mt-1.5 flex h-[24px] cursor-pointer items-center gap-1.5 rounded-md bg-cm-rose px-2.5 text-[12.5px] font-semibold whitespace-nowrap text-white shadow-cm-3 focus-visible:outline-2 focus-visible:outline-cm-cyan">
+          <StopSquare aria-hidden className="size-[11px]" />Σίγουρα;
+        </button>
+      )}
     </div>
   );
 }

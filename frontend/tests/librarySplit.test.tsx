@@ -93,9 +93,10 @@ describe("the Library's wiring", () => {
     expect(library).toMatch(/useEffect\(\(\) => \{\s*if \(splitPref && !tagShown\) focusBrowseList\(splitShown && inView \? "library-set" : "library"\);\s*\}, \[splitPref, splitShown, inView, tagShown\]\);/);
   });
   test("every drawer opens at the part's edge, as «Ετικέτες» does (the owner, 2026-12-12)", () => {
-    // Tags, «Προτάσεις», «Παρόμοιος ήχος» and the two part drawers (one mapped element).
-    expect(library.match(/right=\{drawerRight\}/g)?.length).toBe(4);
-    expect(library.match(/right=\{/g)?.length).toBe(4);
+    // «Προτάσεις», «Παρόμοιος ήχος» and the two part drawers (one mapped element); the «Ετικέτες» drawer is gone (its tags
+    // live in «Φίλτρα» since 2026-12-12).
+    expect(library.match(/right=\{drawerRight\}/g)?.length).toBe(3);
+    expect(library.match(/right=\{/g)?.length).toBe(3);
     expect(library).toContain("const drawerWidth = (px: number, room = 48) => `min(${px}px, calc(100% - ${(drawerRight ?? 0) + room}px))`;");
     expect(library).toContain('width={drawerWidth(id === "continue" ? CONTINUE_DRAWER_WIDTH : 420, 24)}');
     expect(library).toContain("const FLOW_DRAWER_WIDTH = 950;");
