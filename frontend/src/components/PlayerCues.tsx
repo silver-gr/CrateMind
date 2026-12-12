@@ -3,11 +3,13 @@ import { toast } from "sonner";
 import { cn } from "../lib/cn";
 import { Loader2, Pin, SkipBack, SkipForward, Trash2 } from "../lib/icons";
 import type { CuePadSlots } from "../lib/cuePads";
+import { isMacPlatform } from "../lib/settingsWindow";
 import type { useTrackCues } from "../lib/trackCues";
 import type { TrackCue, TrackCueKind, TrackCueUpdate } from "../lib/types";
 import { Button } from "./ui/button";
 import { HoldButton } from "./ui/HoldButton";
 import { Input } from "./ui/input";
+import { TipWithKey } from "./ui/KeyboardHint";
 import { ScrubField } from "./ui/ScrubField";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -121,6 +123,13 @@ function CueEditForm({ cue, ordinal, state, onClose }: { cue: TrackCue; ordinal:
   const [error, setError] = useState<string | null>(null);
   const submitting = useRef(false);
   const pending = state.pendingCueIds.has(cue.id);
+  const mac = isMacPlatform();
+  const timeTip = <>
+    <span className="block">Σύρε ή γράψε χρόνο</span>
+    <TipWithKey shortcut="↑ / ↓">±0,1 s</TipWithKey>
+    <TipWithKey shortcut={mac ? "⇧↑ / ⇧↓" : "Shift+↑ / Shift+↓"}>±1 s</TipWithKey>
+    <TipWithKey shortcut={mac ? "⌥↑ / ⌥↓" : "Alt+↑ / Alt+↓"}>±10 ms</TipWithKey>
+  </>;
 
   async function save() {
     if (submitting.current || pending) return;
@@ -177,6 +186,7 @@ function CueEditForm({ cue, ordinal, state, onClose }: { cue: TrackCue; ordinal:
           <label className="text-xs text-cm-muted" htmlFor={`${id}-time`}>Χρόνος m:ss.SSS</label>
           <ScrubField
             {...CUE_TIME_FIELD}
+            tip={timeTip}
             id={`${id}-time`}
             value={positionMs}
             disabled={pending}

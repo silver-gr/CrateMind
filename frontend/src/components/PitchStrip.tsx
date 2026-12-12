@@ -3,6 +3,7 @@ import { Slider } from "./ui/slider";
 import { cn } from "@/lib/cn";
 import { faderRate, formatPitchPercent, setDeckBend, setDeckPitch, toggleKeylock, type DeckFx } from "../lib/mixer";
 import type { DeckId } from "../lib/player";
+import { TipWithKey } from "./ui/KeyboardHint";
 import { Tip } from "./ui/tooltip";
 
 const REPLAY_HINT = "Φόρτωσε ξανά το κομμάτι για pitch/key lock";
@@ -23,7 +24,7 @@ function BendButton({ deck, dir, disabled }: { deck: DeckId; dir: -1 | 1; disabl
   useEffect(() => { if (disabled) releaseRef.current(); }, [disabled]);
   const sign = dir < 0 ? "−" : "+";
   return (
-    <Tip text={`Bend ${sign}`}>
+    <Tip text={<TipWithKey shortcut="Διάστημα / Enter">{`Bend ${sign} · Κράτα πατημένο όταν το κουμπί έχει εστίαση`}</TipWithKey>}>
     <button type="button" data-hold-key disabled={disabled} title={disabled ? REPLAY_HINT : undefined}
       aria-label={`Bend ${sign} Deck ${deck}`} className={btnClass}
       onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); press(); }}

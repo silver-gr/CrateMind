@@ -1,6 +1,6 @@
 import type { HTMLAttributes } from "react";
 import { cn } from "../../lib/cn";
-import { TipWithKey } from "./PanelToggle";
+import { TipWithKey } from "./KeyboardHint";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 export interface ResizeHandleProps extends HTMLAttributes<HTMLDivElement> {

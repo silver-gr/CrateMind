@@ -1,10 +1,151 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
+import { CUE_TIME_FIELD } from "../src/components/PlayerCues";
+import { BARS_FIELD } from "../src/components/transitions/TransitionLength";
+import { TipKeys, TipWithKey } from "../src/components/ui/KeyboardHint";
+import { keyStep } from "../src/components/ui/ScrubField";
 import { SmartChip } from "../src/components/ui/SmartChip";
-import { mayOpen, Tip } from "../src/components/ui/tooltip";
+import { mayOpen, Tip, Tooltip, TooltipBubble, TooltipProvider } from "../src/components/ui/tooltip";
+import { isNavBarShortcut, navBarShortcutText } from "../src/lib/navBarState";
+import { isRightPanelShortcut, isSplitShortcut, rightPanelShortcutText, splitShortcutText } from "../src/lib/pagePanels";
+import { isSettingsShortcut } from "../src/lib/settingsWindow";
+import { tagKeyAction } from "../src/lib/tagKeys";
+import { EDITOR_COPY } from "../src/lib/transitions/copy";
+import { isVisualsShortcut, visualsShortcutText } from "../src/lib/visuals";
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+
+test("the open tooltip renders a centered borderless bubble, with one pill and one span per key", () => {
+  const html = renderToStaticMarkup(
+    <TooltipProvider><Tooltip open><TooltipBubble>
+      <TipWithKey shortcut="⇧⌘S">Εναλλαγή πλαϊνής γραμμής</TipWithKey>
+    </TooltipBubble></Tooltip></TooltipProvider>,
+  );
+  const bubble = html.match(/<div[^>]*data-slot="tooltip-content"[^>]*>/)?.[0] ?? "";
+  expect(bubble).toContain('data-align="center"');
+  expect(bubble).toContain("cm-tip ");
+  expect(bubble).toContain("max-w-xs");
+  expect(bubble).toContain("font-medium");
+  expect(bubble).toContain("shadow-cm-tip");
+  expect(bubble).toContain("fade-in-0");
+  expect(bubble).not.toMatch(/\bborder\b|\bsurface-menu\b/);
+  expect(html).not.toMatch(/data-tip-arrow|<svg|<kbd/);
+  expect(html).toMatch(/Εναλλαγή πλαϊνής γραμμής<\/span><span data-tip-keys="⇧⌘S" class="[^"]*rounded-full bg-\(--cm-tip-key\)[^"]*"><span class="cm-key-glyph">⇧<\/span><span class="cm-key-glyph">⌘<\/span><span>S<\/span><\/span>/);
+  const source = read("components/ui/tooltip.tsx");
+  expect(source).toContain("sideOffset = 4");
+  expect(source).toContain("sideOffset={sideOffset}");
+  expect(source).toContain("<TooltipPrimitive.Portal><TooltipBubble {...props} />");
+  expect(source).not.toContain("TooltipPrimitive.Arrow");
+  const css = read("index.css").match(/\.cm-tip \{([^}]+)\}/)?.[1];
+  expect(css).toContain("border-radius: 0.875rem / max(0.625rem, calc(1.75rem - 50%));");
+  expect(css).not.toMatch(/\bborder(?:-width|-style|-color)?:/);
+});
+
+test("the tooltip key pill keeps each word, glyph, and alternative distinct", () => {
+  expect(renderToStaticMarkup(<TipKeys combo="Ctrl+Shift+O" />)).toContain("<span>Ctrl</span><span>Shift</span><span>O</span>");
+  expect(renderToStaticMarkup(<TipKeys combo="↑ / ↓" />)).toContain("<span>↑</span><span>/</span><span>↓</span>");
+  expect(renderToStaticMarkup(<TipKeys combo="/" />)).toContain("<span>/</span>");
+  expect(renderToStaticMarkup(<TipWithKey>Βοήθεια</TipWithKey>)).toBe("Βοήθεια");
+});
+
+test("the top-bar, nav-bar and panel tips show the shortcuts accepted by their handlers", () => {
+  const topBar = read("components/layout/TopBar.tsx");
+  const controls = read("components/layout/AppearanceControls.tsx");
+  const nav = read("components/layout/NavBar.tsx");
+  expect(topBar).toContain("shortcut={navBarShortcutText(isMacPlatform())}");
+  expect(topBar).toContain('shortcut={side === "right" ? RIGHT_PANEL_KEY : side === "split" ? SPLIT_KEY : undefined}');
+  expect(topBar).toMatch(/isRightPanelShortcut\(event, mac\)[^\n]*\n[^}]*togglePagePanel\("right"\)/);
+  expect(topBar).toMatch(/isSplitShortcut\(event, mac\)[^\n]*\n[^}]*togglePagePanel\("split"\)/);
+  expect(read("components/layout/Sidebar.tsx")).toMatch(/isNavBarShortcut\(event, mac\)[^\n]*\n[^}]*toggleNavBar\(\)/);
+  expect(read("components/ui/PanelToggle.tsx")).toContain("<TipWithKey shortcut={shortcut}>{label}</TipWithKey>");
+  expect(read("components/ui/ResizeHandle.tsx")).toContain("<TipWithKey shortcut={collapse.shortcut}>{HANDLE_CLICK_TIP}</TipWithKey>");
+  expect(read("components/CommandPalette.tsx")).toContain('(e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k"');
+  for (const source of [controls, nav]) expect(source).toContain('<TipWithKey shortcut={isMacPlatform() ? "⌘K" : "Ctrl+K"}>Αναζήτηση</TipWithKey>');
+  expect(controls).toContain('<TipWithKey shortcut={isMacPlatform() ? "⌘," : "Ctrl+,"}>Ρυθμίσεις</TipWithKey>');
+  expect(read("components/SettingsDialog.tsx")).toMatch(/isSettingsShortcut\(event, mac\)[^\n]*\n[^]*?toggleSettings\(\)/);
+  expect(controls).toContain("<TipWithKey shortcut={visualsShortcutText(isMacPlatform())}>Οπτικά</TipWithKey>");
+  expect(controls).toMatch(/data-visuals-open\s+onClick=\{\(\) => \{ setOpen\(false\); openVisuals\(\);/);
+  expect(read("components/visuals/VisualsMode.tsx")).toMatch(/isVisualsShortcut\(event, mac\)[^\n]*\n[^}]*toggleVisuals\(\)/);
+
+  for (const mac of [true, false]) {
+    const mod = { metaKey: mac, ctrlKey: !mac, altKey: false, shiftKey: false };
+    const prefix = mac ? "⌘" : "Ctrl+";
+    expect(navBarShortcutText(mac)).toBe(`${prefix}B`);
+    expect(isNavBarShortcut({ ...mod, key: "β", code: "KeyB" }, mac)).toBe(true);
+    expect(rightPanelShortcutText(mac)).toBe(`${prefix}.`);
+    expect(isRightPanelShortcut({ ...mod, key: ".", code: "Period" }, mac)).toBe(true);
+    expect(splitShortcutText(mac)).toBe(`${prefix}\\`);
+    expect(isSplitShortcut({ ...mod, key: "\\", code: "Backslash" }, mac)).toBe(true);
+    expect(isSettingsShortcut({ ...mod, key: ",", code: "Comma" }, mac)).toBe(true);
+    expect(visualsShortcutText(mac)).toBe(mac ? "⌘⇧O" : "Ctrl+Shift+O");
+    expect(isVisualsShortcut({ ...mod, key: "Ο", code: "KeyO", shiftKey: true }, mac)).toBe(true);
+  }
+});
+
+test("playback, preview, bend, reorder and reset show the keys handled by each control", () => {
+  const player = read("components/MiniPlayer.tsx");
+  expect(player.match(/<Tip text=\{playTip\}>\s*<button data-playback-toggle/g)).toHaveLength(2);
+  expect(player).toContain('<TipWithKey shortcut="Διάστημα">Αναπαραγωγή / παύση στο deck που δέχεται τα πλήκτρα αναπαραγωγής');
+  expect(player).toMatch(/!ownsPlaybackKeys\(a, primary\)\) return;[^]*?else if \(e\.code === "Space"\) \{[^]*?if \(transportOwnerOf\(deck\)\) return;[^]*?else a\.pause\(\);/);
+  const editor = read("components/transitions/TransitionEditorDialog.tsx");
+  expect(editor).toContain("<TipWithKey shortcut={EDITOR_COPY.previewHint}>");
+  expect(EDITOR_COPY.previewHint).toBe("Διάστημα");
+  expect(editor).toMatch(/if \(e\.key !== " " \|\| e\.repeat \|\| e\.defaultPrevented\) return;[^}]*togglePreview\(\);/);
+  const pitch = read("components/PitchStrip.tsx");
+  expect(pitch.match(/e\.code === "Space" \|\| e\.code === "Enter"/g)).toHaveLength(2);
+  expect(pitch).toContain('shortcut="Διάστημα / Enter"');
+  expect(read("components/SetTimeline.tsx")).toMatch(/shortcut="↑ \/ ↓"[^]*?event\.key !== "ArrowUp" && event\.key !== "ArrowDown"[^]*?moveByChevron\(i, i \+ \(event\.key === "ArrowUp" \? -1 : 1\)\)/);
+  expect(read("components/library/LibraryCratesSets.tsx")).toMatch(/useResizable\(\{[^]*?initial: Math\.round\(available \* DEFAULT_CRATES_SHARE\)[^]*?shortcut="Enter"[^]*?\{\.\.\.handleProps\}/);
+  expect(read("lib/useResizable.ts")).toContain('else if (e.key === "Enter") next = initial;');
+});
+
+test("the tagging tips follow the navigation and rating keys, including the deck's priority on O", () => {
+  const queue = read("pages/TaggingQueue.tsx");
+  for (const [key, delta] of [["K", -1], ["J", 1]] as const) {
+    expect(queue).toMatch(new RegExp(`shortcut="${key}"[^]*?onClick=\\{\\(\\) => move\\(${delta}\\)\\}`));
+    expect(queue).toContain(`case "${key.toLowerCase()}": move(${delta});`);
+  }
+  expect(queue).toContain("tagKeyAction(k, e.shiftKey)");
+  expect(queue).toContain('<TipWithKey shortcut={keyHint}>{a.meaning ?? a.label}</TipWithKey>');
+  expect(queue).toContain('a.hint === "O" && hasPlaybackKeyOwner() ? undefined : a.hint');
+  expect(queue).toContain("e.defaultPrevented || e.isComposing");
+  expect(read("components/MiniPlayer.tsx")).toMatch(/KeyO: "exit"[^]*?e\.preventDefault\(\);\s*captureCue\(kind\)/);
+  for (const [key, status] of [["A", "approved"], ["W", "weapon"], ["X", "avoid"]] as const) {
+    expect(queue).toMatch(new RegExp(`personal_status: "${status}"[^\n]*hint: "${key}"`));
+    expect(tagKeyAction(key, false, "dj")?.patch).toEqual({ personal_status: status });
+  }
+  for (const [key, role] of [["O", "opener"], ["B", "bridge"], ["R", "reset"], ["L", "closer"]] as const) {
+    expect(queue).toMatch(new RegExp(`code: "${role}"[^\n]*hint: "${key}"`));
+    expect(tagKeyAction(key, false, "dj")?.patch).toEqual({ set_role: role });
+  }
+});
+
+test("the hold and scrub hints use the keys and step sizes handled by the focused controls", () => {
+  const hold = read("components/ui/HoldButton.tsx");
+  expect(hold).toContain('<TipWithKey shortcut="Διάστημα / Enter">{hint}</TipWithKey>');
+  expect(hold.match(/e\.key !== " " && e\.key !== "Enter"/g)).toHaveLength(2);
+  expect(read("components/ui/ScrubField.tsx")).toContain("<TooltipContent>{tip ?? hint}</TooltipContent>");
+  const cue = read("components/PlayerCues.tsx");
+  const bars = read("components/transitions/TransitionLength.tsx");
+  expect(cue).toContain("tip={timeTip}");
+  expect(bars).toContain("tip={lengthTip}");
+  expect(cue).toContain('<TipWithKey shortcut="↑ / ↓">±0,1 s</TipWithKey>');
+  expect(cue).toContain('<TipWithKey shortcut={mac ? "⇧↑ / ⇧↓" : "Shift+↑ / Shift+↓"}>±1 s</TipWithKey>');
+  expect(cue).toContain('<TipWithKey shortcut={mac ? "⌥↑ / ⌥↓" : "Alt+↑ / Alt+↓"}>±10 ms</TipWithKey>');
+  expect(bars).toContain('<TipWithKey shortcut="↑ / ↓">±1 bar</TipWithKey>');
+  expect(bars).toContain('<TipWithKey shortcut={mac ? "⇧↑ / ⇧↓" : "Shift+↑ / Shift+↓"}>±4 bars</TipWithKey>');
+  for (const [arrow, dir] of [["ArrowUp", 1], ["ArrowDown", -1]] as const) {
+    const plain = { shiftKey: false, altKey: false };
+    const shift = { ...plain, shiftKey: true };
+    const alt = { ...plain, altKey: true };
+    expect(keyStep(1200, arrow, plain, CUE_TIME_FIELD)).toBe(1200 + dir * 100);
+    expect(keyStep(1200, arrow, shift, CUE_TIME_FIELD)).toBe(1200 + dir * 1000);
+    expect(keyStep(1200, arrow, alt, CUE_TIME_FIELD)).toBe(1200 + dir * 10);
+    expect(keyStep(8, arrow, plain, BARS_FIELD)).toBe(8 + dir);
+    expect(keyStep(8, arrow, shift, BARS_FIELD)).toBe(8 + dir * 4);
+  }
+});
 
 test("Tip: the app's bubble in place of a native title, safe without the shell's provider, nothing without a text", () => {
   const html = renderToStaticMarkup(<Tip text="Διαγραφή"><button type="button">x</button></Tip>);
@@ -48,7 +189,7 @@ test("the Library's side-panel icon buttons and the set rows' grip and play use 
     ["components/library/LibraryCrates.tsx", ['"Επεξεργασία"', '"Ανάλυση"']],
     ["components/library/LibraryHistory.tsx", ['"Άνοιγμα της σελίδας «Ιστορικό»"']],
     ["components/library/LibraryArtists.tsx", ['"Άνοιγμα της σελίδας «Καλλιτέχνες»"']],
-    ["components/SetTimeline.tsx", ['"Σύρε για αλλαγή θέσης ή χρησιμοποίησε τα βέλη"', '"Ακρόαση"']],
+    ["components/SetTimeline.tsx", ['"Ακρόαση"']],
   ] as const) {
     const source = read(file);
     for (const text of texts) {
@@ -56,6 +197,10 @@ test("the Library's side-panel icon buttons and the set rows' grip and play use 
       expect(source).not.toContain(`title=${text}`);
     }
   }
+  const timeline = read("components/SetTimeline.tsx");
+  expect(timeline).toContain('<Tip text={<TipWithKey shortcut="↑ / ↓">{REORDER_TIP}</TipWithKey>}>');
+  expect(timeline).toContain('const REORDER_TIP = "Σύρε για αλλαγή θέσης ή χρησιμοποίησε τα βέλη";');
+  expect(timeline).not.toContain("title={REORDER_TIP}");
   const column = read("components/library/SetSplitColumn.tsx");
   const actions = read("components/SetActions.tsx");
   expect(column).toMatch(/<SetActions [^\n]+ entries=\{entries\} tooltip \/>/);
@@ -81,7 +226,7 @@ test("the deck and mixer controls use the app's tooltip; a disabled one keeps it
   expect(fx.match(/<Tip text=\{name\}>/g)).toHaveLength(2);
   expect(read("components/FxRackPicker.tsx")).toContain("<Tip text={name} off={open || peek}>");
   const pitch = read("components/PitchStrip.tsx");
-  expect(pitch).toContain("<Tip text={`Bend ${sign}`}>");
+  expect(pitch).toContain('<Tip text={<TipWithKey shortcut="Διάστημα / Enter">{`Bend ${sign}');
   expect(pitch).toContain("title={disabled ? REPLAY_HINT : undefined}");
   expect(read("components/BankPads.tsx")).toContain("<Tip key={item} text={`${PAD_BANK_LABEL[item]} · κουμπί ${PAD_BANK_BUTTON[item]} στον controller`} side={mirrored ? \"left\" : \"right\"}>");
   // The pads themselves are hit at speed: they keep the native title.

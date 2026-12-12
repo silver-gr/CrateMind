@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Keys, shortcutKeys } from "../src/components/ui/KeyboardHint";
-import { TipWithKey } from "../src/components/ui/PanelToggle";
 import { navBarShortcutText } from "../src/lib/navBarState";
 import { rightPanelShortcutText } from "../src/lib/pagePanels";
 
@@ -25,7 +24,7 @@ test("a shortcut is one cap per key, never a modifier and a letter in one cap", 
 });
 
 test("the ⌘ cap is set in the system's font, a letter's in the mono", () => {
-  const html = renderToStaticMarkup(<TipWithKey shortcut="⌘B">Απόκρυψη μπάρας πλοήγησης</TipWithKey>);
+  const html = renderToStaticMarkup(<Keys combo="⌘B" />);
   expect(caps(html)).toEqual(["⌘", "B"]);
   const [glyph, letter] = [...html.matchAll(/<kbd class="([^"]*)">/g)].map(match => match[1]);
   expect(glyph).toContain("cm-key-glyph");

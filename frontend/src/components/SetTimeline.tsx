@@ -34,6 +34,7 @@ import { Segmented } from "./ui/Segmented";
 import { SmartChip } from "./ui/SmartChip";
 import { StatusBadge, capFirst } from "./ui/StatusBadge";
 import { endTrackDrag, startTrackDrag } from "../lib/trackDrag";
+import { TipWithKey } from "./ui/KeyboardHint";
 import { Tip } from "./ui/tooltip";
 
 interface Props {
@@ -105,6 +106,7 @@ const SHOW = {
 
 const DRIFT_TONE = { on: "chartreuse", ahead: "cyan", behind: "amber" } as const;
 const MARK_TITLE = "Ο βαθμός και ο τύπος της σημείωσης μετάβασης: ο βαθμός αλλάζει από τα pads μετάβασης του controller";
+const REORDER_TIP = "Σύρε για αλλαγή θέσης ή χρησιμοποίησε τα βέλη";
 export const DRIFT_TITLE = "Πόσο μπροστά ή πίσω από το πλάνο του «Ρολόι βραδιάς» παίζει αυτό το κομμάτι τώρα";
 
 /**
@@ -331,9 +333,10 @@ export default function SetTimeline({
               data-set-position={row.position} data-playing={playing || undefined} data-selected={selected || undefined} className={cn("group/row glass focus-within:ring-1 focus-within:ring-cm-cyan/50 flex items-center gap-2.5 rounded-xl border px-2.5 py-2 transition-colors hover:border-cm-cyan/25 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] data-[playing=true]:border-cm-cyan/25 data-[playing=true]:bg-black/[0.02] dark:data-[playing=true]:bg-white/[0.03] data-[selected=true]:border-cm-cyan/50", selected ? "border-cm-cyan/50 bg-cm-cyan/12 shadow-[inset_2px_0_0_var(--color-cm-cyan)]" : !playing && "border-black/10 dark:border-white/5")}>
               {/* drag handle + position */}
               <div className="flex shrink-0 items-center gap-1.5">
-                <Tip text="Σύρε για αλλαγή θέσης ή χρησιμοποίησε τα βέλη">
+                <Tip text={<TipWithKey shortcut="↑ / ↓">{REORDER_TIP}</TipWithKey>}>
                 <button
                   type="button"
+                  data-tip={REORDER_TIP}
                   data-reorder-grip
                   disabled={disabled}
                   aria-label={`Αλλαγή θέσης: ${row.track.title || row.track.file_name}`}

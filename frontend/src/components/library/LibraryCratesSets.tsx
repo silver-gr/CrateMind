@@ -5,6 +5,7 @@ import {
 import { preferenceStorage } from "../../lib/preferenceStorage";
 import { useResizable } from "../../lib/useResizable";
 import { ManageSetsList } from "../ManageSetsList";
+import { TipWithKey } from "../ui/KeyboardHint";
 import { ResizeHandle } from "../ui/ResizeHandle";
 import { Tip } from "../ui/tooltip";
 import LibraryCrates from "./LibraryCrates";
@@ -63,7 +64,7 @@ export function LibraryCratesSets({ active, crates, activeSetId, onSelectSet, on
       <div ref={box} data-crates-sets className="grid h-full min-w-0"
         style={{ minHeight: MIN_CRATES_SETS_HEIGHT, gridTemplateRows: `${cratesHeight}px auto minmax(0, 1fr)` }}>
         <LibraryCrates active={active} {...crates} />
-        <Tip text="Σύρε για αλλαγή ύψους · δεξί κλικ ή Enter για επαναφορά στο 50%" off={isDragging}>
+        <Tip text={<TipWithKey shortcut="Enter">Σύρε για αλλαγή ύψους · δεξί κλικ για επαναφορά στο 50%</TipWithKey>} off={isDragging}>
           <ResizeHandle orientation="horizontal" isDragging={isDragging} title={undefined}
             ariaLabel="Αλλαγή ύψους για crates και sets" aria-controls="library-crates"
             aria-valuetext={`${Math.round(cratesHeight / available * 100)}% για τα crates`}

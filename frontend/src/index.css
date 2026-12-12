@@ -68,6 +68,7 @@
   --color-cm-glass-strong: var(--cm-glass-strong);
   --color-cm-overlay: var(--cm-overlay);
   --shadow-cm-3: var(--cm-elev-3);
+  --shadow-cm-tip: var(--cm-tip-shadow);
   --color-cm-line: var(--cm-line);
 
   --color-cm-text: var(--cm-text);
@@ -174,6 +175,10 @@
   --cm-glass-strong: oklch(0.275 0.009 274 / 0.96);
   --cm-glass-sheen: oklch(1 0 0 / 0);        /* lit top lip of glass, fades over 48px */
   --cm-overlay: oklch(0.275 0.009 274 / 0.92);
+  --cm-tip-overlay: var(--cm-overlay);
+  --cm-tip-text: oklch(0.98 0 0);
+  --cm-tip-key: oklch(0.43 0 0);
+  --cm-tip-shadow: 0 2px 6px oklch(0 0 0 / 0.35), 0 8px 18px -3px oklch(0 0 0 / 0.32);
   --cm-field: oklch(1 0 0 / 0.05);     /* quiet raised control fill */
   --cm-well: oklch(0.165 0.006 274 / 0.80);     /* recessed entry: inputs, selects, tab tracks */
 
@@ -307,6 +312,7 @@
   --cm-glass-strong: oklch(1 0 0 / 0.97);
   --cm-glass-sheen: oklch(1 0 0 / 0);
   --cm-overlay: oklch(1 0 0 / 0.94);
+  --cm-tip-overlay: oklch(0.145 0.004 274);
   --cm-field: oklch(1 0 0 / 0.85);              /* raised white key */
   --cm-well: oklch(0.945 0.005 274 / 0.85);      /* recessed entry */
 
@@ -632,6 +638,20 @@ html, body, #root { height: 100%; }
 /* A modifier glyph on a key cap (components/ui/KeyboardHint.tsx): the system's own ⌘, as the Mac's menus draw it. */
 .cm-key-glyph { font-family: system-ui, -apple-system, "Segoe UI Symbol", sans-serif; line-height: 1rem; }
 
+.cm-tip {
+  color-scheme: dark;
+  --cm-text: var(--cm-tip-text);
+  --cm-muted: oklch(0.81 0.008 274);
+  --cm-faint: oklch(0.74 0.01 274);
+  --cm-contrast: var(--cm-tip-text);
+  --cm-cyan: oklch(0.81 0.125 205);
+  background-color: oklch(from var(--cm-tip-overlay) l c h / 0.9);
+  /* At one line the vertical radius reaches half the 28px height. Wrapped tips have tighter corners. */
+  border-radius: 0.875rem / max(0.625rem, calc(1.75rem - 50%));
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+
 .cm-page-mark {
   -webkit-mask: url("/logo-mark.svg") center / contain no-repeat;
   mask: url("/logo-mark.svg") center / contain no-repeat;
@@ -704,9 +724,6 @@ html, body, #root { height: 100%; }
 /* The decks' effect list takes the menus' fill (the owner, 2026-12-04): it opens over the scrolling lanes, whose colours
    showed through its names at the other popovers' 64%. */
 :root[data-see-through] .cm-fx-picker { background: var(--cm-overlay-menu); }
-/* Tooltips take the menus' more solid fill: small text is read through them, and their arrow (which cannot blur what is
-   behind it) then matches the bubble. */
-:root[data-see-through] .cm-tip { --cm-tip-fill: var(--cm-overlay-menu); background: var(--cm-tip-fill); }
 :root[data-see-through] .cm-nav-panel { background: var(--cm-overlay); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 :root[data-see-through] .cm-nav-panel[data-auto-hide] { background: var(--cm-overlay-solid); }
 :root[data-see-through] .cm-page-header {
