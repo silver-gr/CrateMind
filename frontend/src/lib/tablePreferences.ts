@@ -12,7 +12,7 @@ export const MAX_COLUMN_WIDTH = 640;
  * 2026-12-10: the track, its waveform with its parts, the sub-genre, then the status, the role and the ratings).
  */
 export const LIBRARY_COLUMNS = [
-  { id: "track", label: "Track", width: 381, minWidth: 261, sortKey: "title" },
+  { id: "track", label: "Track", width: 381, minWidth: 200, sortKey: "title" },
   // The mini waveform with the track's parts in their colours (components/WaveStripCell.tsx); it took the place of the
   // «Δομή» column on 2026-12-10, and is shown by default since.
   { id: "wave", label: "Κυματομορφή", width: 148, minWidth: 72 },

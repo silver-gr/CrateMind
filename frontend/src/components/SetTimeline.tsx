@@ -24,7 +24,7 @@ import { flagChips, stretchChip } from "../lib/transitions/copy";
 import { keyClashBars } from "../lib/transitions/flags";
 import { tempoDeviation } from "../lib/transitions/planner";
 import { carryChip, carryOffers, type CarriedTransition } from "../lib/transitions/carry";
-import { TransitionPill } from "./transitions/TransitionPill";
+import { TransitionPill, TransitionPreview } from "./transitions/TransitionPill";
 import { VoiceTag } from "./TasteOptional";
 import { Artwork } from "./ui/Artwork";
 import { BandMeter } from "./ui/BandMeter";
@@ -483,15 +483,23 @@ export default function SetTimeline({
             {/* The pair row between this track and the next: the pills, always shown; the note, edited in place;
                 «σημείωση» (without a note) and «γέφυρα» at the right end, shown with the row's hover or focus. */}
             {next && (
-              <div data-set-connector onPointerDown={e => e.stopPropagation()} className="group/connector flex items-start gap-1.5 py-1 pl-7">
-                <span aria-hidden="true" className="h-6 w-px shrink-0 bg-gradient-to-b from-cm-violet/50 via-cm-cyan/30 to-transparent" />
-                <PairIn key={`${row.track.id}-${next.track.id}`} animate={pairMotion} className="flex min-w-0 flex-1 flex-wrap items-start gap-1.5">
+              <div data-set-connector onPointerDown={e => e.stopPropagation()} className="group/connector flex items-start py-1">
+                {/* The spine: its line under the track numbers' centre (card border, padding, grip, gap: 51 px), the
+                    preview on it, and the chips from the covers' left edge (61 px + 10 px; 50 px more with the clock
+                    column), so every pair row lines up with the cards (the owner, 2026-12-12). */}
+                <span data-set-spine className={cn("relative shrink-0 self-stretch", time ? "w-[111px]" : "w-[61px]")}>
+                  <span aria-hidden="true" className="absolute -top-1 -bottom-1 left-[50px] w-px bg-gradient-to-b from-cm-violet/50 via-cm-cyan/30 to-transparent" />
+                  {transition && onPreviewTransition && (
+                    <TransitionPreview mixable={mixable?.[row.track.id] !== false && mixable?.[next.track.id] !== false}
+                      onPreview={() => onPreviewTransition(i)} className="absolute top-px left-[41px]" />
+                  )}
+                </span>
+                <PairIn key={`${row.track.id}-${next.track.id}`} animate={pairMotion} className="ml-2.5 flex min-w-0 flex-1 flex-wrap items-start gap-1.5">
                 {transition && (
                   <TransitionPill
                     transition={transition}
                     mixable={mixable?.[row.track.id] !== false && mixable?.[next.track.id] !== false}
                     onEdit={onEditTransition && (() => onEditTransition(i))}
-                    onPreview={onPreviewTransition && (() => onPreviewTransition(i))}
                   />
                 )}
                 {offer && carry && (

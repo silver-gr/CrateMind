@@ -1,4 +1,5 @@
 import { effectiveBpm, bpmDescription } from "../lib/tempo";
+import { splitRemix } from "../lib/remixTitle";
 import { bpmColor } from "../lib/bpmColor";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
@@ -618,16 +619,25 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                               </button>
                             )}
                           </div>
-                          <div className="min-w-0">
-                            <div className="truncate text-cm-text">
-                              {playedIds?.has(t.id) && (
-                                <span role="img" title="Παίχτηκε σε αυτή τη συνεδρία" aria-label="Παίχτηκε σε αυτή τη συνεδρία"
-                                  className="mr-1.5 inline-block size-1.5 rounded-full bg-cm-amber/70 align-middle" />
-                              )}
-                              {t.title || t.file_name}{t.missing && <span className="ml-2 text-2xs text-cm-rose">(λείπει)</span>}
-                            </div>
-                            <div className="truncate text-2xs text-cm-faint">{t.artist || "—"}</div>
-                          </div>
+                          {(() => {
+                            // A trailing «(… Remix)» moves after the artist, faint (the owner, 2026-12-12); the full
+                            // title stays in the cell's native title.
+                            const remix = t.title ? splitRemix(t.title, t.artist) : null;
+                            return (
+                              <div className="min-w-0" title={remix ? `${t.title}${t.artist ? ` · ${t.artist}` : ""}` : undefined}>
+                                <div className="truncate text-cm-text">
+                                  {playedIds?.has(t.id) && (
+                                    <span role="img" title="Παίχτηκε σε αυτή τη συνεδρία" aria-label="Παίχτηκε σε αυτή τη συνεδρία"
+                                      className="mr-1.5 inline-block size-1.5 rounded-full bg-cm-amber/70 align-middle" />
+                                  )}
+                                  {remix?.title ?? (t.title || t.file_name)}{t.missing && <span className="ml-2 text-2xs text-cm-rose">(λείπει)</span>}
+                                </div>
+                                <div className="truncate text-2xs text-cm-faint">
+                                  {t.artist || "—"}{remix && <span data-remix-tag className="opacity-60"> {remix.tag}</span>}
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
                       );
                       case "status": return <div key={id} role="cell" className="flex h-full min-w-0 items-center justify-center px-1.5"><StatusBadge status={t.personal_status} solid /></div>;

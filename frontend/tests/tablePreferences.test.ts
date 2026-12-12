@@ -69,13 +69,13 @@ describe("Library column preferences", () => {
     const invalid = JSON.stringify({ version: 2, widths: { track: -1, bpm: "100", melody: null, weirdness: 1e30 },
       visibility: { track: false, genre: true, energy: 0, created: "yes", invented: true } });
     const preferences = readTablePreferences(invalid);
-    expect(preferences.widths).toMatchObject({ track: 261, bpm: 52, melody: 112, weirdness: 640 });
+    expect(preferences.widths).toMatchObject({ track: 200, bpm: 52, melody: 112, weirdness: 640 });
     expect(preferences.visibility).toMatchObject({ track: true, genre: true, energy: true, created: false });
     expect(Object.keys(preferences.visibility)).toHaveLength(LIBRARY_COLUMNS.length);
   });
 
   test("title and bar columns shrink below their defaults; reset restores the defaults", () => {
-    expect([clampColumnWidth("track", 100), clampColumnWidth("energy", 10), clampColumnWidth("status", 10)]).toEqual([261, 72, 122]);
+    expect([clampColumnWidth("track", 100), clampColumnWidth("energy", 10), clampColumnWidth("status", 10)]).toEqual([200, 72, 122]);
     expect(clampColumnWidth("track", Number.NaN)).toBe(381);
     expect(readTablePreferences(null).widths).toMatchObject({ track: 381, energy: 112, darkness: 112, melody: 112, weirdness: 139 });
   });

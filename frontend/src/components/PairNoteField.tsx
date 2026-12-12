@@ -48,7 +48,7 @@ export default function PairNoteField({ text, editing, onEdit, onDone, pairName 
           else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(event.currentTarget.value, true); }
         }}
         onBlur={event => close(event.currentTarget.value, false)}
-        className="h-6 min-w-40 flex-1 rounded-md border border-cm-magenta/50 bg-cm-bg/70 px-2 text-xs text-cm-text outline-none placeholder:text-cm-faint focus-visible:ring-1 focus-visible:ring-cm-magenta/60"
+        className="h-6 min-w-40 flex-1 rounded-md border border-cm-amber/50 bg-cm-bg/70 px-2 text-xs text-cm-text outline-none placeholder:text-cm-faint focus-visible:ring-1 focus-visible:ring-cm-amber/60"
       />
     );
   }
@@ -61,9 +61,9 @@ export default function PairNoteField({ text, editing, onEdit, onDone, pairName 
         onClick={onEdit}
         onKeyDown={event => { if (event.key === "F2") { event.preventDefault(); onEdit(); } }}
         aria-label={`Σημείωση μετάβασης: ${text}. Επεξεργασία`}
-        className="group/note flex min-w-40 flex-1 cursor-text items-start gap-1.5 rounded-md px-1.5 py-[3px] text-left text-xs leading-4 text-cm-muted transition-colors hover:bg-cm-magenta/10 hover:text-cm-text focus-visible:bg-cm-magenta/10 focus-visible:text-cm-text focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cm-magenta/50"
+        className="group/note flex min-w-40 flex-1 cursor-text items-start gap-1.5 rounded-md px-1.5 py-[3px] text-left text-xs leading-4 text-cm-muted transition-colors hover:bg-cm-amber/10 hover:text-cm-text focus-visible:bg-cm-amber/10 focus-visible:text-cm-text focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cm-amber/50"
       >
-        <Link2 aria-hidden="true" className="mt-px size-3.5 shrink-0 text-cm-magenta" />
+        <Link2 aria-hidden="true" className="mt-px size-3.5 shrink-0 text-cm-amber" />
         <span className="min-w-0 flex-1 truncate group-hover/note:line-clamp-3 group-hover/note:whitespace-normal group-hover/note:break-words group-focus-visible/note:line-clamp-3 group-focus-visible/note:whitespace-normal group-focus-visible/note:break-words">
           {text}
         </span>
