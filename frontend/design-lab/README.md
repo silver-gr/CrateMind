@@ -2,6 +2,32 @@
 
 Run `bun run lab` from `frontend` and open http://127.0.0.1:5186/. Check types with `bun x tsc -p design-lab`. The app and backend can stay closed. Only the lab server supplies the entry flag, temporary preference store and fixture responses. No production router or build entry imports this directory.
 
+## Connected mockups · December 13
+
+[Open the screen map](http://127.0.0.1:5186/#studio/map) or [compare a screen at both widths](http://127.0.0.1:5186/compare.html#studio/library). The header in each original experiment now links to the map. The original layouts remain available at `#dense`, `#audition` and `#balanced`.
+
+The map groups 47 clickable destinations by task. It covers the page destinations in `src/app/App.tsx`, all ten views from `src/lib/libraryViews.ts`, first run and major tools that normally appear in panels or dialogs. Redirects lead to their current destination. Both profile and provider-specific screens are available in the lab so they can be reviewed together. It does not reproduce each nested field, confirmation or platform-specific state.
+
+| Start | Try | Design question |
+| --- | --- | --- |
+| [Αρχεία](http://127.0.0.1:5186/#studio/library) | Search with `/`, press Enter, move with J/K, then press Enter again. | Can you distinguish the selection from the playing track while the last rows stay readable? |
+| [Αρμονία](http://127.0.0.1:5186/#studio/key) | Turn on neighbouring keys, open the six matches in the Library and add a track to the set. | Does a visual filter lead to the exact same results? |
+| [Χτίσιμο set](http://127.0.0.1:5186/#studio/sets) | Rename the set, open a transition between tracks, save a new length, then return. | Can you find the same pair without reconstructing the selection? |
+| [Προετοιμασία gig](http://127.0.0.1:5186/#studio/gig) | Check the first track in Prep, confirm cues and return to see the checklist change. | Can you fix a problem where it belongs and resume the original task? |
+| [Ρυθμίσεις](http://127.0.0.1:5186/#studio/settings) | Change density, theme or waveform colours and return to the table. | Can you see what the setting changes without leaving the example? |
+
+Cmd+K or Ctrl+K finds screens and tracks. Use the split icon for independent live previews at 1440 × 900 and 1024 × 768. Each frame has its own in-memory session. The comparison page changes both screens when you choose a new destination in its toolbar. Navigation inside a frame acts only on that frame.
+
+### Implementation and limitations
+
+- `studio.ts` holds the destinations and shared props. `StudioShell.tsx` owns the selection, playing track, silent clock, session ratings, prep confirmations and working sets. Hash links use the lab entry only. Leaving the studio or reloading resets the working session.
+- The example screens reuse TrackTable, the search and key helpers, KeyWheel, BandMeter, SpectralOverview, the reorder view, playlist counts, chapter validation, settings sections, glossary entries and release history. The left menu groups related screens to keep the full inventory out of the way.
+- The Library search supports fixture fields and the discovery views can pass exact result IDs. The sample planner uses energy, and reorder considers a single swap with pins and tempo/key checks. Neither uses backend scores. Sources, links, duplication, recovery, timing and file quality are illustrative. Decisions local to individual review panels can reset on navigation.
+- Device setup, scanning, DJ-app access, mixing, REC, video, backup restore, USB and exports are previews. No media or native bridge is connected. MilkDrop uses still illustrations. The Settings mockup shows representative controls and links in each section.
+- Run `bun test tests/designLab.test.ts` for fixture, route coverage and reorder checks. The lab typecheck is separate from the app build. Keep the fixture-only server, in-memory preference alias and Tailwind source boundary intact.
+
+## Original layout experiments
+
 [Compare all six viewports](http://127.0.0.1:5186/compare.html) or open the [component gallery](http://127.0.0.1:5186/#gallery). Each comparison frame is an independent instance at 1440 × 900 or 1024 × 768. Use the top switch within one instance to keep the current search and deck while comparing.
 
 Press `/` to search. Press Enter in the field to focus the list. Use J/K or the arrows to select, Enter to audition and Space to pause or resume. Clicking a waveform seeks to that point. Clicking the player title reveals its row, clearing filters only if necessary.
@@ -10,7 +36,7 @@ Press `?` for the working lab shortcuts and `1` through `4` to jump to a cue. Tr
 
 ## Inventory after the December 12 layout changes
 
-Compared with the first lab at `af6aef77`, using the app through `b241856f`. The table and single-deck controls compose the three experiments. The scrolling two-deck lanes, mixer, native window material and application navigation stay outside the lab.
+Compared with the first lab at `af6aef77`, using the app through `b241856f`. The table and single-deck controls compose the three experiments. The original experiments focus on one deck. The connected screens include a separate mixer preview. Native window material is outside the preview.
 
 | Source under frontend/src | Reusable surface | Boundaries |
 | --- | --- | --- |

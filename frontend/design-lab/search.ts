@@ -1,7 +1,7 @@
 import { libraryPresets } from "@/lib/profileCopy";
 import { boundsFromQuery, foldText, tokenizeQuery, type QueryToken } from "@/lib/queryGrammar";
 import type { Track } from "@/lib/types";
-import { tracks } from "./fixtures";
+import { daysAgo, tracks } from "./fixtures";
 
 // Only predicates backed by fixture fields. In particular there is no play-history database.
 export const presets = libraryPresets("dj").filter(p => !/recent|risky|sort:/.test(p.q));
@@ -10,7 +10,13 @@ function matches(track: Track, { field, value, quoted }: QueryToken) {
   const text = foldText(value);
   const key = field?.toLowerCase();
   switch (key) {
-    case "role": return track.set_role === text;
+    case "role": return track.set_role?.split(",").includes(text) ?? false;
+    case "id": return text.split(",").includes(String(track.id));
+    case "not_recent": return daysAgo(track) >= Number(text);
+    case "plays": {
+      const range = boundsFromQuery("plays:" + text, "plays", 0, Infinity);
+      return !!range && track.play_count >= range[0] && track.play_count <= range[1];
+    }
     case "status": return text.split(",").includes(track.personal_status ?? "unknown");
     case "key": return text.split(",").includes(foldText(track.key_text ?? ""));
     case "artist": case "title": case "substyle":
@@ -32,7 +38,7 @@ function matches(track: Track, { field, value, quoted }: QueryToken) {
 }
 
 // The filters emit runs like “role:opener OR role:bridge”, combined with other fields by AND.
-export function results(query: string) {
+export function results(query: string, source: readonly Track[] = tracks) {
   const groups: QueryToken[][] = [];
   let join = false;
   for (const token of tokenizeQuery(query)) {
@@ -41,7 +47,7 @@ export function results(query: string) {
     groups[groups.length - 1].push(token);
     join = false;
   }
-  return tracks.filter(t => groups.every(group => group.some(token => token.neg !== matches(t, token))));
+  return source.filter(t => groups.every(group => group.some(token => token.neg !== matches(t, token))));
 }
 
 export const crates = [

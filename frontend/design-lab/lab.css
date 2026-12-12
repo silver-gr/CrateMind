@@ -1,5 +1,12 @@
 @import "../src/index.css";
 @source "../src";
 @source "./*.tsx";
+@source "./screens/*.tsx";
 
 .lab-player [data-player-waveform]:focus-within { outline: 2px solid var(--cm-cyan); }
+
+[data-studio] :where(button, a, [role=button]):focus-visible {
+  outline: 2px solid var(--cm-cyan);
+  outline-offset: -2px;
+}
+[data-studio] button:not(:disabled, [aria-disabled=true]) { cursor: pointer; }

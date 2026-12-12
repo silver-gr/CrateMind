@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/ibm-plex-sans";
 import "@fontsource-variable/literata/opsz.css";
@@ -8,12 +8,13 @@ import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ChoiceSwitch } from "@/components/ui/ChoiceSwitch";
 import { useTheme } from "@/lib/theme";
-import { Headphones, LayoutGrid, ListMusic, Moon, Palette, RotateCcw, Split, Sun } from "@/lib/icons";
+import { Grid3x3, Headphones, LayoutGrid, ListMusic, Moon, Palette, RotateCcw, Split, Sun } from "@/lib/icons";
 import { refreshLibraryState } from "@/lib/libraryState";
 import { tracks } from "./fixtures";
 import { Gallery } from "./Gallery";
 import { Workspace } from "./Workspace";
 
+const Studio = lazy(() => import("./StudioShell"));
 const views = [
   { value: "dense", label: <><ListMusic />Πυκνή λίστα</> },
   { value: "audition", label: <><Headphones />Ακρόαση</> },
@@ -22,8 +23,15 @@ const views = [
 ] as const;
 
 function Lab() {
-  const [view, setView] = useState(() => views.find(v => "#" + v.value === location.hash)?.value ?? "dense");
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const changed = () => setHash(location.hash);
+    window.addEventListener("hashchange", changed);
+    return () => window.removeEventListener("hashchange", changed);
+  }, []);
+  const view = views.find(v => "#" + v.value === hash)?.value ?? "dense";
   const [theme, setTheme] = useTheme();
+  if (hash.startsWith("#studio/")) return <Suspense fallback={<div role="status">Φόρτωση…</div>}><Studio screen={hash.slice(8)} /></Suspense>;
   return <div className="flex h-full min-w-[940px] flex-col bg-cm-bg text-cm-text">
     <header className="flex shrink-0 items-center justify-between gap-3 border-b border-cm-border bg-cm-bg-2 px-6 py-3">
       <div className="flex items-center gap-2 text-sm font-semibold">
@@ -31,10 +39,11 @@ function Lab() {
       </div>
       <ChoiceSwitch className="[&_button]:flex [&_button]:items-center [&_button]:gap-1.5 [&_svg]:size-4" ariaLabel="Προβολή" options={views} value={view} onChange={value => {
         history.replaceState(null, "", "#" + value);
-        setView(value);
+        setHash("#" + value);
       }} />
       <div className="flex items-center gap-1 text-xs text-cm-muted">
-        <span className="mr-2">Δείγμα χωρίς ήχο</span>
+        <span className="mr-2 hidden xl:inline">Δείγμα χωρίς ήχο</span>
+        {window.self === window.top && <Button asChild size="sm" variant="soft"><a href="#studio/map"><Grid3x3 />Όλες οι οθόνες</a></Button>}
         {window.self === window.top && <Button asChild size="icon-sm" variant="ghost">
           <a href="./compare.html" title="Σύγκριση διαστάσεων" aria-label="Σύγκριση διαστάσεων"><Split /></a>
         </Button>}

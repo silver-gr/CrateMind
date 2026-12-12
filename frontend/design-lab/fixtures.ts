@@ -33,6 +33,12 @@ export const tracks = [
   track(20, "Echo Cartel", "Last Light", "forest", 149, "6B", 488, "testing", 7, 7, 4, "closer"),
 ];
 
+// Fixture age in days, measured from the end of the example listening week.
+const lastPlayDays = [0,0,0,0,1,1,null,2,3,4,5,6,9,null,16,19,21,28,102,122];
+export function daysAgo(track: Track) {
+  return lastPlayDays[track.id - 1] ?? Infinity;
+}
+
 export function cuesFor(t: Track): TrackCue[] {
   return ["Είσοδος", "Break", "Drop", "Έξοδος"].map((label, index) => ({
     id: index + 1, track_id: t.id, position_ms: Math.round(t.duration! * [0.09, 0.43, 0.56, 0.9][index] * 1000),
