@@ -3,7 +3,9 @@ import { playingBeat, type BeatReading } from "../components/backgrounds/beatPul
 import { lastPlayingDeck } from "./lastPlayingDeck";
 import { deckIsPlaying, usePlayer } from "./player";
 import { getPrefs, setPref, subscribePrefs } from "./prefs";
-import { confirmedMilkdropFavourites, setMilkdropFavourites, subscribeConfirmedFavourites } from "./projectm";
+import {
+  confirmedMilkdropFavourites, onMilkdropFolder, setMilkdropFavourites, setMilkdropRemote, subscribeConfirmedFavourites,
+} from "./projectm";
 import { openSettings } from "./settingsWindow";
 import { TRACK_POLL_MS } from "./visuals";
 import { createMasterDrive, createMasterWave, type VisualsListener, type WaveListener } from "./visualsAudio";
@@ -69,7 +71,9 @@ export function startVisualsFeed(deps: FeedDeps): () => void {
   }
 
   function stop() {
+    const wasMilkdrop = demand?.scene === "milkdrop";
     demand = null;
+    if (wasMilkdrop) setMilkdropRemote(null);
     stopExpiry?.();
     stopExpiry = null;
     stopTick?.();
@@ -112,10 +116,21 @@ export function startVisualsFeed(deps: FeedDeps): () => void {
       stop();
       generation = message.g;
     }
+    const previous = demand;
     demand = message;
     lastHello = at;
     stopExpiry?.();
     stopExpiry = deps.schedule(stop, LINK_TIMEOUT_MS);
+    if (message.scene === "milkdrop") {
+      if (previous?.scene !== "milkdrop" || previous.preset !== message.preset) {
+        const active = () => message.g === generation && alive(now()) && demand?.scene === "milkdrop";
+        setMilkdropRemote({
+          preset: message.preset,
+          pick(name) { if (active()) post({ t: "pick", name }); },
+          step(dir) { if (active()) post({ t: "step", dir }); },
+        });
+      }
+    } else if (previous?.scene === "milkdrop") setMilkdropRemote(null);
     if (!watchTrack) {
       watchTrack = deps.watchTrack();
       playing = null;
@@ -131,8 +146,9 @@ export function startVisualsFeed(deps: FeedDeps): () => void {
         if (written) post({ t: "favourites", names: [...(confirmedMilkdropFavourites() ?? [])] });
         state();
       });
+      const offFolder = onMilkdropFolder(() => { if (alive(now())) post({ t: "folder" }); });
       const offHide = deps.pagehide(() => post({ t: "bye" }));
-      stopWatching = () => { offPrefs(); offFavourites(); offHide(); };
+      stopWatching = () => { offPrefs(); offFavourites(); offFolder(); offHide(); };
       stopTick = deps.startTick(tick);
     }
     if (message.drive) drive ??= deps.drive();

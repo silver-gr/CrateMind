@@ -61,8 +61,10 @@ export type VisualsFrame = { at: number; beat: BeatReading | null; drive: AudioD
 export type VisualsTrack = { playing: string | null; started: boolean };
 type PrefValue = boolean | number | string | null;
 type Payload =
-  | ({ t: "hello" } & VisualsDemand)
-  | { t: "bye" | "settings" }
+  | ({ t: "hello"; preset: string | null } & VisualsDemand)
+  | { t: "bye" | "settings" | "folder" }
+  | { t: "pick"; name: string }
+  | { t: "step"; dir: 1 | -1 }
   | { t: "pref"; key: VisualsPrefKey; value: PrefValue }
   | { t: "state"; prefs: VisualsPrefs; names: string[] | null; playing: string | null }
   | ({ t: "frame" } & VisualsFrame)
@@ -93,12 +95,19 @@ export function parseVisualsMessage(value: unknown): VisualsMessage | null {
   let valid: boolean;
   switch (value.t) {
     case "hello":
-      valid = envelope(value, "scene", "wave", "drive") && isVisualsScene(value.scene)
+      valid = envelope(value, "scene", "wave", "drive", "preset") && isVisualsScene(value.scene)
         && typeof value.wave === "boolean" && typeof value.drive === "boolean"
-        && (!value.wave || value.scene === "milkdrop") && (!value.drive || value.scene !== "milkdrop");
+        && (!value.wave || value.scene === "milkdrop") && (!value.drive || value.scene !== "milkdrop")
+        && (value.preset === null || (value.scene === "milkdrop" && presetName(value.preset)));
       break;
-    case "bye": case "settings":
+    case "bye": case "settings": case "folder":
       valid = envelope(value);
+      break;
+    case "pick":
+      valid = envelope(value, "name") && presetName(value.name);
+      break;
+    case "step":
+      valid = envelope(value, "dir") && (value.dir === 1 || value.dir === -1);
       break;
     case "pref":
       valid = envelope(value, "key", "value") && isVisualsPref(value.key) && prefValue(value.value);

@@ -9,7 +9,7 @@ import { api } from "../../lib/api";
 import { getPref, setPref } from "../../lib/prefs";
 import {
   MILKDROP_RESIZE_SETTLE_MS, PCM_SAMPLES, PROJECTM_WORKER_URL, bytesToPcm, folderOrder, fpsOf, milkdropFavourites, onMilkdropStep,
-  publishMilkdropView, renderSize, resolutionOf, setMilkdropListed, type MilkdropOrder,
+  onMilkdropFolder, onMilkdropPick, publishMilkdropView, renderSize, resolutionOf, setMilkdropListed, type MilkdropOrder,
 } from "../../lib/projectm";
 import { createProjectmController, type CanvasLike, type WorkerLike } from "../../lib/projectmController";
 import type { WaveFrame } from "../../lib/visualsAudio";
@@ -80,6 +80,8 @@ export default function MilkDropScene({ paused, wave, options, beat, background 
     const offStep = onMilkdropStep((dir, how) => {
       if (!background || how !== "cut") controller.step(dir, how);
     });
+    const offPick = onMilkdropPick(name => controller.pick(name));
+    const offFolder = onMilkdropFolder(() => controller.reread());
     const onVisibility = () => controller.setVisible(!document.hidden);
     document.addEventListener("visibilitychange", onVisibility);
     let resizeTimer = 0;
@@ -93,6 +95,8 @@ export default function MilkDropScene({ paused, wave, options, beat, background 
       resize.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       offStep();
+      offPick();
+      offFolder();
       controller.dispose();
       setMilkdropListed(null);
     };

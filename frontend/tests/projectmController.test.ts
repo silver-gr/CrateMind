@@ -1,7 +1,7 @@
 // The MilkDrop controller against fake workers, fake canvases, a fake network and a manual page clock.
 import { describe, expect, test } from "bun:test";
 import {
-  CONTEXT_LOSS_MAX, CUT_BEAT_WAIT_MS, HOST_FAILURES_MAX, INIT_DEADLINE_MS, LOAD_DEADLINE_MS, MILKDROP_BLEND_AUTO_S, MILKDROP_BLEND_HAND_S,
+  CONTEXT_LOSS_MAX, CUT_BEAT_WAIT_MS, HOST_FAILURES_MAX, INIT_DEADLINE_MS, LIST_POLL_MS, LOAD_DEADLINE_MS, MILKDROP_BLEND_AUTO_S, MILKDROP_BLEND_HAND_S,
   MILKDROP_MAX_FAILURES, PROBE_FRAMES, SPARE_WARM_S, STILL_FRAMES, playlistOf, stepIndex, type FromWorker, type MilkdropOrder, type MilkdropTexture, type MilkdropView, type ToWorker,
 } from "../src/lib/projectm";
 import { createProjectmController, type CanvasLike, type PresetFetch, type WorkerLike } from "../src/lib/projectmController";
@@ -47,6 +47,10 @@ function harness(opts: {
   const workers: FakeWorker[] = [];
   const views: MilkdropView[] = [];
   const remembered: string[] = [];
+  const listed: (string[] | null)[] = [];
+  let names = opts.names ?? ["a", "b", "c", "d", "e", "f", "g"];
+  let listFails = opts.listFails ?? false;
+  let listReads = 0;
   let failed = 0;
   let frames: ((t: number) => void)[] = [];
   let t = 0;
@@ -58,7 +62,11 @@ function harness(opts: {
     makeCanvas: () => { const c = new FakeCanvas(); canvases.push(c); return c; },
     dropCanvas: canvas => { (canvas as FakeCanvas).dropped = true; },
     makeWorker: () => { const w = new FakeWorker(); workers.push(w); return w; },
-    list: () => (opts.listFails ? Promise.reject(new Error("down")) : Promise.resolve(opts.names ?? ["a", "b", "c", "d", "e", "f", "g"])),
+    list: async () => {
+      listReads++;
+      if (listFails) throw new Error("down");
+      return names;
+    },
     textures: opts.textures ?? (async () => []),
     fetchPreset: async name => {
       const answer = opts.fetch?.(name) ?? { kind: "ok", bytes: new TextEncoder().encode(name).buffer };
@@ -70,6 +78,7 @@ function harness(opts: {
     frame: callback => { frames.push(callback); return () => { frames = frames.filter(f => f !== callback); }; },
     size: () => ({ width: 640, height: 360 }),
     publish: view => views.push(view),
+    listed: found => listed.push(found),
     remember: name => remembered.push(name),
     favourites: () => favourites,
     options: () => options,
@@ -110,12 +119,14 @@ function harness(opts: {
   const last = () => views.at(-1);
   const live = () => workers.filter(w => !w.terminated);
   const layerOf = (w: FakeWorker) => canvases[workers.indexOf(w)];
-  return { controller, canvases, workers, views, remembered, advance, last, live, layerOf, options, favourites,
+  return { controller, canvases, workers, views, remembered, listed, advance, last, live, layerOf, options, favourites,
+    setNames(next: string[]) { names = next; }, setListFailure(failed: boolean) { listFails = failed; }, listReads: () => listReads,
     failed: () => failed, setWave: (next: Float32Array | null) => { wave = next; }, frameCount: () => frames.length };
 }
 
 /** The canvas that shows (opacity 1, on z 1 or 2). */
 const shown = (h: ReturnType<typeof harness>) => h.canvases.filter(c => !c.dropped && c.style.opacity === "1");
+const incoming = (h: ReturnType<typeof harness>) => h.live().find(w => h.layerOf(w).style.zIndex === "2")!;
 
 describe("setup and cleanup", () => {
   test("Strict Mode's setup → cleanup → setup makes fresh canvases and never transfers one element twice", async () => {
@@ -300,7 +311,6 @@ describe("changes", () => {
 
 describe("hand cuts", () => {
   const cutHarness = (beat?: () => number | null) => harness({ auto: false, order: "folder", names: ["a", "b", "c", "d"], beat });
-  const incoming = (h: ReturnType<typeof harness>) => h.live().find(w => h.layerOf(w).style.zIndex === "2")!;
 
   test("without a beat a cut warms, publishes and remembers as a hand step, then settles with no fade", async () => {
     const h = cutHarness();
@@ -497,6 +507,239 @@ describe("hand cuts", () => {
   });
 });
 
+describe("picks", () => {
+  test("picking a name uses the hand fade, remembers the landed preset, and sets the next automatic position", async () => {
+    const h = harness({ auto: false, order: "folder", names: ["a", "b", "c", "d", "e"] });
+    await h.advance(3000);
+    h.controller.pick("c");
+    await h.advance(1200);
+    expect(h.last()?.preset).toBe("c");
+    expect(h.layerOf(incoming(h)).style.transition).toBe(`opacity ${MILKDROP_BLEND_HAND_S}s linear`);
+    expect(h.remembered).toEqual([]);
+    await h.advance(900);
+    expect(h.remembered).toEqual(["c"]);
+    h.controller.pick("c");
+    await h.advance(500);
+    expect(h.remembered).toEqual(["c"]);
+    h.options.auto = true;
+    h.options.seconds = 10;
+    await h.advance(6500);
+    expect(h.last()?.preset).toBe("d");
+    expect(h.remembered).toEqual(["c"]);
+  });
+
+  test("a pick under «Μόνο αγαπημένα» checks eligibility both now and when dequeued", async () => {
+    const h = harness({ auto: false, order: "folder", favouritesOnly: true, favourites: ["a", "b", "d"] });
+    await h.advance(3000);
+    h.controller.pick("c");
+    await h.advance(100);
+    expect(h.workers.flatMap(w => w.loads().map(load => load.name))).toEqual(["a"]);
+    h.controller.step(1);
+    h.controller.pick("d");
+    await h.advance(100);
+    h.favourites.delete("d");
+    await h.advance(2500);
+    expect(h.last()?.preset).toBe("b");
+    expect(h.workers.flatMap(w => w.loads().map(load => load.name)).sort()).toEqual(["a", "b"]);
+    expect(h.remembered).toEqual(["b"]);
+  });
+
+  test("a star removed during a pick's load cancels promotion and leaves the shown preset", async () => {
+    const h = harness({ auto: false, order: "folder", favouritesOnly: true, favourites: ["a", "b", "c"],
+      policy: name => name === "b" ? "hang" : "ok" });
+    await h.advance(3000);
+    const old = shown(h)[0];
+    h.controller.pick("b");
+    await h.advance(100);
+    const back = h.live().find(w => w.loads().at(-1)?.name === "b")!;
+    h.favourites.delete("b");
+    back.reply({ type: "loaded", id: back.loads().at(-1)!.id });
+    await h.advance(2300);
+    expect(shown(h)).toEqual([old]);
+    expect(h.last()?.preset).toBe("a");
+    expect(h.remembered).toEqual([]);
+    expect(back.loads().map(load => load.name)).toEqual(["b"]);
+  });
+
+  test("a failed preset load ends a pick without playing a neighbour or remembering it", async () => {
+    const h = harness({ auto: false, order: "folder", policy: name => name === "b" ? "abort" : "ok" });
+    await h.advance(3000);
+    const old = shown(h)[0];
+    h.controller.pick("b");
+    await h.advance(2300);
+    h.controller.pick("b");
+    await h.advance(100);
+    expect(h.last()?.preset).toBe("a");
+    expect(shown(h)).toEqual([old]);
+    expect(h.remembered).toEqual([]);
+    expect(h.listReads()).toBe(1);
+    expect(h.workers.flatMap(w => w.loads().map(load => load.name)).sort()).toEqual(["a", "b"]);
+  });
+
+  test("a render abort rolls a pick back without saving it or falling through to a neighbour", async () => {
+    const h = harness({ auto: false, order: "folder" });
+    await h.advance(3000);
+    const old = shown(h)[0];
+    h.controller.pick("b");
+    await h.advance(1200);
+    expect(h.last()?.preset).toBe("b");
+    incoming(h).reply({ type: "aborted", during: "render" });
+    await h.advance(2300);
+    expect(h.last()?.preset).toBe("a");
+    expect(shown(h)).toEqual([old]);
+    expect(h.remembered).toEqual([]);
+    expect(h.workers.flatMap(w => w.loads().map(load => load.name)).sort()).toEqual(["a", "b"]);
+  });
+
+  test("queued picks, steps and cuts keep only the latest command through the change and landing gap", async () => {
+    let beat = 4.5;
+    const h = harness({ auto: false, order: "folder", beat: () => beat });
+    await h.advance(3000);
+    h.controller.pick("b");
+    await h.advance(100);
+    h.controller.step(1);
+    h.controller.pick("e");
+    h.controller.step(1, "cut");
+    await h.advance(3100);
+    expect(h.last()?.preset).toBe("c");
+    expect(h.layerOf(incoming(h)).style.opacity).toBe("0");
+    h.controller.step(-1, "cut");
+    beat = 5;
+    await h.advance(16);
+    expect(h.remembered).toEqual(["b", "c"]);
+    h.controller.step(1);
+    h.controller.pick("e");
+    await h.advance(200);
+    expect(h.last()?.preset).toBe("c");
+    await h.advance(2300);
+    expect(h.remembered).toEqual(["b", "c", "e"]);
+  });
+
+  test("a queued pick runs after an incoming pick aborts", async () => {
+    const h = harness({ auto: false, order: "folder" });
+    await h.advance(3000);
+    h.controller.pick("b");
+    await h.advance(100);
+    h.controller.pick("d");
+    incoming(h).reply({ type: "aborted", during: "render" });
+    await h.advance(2300);
+    expect(h.last()?.preset).toBe("d");
+    expect(h.remembered).toEqual(["d"]);
+  });
+
+  test("a queued hand command resumes after a pick hits the host failure limit", async () => {
+    let attempts = 0;
+    const h = harness({ auto: false, order: "folder",
+      fetch: name => name === "b" && ++attempts < HOST_FAILURES_MAX ? { kind: "host" } : { kind: "ok", bytes: new ArrayBuffer(1) },
+      policy: name => name === "b" ? "hang" : "ok" });
+    await h.advance(3000);
+    for (let i = 0; i < HOST_FAILURES_MAX; i++) {
+      h.controller.pick("b");
+      await h.advance(100);
+    }
+    h.controller.step(-1);
+    await h.advance(LOAD_DEADLINE_MS + 2300);
+    expect(h.views.some(view => view.note === "host")).toBe(true);
+    expect(h.last()?.note).toBeNull();
+    expect(attempts).toBe(HOST_FAILURES_MAX);
+    expect(h.last()?.preset).toBe("g");
+    expect(h.remembered).toEqual(["g"]);
+  });
+
+  test("reduced motion picks the named still without running either worker", async () => {
+    const h = harness({ reduce: true, order: "folder" });
+    await h.advance(500);
+    const old = shown(h)[0];
+    h.controller.pick("d");
+    await h.advance(100);
+    expect(h.last()?.preset).toBe("d");
+    expect(h.remembered).toEqual(["d"]);
+    expect(old.style.opacity).toBe("0");
+    expect(shown(h)).toHaveLength(1);
+    expect(h.workers.flatMap(w => w.types())).not.toContain("run");
+  });
+});
+
+describe("rereading the folder", () => {
+  test("an unknown name rereads once, then plays when present and stops when still absent", async () => {
+    const h = harness({ auto: false, order: "folder" });
+    await h.advance(3000);
+    h.setNames(["a", "b", "added", "c"]);
+    h.controller.pick("added");
+    await h.advance(2300);
+    expect(h.last()?.preset).toBe("added");
+    expect(h.remembered).toEqual(["added"]);
+    expect(h.listReads()).toBe(2);
+    h.controller.pick("absent");
+    await h.advance(1000);
+    expect(h.listReads()).toBe(3);
+    expect(h.last()?.preset).toBe("added");
+    expect(h.remembered).toEqual(["added"]);
+  });
+
+  test("an added preset and a category-only reorder apply when idle and keep the shown position", async () => {
+    const h = harness({ auto: false, order: "folder", names: ["a", "b", "c"] });
+    await h.advance(3000);
+    h.controller.pick("b");
+    await h.advance(100);
+    h.setNames(["c", "b", "a"]);
+    h.controller.reread();
+    await h.advance(100);
+    expect(h.listed).toEqual([["a", "b", "c"]]);
+    await h.advance(2000);
+    expect(h.listed.at(-1)).toEqual(["c", "b", "a"]);
+    expect(h.last()?.preset).toBe("b");
+    h.controller.step(1);
+    await h.advance(2200);
+    expect(h.last()?.preset).toBe("a");
+    h.setNames(["c", "b", "a", "added"]);
+    h.controller.reread();
+    await h.advance(100);
+    expect(h.listed.at(-1)).toEqual(["c", "b", "a", "added"]);
+    expect(h.last()?.preset).toBe("a");
+    h.controller.step(1);
+    await h.advance(100);
+    expect(h.last()?.preset).toBe("added");
+  });
+
+  test("a rejected reread is silent, keeps the playlist and schedules no poll", async () => {
+    const h = harness({ auto: false, order: "folder" });
+    await h.advance(3000);
+    h.setListFailure(true);
+    h.controller.pick("unknown");
+    await h.advance(11000);
+    expect(h.listReads()).toBe(2);
+    expect(h.listed).toHaveLength(1);
+    expect(h.views.every(view => view.note !== "host")).toBe(true);
+    h.controller.step(1);
+    await h.advance(2300);
+    expect(h.last()?.preset).toBe("b");
+  });
+
+  test("a hand step supersedes an unknown pick while its catalog read is outstanding", async () => {
+    const h = harness({ auto: false, order: "folder" });
+    await h.advance(3000);
+    h.setNames(["a", "added", "b"]);
+    h.controller.pick("added");
+    h.controller.step(1);
+    await h.advance(4600);
+    expect(h.listed.at(-1)).toEqual(["a", "added", "b"]);
+    expect(h.remembered).toEqual(["b"]);
+  });
+
+  test("an empty reread leaves startup's empty-folder polling in place", async () => {
+    const h = harness({ names: [], auto: false, order: "folder" });
+    await h.advance(100);
+    h.controller.reread();
+    await h.advance(100);
+    expect(h.last()?.state).toBe("empty");
+    h.setNames(["added"]);
+    await h.advance(LIST_POLL_MS + 100);
+    expect(h.last()?.preset).toBe("added");
+    expect(h.listReads()).toBe(3);
+  });
+});
+
 describe("live playlist order", () => {
   const names = ["a", "b", "c", "d", "e", "f", "g"];
   const nextRandom = (showing: string) => {
@@ -504,6 +747,25 @@ describe("live playlist order", () => {
     list.at = list.order.indexOf(showing);
     return list.order[stepIndex(list, 1, () => true)!];
   };
+
+  test("previous after a pick follows the shuffled neighbour, including after a category-only reorder", async () => {
+    const h = harness({ auto: false, order: "random", names });
+    await h.advance(3000);
+    const original = h.last()?.preset;
+    const shuffled = playlistOf(names, "", 1, "random").order;
+    const first = shuffled[2];
+    const previous = shuffled[1];
+    expect(previous).not.toBe(original);
+    h.controller.pick(first);
+    await h.advance(2300);
+    h.setNames([...names].reverse());
+    h.controller.reread();
+    await h.advance(100);
+    h.controller.step(-1);
+    await h.advance(2300);
+    expect(h.last()?.preset).toBe(previous);
+    expect(h.remembered).toEqual([first, previous]);
+  });
 
   test("folder order keeps the list's order (the scene passes folderOrder's) and starts on the remembered preset", async () => {
     const h = harness({ auto: false, order: "folder", remembered: "p2", names: ["p1", "p2", "p10"] });

@@ -1,12 +1,12 @@
 // The ProjectM background: «Οπτικά»'s MilkDrop scene behind the app, on the master's waveform. Its time per preset,
-// «Αυτόματη αλλαγή», «Μόνο αγαπημένα» and «Ανάλυση» are the scene's own preferences. Loaded and mounted only while it is
+// «Αυτόματη αλλαγή», «Μόνο αγαπημένα», playback order and «Ανάλυση» are the scene's own preferences. Loaded and mounted only while it is
 // the chosen background (SoftAuroraBackground.tsx, which unmounts it under «Οπτικά», reduced motion and a hidden page).
 import { useCallback, useEffect, useRef } from "react";
 import { api } from "../../lib/api";
 import { openMasterWave } from "../../lib/audio/masterBus";
 import { existingPlaybackContext } from "../../lib/playbackAudio";
 import { getPref } from "../../lib/prefs";
-import { secondsOf, setMilkdropFavourites, useMilkdropView } from "../../lib/projectm";
+import { readMilkdropFavourites, secondsOf, useMilkdropView } from "../../lib/projectm";
 import { createWaveListener, silentWave, type WaveListener } from "../../lib/visualsAudio";
 import MilkDropScene from "../visuals/MilkDropScene";
 import { cn } from "../../lib/cn";
@@ -16,6 +16,7 @@ const options = () => ({
   auto: getPref("visualsMilkdropAuto"),
   favouritesOnly: getPref("visualsMilkdropFavouritesOnly"),
   seconds: secondsOf(getPref("visualsMilkdropSeconds")),
+  order: getPref("visualsMilkdropOrder"),
 });
 
 export default function ProjectM() {
@@ -30,9 +31,7 @@ export default function ProjectM() {
     return () => { made.close(); listener.current = null; };
   }, []);
   useEffect(() => {
-    let active = true;
-    api.milkdrop().then(overview => { if (active) setMilkdropFavourites(overview.favourites); }, () => {});
-    return () => { active = false; };
+    void readMilkdropFavourites(() => api.milkdrop().then(overview => overview.favourites));
   }, []);
   const wave = useCallback(() => listener.current?.read(performance.now()) ?? SILENT, []);
   // Quiet Void lies under it: it shows until the first preset is drawn, and for as long as the folder holds none.

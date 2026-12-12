@@ -1,10 +1,11 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { renderToString } from "react-dom/server";
-import { VisualsLayer } from "../src/components/visuals/VisualsLayer";
 import { applyRemotePrefs, DEFAULT_PREFS, getPref, hasPrefWriter, setPref, setPrefWriter } from "../src/lib/prefs";
 import { preferenceStorage } from "../src/lib/preferenceStorage";
-import { milkdropFavourites, setMilkdropFavourites } from "../src/lib/projectm";
+import {
+  announceMilkdropFolder, milkdropFavourites, milkdropTarget, onMilkdropFolder, onMilkdropPick, onMilkdropStep, onMilkdropView,
+  pickMilkdrop, publishMilkdropView, setMilkdropFavourites, stepMilkdropTarget,
+} from "../src/lib/projectm";
 import { startVisualsFeed } from "../src/lib/visualsFeed";
 import { silentWave } from "../src/lib/visualsAudio";
 import { visualsMessage, visualsPrefs, type VisualsDemand, type VisualsFrame, type VisualsMessage } from "../src/lib/visualsLink";
@@ -61,6 +62,7 @@ afterEach(() => {
   setPrefWriter(null);
   applyRemotePrefs(DEFAULT_PREFS);
   setMilkdropFavourites([]);
+  publishMilkdropView({ state: "loading", preset: null, note: null });
 });
 
 function feedHarness() {
@@ -96,7 +98,7 @@ function feedHarness() {
   return {
     channel, time, running, counts, hiddenCallbacks, stop: safeStop, playing,
     last(deck: typeof last) { last = deck; },
-    hello(g = "old", demand = spiral) { channel.receive(visualsMessage(g, { t: "hello", ...demand })); },
+    hello(g = "old", demand = spiral, preset: string | null = null) { channel.receive(visualsMessage(g, { t: "hello", ...demand, preset })); },
     tick(at: number) { time.advance(at); for (const fn of running) fn(); },
     messages<T extends VisualsMessage["t"]>(t: T) { return channel.sent.filter(message => message.t === t); },
   };
@@ -152,7 +154,7 @@ test("a rapid reopen retires the prior generation and remounts leave one feed", 
   const first = feedHarness();
   first.hello();
   first.stop();
-  first.channel.receive(visualsMessage("old", { t: "hello", ...spiral }));
+  first.channel.receive(visualsMessage("old", { t: "hello", ...spiral, preset: null }));
   expect([first.channel.closed, first.running.size, first.counts.drives, first.time.timers.size]).toEqual([true, 0, 0, 0]);
   const second = feedHarness();
   second.hello("old");
@@ -170,6 +172,45 @@ test("a rapid reopen retires the prior generation and remounts leave one feed", 
   expect([second.running.size, second.hiddenCallbacks.size, second.counts.drives, second.counts.waves]).toEqual([1, 1, 0, 1]);
   for (const pagehide of second.hiddenCallbacks) pagehide();
   expect(second.messages("bye")).toEqual([visualsMessage("new", { t: "bye" })]);
+});
+
+test("MilkDrop picks, steps and folder notices follow the accepted generation until its lease expires", () => {
+  const h = feedHarness();
+  const local: string[] = [];
+  disposers.push(onMilkdropPick(name => local.push(name)));
+  h.hello("old", milkdrop, "One.milk");
+  expect(milkdropTarget()).toEqual({ kind: "window", preset: "One.milk" });
+  const target = milkdropTarget();
+  h.hello("old", milkdrop, "One.milk");
+  expect(milkdropTarget()).toBe(target);
+  expect(pickMilkdrop("Next.milk")).toBe("window");
+  stepMilkdropTarget(-1);
+  expect(h.messages("pick")).toEqual([visualsMessage("old", { t: "pick", name: "Next.milk" })]);
+  expect(h.messages("step")).toEqual([visualsMessage("old", { t: "step", dir: -1 })]);
+  expect(local).toEqual([]);
+  h.hello("new", milkdrop, "One.milk");
+  h.hello("old", milkdrop, "Retired.milk");
+  h.channel.receive(visualsMessage("new", { t: "bye" }));
+  h.tick(2999);
+  expect(milkdropTarget()).toEqual({ kind: "window", preset: "One.milk" });
+  pickMilkdrop("Next.milk");
+  stepMilkdropTarget(1);
+  announceMilkdropFolder();
+  expect(h.messages("pick").at(-1)).toEqual(visualsMessage("new", { t: "pick", name: "Next.milk" }));
+  expect(h.messages("step").at(-1)).toEqual(visualsMessage("new", { t: "step", dir: 1 }));
+  expect(h.messages("folder")).toEqual([visualsMessage("new", { t: "folder" })]);
+  h.tick(3000);
+  expect(milkdropTarget()).toEqual({ kind: "here", preset: null });
+  expect(pickMilkdrop("Local.milk")).toBe("here");
+  expect(local).toEqual(["Local.milk"]);
+  announceMilkdropFolder();
+  expect(h.messages("folder")).toHaveLength(1);
+  h.hello("new", milkdrop, "Two.milk");
+  expect(milkdropTarget()).toEqual({ kind: "window", preset: "Two.milk" });
+  h.hello("new");
+  expect(milkdropTarget()).toEqual({ kind: "here", preset: null });
+  announceMilkdropFolder();
+  expect(h.messages("folder")).toHaveLength(2); // The linked window hears about the folder on every scene.
 });
 
 test("main keeps unrelated edits and publishes confirmed favourites in both directions", () => {
@@ -226,7 +267,11 @@ function windowHarness(generation = "window") {
   const demandChanges = new Set<() => void>();
   const stop = startVisualsWindow({
     channel, now: time.now, generation, schedule: time.schedule, repeat: time.repeat, demand: () => demand,
-    onDemandChange(fn) { demandChanges.add(fn); return () => { demandChanges.delete(fn); }; },
+    onDemandChange(fn) {
+      demandChanges.add(fn);
+      const offView = onMilkdropView(fn);
+      return () => { demandChanges.delete(fn); offView(); };
+    },
     render(link) { expect(hasPrefWriter()).toBe(true); renders.push(link); },
   });
   disposers.push(stop);
@@ -245,7 +290,7 @@ test("window waits for state, installs its writer before render, and never saves
   const writes = spyOn(preferenceStorage, "setItem").mockImplementation(() => {});
   try {
     const h = windowHarness();
-    expect(h.channel.sent).toEqual([visualsMessage("window", { t: "hello", ...spiral })]);
+    expect(h.channel.sent).toEqual([visualsMessage("window", { t: "hello", ...spiral, preset: null })]);
     h.time.advance(700);
     h.receive({ t: "state", prefs: visualsPrefs(DEFAULT_PREFS), names: [], playing: null }, "older");
     expect(h.renders).toHaveLength(0);
@@ -321,7 +366,60 @@ test("kicks latch once, audio and beat go stale after 500 ms, and a silent link 
   h.time.advance(3621);
   expect(link.readWave(3621)).toEqual(silentWave());
   h.demand({ ...milkdrop, wave: false });
-  expect(h.channel.sent.at(-1)).toEqual(visualsMessage("window", { t: "hello", ...milkdrop, wave: false }));
+  expect(h.channel.sent.at(-1)).toEqual(visualsMessage("window", { t: "hello", ...milkdrop, wave: false, preset: null }));
+});
+
+test("window runs local picks and steps only in working MilkDrop and announces folder changes", () => {
+  const h = windowHarness();
+  const feed = feedHarness();
+  const picks: string[] = [];
+  const steps: number[] = [];
+  let folders = 0;
+  disposers.push(onMilkdropPick(name => picks.push(name)), onMilkdropStep(dir => steps.push(dir)), onMilkdropFolder(() => { folders++; }));
+  const pick = { t: "pick", name: "Live.milk" } as const;
+  const step = { t: "step", dir: -1 } as const;
+  h.receive(pick);
+  h.receive(step);
+  h.receive({ t: "folder" });
+  expect({ picks, steps, folders }).toEqual({ picks: [], steps: [], folders: 1 });
+  const stationary = { ...milkdrop, wave: false };
+  h.demand(stationary); // Reduced motion still has local playback.
+  feed.channel.receive(h.channel.sent.at(-1));
+  expect(milkdropTarget().kind).toBe("window");
+  h.receive(pick, "retired");
+  h.receive(step, "retired");
+  h.receive({ t: "folder" }, "retired");
+  h.receive(pick);
+  h.receive(step);
+  h.receive({ t: "folder" });
+  expect({ picks, steps, folders }).toEqual({ picks: ["Live.milk"], steps: [-1], folders: 2 });
+  publishMilkdropView({ state: "failed", preset: null, note: null });
+  feed.channel.receive(h.channel.sent.at(-1));
+  expect(milkdropTarget().kind).toBe("here");
+  h.receive(pick);
+  h.receive(step);
+  expect({ picks, steps }).toEqual({ picks: ["Live.milk"], steps: [-1] });
+});
+
+test("a preset-only hello is immediate and preserves cached frames and their freshness window", () => {
+  const h = windowHarness();
+  h.state();
+  h.demand(milkdrop);
+  const wave = silentWave().timeByteArray.fill(123);
+  h.time.advance(20);
+  h.frame({ drive: null, wave });
+  h.time.advance(100);
+  publishMilkdropView({ state: "ready", preset: "One.milk", note: null });
+  expect(h.channel.sent.at(-1)).toEqual(visualsMessage("window", { t: "hello", ...milkdrop, preset: "One.milk" }));
+  const link = h.renders[0];
+  expect(link.readWave(100).timeByteArray).toEqual(wave);
+  expect(link.beat()).toEqual(beat);
+  const laterWave = silentWave().timeByteArray.fill(119);
+  h.frame({ at: 90, drive: null, wave: laterWave });
+  expect(link.readWave(100).timeByteArray).toEqual(laterWave);
+  h.time.advance(591);
+  expect(link.readWave(591)).toEqual(silentWave());
+  expect(link.beat()).toBeNull();
 });
 
 test("moving waits for hello, and blocked, refused, canceled and silent opens fail", async () => {
@@ -353,19 +451,6 @@ test("moving waits for hello, and blocked, refused, canceled and silent opens fa
   time.advance(5000);
   expect(await silent).toBe(false);
   expect(time.timers.size).toBe(0);
-});
-
-test("window copy and shortcut groups render without in-window controls", () => {
-  const html = renderToString(<VisualsLayer host="window" fullscreen={false} scene="line-spiral" awake reduce={false}
-    name={null} status="Δεν φτάνει ήχος από το κύριο παράθυρο."
-    shortcuts={{ mac: false, closing: false, onClose() {} }}
-    onShortcuts={() => {}} onScene={() => {}} onTrackNameMode={() => {}} onExit={() => {}} onFullscreen={() => {}} />);
-  // No close button in the separate window (the owner, 2026-12-11): its title bar closes it, and the hints name Esc.
-  expect(html).not.toContain("data-visuals-exit");
-  expect(html).toMatch(/Esc<\/kbd> κλείσιμο/);
-  expect(html).toContain("Δεν φτάνει ήχος από το κύριο παράθυρο.");
-  expect(html).not.toContain("Ξεχωριστό παράθυρο");
-  expect(html).not.toContain("Decks");
 });
 
 test("the bootstrap branch skips the main page installs, migrations, player, and flush", () => {

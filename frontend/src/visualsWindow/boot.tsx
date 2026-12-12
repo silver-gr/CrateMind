@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { applyRemotePrefs, getPref, hasPrefWriter, setPrefWriter, subscribePrefs } from "../lib/prefs";
-import { milkdropView, onMilkdropView, setMilkdropFavourites } from "../lib/projectm";
+import { announceMilkdropFolder, milkdropView, onMilkdropView, pickMilkdropHere, setMilkdropFavourites, stepMilkdrop } from "../lib/projectm";
 import { createBusListener, createWaveListener, setVisualsInput, setVisualsWave } from "../lib/visualsAudio";
 import {
   FRAME_MAX_AGE_MS, HELLO_MS, LINK_TIMEOUT_MS, STARTUP_MS, isVisualsPref, openVisualsChannel,
@@ -50,7 +50,16 @@ export function startVisualsWindow(deps: WindowDeps): () => void {
   let lastReply = -Infinity;
   let framesSince = now();
   let lastFrame = -Infinity;
-  let demand = deps.demand();
+  let demand = readDemand();
+
+  function readDemand() {
+    const next = deps.demand();
+    if (next.scene !== "milkdrop") return { ...next, preset: null };
+    const view = milkdropView();
+    // The failed renderer leaves only its fallback, so main has no MilkDrop target in this window.
+    if (view.state === "failed") return { scene: DEFAULT_VISUALS_SCENE, wave: false, drive: false, preset: null };
+    return { ...next, preset: view.preset };
+  }
 
   function update(patch: Partial<WindowStatus>) {
     if (Object.entries(patch).every(([key, value]) => status[key as keyof WindowStatus] === value)) return;
@@ -130,6 +139,9 @@ export function startVisualsWindow(deps: WindowDeps): () => void {
         });
         break;
       case "favourites": setMilkdropFavourites(message.names, "remote"); break;
+      case "pick": if (demand.scene === "milkdrop") pickMilkdropHere(message.name); break;
+      case "step": if (demand.scene === "milkdrop") stepMilkdrop(message.dir); break;
+      case "folder": announceMilkdropFolder(); break;
       // A late bye may overlap a restart. The timeout covers a main page closed without pagehide too.
     }
   }
@@ -139,11 +151,14 @@ export function startVisualsWindow(deps: WindowDeps): () => void {
   }
 
   function refreshDemand() {
-    const next = deps.demand();
-    if (next.scene === demand.scene && next.drive === demand.drive && next.wave === demand.wave) return;
-    latest = null;
-    kick = 0;
-    framesSince = now();
+    const next = readDemand();
+    const audioChanged = next.scene !== demand.scene || next.drive !== demand.drive || next.wave !== demand.wave;
+    if (!audioChanged && next.preset === demand.preset) return;
+    if (audioChanged) {
+      latest = null;
+      kick = 0;
+      framesSince = now();
+    }
     demand = next;
     hello();
   }
@@ -200,7 +215,7 @@ export function mount(container: HTMLElement): () => void {
       const stored = getPref("visualsScene");
       const scene = isVisualsScene(stored) ? stored : DEFAULT_VISUALS_SCENE;
       const moving = !document.hidden && !media.matches && !getPref("reduceMotion");
-      return { scene, wave: moving && scene === "milkdrop" && milkdropView().state !== "failed", drive: moving && scene !== "milkdrop" };
+      return { scene, wave: moving && scene === "milkdrop", drive: moving && scene !== "milkdrop" };
     },
     schedule(fn, delay) {
       const timer = setTimeout(fn, delay);

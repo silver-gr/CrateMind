@@ -7,11 +7,16 @@ import {
 
 test("each versioned message round trips through a structured clone", () => {
   const values: Parameters<typeof visualsMessage>[1][] = [
-    { t: "hello", scene: "milkdrop", wave: true, drive: false },
-    { t: "hello", scene: "line-spiral", wave: false, drive: true },
-    { t: "hello", scene: "prismatic-burst", wave: false, drive: false },
+    { t: "hello", scene: "milkdrop", wave: true, drive: false, preset: "Ένα.milk" },
+    { t: "hello", scene: "milkdrop", wave: false, drive: false, preset: null },
+    { t: "hello", scene: "line-spiral", wave: false, drive: true, preset: null },
+    { t: "hello", scene: "prismatic-burst", wave: false, drive: false, preset: null },
     { t: "bye" },
     { t: "settings" },
+    { t: "folder" },
+    { t: "pick", name: "Ένα.milk" },
+    { t: "step", dir: 1 },
+    { t: "step", dir: -1 },
     { t: "pref", key: "visualsMilkdropName", value: true },
     { t: "state", prefs: visualsPrefs(DEFAULT_PREFS), names: ["Ένα.milk"], playing: null },
     { t: "frame", at: 123, beat: { beat: -1.5, bars: false }, drive: null, wave: new Uint8Array(WAVE_FRAMES) },
@@ -28,12 +33,14 @@ test("each versioned message round trips through a structured clone", () => {
 });
 
 test("rejects malformed or unknown messages rather than guessing an action", () => {
-  const hello = visualsMessage("g", { t: "hello", scene: "milkdrop", wave: true, drive: false });
+  const hello = visualsMessage("g", { t: "hello", scene: "milkdrop", wave: true, drive: false, preset: "Ένα.milk" });
   const state = visualsMessage("g", { t: "state", prefs: visualsPrefs(DEFAULT_PREFS), names: [], playing: null });
   const frame = visualsMessage("g", { t: "frame", at: 123, beat: null, wave: null, drive: null });
   for (const message of [
     null, [], "hello", { ...hello, v: 2 }, { ...hello, g: "" }, { ...hello, g: "a b" }, { ...hello, t: "other" },
     { ...hello, scene: "other" }, { ...hello, drive: true }, { ...hello, scene: "line-spiral" }, { ...hello, wave: 1 },
+    { ...hello, scene: "line-spiral", wave: false }, { ...hello, preset: "../x.milk" }, { ...hello, preset: "" },
+    { v: 1, g: "g", t: "hello", scene: "milkdrop", wave: true, drive: false },
     { ...hello, session: "unwanted" }, { v: 1, g: "g", t: "bye", extra: true },
     { ...state, prefs: { ...visualsPrefs(DEFAULT_PREFS), autoGain: true } },
     { ...state, prefs: { ...visualsPrefs(DEFAULT_PREFS), reduceMotion: 1 } }, { ...state, prefs: {} },
@@ -47,6 +54,13 @@ test("rejects malformed or unknown messages rather than guessing an action", () 
     { v: 1, g: "g", t: "pref", key: "visualsMilkdropAuto", value: {} },
     { v: 1, g: "g", t: "track", playing: null, started: true },
     { v: 1, g: "g", t: "favourites", names: [null] },
+    { v: 1, g: "g", t: "pick", name: "CON.milk" },
+    { v: 1, g: "g", t: "pick", name: "../x.milk" },
+    { v: 1, g: "g", t: "pick", name: "x.milk", extra: true },
+    { v: 1, g: "g", t: "step", dir: "1" },
+    { v: 1, g: "g", t: "step", dir: 0 },
+    { v: 1, g: "g", t: "step", dir: 1, how: "cut" },
+    { v: 1, g: "g", t: "folder", name: "x.milk" },
   ]) expect(parseVisualsMessage(message)).toBeNull();
 });
 

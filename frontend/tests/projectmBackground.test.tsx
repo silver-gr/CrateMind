@@ -35,6 +35,21 @@ describe("the ProjectM background", () => {
     expect(read("../src/components/visuals/VisualsMode.tsx")).not.toContain("<MilkDrop background");
   });
 
+  test("the background uses the saved order and the guarded favourites read", () => {
+    const background = read("../src/components/backgrounds/ProjectM.tsx");
+    expect(background).toContain('order: getPref("visualsMilkdropOrder")');
+    expect(background).toContain("readMilkdropFavourites(() => api.milkdrop().then(overview => overview.favourites))");
+  });
+
+  test("both scenes listen for picks and folder changes, and the background still ignores cuts", () => {
+    const scene = read("../src/components/visuals/MilkDropScene.tsx");
+    expect(scene).toContain('if (!background || how !== "cut") controller.step(dir, how);');
+    expect(scene).toContain("const offPick = onMilkdropPick(name => controller.pick(name));");
+    expect(scene).toContain("const offFolder = onMilkdropFolder(() => controller.reread());");
+    expect(scene).toContain("offPick();");
+    expect(scene).toContain("offFolder();");
+  });
+
   test("«Μόνο όταν παίζει μουσική»: it stays through a gap between tracks, fades, then goes; off, it always shows", () => {
     expect(DEFAULT_PREFS.backgroundOnlyPlaying).toBe(false);
     expect(musicStages(false, false)).toEqual([[0, "on"]]);
