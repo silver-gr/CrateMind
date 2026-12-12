@@ -1,7 +1,7 @@
 import { VISUALS_WINDOW_LABEL, type VisualsScene } from "./visuals";
 
 export type VisualsKeyAction = "next" | "previous" | "cut" | "auto" | "order" | "favourite"
-  | "shortcuts" | "fullscreen" | "escape" | "trackName" | "presetName" | "moveOut";
+  | "presetList" | "shortcuts" | "fullscreen" | "escape" | "trackName" | "presetName" | "moveOut";
 
 export interface VisualsKeyEvent {
   key: string;
@@ -47,9 +47,11 @@ export const VISUALS_KEY_TABLE: readonly KeyRow[] = [
     bindings: [letter("R")] },
   { action: "favourite", group: "Presets", label: "Αγαπημένο", milkdrop: true,
     bindings: [letter("F")] },
+  { action: "presetList", group: "Presets", label: "Λίστα presets", milkdrop: true,
+    bindings: [letter("B")] },
   { action: "fullscreen", group: "Παράθυρο", label: "Πλήρης οθόνη", fullscreen: true,
     bindings: [{ key: "Enter", alt: true, cap: "Alt+Enter" }] },
-  { action: "escape", group: "Παράθυρο", label: "Έξοδος από πλήρη οθόνη, ή κλείσιμο των Οπτικών",
+  { action: "escape", group: "Παράθυρο", label: "Κλείσιμο λίστας ή συντομεύσεων, έξοδος από πλήρη οθόνη ή κλείσιμο των Οπτικών",
     bindings: [key("Escape", "Esc")] },
   { action: "moveOut", group: "Παράθυρο", label: VISUALS_WINDOW_LABEL, layerOnly: true, bindings: [letter("W")] },
   { action: "shortcuts", group: "Παράθυρο", label: "Συντομεύσεις",

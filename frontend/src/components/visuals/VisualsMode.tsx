@@ -9,7 +9,8 @@ import { createPortal } from "react-dom";
 import { playingBeat, type BeatReading } from "../backgrounds/beatPulses";
 import type { AudioDrive } from "../backgrounds/audioDrive";
 import { VisualsLayer, type VisualsFlash } from "./VisualsLayer";
-import { hasOpenSurface } from "../../lib/keyboardGuard";
+import { MilkdropPresetList } from "./MilkdropPresetList";
+import { hasOpenSurface, isMilkdropListTarget } from "../../lib/keyboardGuard";
 import { lastPlayingDeck } from "../../lib/lastPlayingDeck";
 import { deckIsPlaying, usePlayer } from "../../lib/player";
 import { usePref } from "../../lib/prefs";
@@ -28,8 +29,8 @@ import { createMasterDrive, createMasterWave, setVisualsInput, setVisualsWave, s
 import { createTrackWatcher } from "../../lib/visualsTrack";
 import { openVisualsWindow, VISUALS_WINDOW_FAILED } from "../../lib/visualsWindow";
 import {
-  eligibleFavourites, milkdropFavourites, publishMilkdropView, secondsOf, setMilkdropFavourites, stepMilkdrop, useMilkdropFavourites,
-  useMilkdropListed, useMilkdropView, type MilkdropOrder,
+  eligibleFavourites, milkdropFavourites, pickMilkdropHere, publishMilkdropView, secondsOf, setMilkdropFavourites, stepMilkdrop,
+  useMilkdropFavourites, useMilkdropListed, useMilkdropView, writeMilkdropFavourite, type MilkdropOrder,
 } from "../../lib/projectm";
 import { api } from "../../lib/api";
 
@@ -43,7 +44,8 @@ function useVisualsShortcut() {
   useEffect(() => {
     const mac = isMacPlatform();
     const onKey = (event: KeyboardEvent) => {
-      if (!event.isTrusted || event.defaultPrevented || !isVisualsShortcut(event, mac) || hasOpenSurface()) return;
+      if (!event.isTrusted || event.defaultPrevented || !isVisualsShortcut(event, mac) || hasOpenSurface()
+        || isMilkdropListTarget(event.target)) return;
       event.preventDefault();
       toggleVisuals();
     };
@@ -212,16 +214,9 @@ function useMilkdropStar(on: boolean, preset: string | null, onSaved?: (names: s
   useEffect(() => { setFailed(false); }, [preset]);
   const toggle = useCallback((favourite: boolean) => {
     if (!preset) return;
-    const before = [...milkdropFavourites()];
-    setMilkdropFavourites(favourite ? [...before.filter(name => name !== preset), preset] : before.filter(name => name !== preset), "optimistic");
-    const optimistic = milkdropFavourites();
     setFailed(false);
-    api.setMilkdropFavourite(preset, favourite).then(names => {
-      setMilkdropFavourites(names, "write");
-      onSaved?.(names);
-    }, () => {
-      if (milkdropFavourites() === optimistic) setMilkdropFavourites(before, "optimistic");
-      setFailed(true);
+    void writeMilkdropFavourite(preset, favourite, api.setMilkdropFavourite, onSaved).then(saved => {
+      if (!saved) setFailed(true);
     });
   }, [preset, onSaved]);
   return { favourites, failed, toggle };
@@ -232,6 +227,8 @@ type VisualsKeyState = {
   scene: VisualsScene;
   fullscreenKnown: boolean;
   host?: "layer" | "window";
+  clearPresetSearch: () => boolean;
+  closePresetList: () => boolean;
   closeShortcuts: () => boolean;
   exitFullscreen: () => boolean;
   onExit: () => void;
@@ -244,12 +241,12 @@ export function listenForVisualsKeys(target: Pick<Window, "addEventListener" | "
     if (!event.isTrusted || event.defaultPrevented || hasOpenSurface()) return;
     const state = read();
     const action = visualsKeyAction(event, state);
-    if (action === null) return;
+    if (action === null || (action !== "escape" && isMilkdropListTarget(event.target))) return;
     event.preventDefault();
     event.stopPropagation();
     if (event.repeat) return;
     if (action === "escape") {
-      if (!state.closeShortcuts() && !state.exitFullscreen()) state.onExit();
+      if (!state.clearPresetSearch() && !state.closePresetList() && !state.closeShortcuts() && !state.exitFullscreen()) state.onExit();
     } else state.onAction(action);
   };
   target.addEventListener("keydown", onKey, true);
@@ -394,6 +391,11 @@ export function VisualsScreen({ host, root, controlNotice, status }: {
   const listed = useMilkdropListed();
   const name = host.useTrackName(trackNameMode, visible);
   const [awake, setAwake] = useState(true);
+  const [listOpenedBy, setListOpenedBy] = useState<"key" | "button" | null>(null);
+  const listOpen = scene === "milkdrop" && listOpenedBy !== null;
+  const listTrigger = useRef<HTMLButtonElement>(null);
+  const clearPresetSearch = useRef<(() => boolean) | null>(null);
+  useEffect(() => { if (scene !== "milkdrop") setListOpenedBy(null); }, [scene]);
   const [shortcuts, setShortcuts] = useState<ShortcutsState>(null);
   const shortcutsRef = useRef(shortcuts);
   const changeShortcuts = useCallback((state: ShortcutsState) => {
@@ -404,7 +406,7 @@ export function VisualsScreen({ host, root, controlNotice, status }: {
   reduceRef.current = reduce;
 
   // The controls and the pointer show while the pointer moves, and go CONTROLS_IDLE_MS after it rests (never while the
-  // keyboard's focus is inside them or the shortcuts are open).
+  // keyboard's focus is inside them or the list or shortcuts are open).
   const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const wake = useCallback(() => {
     setAwake(true);
@@ -412,6 +414,7 @@ export function VisualsScreen({ host, root, controlNotice, status }: {
     const rest = () => {
       const focus = document.activeElement;
       const held = shortcutsRef.current === "open"
+        || !!root.current?.querySelector("[data-milkdrop-list]")
         || (focus instanceof HTMLElement && focus.matches(":focus-visible")
           && root.current?.querySelector("[data-visuals-controls]")?.contains(focus))
         || !!root.current?.querySelector('[data-slot="select-content"]'); // the time list is open
@@ -428,6 +431,17 @@ export function VisualsScreen({ host, root, controlNotice, status }: {
   useEffect(() => { root.current?.focus({ preventScroll: true }); }, [root]);
   useEffect(() => { wake(); return () => clearTimeout(idle.current); }, [wake]);
   useEffect(() => { if (controlNotice) wake(); }, [controlNotice, wake]);
+
+  function closePresetList() {
+    if (!listOpen) return false;
+    setListOpenedBy(null);
+    listTrigger.current?.focus({ preventScroll: true });
+    return true;
+  }
+  function togglePresetList(by: "key" | "button") {
+    wake();
+    if (!closePresetList()) setListOpenedBy(by);
+  }
 
   const closeShortcuts = useCallback(() => {
     if (shortcutsRef.current !== "open") return false;
@@ -494,6 +508,7 @@ export function VisualsScreen({ host, root, controlNotice, status }: {
         return;
       case "order": return toggleOrder();
       case "favourite": return toggleStar();
+      case "presetList": return togglePresetList("key");
       case "shortcuts": if (!closeShortcuts()) openShortcuts(); return;
       case "fullscreen": return host.fullscreen.toggle();
       case "moveOut": return host.moveOut?.();
@@ -509,6 +524,7 @@ export function VisualsScreen({ host, root, controlNotice, status }: {
   }
   const currentKeys: VisualsKeyState = {
     scene, host: host.kind, fullscreenKnown: host.fullscreen.state !== null,
+    clearPresetSearch: () => clearPresetSearch.current?.() ?? false, closePresetList,
     closeShortcuts, exitFullscreen: host.fullscreen.leave, onExit: host.exit, onAction,
   };
   const keyState = useRef(currentKeys);
@@ -541,7 +557,13 @@ export function VisualsScreen({ host, root, controlNotice, status }: {
       } : null}
       onMilkdropStep={stepMilkdrop} onMilkdropAuto={setMilkdropAuto} onMilkdropSeconds={setSeconds} flash={flash} onMilkdropFavourite={star.toggle}
       onMilkdropOrder={toggleOrder} onMilkdropName={changePresetName}
-      onMilkdropFavouritesOnly={setFavouritesOnly} onMilkdropSettings={host.settings}>
+      onMilkdropFavouritesOnly={setFavouritesOnly} onMilkdropSettings={host.settings}
+      presetList={scene === "milkdrop" ? {
+        toggle: () => togglePresetList("button"), triggerRef: listTrigger,
+        panel: listOpen && <MilkdropPresetList className="pointer-events-auto max-h-full w-full min-w-0 max-w-[440px] overflow-y-auto rounded-xl border border-cm-border surface-menu p-3"
+          current={milkdropView.preset} onPick={pickMilkdropHere} onSettings={host.settings} onFavouriteSaved={host.favouritesSaved}
+          focusSearchOnOpen={listOpenedBy === "key"} clearSearchRef={clearPresetSearch} onClose={closePresetList} />,
+      } : undefined}>
       {/* Keyed by the reduced motion too: the renderers read the system's setting once, when they start. */}
       <SceneBoundary key={`${scene}:${reduce}`} onFail={scene === "milkdrop" ? milkdropFailed : undefined}>
         <Suspense fallback={null}>

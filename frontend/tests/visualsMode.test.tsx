@@ -455,7 +455,9 @@ describe("MilkDrop's notes and arrow keys", () => {
   });
 
   test("the controls stand centred at the bottom", () => {
-    expect(src("components/visuals/VisualsLayer.tsx")).toContain("absolute inset-x-6 bottom-4 flex flex-col items-center");
+    const layer = src("components/visuals/VisualsLayer.tsx");
+    expect(layer).toContain("absolute inset-x-6 top-6 bottom-4 grid grid-cols-1 grid-rows-[minmax(0,1fr)_auto]");
+    expect(layer).toContain("flex flex-col items-center gap-2 transition-opacity");
   });
 
   test("an arrow steps the presets; with a modifier, or any other key, nothing", () => {
@@ -490,6 +492,25 @@ describe("MilkDrop's notes and arrow keys", () => {
     expect(named).toContain('aria-label="Απόκρυψη ονόματος track"');
     expect(render({ name: { text: "A – B", id: 1, fades: false }, awake: false })).not.toContain("Απόκρυψη ονόματος track");
     expect(src("components/visuals/VisualsLayer.tsx")).toContain(`onClick={() => onTrackNameMode("off")}`);
+  });
+
+  test("both hosts place the list toggle after order, hold controls awake and hide the preset pill while open", () => {
+    const milkdrop = { ...panel, preset: "Demo.milk", showName: true };
+    const toggle = { toggle: noop, triggerRef: { current: null } };
+    for (const host of ["layer", "window"] as const) {
+      const closed = render({ scene: "milkdrop", host, milkdrop, presetList: { ...toggle, panel: null } });
+      expect(closed.indexOf('aria-label="Λίστα presets"')).toBeGreaterThan(closed.indexOf("data-milkdrop-order"));
+      expect(closed).toMatch(/aria-label="Λίστα presets"[^>]+aria-expanded="false"/);
+      expect(closed).toContain("data-visuals-preset-name");
+      const open = render({ scene: "milkdrop", host, milkdrop, presetList: { ...toggle, panel: <div data-milkdrop-list /> } });
+      expect(open).toMatch(/aria-label="Λίστα presets"[^>]+aria-expanded="true"[^>]+text-cm-cyan/);
+      expect(open).toContain("data-milkdrop-list");
+      expect(open).not.toContain("data-visuals-preset-name");
+    }
+    const mode = src("components/visuals/VisualsMode.tsx");
+    expect(mode).toContain('|| !!root.current?.querySelector("[data-milkdrop-list]")');
+    expect(mode).toContain("onPick={pickMilkdropHere}");
+    expect(mode).toContain("onFavouriteSaved={host.favouritesSaved}");
   });
 
   test("the time per preset is a list in the panel, gone without the automatic change; a time from Settings joins it", () => {

@@ -20,6 +20,7 @@ const INTERACTIVE_SELECTOR = [
   '[role="dialog"]',
   '[role="alertdialog"]',
   '[data-player-cues]',
+  '[data-milkdrop-list]',
   '[role="combobox"]',
   '[role="listbox"]',
   '[role="menu"]',
@@ -51,6 +52,10 @@ export function prepShortcutSurface(target: EventTarget | null): HTMLElement | n
   return el?.closest?.<HTMLElement>('[data-prep-dialog][data-state="open"]') ?? null;
 }
 
+export function isMilkdropListTarget(target: EventTarget | null): boolean {
+  return !!(target as Element | null)?.closest?.("[data-milkdrop-list]");
+}
+
 export function isTypingTarget(target: EventTarget | null, ownSurface?: HTMLElement): boolean {
   const el = target as HTMLElement | null;
   if (el && el.tagName) {
@@ -68,6 +73,7 @@ export function isTypingTarget(target: EventTarget | null, ownSurface?: HTMLElem
  * Arrows still belong to focused range/slider controls. */
 export function suppressPlaybackShortcut(target: EventTarget | null, code: string): boolean {
   const el = target as HTMLElement | null;
+  if (isMilkdropListTarget(target)) return true;
   // «Οπτικά» on MilkDrop: the arrows change the preset, never the deck's place.
   if (code.startsWith("Arrow") && visualsTakeArrows()) return true;
   // A radio group (vocabulary editor) owns roving focus and a resize separator steps its panel:

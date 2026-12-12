@@ -77,7 +77,7 @@ describe("one visuals key table", () => {
   });
 
   test("unowned deck and screenshot keys are left alone", () => {
-    for (const char of ["I", "O", "C", "D", "M", "B"]) {
+    for (const char of ["I", "O", "C", "D", "M"]) {
       expect(visualsKeyAction(event({ key: char.toLowerCase(), code: `Key${char}` }), context)).toBeNull();
     }
     for (const key of [" ", "1", "2", "3", "4", "5", "6", "7", "8"]) {
@@ -90,6 +90,12 @@ describe("one visuals key table", () => {
 });
 
 describe("shortcut groups and overlay", () => {
+  test("B is listed under Presets on both MilkDrop hosts", () => {
+    for (const host of ["layer", "window"] as const) {
+      const rows = shortcutGroups({ ...context, host, mac: false }).find(group => group.title === "Presets")?.rows;
+      expect(rows).toContainEqual({ kind: "keyboard", action: "presetList", label: "Λίστα presets", keys: ["B"] });
+    }
+  });
   test("groups follow scene and host, with deck keys and gestures separate from owned bindings", () => {
     for (const scene of VISUALS_SCENES) for (const host of ["layer", "window"] as const) {
       const groups = shortcutGroups({ scene: scene.value, host, mac: false });

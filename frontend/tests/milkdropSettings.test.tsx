@@ -30,6 +30,8 @@ describe("Settings › «Εμφάνιση» › «MilkDrop»", () => {
     expect(html).toContain("φωτοευαισθησία");
     expect(html).toContain("Λήψη των αρχικών presets του MilkDrop");
     expect(html).toContain("Λήψη του Cream of the Crop");
+    expect(html).toContain("Κατέβασε ξανά τα πακέτα presets για να εμφανιστούν οι κατηγορίες τους.");
+    expect(html).toContain("Αρχεία από άλλο πακέτο που δεν ταιριάζουν κρατούν την κατηγορία που είχαν, αν είχαν κάποια.");
     expect(html).toContain("Χρόνος ανά preset");
     expect(html).toContain("30 δευτερόλεπτα");
     expect(html).toContain("Ρυθμός καρέ");
@@ -58,6 +60,7 @@ describe("Settings › «Εμφάνιση» › «MilkDrop»", () => {
   });
 
   test("the end of a download says the backend's line, else the counts", () => {
+    expect(src("components/MilkdropSettings.tsx")).toMatch(/if \(was === "running" && next\.job && next\.job\.state !== "running"\) \{\s+announceMilkdropFolder\(\);/);
     expect(jobEndText(job({ state: "failed", message: "Δεν υπάρχει σύνδεση." }))).toBe("Δεν υπάρχει σύνδεση.");
     expect(jobEndText(job({ state: "done", published: 552, skipped: 0, pack: "original" })))
       .toBe("Η λήψη των αρχικών presets του MilkDrop τελείωσε: 552 νέα presets, 0 υπήρχαν ήδη.");

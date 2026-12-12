@@ -1,9 +1,13 @@
 import { expect, test } from "bun:test";
 import { listenForVisualsKeys } from "../src/components/visuals/VisualsMode";
-import { hasOpenSurface } from "../src/lib/keyboardGuard";
+import { hasOpenSurface, suppressPlaybackShortcut } from "../src/lib/keyboardGuard";
 import type { VisualsKeyAction } from "../src/lib/visualsKeys";
 
 type KeyState = ReturnType<Parameters<typeof listenForVisualsKeys>[1]>;
+const insidePresetList = {
+  tagName: "BUTTON",
+  closest: (selector: string) => selector === "[data-milkdrop-list]" ? {} : null,
+} as unknown as EventTarget;
 
 function mountedKeys(run: (harness: {
   state: KeyState;
@@ -31,6 +35,8 @@ function mountedKeys(run: (harness: {
   const state: KeyState = {
     scene: "milkdrop",
     fullscreenKnown: true,
+    clearPresetSearch: () => false,
+    closePresetList: () => false,
     closeShortcuts() {
       if (!shortcuts) return false;
       shortcuts = false;
@@ -123,18 +129,52 @@ test("the mounted listener takes trusted W only in the layer", () => {
   });
 });
 
-test("Escape yields to the time list, then closes the note, exits full screen and closes visuals", () => {
-  mountedKeys(({ actions, send, openTimeList }) => {
+test("Escape yields to the time list, then clears search, closes presets and shortcuts, leaves full screen and exits", () => {
+  mountedKeys(({ actions, send, openTimeList, state }) => {
+    let query = "aurora";
+    let listOpen = true;
+    state.clearPresetSearch = () => {
+      if (!query) return false;
+      query = "";
+      actions.push("clear preset search");
+      return true;
+    };
+    state.closePresetList = () => {
+      if (!listOpen) return false;
+      listOpen = false;
+      actions.push("close presets");
+      return true;
+    };
     expect(hasOpenSurface()).toBe(false);
     openTimeList();
     expect(hasOpenSurface()).toBe(true);
     expect(send("F1")).toBe(false);
     expect(send("Escape")).toBe(false);
     expect(hasOpenSurface()).toBe(false);
-    expect(send("Escape")).toBe(true);
+    expect(send("Escape", { target: insidePresetList })).toBe(true);
     expect(send("Escape", { repeat: true })).toBe(true);
     expect(send("Escape")).toBe(true);
     expect(send("Escape")).toBe(true);
-    expect(actions).toEqual(["close time list", "close shortcuts", "leave full screen", "close visuals"]);
+    expect(send("Escape")).toBe(true);
+    expect(send("Escape")).toBe(true);
+    expect(actions).toEqual(["close time list", "clear preset search", "close presets", "close shortcuts", "leave full screen", "close visuals"]);
   });
+});
+
+test("B opens the list on MilkDrop; when focus is inside the list, keys belong to the list", () => {
+  mountedKeys(({ actions, send, state }) => {
+    expect(send("β", { code: "KeyB" })).toBe(true);
+    for (const [key, code] of [["b", "KeyB"], ["f", "KeyF"], ["ArrowDown", "ArrowDown"], [" ", "Space"]]) {
+      expect(send(key, { code, target: insidePresetList })).toBe(false);
+    }
+    state.scene = "line-spiral";
+    expect(send("b", { code: "KeyB" })).toBe(false);
+    expect(actions).toEqual(["presetList"]);
+  });
+});
+
+test("the playback guard gives the list Space, arrows, Home/End, cue pads and cue capture keys", () => {
+  for (const code of ["Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "Digit1", "Numpad8", "KeyI", "KeyO", "KeyC"]) {
+    expect(suppressPlaybackShortcut(insidePresetList, code)).toBe(true);
+  }
 });

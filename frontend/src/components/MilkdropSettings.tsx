@@ -7,7 +7,7 @@ import { api } from "../lib/api";
 import { isDesktopRuntime, nativeAction } from "../lib/desktopRuntime";
 import { usePref } from "../lib/prefs";
 import {
-  PACKS, RESOLUTIONS, SECONDS_MAX, SECONDS_MIN, fpsOf, resolutionOf, secondsOf,
+  PACKS, RESOLUTIONS, SECONDS_MAX, SECONDS_MIN, announceMilkdropFolder, fpsOf, resolutionOf, secondsOf,
   type MilkdropJob, type MilkdropOverview, type MilkdropPack,
 } from "../lib/projectm";
 import { anchorDomId } from "../lib/settingsSections";
@@ -111,6 +111,7 @@ export function MilkdropSettingsView({ overview, unreadable, desktop, seconds, f
               )}
             </div>
           )}
+          <p className="text-xs text-cm-muted">Κατέβασε ξανά τα πακέτα presets για να εμφανιστούν οι κατηγορίες τους. Αρχεία από άλλο πακέτο που δεν ταιριάζουν κρατούν την κατηγορία που είχαν, αν είχαν κάποια.</p>
           <p className="text-xs text-cm-muted">{MILKDROP_TEXTURES_HELP}</p>
           <p className="text-2xs text-cm-faint">
             {PACKS.map(item => `${item.name}: ${item.size}`).join(" · ")}. Τα πακέτα έρχονται από το GitHub
@@ -156,6 +157,7 @@ export function MilkdropSettings() {
     const was = lastState.current;
     lastState.current = next.job?.state ?? null;
     if (was === "running" && next.job && next.job.state !== "running") {
+      announceMilkdropFolder();
       const text = jobEndText(next.job);
       if (next.job.state === "failed") toast.error(text);
       else if (next.job.state === "stopped") toast.info(text);

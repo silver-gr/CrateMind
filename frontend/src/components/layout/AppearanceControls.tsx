@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { AppWindow, ChevronDown, Palette, Search, SettingsIcon, Spiral, Volume2 } from "../../lib/icons";
+import { useLayoutEffect, useRef, useState } from "react";
+import { AppWindow, ChevronDown, ChevronLeft, ChevronRight, List, Palette, Search, SettingsIcon, Spiral, Volume2 } from "../../lib/icons";
 import { openVisuals, VISUALS_WINDOW_LABEL, visualsShortcutText } from "../../lib/visuals";
 import { openVisualsWindowOrNotify } from "../../lib/visualsWindow";
 import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
@@ -11,6 +11,7 @@ import { TipWithKey } from "../ui/KeyboardHint";
 import { BarIcon, useIconPlay } from "./BarIcons";
 import { usePlayer } from "../../lib/player";
 import { usePref } from "../../lib/prefs";
+import { pickMilkdrop, stepMilkdropTarget, useMilkdropTarget } from "../../lib/projectm";
 import { MAXIMIZER_BUILT } from "../../lib/audio/maximizer";
 import { cn } from "../../lib/cn";
 import { PlaybackOptions } from "../PlaybackOptions";
@@ -21,6 +22,7 @@ import { GlossaryLink } from "../GlossaryLink";
 import BackgroundPicker from "../backgrounds/BackgroundPicker";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Tip } from "../ui/tooltip";
+import { ICON_BUTTON, MilkdropPresetList } from "../visuals/MilkdropPresetList";
 
 /** What is on, for the button's name, its tooltip and its cyan dot. */
 function useProcessing() {
@@ -126,12 +128,45 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
  */
 export const barIcon = "pointer-events-auto flex size-[28px] shrink-0 items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text motion-safe:active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-cm-cyan aria-expanded:bg-cm-cyan/12 aria-expanded:text-cm-cyan [&_svg]:size-[18px]";
 
+let backgroundPage: "background" | "presets" = "background";
+
+function BackgroundPresets({ onBack, onSettings }: { onBack(): void; onSettings(): void }) {
+  const target = useMilkdropTarget();
+  const [starting, setStarting] = usePref("visualsMilkdropPreset");
+  const where = {
+    window: "Στο ξεχωριστό παράθυρο",
+    here: "Στο φόντο",
+    none: "Το MilkDrop δεν παίζει τώρα. Το preset που διαλέγεις θα ξεκινήσει πρώτο.",
+  }[target.kind];
+  return (
+    <MilkdropPresetList current={target.preset} starting={target.kind === "none" ? starting : undefined}
+      onPick={name => { if (pickMilkdrop(name) === "none") setStarting(name); }}
+      onSettings={onSettings}
+      popup={{ where, canStep: target.kind !== "none", onStep: stepMilkdropTarget }}
+      backButton={<button type="button" className={ICON_BUTTON} aria-label="Πίσω στην επιλογή φόντου"
+        data-background-back onClick={onBack}><ChevronLeft aria-hidden /></button>} />
+  );
+}
+
 /** «Επιλογή φόντου» in the top bar, right of the centre: the popover hangs under the bar from the button's right edge. */
 export function BackgroundSettingsButton({ className }: { className?: string }) {
   // Controlled, so «Οπτικά» can close it: an open popover is an open surface, which would hold back the mode's Escape.
   const [open, setOpen] = useState(false);
+  const [page, setPage] = useState(() => backgroundPage);
+  const content = useRef<HTMLDivElement>(null);
+  const nextFocus = useRef<string | null>(null);
   const glyph = useIconPlay();
   const [themeChoice, setThemeChoice] = useThemeChoice();
+  function changePage(next: typeof backgroundPage) {
+    backgroundPage = next;
+    nextFocus.current = next === "presets" ? "[data-background-back]" : "[data-background-presets]";
+    setPage(next);
+  }
+  useLayoutEffect(() => {
+    if (!nextFocus.current) return;
+    content.current?.querySelector<HTMLButtonElement>(nextFocus.current)?.focus({ preventScroll: true });
+    nextFocus.current = null;
+  }, [page]);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Tip side="bottom" text="Επιλογή φόντου" off={open}>
@@ -142,25 +177,38 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
           </button>
         </PopoverTrigger>
       </Tip>
-      <PopoverContent side="bottom" align="end" sideOffset={2} collisionPadding={8} className="cm-dense w-72 max-w-[calc(100vw-1rem)]">
-        <BackgroundPicker />
-        <p className="mt-2 text-2xs text-cm-muted">Προσαρμόζεται στο θέμα της εφαρμογής. Η μειωμένη κίνηση κρατά το φόντο στατικό.</p>
-        <Button type="button" variant="outline" size="sm" className="mt-3 w-full justify-start" data-visuals-open
-          onClick={() => { setOpen(false); openVisuals(); }}>
-          <Spiral aria-hidden />
-          <TipWithKey shortcut={visualsShortcutText(isMacPlatform())}>Οπτικά</TipWithKey>
-        </Button>
-        <Button type="button" variant="outline" size="sm" className="mt-1.5 w-full justify-start"
-          onClick={() => { setOpen(false); openVisualsWindowOrNotify(); }}>
-          <AppWindow aria-hidden />
-          {VISUALS_WINDOW_LABEL}
-        </Button>
-        <p className="mt-1.5 text-2xs text-cm-muted">Μία εικόνα σε όλο το παράθυρο που ακολουθεί τη μουσική, για προβολέα ή stream.</p>
-        {/* The theme, as the popup's last row under a hairline that keeps the popup's own margins (the owner, 2026-12-12). */}
-        <div data-popup-theme className="mt-3 flex items-center justify-between border-t border-cm-border pt-2 pl-1">
-          <span className="text-ui text-cm-muted">Θέμα</span>
-          <ThemeSwitch bare value={themeChoice} onChange={setThemeChoice} />
-        </div>
+      <PopoverContent ref={content} side="bottom" align="end" sideOffset={2} collisionPadding={8}
+        className={cn("cm-dense max-w-[calc(100vw-1rem)]", page === "presets"
+          ? "flex max-h-[min(560px,calc(100vh-140px))] w-[440px] flex-col overflow-y-auto" : "w-72")}>
+        {page === "presets" ? (open && <BackgroundPresets onBack={() => changePage("background")}
+          onSettings={() => { setOpen(false); openSettings("milkdrop"); }} />) : (
+          <>
+            <BackgroundPicker />
+            <p className="mt-2 text-2xs text-cm-muted">Προσαρμόζεται στο θέμα της εφαρμογής. Η μειωμένη κίνηση κρατά το φόντο στατικό.</p>
+            <Button type="button" variant="outline" size="sm" className="mt-3 w-full justify-start" data-visuals-open
+              onClick={() => { setOpen(false); openVisuals(); }}>
+              <Spiral aria-hidden />
+              <TipWithKey shortcut={visualsShortcutText(isMacPlatform())}>Οπτικά</TipWithKey>
+            </Button>
+            <Button type="button" variant="outline" size="sm" className="mt-1.5 w-full justify-start"
+              onClick={() => { setOpen(false); openVisualsWindowOrNotify(); }}>
+              <AppWindow aria-hidden />
+              {VISUALS_WINDOW_LABEL}
+            </Button>
+            <p className="mt-1.5 text-2xs text-cm-muted">Μία εικόνα σε όλο το παράθυρο που ακολουθεί τη μουσική, για προβολέα ή stream.</p>
+            <Button type="button" variant="outline" size="sm" className="mt-1.5 w-full justify-start" data-background-presets
+              onClick={() => changePage("presets")}>
+              <List aria-hidden />
+              Presets MilkDrop
+              <ChevronRight aria-hidden className="ml-auto" />
+            </Button>
+            {/* The theme, as the popup's last row under a hairline that keeps the popup's own margins (the owner, 2026-12-12). */}
+            <div data-popup-theme className="mt-3 flex items-center justify-between border-t border-cm-border pt-2 pl-1">
+              <span className="text-ui text-cm-muted">Θέμα</span>
+              <ThemeSwitch bare value={themeChoice} onChange={setThemeChoice} />
+            </div>
+          </>
+        )}
       </PopoverContent>
     </Popover>
   );
