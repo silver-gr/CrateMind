@@ -215,7 +215,7 @@ export function commandFromKey(key: string, profile: LibraryProfile): PaletteCom
     const deck = deckOf(c);
     return Number.isInteger(band) && band >= 1 && band <= BANDS[a].length && deck !== undefined ? { kind, scale: a, band, deck } : null;
   }
-  if (kind === "status" && statusValues(profile).includes(a)) {
+  if (kind === "status" && statusValues(profile).some(status => status === a)) {
     const deck = deckOf(b);
     return deck !== undefined ? { kind, status: a, deck } : null;
   }

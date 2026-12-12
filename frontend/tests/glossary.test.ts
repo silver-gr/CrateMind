@@ -17,7 +17,6 @@ import { STATUS_PAD_KEYS, optionKeyName, queueShortcuts, ratingBankPad, statusBa
 import {
   BANDS, BAND_SCALES, FLOOR_RISK_LABEL, RISK_WEIRDNESS_MIN, SCALE_MEANING, STATUS_MEANING, bandCount, bandRange,
 } from "../src/lib/tasteProfile";
-import { STATUS_VALUES } from "../src/lib/types";
 
 const byId = (id: string) => GLOSSARY.find(t => t.id === id)!;
 const text = (id: string) => { const t = byId(id); return `${t.what} ${t.hear} ${t.act}`.replace(/−/g, "-"); };
@@ -68,11 +67,12 @@ describe("the taste profile's entries", () => {
     expect(byId("melody").act).toContain("«υφή» 0–3, «μοτίβα» 4–6, «μελωδικό» 7–10");
   });
 
-  test("the status entry names all six statuses, the role entry the four roles and the three older ones", () => {
+  test("the status entry names only offered DJ statuses, the role entry the four roles and the three older ones", () => {
     const status = byId("status").hear;
-    for (const label of ["άγνωστο", "δοκιμή", "εγκεκριμένο", "banger", "αποσυρμένο", "απόφυγε"]) expect(status).toContain(`${label}: `);
-    expect(status.split("\n")).toHaveLength(STATUS_VALUES.length);
-    for (const value of STATUS_VALUES) expect(status).toContain(`${statusLabel(value, "dj")}: ${STATUS_MEANING[value]}`);
+    for (const label of ["δοκιμή", "εγκεκριμένο", "banger", "απόφυγε"]) expect(status).toContain(`${label}: `);
+    expect(status.split("\n")).toHaveLength(4);
+    for (const value of ["testing", "approved", "weapon", "avoid"]) expect(status).toContain(`${statusLabel(value, "dj")}: ${STATUS_MEANING[value]}`);
+    for (const label of ["άγνωστο", "αποσυρμένο"]) expect(status).not.toContain(`${label}: `);
     const role = byId("set-role");
     for (const label of ["άνοιγμα", "γέφυρα", "ανάσα", "κλείσιμο"]) expect(role.hear).toContain(`${label}: `);
     for (const label of ["κορύφωση", "χτίσιμο", "afterhours"]) expect(role.act).toContain(`«${label}»`);

@@ -65,8 +65,7 @@ export function ratingAction(axis: Axis, value: number, profile: LibraryProfile 
 
 /** The deck's status menu: the editor's statuses with «unknown» last, named «Καμία». */
 export function statusChoices(profile: LibraryProfile = getPref("libraryProfile")): { status: string; label: string }[] {
-  const named = statusValues(profile).filter(status => status !== "unknown")
-    .map(status => ({ status, label: statusLabel(status, profile) }));
+  const named = statusValues(profile).map(status => ({ status, label: statusLabel(status, profile) }));
   return [...named, { status: "unknown", label: "Καμία" }];
 }
 

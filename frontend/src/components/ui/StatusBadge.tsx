@@ -1,6 +1,7 @@
 import { Badge } from "./badge";
 import { cn } from "../../lib/cn";
 import { statusLabel } from "../../lib/labels";
+import type { LibraryProfile } from "../../lib/prefs";
 import type { ChipTone } from "../../lib/queryChips";
 import { STATUS_LOOK } from "../../lib/roleLook";
 import { CHIP } from "../../lib/tones";
@@ -16,12 +17,24 @@ const STATUS: Record<string, { tone: ChipTone }> = {
 
 /* The filled pill's ground per tone: the status's own colour, with dark text punched out of it (white on the light
    theme's deeper colours), as the key pill. */
-const SOLID: Partial<Record<ChipTone, string>> = { cyan: "bg-cm-cyan", blue: "bg-cm-blue", chartreuse: "bg-cm-chartreuse", rose: "bg-cm-rose", muted: "bg-cm-muted" };
+export const SOLID: Record<ChipTone, string> = {
+  cyan: "bg-cm-cyan",
+  blue: "bg-cm-blue",
+  violet: "bg-cm-violet",
+  chartreuse: "bg-cm-chartreuse",
+  magenta: "bg-cm-magenta",
+  amber: "bg-cm-amber",
+  rose: "bg-cm-rose",
+  muted: "bg-cm-muted",
+};
 
 /** A pill's word with a capital first letter (the owner, 2026-12-04: the status and the role pills). */
 export const capFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 /** The filled pill's words: a capital first letter, and «BANGER» whole in capitals. */
-export const pillLabel = (status: string): string => (status === "weapon" ? statusLabel(status).toUpperCase() : capFirst(statusLabel(status)));
+export function pillLabel(status: string, profile?: LibraryProfile): string {
+  const label = statusLabel(status, profile);
+  return status === "weapon" ? label.toUpperCase() : capFirst(label);
+}
 
 /**
  * Compact DJ-status pill (shadcn Badge base). Returns null for unknown/empty so untagged rows stay quiet. `solid` is

@@ -66,8 +66,13 @@ describe("deck strip actions", () => {
     expect(source("components/DeckRatingStrip.tsx")).toContain("icon: STATUS_LOOK[choice.status as keyof typeof STATUS_LOOK]?.icon,");
     const dj = statusChoices("dj");
     expect(dj.at(-1)).toEqual({ status: "unknown", label: "Καμία" });
-    expect(dj.map(c => c.status)).toEqual(["testing", "approved", "weapon", "retired", "avoid", "unknown"]);
-    expect(statusChoices("therapy").map(c => c.status)).not.toContain("weapon");
+    expect(dj.map(c => c.status)).toEqual(["testing", "approved", "weapon", "avoid", "unknown"]);
+    expect(statusChoices("therapy")).toEqual([
+      { status: "testing", label: "Υπό δοκιμή" },
+      { status: "approved", label: "Εγκεκριμένο" },
+      { status: "avoid", label: "Αποφυγή" },
+      { status: "unknown", label: "Καμία" },
+    ]);
     expect(statusAction("unknown", "dj")).toEqual({ patch: { personal_status: "unknown" }, label: "καμία κατάσταση", optimistic: true });
     expect(statusAction("weapon", "dj").label).toBe("BANGER");
   });

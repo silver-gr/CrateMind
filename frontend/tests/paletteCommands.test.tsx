@@ -162,6 +162,19 @@ describe("commands: typed in Greek or English, partial words expand", () => {
     expect(keys("κατάσταση approved", "therapy")).toEqual(["status:approved:"]);
   });
 
+  test("status commands offer only current choices and reject saved unknown or retired commands", () => {
+    expect(keys("κατάσταση")).toEqual(["status:testing:", "status:approved:", "status:weapon:", "status:avoid:"]);
+    expect(keys("κατάσταση", "therapy")).toEqual(["status:testing:", "status:approved:", "status:avoid:"]);
+    for (const profile of ["dj", "therapy"] as const) {
+      for (const value of ["unknown", "retired", "άγνωστο", "αποσυρμένο", "Αταξινόμητο"]) {
+        expect(keys(`κατάσταση ${value}`, profile)).toEqual([]);
+      }
+      for (const status of ["unknown", "retired"]) for (const deck of ["", "A", "B"]) {
+        expect(commandFromKey(`status:${status}:${deck}`, profile)).toBeNull();
+      }
+    }
+  });
+
   test("a key round-trips; an unknown or other-profile key reads as nothing", () => {
     for (const text of ["ενέργεια 4 b", "κατάσταση banger", "ρόλος γέφυρα", "sync A", "eject B", "loop A", "επόμενο"]) {
       for (const cmd of parseCommands(text, "dj")) expect(commandFromKey(commandKey(cmd), "dj")).toEqual(cmd);

@@ -229,7 +229,11 @@ test("the status column shows a filled pill with the status's icon, and rows are
   expect(source).toContain("<StatusBadge status={t.personal_status} solid />");
   expect(source).toContain("const rowHeight = compact ? 40 : tableRowHeight(rowSizeOf(rowPref), fontSize);");   // 52 px at the normal sizes (tests/tableSize.test.tsx)
   const badge = readFileSync(new URL("../src/components/ui/StatusBadge.tsx", import.meta.url), "utf8");
-  expect(badge).toContain('const SOLID: Partial<Record<ChipTone, string>> = { cyan: "bg-cm-cyan", blue: "bg-cm-blue", chartreuse: "bg-cm-chartreuse", rose: "bg-cm-rose", muted: "bg-cm-muted" };');
+  for (const [status, tone] of Object.entries({ testing: "blue", approved: "cyan", weapon: "chartreuse", retired: "muted", avoid: "rose" })) {
+    expect(render({ compact: false, visibility: { status: true }, tracks: [{ ...fixture, personal_status: status }] })).toMatch(
+      new RegExp(`data-status-pill="${status}"[^>]*class="[^"]*bg-cm-${tone}\\b`),
+    );
+  }
   expect(badge).toContain("const Icon = STATUS_LOOK[status as keyof typeof STATUS_LOOK]?.icon;");
 });
 

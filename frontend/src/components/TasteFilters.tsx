@@ -1,7 +1,7 @@
 // The DJ sections of the Library's «Φίλτρα» tab (the owner, 2026-12-02): the taste profile's controls as they look where
 // a track is rated, but each press filters instead of rating, and several values of one field can be lit together.
-import { statusLabel, statusValues } from "../lib/labels";
-import { ROLE_LOOK, VOICE_TONE } from "../lib/roleLook";
+import { statusValues } from "../lib/labels";
+import { ROLE_LOOK, STATUS_LOOK, VOICE_TONE } from "../lib/roleLook";
 import {
   bandsFromQuery, cycleKey, fieldValues, keyMarks, keysMatchingAll, riskyActive, toggleBand, toggleRisky, toggleValue,
 } from "../lib/tasteFilters";
@@ -10,10 +10,11 @@ import {
   VOICE_VALUES, type BandScale,
 } from "../lib/tasteProfile";
 import { cn } from "../lib/cn";
-import { STATUS_TONE } from "./DjRatingPanel";
 import { fillColor } from "./ui/BandMeter";
+import { ChoicePill } from "./ui/ChoicePill";
 import { KeyWheel } from "./ui/KeyWheel";
 import { SmartChip } from "./ui/SmartChip";
+import { capFirst, pillLabel } from "./ui/StatusBadge";
 import { Tip } from "./ui/tooltip";
 
 type Props = { draft: string; onApply(next: string): void };
@@ -25,10 +26,10 @@ export function StatusFilter({ draft, onApply }: Props) {
   return (
     <div role="group" aria-label="Κατάσταση" className={ROW}>
       {order.map(s => (
-        <SmartChip key={s} tone={STATUS_TONE[s] ?? "muted"} active={lit.includes(s)} title={STATUS_MEANING[s]}
+        <ChoicePill key={s} {...STATUS_LOOK[s]} pressed={lit.includes(s)} title={STATUS_MEANING[s]}
           onClick={() => onApply(toggleValue(draft, "status", s, order, true))}>
-          {statusLabel(s, "dj")}
-        </SmartChip>
+          {pillLabel(s, "dj")}
+        </ChoicePill>
       ))}
     </div>
   );
@@ -61,10 +62,10 @@ export function RoleFilter({ draft, onApply }: Props) {
   return (
     <div role="group" aria-label="Ρόλος στο set" className={ROW}>
       {ROLE_VALUES.map(code => (
-        <SmartChip key={code} tone={ROLE_LOOK[code].tone} icon={ROLE_LOOK[code].icon} active={lit.includes(code)} title={ROLE_MEANING[code]}
+        <ChoicePill key={code} {...ROLE_LOOK[code]} pressed={lit.includes(code)} title={ROLE_MEANING[code]}
           onClick={() => onApply(toggleValue(draft, "role", code, ROLE_VALUES))}>
-          {ROLE_LABEL[code]}
-        </SmartChip>
+          {capFirst(ROLE_LABEL[code])}
+        </ChoicePill>
       ))}
     </div>
   );

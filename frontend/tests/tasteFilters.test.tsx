@@ -131,6 +131,15 @@ describe("the panel", () => {
     expect(html).not.toMatch(/\b(opener|weapon|needs_review)\b(?![^<]*>)/); // no internal word as text
   });
 
+  test("status and role pills show the offered choices and reflect multiple values", () => {
+    const html = view("dj", "status:retired,unknown,testing,weapon role:bridge OR role:closer");
+    const row = (label: string) => html.match(new RegExp(`aria-label="${label}"[^>]*>(.*?)</div>`))?.[1] ?? "";
+    const pills = (label: string) => [...row(label).matchAll(/aria-pressed="(true|false)"[^>]*>.*?<\/svg>([^<]+)<\/button>/g)]
+      .map(([, pressed, text]) => [text, pressed === "true"]);
+    expect(pills("Κατάσταση")).toEqual([["Δοκιμή", true], ["Εγκεκριμένο", false], ["BANGER", true], ["Απόφυγε", false]]);
+    expect(pills("Ρόλος στο set")).toEqual([["Άνοιγμα", false], ["Γέφυρα", true], ["Ανάσα", false], ["Κλείσιμο", true]]);
+  });
+
   test("therapy keeps its sliders and gets only the key wheel", () => {
     const html = view("therapy");
     expect(html.match(/role="slider"/g)).toHaveLength(6);

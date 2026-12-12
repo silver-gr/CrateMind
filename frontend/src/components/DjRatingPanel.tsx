@@ -2,8 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "../lib/cn";
 import { statusAction, writeRating } from "../lib/fastRating";
 import { SUBSTYLE_ICON } from "../lib/icons";
-import { statusLabel, statusValues, valueLabel } from "../lib/labels";
-import type { ChipTone } from "../lib/queryChips";
+import { statusValues, valueLabel } from "../lib/labels";
 import { bandAction, roleAction, type TagKeyAction } from "../lib/tagKeys";
 import {
   FLOOR_RISK_VALUES, GROUP_LABEL, OLD_ROLE_MEANING, ROLE_FIELD_MEANING, ROLE_LABEL, ROLE_MEANING, ROLE_VALUES, SCALE_MEANING,
@@ -20,18 +19,10 @@ import { usePref } from "../lib/prefs";
 import { useRatingHints } from "../lib/ratingHints";
 import { GlassPanel } from "./ui/GlassPanel";
 import { SectionHeader } from "./ui/SectionHeader";
-import { SmartChip } from "./ui/SmartChip";
-import { ROLE_LOOK } from "../lib/roleLook";
+import { ChoicePill } from "./ui/ChoicePill";
+import { capFirst, pillLabel } from "./ui/StatusBadge";
+import { ROLE_LOOK, STATUS_LOOK } from "../lib/roleLook";
 import { Tip } from "./ui/tooltip";
-
-export const STATUS_TONE: Record<string, ChipTone> = {
-  unknown: "muted",
-  testing: "blue",
-  approved: "cyan",
-  weapon: "chartreuse",
-  retired: "muted",
-  avoid: "rose",
-};
 
 const SCALE_LABEL: Record<BandScale, string> = { energy: "Ενέργεια", darkness: "Σκοτεινότητα", melody: "Μελωδία" };
 
@@ -84,7 +75,7 @@ function useRatingWrite(detail: SoundCloudTrackDetail): (action: TagKeyAction) =
 export function DjRatingPanel({ detail }: { detail: SoundCloudTrackDetail }) {
   const profile = detail.profile;
   const write = useRatingWrite(detail);
-  const status = profile?.personal_status || "unknown";
+  const status = profile?.personal_status;
   const roles = roleParts(profile?.set_role);
   const oldRole = oldRoleText(profile?.set_role);
   const [hintsOn] = usePref("ratingHints");
@@ -110,10 +101,10 @@ export function DjRatingPanel({ detail }: { detail: SoundCloudTrackDetail }) {
         <Tip text={STATUS_FIELD_MEANING}><span className={CAPTION}>Κατάσταση</span></Tip>
         <div role="group" aria-label="Κατάσταση" className="mt-1.5 flex flex-wrap justify-center gap-1.5">
           {statusValues("dj").map(s => (
-            <SmartChip key={s} tone={STATUS_TONE[s] ?? "muted"} active={status === s} pressed={status === s}
-              title={STATUS_MEANING[s]} onClick={() => { if (status !== s) write(statusAction(s, "dj")); }}>
-              {statusLabel(s, "dj")}
-            </SmartChip>
+            <ChoicePill key={s} {...STATUS_LOOK[s]} pressed={status === s}
+              title={STATUS_MEANING[s]} onClick={() => write(statusAction(status === s ? "unknown" : s, "dj"))}>
+              {pillLabel(s, "dj")}
+            </ChoicePill>
           ))}
         </div>
       </div>
@@ -121,10 +112,10 @@ export function DjRatingPanel({ detail }: { detail: SoundCloudTrackDetail }) {
         <Tip text={ROLE_FIELD_MEANING}><span className={CAPTION}>Ρόλος στο set</span></Tip>
         <div role="group" aria-label="Ρόλος στο set" className="mt-1.5 flex flex-wrap justify-center gap-1.5">
           {ROLE_VALUES.map(code => (
-            <SmartChip key={code} tone={ROLE_LOOK[code].tone} icon={ROLE_LOOK[code].icon} className="w-[98px] justify-center" active={roles.includes(code)} pressed={roles.includes(code)}
+            <ChoicePill key={code} {...ROLE_LOOK[code]} className="w-[98px] justify-center" pressed={roles.includes(code)}
               title={ROLE_MEANING[code]} onClick={() => write(rolePress(profile?.set_role, code))}>
-              {ROLE_LABEL[code]}
-            </SmartChip>
+              {capFirst(ROLE_LABEL[code])}
+            </ChoicePill>
           ))}
         </div>
         {oldRole && (
