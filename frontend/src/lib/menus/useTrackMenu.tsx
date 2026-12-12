@@ -48,6 +48,8 @@ export interface TrackMenuOptions {
   /** A set was created from the menu. */
   onSetCreated?(): void;
   edit?(track: Track): void;
+  /** The place is the Library itself: its plain rows are the table's own, so they get no «Εμφάνιση στη συλλογή». */
+  ownTable?: boolean;
   flowFinder?(track: Track): void;
   /** Default: the Library filtered to this artist. */
   openArtist?(artist: string): void;
@@ -172,6 +174,8 @@ export function useTrackMenu(options: TrackMenuOptions): {
         analyze: capabilities.analysis ? tracks => { setAnalyzeIds(tracks.map(track => track.id)); setAnalyzeOpen(true); } : undefined,
         flowFinder: o.flowFinder,
         openArtist: o.openArtist ?? (artist => navigate("/library?q=" + encodeURIComponent(`artist:"${artist}"`))),
+        // The Library reads the link: it selects the track, shows the table, scrolls to the row and lights it.
+        showInLibrary: o.ownTable && !inOwnSet ? undefined : track => navigate(`/library?track=${track.id}&show=1`),
         reveal: capabilities.native_dialogs ? track => {
           void nativeAction("reveal_path", { track_id: track.id }).catch(error => toast.error((error as Error).message));
         } : undefined,
@@ -188,7 +192,13 @@ export function useTrackMenu(options: TrackMenuOptions): {
     return {
       entries(subject): MenuEntry[] {
         if (subject.kind === "selection") return selectionMenuEntries(subject.tracks, { ...context(), automix: tracks => openAutomix({ kind: "tracks", tracks }) });
-        if (subject.kind === "deck") return deckMenuEntries(subject.deck, subject.track, context(), subject.eject, subject.controls);
+        if (subject.kind === "deck") {
+          // A deck's track is never the Library's own row: it always gets the entry, and «Επεξεργασία προφίλ» opens
+          // the track in the Library's inspector where the place has no editor of its own.
+          const ctx = context(true);
+          const { options: o, navigate } = live.current;
+          return deckMenuEntries(subject.deck, subject.track, { ...ctx, remove: undefined, edit: o.edit ?? (track => navigate(`/library?track=${track.id}`)) }, subject.eject, subject.controls);
+        }
         const loaded = subject.kind === "ref" && lazy?.id === subject.id ? lazy : null;
         const track = subject.kind === "track" ? subject.track : loaded?.track;
         if (!track) return [{ type: "label", label: loaded?.failed ? "Δεν φορτώθηκε το κομμάτι" : "Φόρτωση…" }];

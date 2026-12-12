@@ -198,8 +198,10 @@ describe("the wiring", () => {
   });
 
   test("the deck menu never gets the entry; the conductor mounts the dialog", () => {
-    expect(source("lib/menus/useTrackMenu.tsx")).toContain(
-      'if (subject.kind === "deck") return deckMenuEntries(subject.deck, subject.track, context(), subject.eject, subject.controls);');
+    const hook = source("lib/menus/useTrackMenu.tsx");
+    const deckBranch = hook.slice(hook.indexOf('if (subject.kind === "deck") {'), hook.indexOf("const loaded = subject.kind"));
+    expect(deckBranch).toContain("return deckMenuEntries(subject.deck, subject.track, {");
+    expect(deckBranch).not.toContain("automixFrom");
     expect(source("components/MixConductor.tsx")).toContain("<AutomixDialog />");
   });
 });

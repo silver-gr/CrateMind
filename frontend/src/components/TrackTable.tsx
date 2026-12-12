@@ -62,6 +62,8 @@ interface Props {
   onPlayAt?: (track: Track, seconds: number) => void;
   /** The active deck's key (lib/activeDeckKey.ts): a row whose key mixes with it gets the dashed line round its key pill. */
   matchKey?: string | null;
+  /** A row to light for a moment («Εμφάνιση στη συλλογή»): the page sets it and clears it about a second later. */
+  flashId?: number | null;
   /** "full" = Library (configurable metadata and musical metrics). "compact" = narrow candidate panels. */
   variant?: "full" | "compact";
   /** Active sort column + direction, controlled by the consuming page. */
@@ -193,7 +195,7 @@ function MetricValue({ value, metric }: { value?: number | null; metric: "energy
 }
 
 const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
-  { tracks, loading = false, selectedId, onSelect, onPlay, onPlayAt, matchKey, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0, trackHeadNote, columnSet = "main" },
+  { tracks, loading = false, selectedId, onSelect, onPlay, onPlayAt, matchKey, flashId, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0, trackHeadNote, columnSet = "main" },
   ref,
 ) {
   const selectionAnchor = useRef<number | null>(null);
@@ -581,6 +583,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                             ? "bg-cm-contrast/[0.025] hover:bg-cm-contrast/5"
                             : "hover:bg-cm-contrast/5",
                     t.missing && "opacity-40",
+                    flashId === t.id && "cm-row-flash",
                   )}
                 >
                   {(compact

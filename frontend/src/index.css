@@ -973,6 +973,14 @@ body {
 .cm-pair-in { animation: cm-pair-in 200ms var(--ease-out) both; }
 @media (prefers-reduced-motion: reduce) { .cm-pair-in { animation: none; } }
 :root[data-reduce-motion] .cm-pair-in { animation: none; }
+/* «Εμφάνιση στη συλλογή» (pages/Library.tsx, ROW_FLASH_MS): the table's row the link scrolled to is lit in the selection's
+   cyan, with a ring inside its box, and fades back over about a second. Under reduced motion it is lit and then not. */
+@keyframes cm-row-flash {
+  0%, 35% { background-color: oklch(from var(--cm-cyan) l c h / 0.34); box-shadow: inset 0 0 0 1px oklch(from var(--cm-cyan) l c h / 0.8); }
+}
+.cm-row-flash { animation: cm-row-flash 1200ms var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .cm-row-flash { animation: none; background-color: oklch(from var(--cm-cyan) l c h / 0.34); } }
+:root[data-reduce-motion] .cm-row-flash { animation: none; background-color: oklch(from var(--cm-cyan) l c h / 0.34); }
 /* «Οπτικά» (components/visuals/VisualsMode.tsx): a new track's name rises in, stays, and fades over the last 18% of its
    5 s (TRACK_NAME_MS); under reduced motion it simply shows and goes. While the mode is open, nothing of the app shows over
    it: the toasts wait hidden (they are the app's, not the screen's). */

@@ -108,6 +108,8 @@ const SIDEBAR_TABS: { value: SidebarTab; label: string; icon: typeof Search }[] 
 ];
 
 const NO_COLLAPSED: ReadonlySet<string> = new Set();
+/** How long «Εμφάνιση στη συλλογή» keeps its row lit (the owner: about a second); `.cm-row-flash` in index.css fades over it. */
+const ROW_FLASH_MS = 1200;
 /** The «Προτάσεις» drawer: wide enough for three suggestion cards in a row (its panel's third column starts at 54rem). */
 const FLOW_DRAWER_WIDTH = 950;
 const DJ_ONLY_GROUPS: ReadonlySet<GroupKey> = new Set(["role", "substyle"]);
@@ -223,6 +225,8 @@ export default function Library() {
   const auditionAt = useAuditionAt();
   const sessionPlays = useSessionPlays();
   const tableRef = useRef<TrackTableHandle>(null);
+  const [revealing, setRevealing] = useState<{ id: number; stale: Track[] | null } | null>(null);
+  const [flash, setFlash] = useState<{ id: number } | null>(null);
   const tableBox = useRef<HTMLDivElement>(null);
   // The floating search is a round button until it has the focus (a click, or anything that focuses its field).
   const [searchOpen, setSearchOpen] = useState(false);
@@ -575,23 +579,29 @@ export default function Library() {
   const panelParam = params.get("panel");
   const trackParam = params.get("track");
   const drawerParam = params.get("drawer");
+  const showParam = params.get("show");
   useEffect(() => {
-    if (tabParam === null && panelParam === null && trackParam === null && drawerParam === null) return;
+    if (tabParam === null && panelParam === null && trackParam === null && drawerParam === null && showParam === null) return;
     if (tabParam === "sets") { setTab("sets"); setPref("libraryInspectorHidden", false); }
     const panelTab = isLibraryPanelTab(panelParam) ? panelParam : tabParam === "crates" ? "crates" : null;
     if (panelTab) setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: true, tab: panelTab });
     const id = Number(trackParam);
     if (Number.isInteger(id) && id > 0) { setPref("libraryInspectorHidden", false); selectFromUser(id); }
     if (isLibraryDrawerPart(drawerParam)) setDrawer(drawerParam);
+    // «Εμφάνιση στη συλλογή» (`&show=1`): the table comes back in place of a view, and `revealing` waits for the row.
+    const reveal = showParam !== null && Number.isInteger(id) && id > 0;
+    if (reveal) setRevealing({ id, stale: null });
     setParams(current => {
       const next = new URLSearchParams(current);
       next.delete("tab");
       next.delete("panel");
       next.delete("track");
       next.delete("drawer");
+      next.delete("show");
+      if (reveal) { next.delete("view"); next.delete("section"); }
       return next;
     }, { replace: true });
-  }, [tabParam, panelParam, trackParam, drawerParam, setParams, selectFromUser]);
+  }, [tabParam, panelParam, trackParam, drawerParam, showParam, setParams, selectFromUser]);
 
   // The open track, with its profile, for the command palette's «ενέργεια 4» when no deck plays (lib/openTrack.ts).
   useEffect(() => {
@@ -658,6 +668,37 @@ export default function Library() {
     const index = view.findIndex(t => t.id === id);
     if (index >= 0) tableRef.current?.scrollToIndex(index);
   }, [selectFromUser, view]);
+
+  // «Εμφάνιση στη συλλογή»: once the list holds the track, the table scrolls to its row and lights it for about a
+  // second. A row inside a folded group unfolds the groups; a search that leaves the track out is cleared, once.
+  useEffect(() => {
+    // After the search was cleared for it, wait for the cleared list's rows (a new array) before looking again.
+    if (!revealing || loading || inView || revealing.stale === tracks) return;
+    const index = view.findIndex(t => t.id === revealing.id);
+    if (index >= 0) {
+      tableRef.current?.scrollToIndex(index);
+      setFlash({ id: revealing.id });
+      setRevealing(null);
+      return;
+    }
+    if (sorted.some(t => t.id === revealing.id)) { setCollapsedGroups({ key: groupBy, ids: NO_COLLAPSED }); return; }
+    if (revealing.stale === null && appliedQuery.trim() !== "") { setRevealing({ id: revealing.id, stale: tracks }); runQuery(""); return; }
+    setRevealing(null);
+    toast("Το κομμάτι δεν είναι στη λίστα των Αρχείων.");
+    // `runQuery` is the page's plain function; the effect follows what it reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealing, loading, inView, view, sorted, tracks, groupBy, appliedQuery]);
+  // A list that never arrives (a failed read) must not leave a reveal waiting for some later search.
+  useEffect(() => {
+    if (!revealing) return;
+    const timer = window.setTimeout(() => setRevealing(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [revealing]);
+  useEffect(() => {
+    if (flash === null) return;
+    const timer = window.setTimeout(() => setFlash(null), ROW_FLASH_MS);
+    return () => window.clearTimeout(timer);
+  }, [flash]);
 
   const toggleGroup = useCallback((groupId: string) => {
     setCollapsedGroups(current => {
@@ -896,6 +937,7 @@ export default function Library() {
   // «Αφαίρεση από τη συλλογή…» for the menu's track or the checked selection; the page follows TRACKS_REMOVED.
   const removal = useLibraryRemoval();
   const { menu: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({
+    ownTable: true,
     play: playFromTable,
     ownSet: { id: activeSetId, title: activeSetTitle, add: list => void addTracksToActiveSet(list) },
     sets,
@@ -1313,6 +1355,7 @@ export default function Library() {
             rowMenu={rowMenu}
             headerMenu={headerMenu}
             headTools={groupingTool}
+            flashId={flash?.id ?? null}
             trackHeadNote={countNote}
             columnSet={columnSet}
             // Room for everything that floats over the table's bottom: the layer, 12 px each side, and the search a row

@@ -169,15 +169,15 @@ export function phraseEntry(p: PhraseControls): MenuEntry {
 
 /**
  * The menu of a deck with a track loaded: eject, the same track on the other deck, then (two decks only) «Loop»,
- * «Key lock» and «Τονικότητα», then the track menu's «Προσθήκη σε set» · «Κατάσταση» · «BPM» and «Tracks του καλλιτέχνη» ·
- * «Εμφάνιση στον φάκελο» · «Αντιγραφή». Play, loads onto either deck, the place's own set, the profile editor, the
- * analysis and «Προτάσεις» stay out.
+ * «Key lock» and «Τονικότητα», then the track menu's «Προσθήκη σε set» · «Επεξεργασία προφίλ» · «Κατάσταση» · «BPM» and
+ * «Tracks του καλλιτέχνη» · «Εμφάνιση στη συλλογή» · «Εμφάνιση στον φάκελο» · «Αντιγραφή» (the owner, 2026-12-12: the
+ * editor and the Library entry). Play, loads onto either deck, the place's own set, the analysis and «Προτάσεις» stay out.
  */
 export function deckMenuEntries(deck: DeckId, track: Track, ctx: TrackMenuContext, eject: () => void, controls?: DeckControls | null): MenuEntry[] {
   const other: DeckId = deck === "A" ? "B" : "A";
   const { load } = ctx;
   const trackItems = trackMenuEntries(track, {
-    ...ctx, play: undefined, load: undefined, addToOwnSet: undefined, edit: undefined, analyze: undefined, flowFinder: undefined,
+    ...ctx, play: undefined, load: undefined, addToOwnSet: undefined, analyze: undefined, flowFinder: undefined,
     remove: undefined, // a loaded track cannot be removed from the library
   });
   const reason = (track.missing && MENU_REASONS.missing) || (ctx.mixRunning && MENU_REASONS.mix) || (ctx.deckPlaying[other] && MENU_REASONS.playing) || undefined;

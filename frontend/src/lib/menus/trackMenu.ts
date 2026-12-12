@@ -1,4 +1,4 @@
-import { Activity, CircleDot, ListCheck, Copy, Download, Disc3, DoubleTempo, FileAudio, Folder, FolderOpen, Gauge, HalfTempo, Layers, ListMusic, Music2, Repeat, RotateCcw, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
+import { Activity, CircleDot, Crosshair, ListCheck, Copy, Download, Disc3, DoubleTempo, FileAudio, Folder, FolderOpen, Gauge, HalfTempo, Layers, ListMusic, Music2, Repeat, RotateCcw, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
 import { editorStatus, statusLabel, statusValues } from "../labels";
 import { REMOVE_ITEM } from "../libraryRemoval";
 import { REKORDBOX_ITEM } from "../rekordboxExport";
@@ -51,6 +51,8 @@ export interface TrackMenuContext {
   flowFinder?(track: Track): void;
   openArtist?(artist: string): void;
   reveal?(track: Track): void;
+  /** «Εμφάνιση στη συλλογή»: the Library's table scrolls to the track and lights it for a moment. */
+  showInLibrary?(track: Track): void;
   copy(text: string): void;
   bulkEdit?(): void;
   /** The DJ profile's bulk fields (lib/bulkFields.ts): with `bulkSet`, «Μαζική επεξεργασία» is a submenu of them. */
@@ -126,7 +128,7 @@ function setsEntry(tracks: Track[], ctx: TrackMenuContext): MenuEntry {
 export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems: MaybeEntry[] = []): MenuEntry[] {
   const missing = track.missing && MENU_REASONS.missing;
   const mix = ctx.mixRunning && MENU_REASONS.mix;
-  const { play, load, setStatus, bpm, analyze, flowFinder, automixFrom, openArtist, reveal, edit, remove } = ctx;
+  const { play, load, setStatus, bpm, analyze, flowFinder, automixFrom, openArtist, reveal, showInLibrary, edit, remove } = ctx;
   const hasBpm = effectiveBpm(track) != null;
   const shown = editorStatus(track.personal_status, ctx.profile);
   const artist = track.artist?.trim() ?? "";
@@ -173,6 +175,7 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
       type: "item", icon: UserRound, label: "Tracks του καλλιτέχνη",
       ...disabledBy(!artist && MENU_REASONS.noArtist), onSelect: () => openArtist(artist),
     },
+    showInLibrary && { type: "item", icon: Crosshair, label: "Εμφάνιση στη συλλογή", onSelect: () => showInLibrary(track) },
     reveal && { type: "item", icon: Folder, label: "Εμφάνιση στον φάκελο", ...disabledBy(missing), onSelect: () => reveal(track) },
     {
       type: "sub", icon: Copy, label: "Αντιγραφή",
