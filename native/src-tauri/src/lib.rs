@@ -181,10 +181,11 @@ fn ask_to_close(window: &tauri::WebviewWindow, question: &str, yes: &str) -> boo
         _ => false,
     }
 }
-/// The app icon without the transparent margin the Dock's icon keeps (`icons/alert-icon.png`, a bundle resource):
-/// the system alert draws its icon in a fixed 64 pt box, so the bare squircle comes out about 16% larger.
+/// The app icon without the transparent margin the Dock's icon keeps (`icons/alert-icon.icns`, a bundle resource):
+/// the system alert draws its icon in a fixed 64 pt box, so the bare squircle comes out about 16% larger. Every size
+/// from 16 to 512 px is resampled ahead (Lanczos), so a 1x screen draws a real 64 px image, not a squeezed 256 px one.
 #[cfg(target_os = "macos")]
-const ALERT_ICON: &str = "alert-icon.png";
+const ALERT_ICON: &str = "alert-icon.icns";
 /// A two-button system alert (CFUserNotification, as rfd's async dialog on the Mac) with the app's icon; true for
 /// `yes`. Without the icon file (a development run) it shows the caution icon, as before. It blocks the calling
 /// thread only, never the main one.

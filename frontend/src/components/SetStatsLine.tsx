@@ -24,8 +24,10 @@ export default function SetStatsLine({ analysis, rows, className }: {
     <div data-set-stats-line className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs tabular-nums text-cm-muted", className)}>
       {[tracks, duration, bpm, keys].map(({ icon: Icon, label, value }) => (
         <span key={label} role="group" aria-label={label} title={label} className="inline-flex items-center gap-1 whitespace-nowrap">
-          <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-          {label === "BPM" && value !== "—" ? `${value} BPM` : value}
+          <Icon aria-hidden="true" className="size-3.5 shrink-0 text-cm-faint" />
+          {/* The values bold and in the app's count colour (the owner, 2026-12-12: "color and bold the set stats"). */}
+          <span className={value === "—" ? "text-cm-faint" : "font-semibold text-cm-cyan"}>{value}</span>
+          {label === "BPM" && value !== "—" && <>{" "}<span className="text-cm-muted">BPM</span></>}
         </span>
       ))}
     </div>

@@ -38,7 +38,8 @@ describe("«Ενεργό set δίπλα στα Αρχεία»: widths and room",
     expect(actions).toContain("flex flex-col gap-y-1 @min-[44rem]/set-rows:flex-row");
     expect(actions).toContain("min-w-40 flex-1");
     expect(actions).toMatch(/\{selector\}[\s\S]*?entries\.slice\(0, beforeStats\)[\s\S]*?\{stats\}[\s\S]*?entries\.slice\(beforeStats \+ 2\)/);
-    for (const style of ["cm-page-header", "panel-head-edge", "bg-cm-bg", "py-3"]) expect(head).toContain(style);
+    // More room round the head (the owner, 2026-12-12: "make the header more comfortable"), as the rating part's.
+    for (const style of ["cm-page-header", "panel-head-edge", "bg-cm-bg", "px-4 pt-3.5 pb-4"]) expect(head).toContain(style);
     expect(column).toContain("[&_.scroll-fade-y]:[scrollbar-width:none] [&_.scroll-fade-y::-webkit-scrollbar]:hidden");
     expect(head).toContain("w-full min-w-0");
     expect(head).toContain("[&>span]:truncate");
@@ -78,7 +79,9 @@ describe("the Library's wiring", () => {
     expect(library).toContain('splitShown && "@container/library")}');
     expect(library).toContain('{splitPref && !splitShown && pageWidth > 0 && <p role="note" data-split-no-room');
     expect(library).toContain("{splitLabels.noRoom}</p>");
-    expect(library).toMatch(/\{splitPart === "tag" \? <TaggingQueue embedded shown=\{tagShown\} \/> : \(\s*<SetSplitColumn room=\{splitShown \? room : null\}/);
+    // The rating part carries the running mix's bar too (2026-12-12), so it is a fragment beside the queue.
+    expect(library).toMatch(/\{splitPart === "tag" \? <>\s*<TaggingQueue embedded shown=\{tagShown\} \/>[\s\S]*?<SplitMixControls shown=\{tagShown\} \/>\s*<\/> : \(\s*<SetSplitColumn room=\{splitShown \? room : null\}/);
+    expect(library).toContain('<SplitMixControls shown={!splitShown} layout="row"');
     expect(library).toContain('columnSet={columnSet}');
     expect(library).toContain('const columnSet = splitShown ? "split" : "main";');
   });

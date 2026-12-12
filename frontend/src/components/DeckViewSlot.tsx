@@ -147,7 +147,9 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
       {/* The row's bottom line runs on under the centre, from deck A's colour to deck B's. */}
       <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-linear-to-r from-[var(--cm-deck-a)] to-[var(--cm-deck-b)] opacity-45" />
       <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-[var(--cm-deck-a)] to-[var(--cm-deck-b)] opacity-50" />
-      <div className="grid w-full grid-cols-[18px_minmax(0,1fr)_18px] items-start px-0.5">
+      {/* Both rows stand 1 px in, so «Q» and the settings button sit right over the first and last of the five buttons
+          under them, 10 px apart edge to edge (the owner, 2026-12-12: "needs better alignment"). */}
+      <div className="grid w-full grid-cols-[18px_minmax(0,1fr)_18px] items-start px-px">
         {/* «Q», Quantize for both decks: in the mixer only while this row has no buttons. */}
         {mode !== "compact" && (
           <Tip side={tipSide} text={quantizeLabel(quantize)}>
@@ -159,9 +161,9 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
         {mode === "full" && <WaveViewMenu tipSide={tipSide} buttonClass={spineBtn} />}
       </div>
       {mode !== "compact" && (
-        <div className="grid h-[26px] w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-x-1">
+        <div className="grid h-[26px] w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-x-[10px] px-px">
           {mode === "full" && (
-            <div data-waveform-view-toggles className="col-start-1 row-start-1 flex justify-end gap-1">
+            <div data-waveform-view-toggles className="col-start-1 row-start-1 flex justify-start gap-[10px]">
               <SpineToggle label="Διαφανές πάνελ κυματομορφών" pressed={translucent} onClick={() => setTranslucent(!translucent)} icon={Blend} tipSide={tipSide} />
               <SpineToggle label="Έντονο beatgrid" pressed={strongGrid} onClick={() => setStrongGrid(!strongGrid)} icon={Columns3} tipSide={tipSide} />
             </div>
@@ -172,7 +174,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
               {(position === "top") !== collapsed ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
             </button>
           </Tip>
-          <div className="col-start-3 row-start-1 flex justify-start gap-1">
+          <div className="col-start-3 row-start-1 flex justify-end gap-[10px]">
             <SpineToggle label={PHRASE_METER_LABEL} pressed={meterOn} fits={meter} onClick={() => setMeter(!meterOn)} icon={Ruler} tipSide={tipSide} />
             <SpineToggle label="Προτάσεις επόμενου track στα decks" pressed={nextUpOn} fits={nextUp} onClick={() => setNextUp(!nextUpOn)} icon={SkipForward} tipSide={tipSide} />
           </div>

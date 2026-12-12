@@ -54,7 +54,7 @@ test("the embedded queue shows one set of controls, progress, and inline help wi
   expect(embedded).toContain("{queuePosition}");
   expect(embedded).toContain("{queueNavigation}");
   expect(embedded).toContain("{queueManagement}");
-  for (const style of ["cm-page-header", "panel-head-edge", "bg-cm-bg", "py-3"]) expect(embedded).toContain(style);
+  for (const style of ["cm-page-header", "panel-head-edge", "bg-cm-bg", "px-4 pt-3.5 pb-4"]) expect(embedded).toContain(style);
   expect(queue).toMatch(/\{embedded && splitVisible && \(\s*<header data-tagging-split-head/);
   expect(queue.indexOf("</header>", queue.indexOf("<header data-tagging-split-head"))).toBeLessThan(queue.indexOf("<QueueScroller"));
   expect(queue).toMatch(/const queueNavigation = \([\s\S]*?Προηγούμενο[\s\S]*?Επόμενο/);

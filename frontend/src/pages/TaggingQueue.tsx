@@ -813,7 +813,7 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
 
       {embedded && splitVisible && (
         <header data-tagging-split-head
-          className="cm-page-header panel-head-edge flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-t-2xl bg-cm-bg px-4 py-3">
+          className="cm-page-header panel-head-edge flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-t-2xl bg-cm-bg px-4 pt-3.5 pb-4">
           <div className="flex min-w-0 flex-1 basis-52 items-center gap-3">
             <div aria-hidden className="grid size-8 shrink-0 place-items-center rounded-md bg-cm-contrast/6 text-cm-muted ring-1 ring-cm-contrast/10 ring-inset">
               <ClipboardCheck className="size-4" />

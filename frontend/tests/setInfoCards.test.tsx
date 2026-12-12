@@ -51,8 +51,11 @@ describe("the set's information cards, shared by Set Builder and the Library", (
     const statsCard = cards.slice(cards.indexOf("Στατιστικά set"), cards.indexOf('aria-label="Διαδρομή key"'));
     expect(statsCard).not.toContain("grid grid-cols-2 gap-2.5");
 
-    const readings = (html: string) => [...html.matchAll(/role="group" aria-label="([^"]+)" title="([^"]+)"[^>]*>.*?<\/svg>([^<]+)<\/span>/g)]
-      .map(([, name, title, value]) => [name, title, value]);
+    // Each reading's text after its icon (the value is its own bold span since 2026-12-12, the unit beside it).
+    const readings = (html: string) => html.split('role="group"').slice(1).map(chunk => {
+      const [, name, title] = /aria-label="([^"]+)" title="([^"]+)"/.exec(chunk)!;
+      return [name, title, chunk.slice(chunk.indexOf("</svg>") + 6).replace(/<[^>]+>/g, "").replace(/<span\s*$/, "")];
+    });
     expect(readings(renderToString(<SetStatsLine analysis={analysis} rows={rows} />))).toEqual([
       ["Tracks", "Tracks", "2"], ["Διάρκεια", "Διάρκεια", "14&#x27;"], ["BPM", "BPM", "145–146 BPM"], ["Keys", "Keys", "2"],
     ]);
@@ -60,6 +63,7 @@ describe("the set's information cards, shared by Set Builder and the Library", (
     expect(readings(renderToString(<SetStatsLine analysis={empty} rows={[]} />))).toEqual([
       ["Tracks", "Tracks", "0"], ["Διάρκεια", "Διάρκεια", "0&#x27;"], ["BPM", "BPM", "—"], ["Keys", "Keys", "0"],
     ]);
+    expect(renderToString(<SetStatsLine analysis={analysis} rows={rows} />)).toContain('<span class="font-semibold text-cm-cyan">145–146</span>');
   });
 
   test("a set not loaded yet shows no analysis", () => {

@@ -24,7 +24,7 @@
       "resources/tool-inventory.json": "tool-inventory.json",
       "resources/NOTICES.txt": "NOTICES.txt",
       "resources/licenses/": "licenses/",
-      "icons/alert-icon.png": "alert-icon.png"
+      "icons/alert-icon.icns": "alert-icon.icns"
     },
     "macOS": {
       "minimumSystemVersion": "15.0"

@@ -285,7 +285,7 @@ function SetSplitColumn({
             }
           }}>
           <div ref={splitHead} data-split-head tabIndex={-1}
-            className="cm-page-header panel-head-edge flex shrink-0 flex-col gap-y-1 rounded-t-2xl bg-cm-bg px-3 py-3">
+            className="cm-page-header panel-head-edge flex shrink-0 flex-col gap-y-1.5 rounded-t-2xl bg-cm-bg px-4 pt-3.5 pb-4">
             <SetSplitActions entries={splitSetMenuEntries(actions)} buttonRefs={{
               Μετονομασία: renameButton, [GIG_MENU]: gigPrepButton,
               "Γρήγορη προετοιμασία…": quickPrepButton, "Διαγραφή set…": deleteButton,

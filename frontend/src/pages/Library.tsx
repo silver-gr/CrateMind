@@ -78,6 +78,7 @@ import { hasSortToken, librarySideBySide, totalDurationLabel } from "../lib/libr
 import { INSPECTOR_WIDTH, PageLeftRail, PageRail, PageRailContext, useLeftRailShown } from "../lib/pageRail";
 import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
 import SetSplitColumn from "../components/library/SetSplitColumn";
+import { SplitMixControls } from "../components/library/SplitMixControls";
 import LibrarySplitColumn from "../components/library/LibrarySplitColumn";
 import TaggingQueue from "./TaggingQueue";
 import { SPLIT_PARTS, splitRoom } from "../lib/librarySplit";
@@ -1166,7 +1167,7 @@ export default function Library() {
       {presetsOpen && viewUsesQuery && (
         <section id="library-presets-bar" aria-label="Έτοιμα φίλτρα" data-presets-bar
           onMouseDown={searchOpen ? event => event.preventDefault() : undefined}
-          className={cn("cm-nav-panel pointer-events-auto grid max-h-[min(45vh,26rem)] min-w-0 flex-1 max-w-4xl grid-flow-row-dense overflow-y-auto grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2.5 shadow-cm-3 backdrop-blur-xl [&>*]:col-span-2 [&>*]:w-full [&>*]:justify-center", FADE_IN)}>
+          className={cn("cm-nav-panel pointer-events-auto grid max-h-[min(45vh,26rem)] min-w-0 flex-1 grid-flow-row-dense overflow-y-auto grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 p-2.5 shadow-cm-3 backdrop-blur-xl [&>*]:col-span-2 [&>*]:w-full [&>*]:justify-center", FADE_IN)}>
           {/* A brick grid (the owner, 2026-12-12: "a masonry grid thingie"): each chip spans one, two or three columns by
               the length of its name and fills them, rows close up densely, and the bar's edges are even on both sides. */}
           {libraryPresets().map((preset) => (
@@ -1409,6 +1410,10 @@ export default function Library() {
           <Kbd>J ↓</Kbd><Kbd>K ↑</Kbd> πλοήγηση
         </span>}
         {floatLayer}
+        {/* The running mix's bar when no split shows (the owner, 2026-12-12: "if no split then display it in the one main
+            container"): at the bottom left, beside the floating buttons, lifted over the bulk bar while it shows. */}
+        <SplitMixControls shown={!splitShown} layout="row"
+          style={{ bottom: `calc(${12 + (bulkShown ? bulkHeight + 8 : 0)}px + ${NAV_RISE})` }} />
         {bulkBar}
         </div>
         </div>
@@ -1417,7 +1422,11 @@ export default function Library() {
       </div>
 
       {splitPref && <LibrarySplitColumn room={splitShown ? room : null} part={splitPart}>
-        {splitPart === "tag" ? <TaggingQueue embedded shown={tagShown} /> : (
+        {splitPart === "tag" ? <>
+          <TaggingQueue embedded shown={tagShown} />
+          {/* The running mix's bar takes the split's right side whatever part it shows (the owner, 2026-12-12). */}
+          <SplitMixControls shown={tagShown} />
+        </> : (
           <SetSplitColumn room={splitShown ? room : null} sets={sets} setsState={setsState} activeSetId={activeSetId}
             onActiveSetChange={chooseActiveSet} onCreateSet={newSetForCrate} onRetrySets={refreshSets} onSetsChanged={onSetsChanged}
             trackMenu={trackMenu} selectedTrackId={selected?.track.id} onOpenTrack={selectFromUser}
