@@ -42,6 +42,23 @@ export function Keys({ combo, className }: { combo: string; className?: string }
   );
 }
 
+/** The keys in a tooltip share one pill. Each glyph still gets its own font. */
+export function TipKeys({ combo }: { combo: string }) {
+  const keys = combo.split(/( \/ )/).flatMap(part => part === " / " ? ["/"] : shortcutKeys(part));
+  return (
+    <span data-tip-keys={combo} className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-(--cm-tip-key) px-1.5 text-2xs leading-4 text-(--cm-tip-text)">
+      {keys.map((key, index) => (
+        <span key={index} className={MODIFIER_GLYPHS.has(key) ? "cm-key-glyph" : undefined}>{key}</span>
+      ))}
+    </span>
+  );
+}
+
+export function TipWithKey({ children, shortcut }: { children: ReactNode; shortcut?: string }) {
+  if (!shortcut) return children;
+  return <span className="flex items-center gap-1.5"><span className="min-w-0">{children}</span><TipKeys combo={shortcut} /></span>;
+}
+
 /** A keyboard shortcut row: one or more keys + a description. */
 export function KeyboardHint({ keys, label }: { keys: string | string[]; label: string }) {
   const arr = Array.isArray(keys) ? keys : [keys];

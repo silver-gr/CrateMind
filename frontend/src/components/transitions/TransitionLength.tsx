@@ -5,7 +5,9 @@ import { sliderToZoom, zoomText, zoomToSlider } from "../../lib/deckScroll";
 import { CONTROL_COPY, EDITOR_COPY, MIX_COPY, type StretchChip } from "../../lib/transitions/copy";
 import { barsLabel, VIEW_MAX_BARS, VIEW_MIN_BARS, zoomStep } from "../../lib/transitions/dualWaveform";
 import { BARS_MAX, BARS_MIN } from "../../lib/transitions/types";
+import { isMacPlatform } from "../../lib/settingsWindow";
 import { Button } from "../ui/button";
+import { TipWithKey } from "../ui/KeyboardHint";
 import { SmartChip } from "../ui/SmartChip";
 import { ScrubField, parseDecimal } from "../ui/ScrubField";
 import { Slider } from "../ui/slider";
@@ -63,11 +65,17 @@ const right = <ChevronRight aria-hidden="true" className="size-3" />;
 
 /** «Διάρκεια»: −1 bar, the length field (drag or type), +1 bar. It shows a stored length as it is. */
 export function DurationPicker({ bars, onBars }: { bars: number; onBars(bars: number): void }) {
+  const mac = isMacPlatform();
+  const lengthTip = <>
+    <span className="block">Σύρε ή γράψε bars</span>
+    <TipWithKey shortcut="↑ / ↓">±1 bar</TipWithKey>
+    <TipWithKey shortcut={mac ? "⇧↑ / ⇧↓" : "Shift+↑ / Shift+↓"}>±4 bars</TipWithKey>
+  </>;
   return (
     <div role="group" aria-label={CONTROL_COPY.length} className="flex items-center gap-1">
       <span aria-hidden="true" className={cn(LEGEND, "@max-[720px]/stage:hidden")}>{CONTROL_COPY.length}</span>
       <Nudge label={CONTROL_COPY.barsLess} disabled={bars <= BARS_MIN} onClick={() => onBars(Math.max(BARS_MIN, bars - 1))}>−1 bar</Nudge>
-      <ScrubField {...BARS_FIELD} value={bars} onChange={onBars} aria-label={CONTROL_COPY.bars}
+      <ScrubField {...BARS_FIELD} tip={lengthTip} value={bars} onChange={onBars} aria-label={CONTROL_COPY.bars}
         suffix={bars === 1 ? "bar" : "bars"} size="xs" className="w-20" />
       <Nudge label={CONTROL_COPY.barsMore} disabled={bars >= BARS_MAX} onClick={() => onBars(Math.min(BARS_MAX, bars + 1))}>+1 bar</Nudge>
     </div>

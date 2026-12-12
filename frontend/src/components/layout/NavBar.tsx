@@ -8,7 +8,7 @@ import { useSeeThroughOn } from "../../lib/seeThrough";
 import { isMacPlatform, openSettingsFromClick, SETTINGS_PATH } from "../../lib/settingsWindow";
 import { useWindowOpen } from "../../lib/openWindows";
 import { useNavAutoHide } from "../../lib/useNavAutoHide";
-import { TipWithKey } from "../ui/PanelToggle";
+import { TipWithKey } from "../ui/KeyboardHint";
 import { Tip } from "../ui/tooltip";
 import { AnimatedNavIcon, NAV_ICON_SHAPES, SEARCH_SHAPE, type NavIconHandle, type Shape } from "./NavIcons";
 

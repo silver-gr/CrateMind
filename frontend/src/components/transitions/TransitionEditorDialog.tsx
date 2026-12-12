@@ -32,7 +32,8 @@ import { Artwork } from "../ui/Artwork";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { KeyBadge } from "../ui/KeyBadge";
-import { Kbd } from "../ui/KeyboardHint";
+import { Kbd, TipWithKey } from "../ui/KeyboardHint";
+import { Tip } from "../ui/tooltip";
 import { DurationPicker, EntryNudges, TempoMatch, TransitionWarnings, WindowNudges, ZoomControls, formatRate } from "./TransitionLength";
 import { TAG_SHARE, TransitionOverview, overviewTagDims } from "./TransitionOverview";
 import { TransitionParams } from "./TransitionParams";
@@ -407,17 +408,18 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                 <OverviewTag side="in" dim={dims.in}><LaneTag label={EDITOR_COPY.incoming} track={to.track} bpm={inn.bpm} tone="in" /></OverviewTag>
               </div>
               <div data-play-row className="flex shrink-0 items-center justify-center" style={{ height: PLAY_ROW_HEIGHT }}>
+                <Tip text={<TipWithKey shortcut={EDITOR_COPY.previewHint}>{previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}</TipWithKey>}>
                 <Button
                   size="icon"
                   className="rounded-full active:scale-[0.96] motion-reduce:active:scale-100"
                   aria-label={previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}
                   aria-keyshortcuts="Space"
-                  title={`${previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview} (${EDITOR_COPY.previewHint})`}
                   disabled={!mixable && !previewing}
                   onClick={togglePreview}
                 >
                   {previewing ? <Pause aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="ml-0.5 size-4" />}
                 </Button>
+                </Tip>
               </div>
               {lanes && !cut ? (
                 <TransitionWaveform

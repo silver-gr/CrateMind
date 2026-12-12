@@ -1,19 +1,13 @@
-import type { ReactNode } from "react";
 import type { AppIcon as LucideIcon } from "../../lib/icons";
 import type { PanelSide } from "../../lib/pagePanels";
 import { cn } from "../../lib/cn";
 import { PanelLeft, PanelRight } from "../../lib/icons";
 import { BarIcon, useIconPlay } from "../layout/BarIcons";
-import { Keys } from "./KeyboardHint";
+import { TipWithKey } from "./KeyboardHint";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 /** The 24 px icon button of a panel's own header (hover, press and focus as the top bar's icon buttons). */
 export const panelToggleButton = "flex size-[28px] shrink-0 items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-[0.94] [&_svg]:size-[18px]";
-
-/** A tooltip's line with its shortcut after it. */
-export function TipWithKey({ children, shortcut }: { children: ReactNode; shortcut?: string }) {
-  return <span className="flex items-center gap-2 whitespace-nowrap">{children}{shortcut && <Keys combo={shortcut} />}</span>;
-}
 
 /**
  * The button that shows or hides a side panel: in the top bar and on the sidebar's rail. One glyph per side (or the panel's

@@ -7,8 +7,7 @@ import { useWindowOpen } from "../../lib/openWindows";
 import { useThemeChoice } from "../../lib/theme";
 import { ThemeSwitch } from "../ThemeSwitch";
 import { Button } from "../ui/button";
-import { Keys } from "../ui/KeyboardHint";
-import { TipWithKey } from "../ui/PanelToggle";
+import { TipWithKey } from "../ui/KeyboardHint";
 import { BarIcon, useIconPlay } from "./BarIcons";
 import { usePlayer } from "../../lib/player";
 import { usePref } from "../../lib/prefs";
@@ -149,8 +148,7 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
         <Button type="button" variant="outline" size="sm" className="mt-3 w-full justify-start" data-visuals-open
           onClick={() => { setOpen(false); openVisuals(); }}>
           <Spiral aria-hidden />
-          Οπτικά
-          <Keys combo={visualsShortcutText(isMacPlatform())} className="ml-auto" />
+          <TipWithKey shortcut={visualsShortcutText(isMacPlatform())}>Οπτικά</TipWithKey>
         </Button>
         <Button type="button" variant="outline" size="sm" className="mt-1.5 w-full justify-start"
           onClick={() => { setOpen(false); openVisualsWindowOrNotify(); }}>

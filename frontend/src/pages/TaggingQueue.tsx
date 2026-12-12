@@ -38,7 +38,7 @@ import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { GlassPanel } from "../components/ui/GlassPanel";
 import { IntelRow } from "../components/ui/IntelRow";
 import { KeyLabel, KeyPill } from "../components/ui/KeyBadge";
-import { Kbd } from "../components/ui/KeyboardHint";
+import { Kbd, TipWithKey } from "../components/ui/KeyboardHint";
 import { openShortcuts } from "../lib/shortcutsWindow";
 import { BandMeter, meterCaption } from "../components/ui/BandMeter";
 import { useRatingHints } from "../lib/ratingHints";
@@ -572,8 +572,11 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
     if (!current) return null;
     const Icon = a.icon;
     const selected = a.on === true && (a.patch.personal_status !== undefined || profile?.track_id === current.id);
+    // The deck's capture-phase O takes precedence over the opener role while it owns playback keys.
+    const keyHint = a.hint === "O" && hasPlaybackKeyOwner() ? undefined : a.hint;
+    const tip = a.hint ? <TipWithKey shortcut={keyHint}>{a.meaning ?? a.label}</TipWithKey> : a.meaning;
     return (
-      <Tip key={a.label} text={a.meaning}>
+      <Tip key={a.label} text={tip}>
       <button
         type="button"
         onClick={() => rate(a.patch, a.flash)}
@@ -581,7 +584,7 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
           if (e.key === " " || e.key === "Enter") e.stopPropagation();
         }}
         aria-pressed={selected}
-        title={a.meaning ? undefined : a.hint ? `${a.label} (${a.hint})` : a.label}
+        title={tip ? undefined : a.label}
         className={cn(
           "relative flex cursor-pointer flex-col items-start gap-2 rounded-xl border bg-cm-panel-2/40 p-3 text-left transition-[background-color,border-color,box-shadow,scale] duration-150 ease-out motion-reduce:transition-none motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/70",
           ACTION_TONE[a.tone],
@@ -593,7 +596,7 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
           {a.label}
           {selected && <CheckCircle2 aria-hidden="true" className="ml-auto h-3.5 w-3.5 shrink-0" />}
         </span>
-        {a.hint && <Kbd className="absolute right-2 top-2">{a.hint}</Kbd>}
+        {keyHint && <Kbd className="absolute right-2 top-2">{keyHint}</Kbd>}
       </button>
       </Tip>
     );
@@ -853,14 +856,15 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
                   </div>
 
                   <div className={cn("ml-auto flex items-center gap-2", embedded ? "min-w-0 flex-wrap" : "shrink-0")}>
+                    <Tip text={<TipWithKey shortcut="K">Προηγούμενο κομμάτι</TipWithKey>}>
                     <button
                       onClick={() => move(-1)}
-                      title="Προηγούμενο (K)"
                       aria-label="Προηγούμενο track (K)"
                       className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border surface-field text-cm-muted transition-[border-color,color,scale] duration-150 ease-out hover:border-cm-contrast/20 hover:text-cm-text motion-safe:active:scale-[0.94] motion-reduce:transition-none"
                     >
                       <SkipBack className="h-4 w-4" />
                     </button>
+                    </Tip>
                     {twoDeck ? (["A", "B"] as const).map(deck => (
                       <SpecularButton
                         key={deck}
@@ -882,14 +886,15 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
                         Ακρόαση
                       </SpecularButton>
                     )}
+                    <Tip text={<TipWithKey shortcut="J">Επόμενο κομμάτι</TipWithKey>}>
                       <button
                         onClick={() => move(1)}
-                        title="Επόμενο (J)"
                         aria-label="Επόμενο track (J)"
                         className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border surface-field text-cm-muted transition-[border-color,color,scale] duration-150 ease-out hover:border-cm-contrast/20 hover:text-cm-text motion-safe:active:scale-[0.94] motion-reduce:transition-none"
                       >
                         <SkipForward className="h-4 w-4" />
                       </button>
+                    </Tip>
                   </div>
                 </div>
 

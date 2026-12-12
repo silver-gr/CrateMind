@@ -38,6 +38,7 @@ import { useTrackCues } from "../lib/trackCues";
 import { Slider } from "./ui/slider";
 import { PitchStrip } from "./PitchStrip";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { TipWithKey } from "./ui/KeyboardHint";
 import { Tip } from "./ui/tooltip";
 import { usePlaybackProcessing } from "../lib/usePlaybackProcessing";
 import { deckGraphLevel, disposePlayback, hasPlaybackGraph, playbackContext, resetLimiter, setPlaybackTone, setPlaybackTrim, setPlaybackVolume } from "../lib/playbackAudio";
@@ -1026,10 +1027,12 @@ export default function MiniPlayer({
   const order = !twoDeck ? { pads: "", wave: "", time: "", info: "" }
     : { pads: mirrored ? "order-4" : "order-1", wave: "", time: "", info: "" };
 
+  const playTip = <TipWithKey shortcut="Διάστημα">Αναπαραγωγή / παύση στο deck που δέχεται τα πλήκτρα αναπαραγωγής</TipWithKey>;
   const playButton = (
     // On a wide deck it rides on the cover, inside the deck menu's area: a Control-click (the Mac's right-click) opens that menu and never presses.
+    <Tip text={playTip}>
     <button data-playback-toggle type="button" onClick={e => { if (!e.ctrlKey) toggle(); }} disabled={!!error}
-      title="Αναπαραγωγή / Παύση (Space)" aria-label={playing ? "Παύση" : "Αναπαραγωγή"}
+      aria-label={playing ? "Παύση" : "Αναπαραγωγή"}
       className={cn("flex size-10 shrink-0 items-center justify-center rounded-full border outline-none @max-[215px]/deckinfo:size-9 transition-[color,background-color,border-color,box-shadow,scale] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-cm-cyan disabled:opacity-40 motion-safe:active:scale-[0.96]",
         // Lit while playing, like a hardware transport button (only rendered with two decks): filled with the deck colour at
         // 90%, the icon cut out of it in the panel's own colour (as a key pill), with a glow, as live things have. It
@@ -1040,6 +1043,7 @@ export default function MiniPlayer({
       {/* Playing, the pause mark is two solid bars, cut out of the fill as the Sync letters are. */}
       {playing ? <PauseFilled className="size-4" /> : <Play className="ml-0.5 size-4" />}
     </button>
+    </Tip>
   );
   // Sync sits with the transport, lit in the deck colour while this deck is locked to the other one (the controller's LED does the same).
   const syncNote = locked ? foldNote(syncFold) : null;
@@ -1143,13 +1147,15 @@ export default function MiniPlayer({
       <div className={cn("flex w-[116px] shrink-0 flex-col items-center gap-2 @max-4xl/player:w-[80px]", order.info)}>
         <div style={{ width: `${artSize}px`, height: `${artSize}px` }} className="relative max-w-full shrink-0 overflow-hidden rounded-xl border border-cm-line/20 shadow-lg">
           <Artwork seed={current.id} trackId={current.id} revision={current.modified_time} size={116} className="h-full w-full object-cover" />
+          <Tip text={playTip}>
           <button data-playback-toggle type="button" onClick={toggle} disabled={!!error}
-            title="Αναπαραγωγή / Παύση (Space)" aria-label={playing ? "Παύση" : "Αναπαραγωγή"}
+            aria-label={playing ? "Παύση" : "Αναπαραγωγή"}
             className="group absolute inset-0 flex items-center justify-center bg-black/10 text-white outline-none transition hover:bg-black/25 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cm-cyan disabled:opacity-40">
             <span className="flex size-10 items-center justify-center rounded-full motion-safe:group-active:scale-95 transition-transform duration-100 ease-out border border-white/45 bg-cm-contrast/15 shadow-lg backdrop-blur-md">
               {playing ? <Pause className="size-4" /> : <Play className="ml-0.5 size-4" />}
             </span>
           </button>
+          </Tip>
         </div>
         <div className="w-full min-w-0 text-center">
           <div className="truncate text-xs font-semibold text-cm-text" title={current.artist ? `${current.artist} — ${label}` : label}>{label}</div>

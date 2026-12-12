@@ -139,6 +139,8 @@ export interface ScrubFieldProps {
   /** A Greek tooltip, «Σύρε ή γράψε τιμή · Shift ×10 · Option ×0,1»; also the input's description. It closes
    *  for the length of a press, so it never covers the drag's delta pill. */
   hint?: string;
+  /** Visual content for the same hint when it includes key pills. */
+  tip?: ReactNode;
   size?: ScrubFieldSize;
   disabled?: boolean;
   invalid?: boolean;
@@ -175,6 +177,7 @@ export function ScrubField({
   "aria-describedby": describedBy,
   suffix,
   hint,
+  tip,
   size = "md",
   disabled = false,
   invalid = false,
@@ -404,7 +407,7 @@ export function ScrubField({
     <OwnTooltips>
       <Tooltip delayDuration={80} open={hintOpen && !dragging} onOpenChange={setHintOpen}>
         <TooltipTrigger asChild>{field}</TooltipTrigger>
-        <TooltipContent>{hint}</TooltipContent>
+        <TooltipContent>{tip ?? hint}</TooltipContent>
       </Tooltip>
     </OwnTooltips>
   );

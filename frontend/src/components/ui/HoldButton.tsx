@@ -13,6 +13,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEv
 import { cn } from "@/lib/cn";
 import { Loader2 } from "@/lib/icons";
 import { buttonVariants } from "./button";
+import { TipWithKey } from "./KeyboardHint";
 import { OwnTooltips, Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 
 /** A press shorter than this is a tap: nothing is confirmed and the hint shows. */
@@ -304,7 +305,7 @@ export function HoldButton({
             {busy ? !icon && <span className="invisible contents">{children}</span> : children}
           </button>
         </TooltipTrigger>
-        <TooltipContent>{hint}</TooltipContent>
+        <TooltipContent><TipWithKey shortcut="Διάστημα / Enter">{hint}</TipWithKey></TooltipContent>
       </Tooltip>
       {/* Outside the button, so neither becomes part of its name. */}
       <span id={hintId} className="sr-only">{hint}</span>

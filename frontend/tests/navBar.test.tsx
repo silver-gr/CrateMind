@@ -262,9 +262,11 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
   });
   test("fills in steps: fields, heads, floating layers and page headers the most solid, panel cards thinner, the dock clear", () => {
     expect(css).toMatch(/:root\[data-see-through\] \{\n  --cm-glass: oklch\([^)]*\/ 0\.6\);\n  --cm-glass-strong: oklch\([^)]*\/ 0\.62\);\n  --cm-well: oklch\([^)]*\/ 0\.55\);\n  --cm-overlay: oklch\([^)]*\/ 0\.64\);/);
-    // Tooltips take the menus' fill, and their arrow the same one.
-    expect(css).toContain(":root[data-see-through] .cm-tip { --cm-tip-fill: var(--cm-overlay-menu); background: var(--cm-tip-fill); }");
-    expect(read("../src/components/ui/tooltip.tsx")).toContain('className="fill-[var(--cm-tip-fill,var(--cm-overlay))]"');
+    // Tooltips keep their 90% fill even while the other floating layers become more transparent.
+    expect(css).toContain("--cm-tip-overlay: var(--cm-overlay);");
+    expect(css).toMatch(/\[data-theme="light"\],[\s\S]*?--cm-tip-overlay: oklch\(0\.145 [^)]*\);/);
+    expect(css).toMatch(/\.cm-tip \{[^}]*background-color: oklch\(from var\(--cm-tip-overlay\) l c h \/ 0\.9\);/);
+    expect(css).not.toMatch(/:root\[data-see-through\][^{]* \.cm-tip\b/);
     expect(css).toContain(':root[data-see-through]:is([data-theme="light"], .light) {');
     // Floating layers: a fifth less fill than the fields, blurred 5 px; the right-click menu gives up its opaque layer.
     expect(css).toContain(":root[data-see-through] .surface-menu { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }");
