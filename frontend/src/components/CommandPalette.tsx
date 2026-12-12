@@ -11,6 +11,7 @@ import { getPref, usePref } from "../lib/prefs";
 import { CHANGELOG_TITLE, openAbout, openReleaseHistory } from "../lib/appInfo";
 import { openGlossary } from "../lib/glossary";
 import { openFirstSteps } from "../lib/firstSteps";
+import { openShortcuts } from "../lib/shortcutsWindow";
 import { openWhatsNew, WHATS_NEW_TITLE } from "../lib/tour";
 import { quickPresets } from "../lib/profileCopy";
 import { preferenceStorage } from "../lib/preferenceStorage";
@@ -104,7 +105,7 @@ import {
   Music2,
   Repeat,
   SkipForward,
-  Waypoints,
+  Waypoints, Keyboard
 } from "../lib/icons";
 
 export const NAV = [
@@ -230,6 +231,7 @@ const CHANGELOG_KEYWORDS = ["changelog", "what's new", "whats new", "version", "
 const EXTRA_PAGE_NAMES = [
   ["Σχετικά με το CrateMind"],
   ["Πρώτα βήματα", "βοήθεια", "οδηγός"],
+  ["Συντομεύσεις πληκτρολογίου", "πλήκτρα", "shortcuts"],
   [WHATS_NEW_TITLE, "νέα", "ξενάγηση"],
   [CHANGELOG_TITLE, ...CHANGELOG_KEYWORDS],
   ["Λεξικό όρων"],
@@ -607,6 +609,10 @@ export default function CommandPalette() {
               <CommandItem value="Σχετικά με το CrateMind" keywords={["έκδοση", "άδεια", "συντελεστές"]} onSelect={() => { setOpen(false); openAbout(); }}>
                 <Info className="h-4 w-4" />
                 <span>Σχετικά με το CrateMind</span>
+              </CommandItem>
+              <CommandItem value="Συντομεύσεις πληκτρολογίου" keywords={["πλήκτρα", "shortcuts", "keyboard", "συντομεύσεις", "?"]} onSelect={() => { setOpen(false); openShortcuts(); }}>
+                <Keyboard className="h-4 w-4" />
+                <span>Συντομεύσεις πληκτρολογίου</span>
               </CommandItem>
               <CommandItem value="Πρώτα βήματα" keywords={["βοήθεια", "οδηγός", "ξεκίνημα", "πώς", "guide"]} onSelect={() => { setOpen(false); openFirstSteps(); }}>
                 <Signpost className="h-4 w-4" />

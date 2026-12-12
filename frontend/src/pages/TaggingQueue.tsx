@@ -21,7 +21,7 @@ import { hasPlaybackKeyOwner, usePlayer, useTwoDeck, type DeckId } from "../lib/
 import { holdBrowseFocus, useBrowseList } from "../lib/browseTarget";
 import { setTaggingShown, taggingShown } from "../lib/taggingMode";
 import { isTaggingScreen } from "../lib/playHistory";
-import { bandAction, digitFromEvent, isCueJumpKey, optionDigitAction, queueShortcuts, roleAction, tagKeyAction } from "../lib/tagKeys";
+import { bandAction, digitFromEvent, isCueJumpKey, optionDigitAction, roleAction, tagKeyAction } from "../lib/tagKeys";
 import { GROUP_LABEL, OLD_ROLE_MEANING, ROLE_LABEL, ROLE_MEANING, oldRoleText, roleParts, type BandScale, type RoleValue } from "../lib/tasteProfile";
 import type { ChipTone } from "../lib/queryChips";
 import { STATUS_LOOK } from "../lib/roleLook";
@@ -38,7 +38,8 @@ import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { GlassPanel } from "../components/ui/GlassPanel";
 import { IntelRow } from "../components/ui/IntelRow";
 import { KeyLabel, KeyPill } from "../components/ui/KeyBadge";
-import { KeyboardHint, Kbd } from "../components/ui/KeyboardHint";
+import { Kbd } from "../components/ui/KeyboardHint";
+import { openShortcuts } from "../lib/shortcutsWindow";
 import { BandMeter, meterCaption } from "../components/ui/BandMeter";
 import { useRatingHints } from "../lib/ratingHints";
 import { Segmented } from "../components/ui/Segmented";
@@ -84,6 +85,7 @@ import {
   ClipboardCheck,
   Tags,
   Zap,
+  Keyboard,
 } from "../lib/icons";
 import SpecularButton from "../components/ui/SpecularButton";
 
@@ -682,20 +684,14 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
   );
   const railCards = (
     <div className="flex shrink-0 flex-col gap-3">
+    {/* The keys live in the shortcuts window, which follows where you are (the owner, 2026-12-12). */}
     <GlassPanel className="p-4">
-      <div className="mb-3 micro-label text-cm-faint">Πληκτρολόγιο</div>
-      <div className="flex flex-col gap-3">
-        {queueShortcuts().map((group) => (
-          <div key={group.section}>
-            <div className="mb-1 micro-label text-cm-faint">{group.section}</div>
-            <div className="divide-y divide-cm-contrast/6">
-              {group.rows.map((row) => (
-                <KeyboardHint key={row.label} keys={row.keys} label={row.label} />
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
+      <div className="mb-2 micro-label text-cm-faint">Πληκτρολόγιο</div>
+      <button type="button" data-tag-shortcuts onClick={() => openShortcuts()}
+        className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg border border-cm-border px-3 py-2 text-left text-sm text-cm-text transition-colors hover:bg-cm-contrast/5 focus-visible:outline-2 focus-visible:outline-cm-cyan">
+        <span className="flex items-center gap-2"><Keyboard aria-hidden="true" className="size-4 text-cm-muted" />Συντομεύσεις πληκτρολογίου</span>
+        <Kbd>?</Kbd>
+      </button>
     </GlassPanel>
 
     {current && (

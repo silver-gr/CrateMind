@@ -149,6 +149,7 @@ export {
   IconRotate as RotateCcw,
   IconArrowUpRight as ArrowUpRight,
   IconBook as BookOpen,
+  IconKeyboard as Keyboard,
   IconSignRight as Signpost,
   IconPencil as Pencil,
   IconCheck as Check,
