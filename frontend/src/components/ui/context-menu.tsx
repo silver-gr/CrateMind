@@ -276,10 +276,11 @@ function MenuEntries({ entries }: { entries: MenuEntry[] }) {
  * selected text keep the webview's menu. The row carries `data-menu-target` while its menu is open.
  * Without a `menu` the children render alone.
  */
-function ActionContextMenu<T>({ rowSelector, pick, menu, children }: {
+function ActionContextMenu<T>({ rowSelector, pick, menu, onCloseAutoFocus, children }: {
   rowSelector?: string
   pick: (row: HTMLElement) => T | null | undefined
   menu: MenuSource<T> | undefined
+  onCloseAutoFocus?: React.ComponentProps<typeof ContextMenuContent>["onCloseAutoFocus"]
   children: React.ReactElement
 }) {
   // `target` is set only while the menu is open; `last` keeps its entries for the fade-out.
@@ -353,6 +354,7 @@ function ActionContextMenu<T>({ rowSelector, pick, menu, children }: {
         {children}
       </ContextMenuTrigger>
       <ContextMenuContent onCloseAutoFocus={event => {
+        onCloseAutoFocus?.(event)
         // A pointer-opened menu must not send focus back to the search box (it would swallow J/K and Space).
         if (byPointer.current) event.preventDefault()
       }}>

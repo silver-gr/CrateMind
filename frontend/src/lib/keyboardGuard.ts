@@ -61,10 +61,12 @@ export function suppressPlaybackShortcut(target: EventTarget | null, code: strin
   // A radio group (vocabulary editor) owns roving focus and a resize separator steps its panel:
   // their arrows, Home and End must never seek the deck.
   if (/^Arrow|^(Home|End)$/.test(code) && typeof el?.closest === "function" && el.closest('[role="radiogroup"], [role="separator"]')) return true;
-  // Space on the radio itself chooses the value; other buttons keep Space as the transport toggle.
+  // Space on the radio itself chooses the value.
   if (code === "Space" && typeof el?.closest === "function" && el.closest('[role="radiogroup"] [role="radio"]')) return true;
   // Space on a checkbox (facet value) toggles it, as on any ARIA checkbox.
   if (code === "Space" && typeof el?.closest === "function" && el.closest('[role="checkbox"]')) return true;
+  // The set action buttons activate with Space just as the menu items did.
+  if (code === "Space" && typeof el?.closest === "function" && el.closest("[data-set-split-actions] button")) return true;
   // Press-and-hold controls (pitch bend) own Space and Enter: holding must never toggle the transport.
   if ((code === "Space" || code === "Enter") && typeof el?.closest === "function" && el.closest("[data-hold-key]")) return true;
   if ((code === "Space" || cuePadIndex(code) !== null) && el?.tagName && typeof el.closest === "function") {

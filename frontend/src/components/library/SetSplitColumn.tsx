@@ -1,7 +1,7 @@
 // «Ενεργό set δίπλα στα Αρχεία»: the active set beside the Library's table (pages/Library.tsx), as «Χτίσιμο set» draws
 // its rows (components/SetColumn.tsx, lib/useSetEditor.ts), inside LibrarySplitColumn. A track dropped on it from
 // the table or «Ιστορικό» is appended. Plan: .omc/plans/2026-12-10-library-set-split.md §2.8.
-import { memo, useState, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import SetColumn from "../SetColumn";
 import SetSelect, { setsPlaceholder, type SetsState } from "../SetSelect";
@@ -15,17 +15,15 @@ import { announceExport } from "../../lib/exportDone";
 import { exportForRekordbox } from "../../lib/rekordboxExport";
 import { apiMessage } from "../../lib/facets";
 import { deleteSetAndCleanUp, duplicateSetById } from "../../lib/setActions";
-import { SET_EXPORTS, setMenuEntries, type SetExportFormat } from "../../lib/menus/setMenu";
+import { SET_EXPORTS, setMenuEntries, type SetExportFormat, type SetMenuActions } from "../../lib/menus/setMenu";
 import { prepHref } from "../../lib/prepQueue";
 import { SplitMixControls } from "./SplitMixControls";
-import SetActions from "../SetActions";
-import ManageSetsDialog from "../ManageSetsDialog";
+import SetSplitActions from "./SetSplitActions";
+import { SetRenameField, type SetRenameHandle } from "../ManageSetsList";
 import GigPrepDialog from "../GigPrepDialog";
 import DeleteSetDialog from "../DeleteSetDialog";
-import RenameSetDialog from "../RenameSetDialog";
 import { ActionContextMenu } from "../ui/context-menu";
 import SetStatsLine from "../SetStatsLine";
-import { PLAY_LOGGED } from "../../lib/playHistory";
 import { useSetMixButton } from "../../lib/mix/useSetMixButton";
 import { useSetEditor } from "../../lib/useSetEditor";
 import { useBrowseList } from "../../lib/browseTarget";
@@ -44,7 +42,7 @@ import type { DJSet, SetTrackRow, Track } from "../../lib/types";
 const NO_ROWS: SetTrackRow[] = [];
 
 function SetSplitColumn({
-  room, sets, setsState, activeSetId, onActiveSetChange, onCreateSet, onRetrySets, onSetsChanged, trackMenu, selectedTrackId,
+  room, sets, setsState, activeSetId, onActiveSetChange, onRetrySets, onSetsChanged, trackMenu, selectedTrackId,
   onOpenTrack, addToSet, onDropTrack,
 }: {
   /** The most the column may take; null while the split has no room, and the column is then hidden (still mounted). */
@@ -53,7 +51,8 @@ function SetSplitColumn({
   setsState: SetsState;
   activeSetId: number | null;
   onActiveSetChange: (id: number) => void;
-  onCreateSet: () => void;
+  /** Accepted while the Library caller still passes its create action. */
+  onCreateSet?: () => void;
   onRetrySets: () => void;
   onSetsChanged: (deleted?: number[]) => void;
   trackMenu: MenuSource<TrackMenuSubject>;
@@ -68,14 +67,37 @@ function SetSplitColumn({
   const [libraryProfile] = usePref("libraryProfile");
   const [setClocks] = usePref("setClocks");
   const loaded = activeSetId !== null && editor.loadedSetId === activeSetId;
-  const title = sets.find(set => set.id === activeSetId)?.title ?? "";
+  const listedSet = sets.find(set => set.id === activeSetId);
+  const currentListedSet = useRef(listedSet);
+  currentListedSet.current = listedSet;
+  // Keep the saved title available while the set list is being refreshed.
+  const [renameOverride, setRenameOverride] = useState<{ set: DJSet; previousTitle: string } | null>(null);
+  const activeSet = renameOverride && listedSet?.id === renameOverride.set.id && listedSet.title === renameOverride.previousTitle
+    ? renameOverride.set : listedSet;
+  const selectorSets = activeSet && activeSet !== listedSet ? sets.map(set => set.id === activeSet.id ? activeSet : set) : sets;
+  const title = activeSet?.title ?? "";
   const { button: mixButton } = useSetMixButton(editor, title);
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState<{ id: number; title: string; trackCount: number } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const [renaming, setRenaming] = useState<{ id: number; title: string } | null>(null);
-  const [managing, setManaging] = useState(false);
+  const deleted = useRef(false);
+  const [renaming, setRenaming] = useState<Pick<DJSet, "id" | "title"> | null>(null);
+  const renameField = useRef<SetRenameHandle>(null);
+  const renameButton = useRef<HTMLButtonElement>(null);
+  const renameAfterMenu = useRef<typeof renaming>(null);
+  const gigPrepButton = useRef<HTMLButtonElement>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const setSelector = useRef<HTMLButtonElement>(null);
+  const splitHead = useRef<HTMLDivElement>(null);
   const [gigPrep, setGigPrep] = useState(false);
+  useEffect(() => {
+    if (renaming && (room === null || renaming.id !== activeSetId)) setRenaming(null);
+  }, [activeSetId, renaming, room]);
+  useEffect(() => {
+    if (renameOverride && sets.find(set => set.id === renameOverride.set.id)?.title !== renameOverride.previousTitle) {
+      setRenameOverride(null);
+    }
+  }, [renameOverride, sets]);
   const clockPlan = planFor(setClocks, loaded ? activeSetId : null);
   const clockDrift = useSetClockDrift(loaded ? editor.rows : NO_ROWS, clockPlan);
   // Controller browse: the set's rows, a list of its own beside the table's; a hidden column offers none. No Load hold.
@@ -85,18 +107,6 @@ function SetSplitColumn({
   }, selectedTrackId);
   // A set row dragged within the column is no drop here (it would add itself again); a deck still takes it.
   const { over, handlers } = useTrackDrop(track => void onDropTrack(track), { ignoreSource: "set" });
-
-  async function markPlayed() {
-    if (activeSetId === null) return;
-    const id = activeSetId;
-    try {
-      const r = await api.logSetPlay(id, {});
-      window.dispatchEvent(new Event(PLAY_LOGGED));
-      toast.success(`Καταγράφηκε play για ${r.tracks_logged} κομμάτια`);
-    } catch (e) {
-      toast.error("Δεν ήταν δυνατή η σήμανση του set ως παιγμένου", { description: apiMessage(e) });
-    }
-  }
 
   async function handleExport(fmt: SetExportFormat) {
     if (activeSetId === null) return;
@@ -112,10 +122,15 @@ function SetSplitColumn({
     }
   }
 
-  async function duplicate() {
-    if (activeSetId === null) return;
+  async function withSavedTitle(action: (id: number, title: string) => void | Promise<void>) {
+    if (activeSetId === null || !loaded) return;
+    const savedTitle = renameField.current ? await renameField.current.save() : title;
+    if (savedTitle !== null && splitHead.current && currentListedSet.current?.id === activeSetId) await action(activeSetId, savedTitle);
+  }
+
+  async function duplicate(id: number, savedTitle: string) {
     try {
-      const copy = await duplicateSetById(activeSetId, title);
+      const copy = await duplicateSetById(id, savedTitle);
       onSetsChanged();
       toast.success(`Δημιουργήθηκε αντίγραφο: ${copy.title}`);
     } catch (e) {
@@ -124,9 +139,15 @@ function SetSplitColumn({
   }
 
   // The confirmation names the track count: the loaded rows hold it.
-  function requestDelete() {
-    if (activeSetId === null || !loaded) return;
-    setDeleting({ id: activeSetId, title, trackCount: editor.rows.length });
+  function requestDelete(id: number, savedTitle: string) {
+    deleted.current = false;
+    setDeleting({ id, title: savedTitle, trackCount: editor.rows.length });
+  }
+
+  function restoreActionFocus(button: HTMLButtonElement | null) {
+    const selector = setSelector.current;
+    const target = button && !button.disabled ? button : selector && !selector.disabled ? selector : splitHead.current;
+    target?.focus({ preventScroll: true });
   }
 
   async function confirmDelete() {
@@ -135,6 +156,7 @@ function SetSplitColumn({
     setDeleteBusy(true);
     try {
       await deleteSetAndCleanUp(id);
+      deleted.current = true;
       setDeleting(null);
       onSetsChanged([id]);
       toast.success(`Διαγράφηκε το set «${deletedTitle}»`);
@@ -145,17 +167,17 @@ function SetSplitColumn({
     }
   }
 
-  const entries = setMenuEntries({
+  const actions: SetMenuActions = {
     busy: !loaded || editor.savingOrder || exporting,
-    markPlayed: { disabled: activeSetId === null, run: () => void markPlayed() },
     gigPrep: { disabled: !loaded, run: () => setGigPrep(true) },
     prep: libraryProfile === "dj" && activeSetId !== null ? () => navigate(prepHref({ kind: "set", setId: activeSetId })) : undefined,
     exportAs: fmt => void handleExport(fmt),
     exportRekordbox: all => { if (activeSetId !== null) void exportForRekordbox(all ? { all_sets: true } : { set_ids: [activeSetId] }); },
-    duplicate: () => void duplicate(),
-    rename: () => { if (activeSetId !== null) setRenaming({ id: activeSetId, title }); },
-    remove: requestDelete,
-  });
+    duplicate: () => void withSavedTitle(duplicate),
+    inlineRename: true,
+    rename: () => { if (activeSet) setRenaming(current => current ?? activeSet); },
+    remove: () => void withSavedTitle(requestDelete),
+  };
 
   let body: ReactNode;
   if (activeSetId === null) {
@@ -168,10 +190,7 @@ function SetSplitColumn({
       </div>
     ) : (
       <div className="flex flex-1 items-center justify-center p-6">
-        <EmptyState icon={ListMusic} title="Δεν υπάρχουν DJ sets" className="w-full max-w-md"
-          action={<Button type="button" size="sm" onClick={onCreateSet}>Νέο set</Button>}>
-          Φτιάξε το πρώτο με «Νέο set».
-        </EmptyState>
+        <EmptyState icon={ListMusic} title="Δεν υπάρχουν DJ sets" className="w-full max-w-md" />
       </div>
     );
   } else if (loaded) {
@@ -200,17 +219,42 @@ function SetSplitColumn({
       className={cn("@container/set-rows relative flex min-h-0 flex-1 flex-col",
         over && "bg-cm-cyan/5 ring-2 ring-inset ring-cm-cyan/50")}>
       {room !== null && (
-        <ActionContextMenu menu={{ entries: () => entries }} pick={() => (loaded ? activeSetId : null)}>
-          <div data-split-head className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-1.5 @min-[30rem]/set-rows:grid-cols-[minmax(8rem,1fr)_minmax(0,auto)_auto]">
-            <SetSelect sets={sets} value={activeSetId} onChange={onActiveSetChange} onNew={onCreateSet} ariaLabel="Ενεργό set"
-              placeholder={setsPlaceholder(setsState)}
-              triggerClassName="col-start-1 row-start-1 h-8 w-full min-w-0 text-sm font-semibold text-cm-text [&>span]:block! [&>span]:min-w-0 [&>span]:truncate data-[size=default]:h-8" />
+        <ActionContextMenu menu={{ entries: id => id === activeSetId ? setMenuEntries({
+          ...actions, rename: () => { renameAfterMenu.current = activeSet ?? null; },
+        }) : [] }} pick={() => (loaded ? activeSetId : null)}
+          onCloseAutoFocus={event => {
+            // Let the menu release its focus scope before the inline field takes focus.
+            const target = renameAfterMenu.current;
+            renameAfterMenu.current = null;
+            if (target && target.id === activeSetId) {
+              event.preventDefault();
+              setRenaming(current => current ?? target);
+            }
+          }}>
+          <div ref={splitHead} data-split-head tabIndex={-1} className="grid shrink-0 grid-cols-[minmax(0,215px)_auto] items-center justify-between gap-x-2 gap-y-1 px-3 py-1.5 @min-[45rem]/set-rows:grid-cols-[minmax(0,215px)_minmax(0,1fr)_auto]">
+            <div className="col-start-1 row-start-1 w-[215px] min-w-0 max-w-full [&_[data-slot=input]]:h-8">
+              {renaming && renaming.id === activeSetId ? (
+                <SetRenameField ref={renameField} set={renaming} onClose={restoreFocus => {
+                  if (restoreFocus) renameButton.current?.focus({ preventScroll: true });
+                  setRenaming(current => current === renaming ? null : current);
+                }} onRenamed={set => {
+                  const listed = currentListedSet.current;
+                  if (listed?.id === set.id) setRenameOverride({ set, previousTitle: listed.title });
+                  onSetsChanged();
+                }} />
+              ) : (
+                <SetSelect sets={selectorSets} triggerRef={setSelector} value={activeSetId} onChange={onActiveSetChange} ariaLabel="Ενεργό set"
+                  placeholder={setsPlaceholder(setsState)}
+                  triggerClassName="h-8 w-full min-w-0 text-sm font-semibold text-cm-text [&>span]:block! [&>span]:min-w-0 [&>span]:truncate data-[size=default]:h-8" />
+              )}
+            </div>
             {loaded && editor.analysis && (
               <SetStatsLine analysis={editor.analysis} rows={editor.rows}
-                className="col-span-full @min-[30rem]/set-rows:col-span-1 @min-[30rem]/set-rows:col-start-2 @min-[30rem]/set-rows:row-start-1" />
+                className="col-span-full @min-[45rem]/set-rows:col-span-1 @min-[45rem]/set-rows:col-start-2 @min-[45rem]/set-rows:row-start-1" />
             )}
-            <div className="col-start-2 row-start-1 @min-[30rem]/set-rows:col-start-3">
-              <SetActions onNew={onCreateSet} onManage={() => setManaging(true)} entries={entries} tooltip />
+            <div className="col-start-2 row-start-1 @min-[45rem]/set-rows:col-start-3">
+              <SetSplitActions entries={setMenuEntries(actions)} renameButton={renameButton}
+                gigPrepButton={gigPrepButton} deleteButton={deleteButton} />
             </div>
             {editor.savingOrder && <span role="status" className="col-span-full text-2xs text-cm-faint">Αποθήκευση…</span>}
           </div>
@@ -221,11 +265,16 @@ function SetSplitColumn({
         <SplitMixControls shown={room !== null} editor={editor} activeSetId={activeSetId}
           onActiveSetChange={onActiveSetChange} mixButton={mixButton} />
       </div>
-      <DeleteSetDialog target={deleting} busy={deleteBusy} onCancel={() => setDeleting(null)} onConfirm={() => { void confirmDelete(); }} />
-      <RenameSetDialog target={renaming} onCancel={() => setRenaming(null)} onRenamed={() => { setRenaming(null); onSetsChanged(); }} />
-      <GigPrepDialog setId={activeSetId} open={gigPrep} onOpenChange={setGigPrep} />
-      {/* The active set is the one open last in «Χτίσιμο set», so its «ανοιχτό» mark stays true here. */}
-      <ManageSetsDialog open={managing} onOpenChange={setManaging} openSetId={activeSetId} onChanged={onSetsChanged} />
+      <DeleteSetDialog target={deleting} busy={deleteBusy} onCancel={() => setDeleting(null)} onConfirm={() => { void confirmDelete(); }}
+        onCloseAutoFocus={event => {
+          event.preventDefault();
+          restoreActionFocus(deleted.current ? null : deleteButton.current);
+        }} />
+      <GigPrepDialog setId={activeSetId} open={gigPrep} onOpenChange={setGigPrep}
+        onCloseAutoFocus={event => {
+          event.preventDefault();
+          restoreActionFocus(gigPrepButton.current);
+        }} />
     </div>
   );
 }

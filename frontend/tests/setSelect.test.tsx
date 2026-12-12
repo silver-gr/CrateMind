@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Select as SelectPrimitive } from "radix-ui";
-import SetSelect, { NEW_SET_VALUE, SetSelectItems } from "../src/components/SetSelect";
+import SetSelect, { SetSelectItems } from "../src/components/SetSelect";
 
 const noop = () => {};
 
@@ -20,29 +20,24 @@ function items(sets: { id: number; title: string }[]): string {
   );
 }
 
-test("«Νέο set» first, a line across the whole list, then every set, each with an icon before its text", () => {
+test("the picker lists only existing sets, in order, each with an icon before its text", () => {
   const html = items([{ id: 3, title: "Παρασκευή" }, { id: 1, title: "Σάββατο" }]);
   const options = html.match(/<div role="option"[\s\S]*?<\/div>/g) ?? [];
-  expect(options.map(option => option.replace(/<[^>]+>/g, "").trim())).toEqual(["Νέο set", "Παρασκευή", "Σάββατο"]);
+  expect(options.map(option => option.replace(/<[^>]+>/g, "").trim())).toEqual(["Παρασκευή", "Σάββατο"]);
   for (const option of options) expect(option).toMatch(/<svg[\s\S]*<\/svg>[\s\S]*<span/);
-  const separator = html.indexOf("-mx-1.5");
-  expect(separator).toBeGreaterThan(html.indexOf("Νέο set"));
-  expect(separator).toBeLessThan(html.indexOf("Παρασκευή"));
-  expect(html).not.toContain("-mx-1 ");
+  expect(html).not.toMatch(/Νέο set|role="separator"/);
 });
 
-test("with no sets, «Νέο set» alone and no line", () => {
+test("with no sets, the picker has no options or create action", () => {
   const html = items([]);
-  expect((html.match(/role="option"/g) ?? []).length).toBe(1);
-  expect(html).toContain("Νέο set");
-  expect(html).not.toContain("-mx-1.5");
+  expect(html).not.toMatch(/role="option"|role="separator"|Νέο set/);
+  expect(renderToStaticMarkup(<SetSelect sets={[]} value={null} onChange={noop} />)).toMatch(/<button[^>]*disabled=""/);
 });
 
-test("the trigger shows the placeholder without a set; «Νέο set» calls onNew, never onChange", () => {
-  const html = renderToStaticMarkup(<SetSelect sets={[]} value={null} onChange={noop} onNew={noop} placeholder="Φόρτωση…" />);
+test("the trigger shows the placeholder without a set and sends the selected set's numeric id", () => {
+  const html = renderToStaticMarkup(<SetSelect sets={[]} value={null} onChange={noop} placeholder="Φόρτωση…" />);
   expect(html).toContain("Φόρτωση…");
-  expect(renderToStaticMarkup(<SetSelect sets={[]} value={null} onChange={noop} onNew={noop} />)).toContain("Χωρίς sets");
+  expect(renderToStaticMarkup(<SetSelect sets={[]} value={null} onChange={noop} />)).toContain("Χωρίς sets");
   const source = readFileSync(new URL("../src/components/SetSelect.tsx", import.meta.url), "utf8");
-  expect(NEW_SET_VALUE).toBe("new");
-  expect(source).toContain("onValueChange={next => { if (next === NEW_SET_VALUE) onNew(); else onChange(Number(next)); }}");
+  expect(source).toContain("onValueChange={next => onChange(Number(next))}");
 });

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
@@ -44,15 +44,21 @@ function shownDate(set: SetSummary): string {
     : date.toLocaleDateString("el-GR", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export function SetRenameField({ set, onClose, onRenamed }: {
+export type SetRenameHandle = {
+  /** Resolves to the title to use, or null when the save fails. */
+  save(): Promise<string | null>;
+};
+
+export function SetRenameField({ set, onClose, onRenamed, ref }: {
   set: Pick<SetSummary, "id" | "title">;
   onClose(restoreFocus: boolean): void;
   onRenamed(set: DJSet): void;
+  ref?: Ref<SetRenameHandle>;
 }) {
   const editor = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  // Enter can be followed by blur before the request returns. Treat both as one submission.
-  const submitting = useRef(false);
+  // Blur, Enter and actions that need the title share the same submission.
+  const submission = useRef<Promise<string | null> | null>(null);
   const [saving, setSaving] = useState(false);
 
   useLayoutEffect(() => {
@@ -60,23 +66,26 @@ export function SetRenameField({ set, onClose, onRenamed }: {
     input.current?.select();
   }, []);
 
-  async function finish(draft: string | null, restoreFocus: boolean) {
-    if (submitting.current) return;
-    submitting.current = true;
+  function finish(draft: string | null, restoreFocus: boolean) {
+    if (submission.current) return submission.current;
     setSaving(true);
-    const result = await submitSetRename(set, draft);
-    if (result.status === "failed") {
-      toast.error("Δεν ήταν δυνατή η μετονομασία του set", { description: result.message });
-      setSaving(false);
-      submitting.current = false;
-      return;
-    }
-    onClose(restoreFocus && !!editor.current?.contains(document.activeElement));
-    if (result.status === "renamed") {
+    submission.current = submitSetRename(set, draft).then(result => {
+      if (result.status === "failed") {
+        toast.error("Δεν ήταν δυνατή η μετονομασία του set", { description: result.message });
+        setSaving(false);
+        submission.current = null;
+        return null;
+      }
+      onClose(restoreFocus && !!editor.current?.contains(document.activeElement));
+      if (result.status === "cancelled") return set.title;
       toast.success(`Το set λέγεται τώρα «${result.set.title}»`);
       onRenamed(result.set);
-    }
+      return result.set.title;
+    });
+    return submission.current;
   }
+
+  useImperativeHandle(ref, () => ({ save: () => finish(input.current?.value ?? null, false) }));
 
   return (
     <div ref={editor} data-set-rename-field aria-busy={saving}

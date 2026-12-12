@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type ComponentProps } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Button } from "./ui/button";
 
@@ -8,6 +8,7 @@ interface Props {
   busy: boolean;
   onCancel: () => void;
   onConfirm: () => void;
+  onCloseAutoFocus?: ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
 }
 
 export function deleteSetMessage(title: string, trackCount: number) {
@@ -16,11 +17,11 @@ export function deleteSetMessage(title: string, trackCount: number) {
 }
 
 /** «Διαγραφή set…» confirmation; focus starts on Cancel. */
-export default function DeleteSetDialog({ target, busy, onCancel, onConfirm }: Props) {
+export default function DeleteSetDialog({ target, busy, onCancel, onConfirm, onCloseAutoFocus }: Props) {
   const cancelButton = useRef<HTMLButtonElement>(null);
   return (
     <Dialog open={target !== null} onOpenChange={open => { if (!open && !busy) onCancel(); }}>
-      <DialogContent showCloseButton={false} onOpenAutoFocus={event => {
+      <DialogContent showCloseButton={false} onCloseAutoFocus={onCloseAutoFocus} onOpenAutoFocus={event => {
         event.preventDefault();
         cancelButton.current?.focus();
       }}>

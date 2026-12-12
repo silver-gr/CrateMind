@@ -14,8 +14,7 @@ export const SET_EXPORTS = [
 export type SetExportFormat = typeof SET_EXPORTS[number]["fmt"];
 
 /**
- * One set's menu, bound to that set by the place: the Library's set column passes `markPlayed`,
- * `gigPrep` and `prep`, the Set Builder adds `mix` and `improveOrder`. Each page's «…» button shows the same list.
+ * One set's menu, bound to that set by the caller. The Library's set column also uses these entries for its icon buttons.
  */
 export interface SetMenuActions {
   /** Export, copy and delete wait: no set loaded yet, or a change is saving. */
@@ -32,8 +31,9 @@ export interface SetMenuActions {
   /** «Rekordbox (XML)»: this set, or with `all` every set, as one cratemind-rekordbox.xml. */
   exportRekordbox(all: boolean): void;
   duplicate(): void;
-  /** Opens «Μετονομασία set». */
+  /** Begins renaming the set. */
   rename(): void;
+  inlineRename?: boolean;
   /** Opens the existing «Διαγραφή set» confirmation. */
   remove(): void;
 }
@@ -62,7 +62,7 @@ export function setMenuEntries(a: SetMenuActions): MenuEntry[] {
         { type: "item", label: REKORDBOX_ALL_SETS, onSelect: () => a.exportRekordbox(true) },
       ],
     },
-    { type: "item", icon: Pencil, label: "Μετονομασία…", disabled: busy, onSelect: a.rename },
+    { type: "item", icon: Pencil, label: a.inlineRename ? "Μετονομασία" : "Μετονομασία…", disabled: busy, onSelect: a.rename },
     { type: "item", icon: Copy, label: "Δημιουργία αντιγράφου", disabled: busy, onSelect: a.duplicate },
     SEPARATOR,
     { type: "item", icon: Trash2, label: "Διαγραφή set…", danger: true, disabled: busy, onSelect: a.remove },
