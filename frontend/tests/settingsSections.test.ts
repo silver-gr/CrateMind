@@ -66,6 +66,12 @@ describe('settings sections', () => {
     expect(ids('ιστορικο εκδοσεων')).toEqual(['system']);
   });
 
+  test('System keeps its help entries and both the old and new tour search words', () => {
+    for (const query of ['σχετικά', 'ιστορικό εκδόσεων', 'τι νέο', 'πρώτα βήματα', 'λεξικό όρων', 'συμβουλές', 'ξενάγηση', 'διαδραστικός οδηγός νέων χαρακτηριστικών']) {
+      expect(ids(query), query).toContain('system');
+    }
+  });
+
   test('every word must match', () => {
     expect(ids('beatgrid djay')).toEqual(['analysis']);
     expect(ids('beatgrid maximizer')).toEqual([]);

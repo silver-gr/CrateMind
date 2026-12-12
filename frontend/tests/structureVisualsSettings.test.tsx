@@ -17,7 +17,7 @@ const pressed = (html: string, label: string) => {
 };
 
 afterEach(() => {
-  for (const key of ["overviewColor", "overviewBlocks", "laneColor", "laneBarNumbers", "factsPartView", "cueSuggestMode", "waveformSections"] as const) setPref(key, DEFAULT_PREFS[key] as never);
+  for (const key of ["overviewColor", "overviewBlocks", "laneColor", "laneBarNumbers", "factsPartView", "cueSuggestMode", "waveformSections", "waveformFollowEq"] as const) setPref(key, DEFAULT_PREFS[key] as never);
 });
 
 describe("the preferences", () => {
@@ -33,21 +33,20 @@ describe("the preferences", () => {
 });
 
 describe("the Settings rows", () => {
-  test("five bare rows (no wrapper), each label and every option, on the defaults", () => {
+  test("six bare rows (no wrapper), in the requested order, each label and every option, on the defaults", () => {
     const html = renderToStaticMarkup(createElement(WaveformStructureSettings));
     // Each top-level element is a row: SettingsCard draws its hairlines between its direct children.
     expect(html.startsWith("<div data-setting-row")).toBe(true);
-    expect(html.split("<div data-setting-row").length - 1).toBe(5);
+    expect(html.split("<div data-setting-row").length - 1).toBe(6);
     const t = text(html);
-    for (const label of ["Χρώμα στις μικρές κυματομορφές", "Γραμμή φράσεων", "Χρώμα στις μεγάλες κυματομορφές", "Επισήμανση μερών", "Αρίθμηση bars"]) expect(t).toContain(label);
+    for (const label of ["Χρώμα στις μικρές κυματομορφές", "Χρώμα στις μεγάλες κυματομορφές", "Επισήμανση μερών", "Γραμμή φράσεων", "Η κυματομορφή ακολουθεί το EQ", "Αρίθμηση bars"]) expect(t).toContain(label);
     for (const option of ["Συχνότητες", "Μέρη", "Ανά φράση", "Συνεχής"]) expect(t).toContain(option);
-    expect(t.indexOf("Χρώμα στις μικρές κυματομορφές")).toBeLessThan(t.indexOf("Γραμμή φράσεων"));
-    expect(t.indexOf("Χρώμα στις μεγάλες κυματομορφές")).toBeLessThan(t.indexOf("Επισήμανση μερών"));
-    expect(t.indexOf("Επισήμανση μερών")).toBeLessThan(t.indexOf("Αρίθμηση bars"));
+    const order = ["Χρώμα στις μικρές κυματομορφές", "Χρώμα στις μεγάλες κυματομορφές", "Επισήμανση μερών", "Γραμμή φράσεων", "Η κυματομορφή ακολουθεί το EQ", "Αρίθμηση bars"].map(label => t.indexOf(label));
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(t).toContain("Παίρνει 16 px ύψος.");
     expect(pressed(html, "Ανά φράση")).toBe("true");
     expect(pressed(html, "Συνεχής")).toBe("false");
-    expect(html.match(/role="switch"[^>]*aria-checked="true"/g)?.length).toBe(2);
+    expect(html.match(/role="switch"[^>]*aria-checked="true"/g)?.length).toBe(3);
   });
   test("stored values read defensively: anything but the non-default literal is the default", () => {
     setPref("laneColor", "sections");
@@ -69,11 +68,14 @@ describe("the Settings rows", () => {
     setPref("factsPartView", "countdown");
     expect(pressed(renderToStaticMarkup(createElement(FactsPartSetting)), "16 bars → Break")).toBe("true");
   });
-  test("Settings mounts both: the five rows after «Η κυματομορφή ακολουθεί το EQ», the facts row right before «Μετρητής φράσεων»", () => {
+  test("Settings keeps palette and deck position before the six rows, the facts row right before «Μετρητής φράσεων»", () => {
     const settings = read("src/pages/Settings.tsx");
     expect((settings.match(/<ChoiceGroup\b/g) ?? []).length).toBe(15);   // «Θέμα εμφάνισης» is ThemeSwitch since a97efd18
     const at = settings.indexOf("<WaveformStructureSettings />");
-    expect(at).toBeGreaterThan(settings.indexOf('label="Η κυματομορφή ακολουθεί το EQ"'));
+    const order = ['label="Χρώματα κυματομορφής"', 'label="Θέση κυματομορφών decks"', "<WaveformStructureSettings />"].map(label => settings.indexOf(label));
+    expect(order.every(index => index >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(at).toBeGreaterThan(settings.indexOf('label="Θέση κυματομορφών decks"'));
     expect(settings).toContain("<FactsPartSetting />\n              <SettingToggle label={PHRASE_METER_LABEL}");
     expect(settings).not.toContain("SECTION_COLOURS_LABEL");
     expect(settings).not.toContain('usePref("waveformSections")');

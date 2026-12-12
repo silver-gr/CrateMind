@@ -8,7 +8,8 @@ import type { Track } from "../lib/types";
 import { filterRoutes, useCapabilities } from "../lib/capabilities";
 import { energyMapTitle } from "../lib/energyMapAxes";
 import { getPref, usePref } from "../lib/prefs";
-import { CHANGELOG_PATH, CHANGELOG_TITLE, openAbout } from "../lib/appInfo";
+import { CHANGELOG_TITLE, openAbout, openReleaseHistory } from "../lib/appInfo";
+import { openGlossary } from "../lib/glossary";
 import { openFirstSteps } from "../lib/firstSteps";
 import { openWhatsNew, WHATS_NEW_TITLE } from "../lib/tour";
 import { quickPresets } from "../lib/profileCopy";
@@ -614,11 +615,11 @@ export default function CommandPalette() {
                 <Lightbulb className="h-4 w-4" />
                 <span>{WHATS_NEW_TITLE}</span>
               </CommandItem>
-              <CommandItem value={CHANGELOG_TITLE} keywords={CHANGELOG_KEYWORDS} onSelect={() => go(CHANGELOG_PATH)}>
+              <CommandItem value={CHANGELOG_TITLE} keywords={CHANGELOG_KEYWORDS} onSelect={() => { setOpen(false); openReleaseHistory(); }}>
                 <HistoryIcon className="h-4 w-4" />
                 <span>{CHANGELOG_TITLE}</span>
               </CommandItem>
-              <CommandItem value="Λεξικό όρων" keywords={["βοήθεια", "όροι", "εξηγήσεις", "LUFS", "limiter", "Sync", "Camelot"]} onSelect={() => go("/glossary")}>
+              <CommandItem value="Λεξικό όρων" keywords={["βοήθεια", "όροι", "εξηγήσεις", "LUFS", "limiter", "Sync", "Camelot"]} onSelect={() => { setOpen(false); openGlossary(); }}>
                 <BookOpen className="h-4 w-4" />
                 <span>Λεξικό όρων</span>
               </CommandItem>

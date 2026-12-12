@@ -47,6 +47,18 @@ export function onAboutRequest(listener: () => void): () => void {
   return () => window.removeEventListener(ABOUT_EVENT, listener);
 }
 
+const RELEASE_HISTORY_EVENT = "cm:release-history";
+
+export function openReleaseHistory(version?: string): void {
+  window.dispatchEvent(new CustomEvent(RELEASE_HISTORY_EVENT, { detail: version }));
+}
+
+export function onReleaseHistoryRequest(listener: (version?: string) => void): () => void {
+  const receive = (event: Event) => listener((event as CustomEvent<string | null>).detail ?? undefined);
+  window.addEventListener(RELEASE_HISTORY_EVENT, receive);
+  return () => window.removeEventListener(RELEASE_HISTORY_EVENT, receive);
+}
+
 const PLATFORMS: Record<string, string> = { macos: "macOS", windows: "Windows", linux: "Linux" };
 
 function cpuLabel(platform: string | undefined, arch: string | undefined): string | undefined {

@@ -6,6 +6,8 @@ import { PageTransition } from "../components/ui/PageTransition";
 import { FirstRun } from "../components/FirstRun";
 import { ProfileChooser } from "../components/ProfileChooser";
 import { SettingsRoute } from "../components/SettingsDialog";
+import GlossaryRoute from "../pages/Glossary";
+import ReleaseHistoryRoute from "../pages/Changelog";
 import { useFirstRunOpen } from "../lib/firstRun";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { usePref } from "../lib/prefs";
@@ -22,8 +24,6 @@ const SetBuilder = lazy(() => import("../pages/SetBuilder"));
 const TaggingQueue = lazy(() => import("../pages/TaggingQueue"));
 const Artists = lazy(() => import("../pages/Artists"));
 const PlayHistory = lazy(() => import("../pages/PlayHistory"));
-const Glossary = lazy(() => import("../pages/Glossary"));
-const Changelog = lazy(() => import("../pages/Changelog"));
 const Prep = lazy(() => import("../pages/Prep"));
 
 /**
@@ -76,8 +76,8 @@ function AppContent() {
             <Route path="/sound-families" element={<ViewAlias id="families" />} />
             <Route path="/dj-stats" element={<ViewAlias id="stats" />} />
             <Route path="/settings" element={<SettingsRoute />} />
-            <Route path="/glossary" element={<Glossary />} />
-            <Route path={CHANGELOG_PATH} element={<Changelog />} />
+            <Route path="/glossary" element={<GlossaryRoute />} />
+            <Route path={CHANGELOG_PATH} element={<ReleaseHistoryRoute />} />
             <Route path="/prep" element={<Prep />} />
             <Route path="/names" element={<ViewAlias id="names" />} />
           </Routes> : (

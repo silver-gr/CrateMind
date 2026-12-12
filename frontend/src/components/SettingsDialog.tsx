@@ -127,7 +127,7 @@ export default function SettingsDialog() {
               const field = event.target;
               if (field instanceof HTMLInputElement && field.type === "search" && field.value) event.preventDefault();
             }}
-            className="fixed inset-x-0 top-(--cm-titlebar-height) bottom-0 z-50 outline-none ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-200 motion-safe:data-[state=closed]:zoom-out-[0.99] motion-safe:data-[state=open]:zoom-in-[0.98] motion-safe:data-[state=open]:slide-in-from-top-1"
+            className="fixed inset-x-0 top-(--cm-titlebar-height) bottom-0 z-50 overflow-clip outline-none ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-200 motion-safe:data-[state=closed]:zoom-out-[0.99] motion-safe:data-[state=open]:zoom-in-[0.98] motion-safe:data-[state=open]:slide-in-from-top-1"
           >
             <Suspense
               // The same box and place as pages/Settings.tsx's outer box, so the panel grows from where it will stay.

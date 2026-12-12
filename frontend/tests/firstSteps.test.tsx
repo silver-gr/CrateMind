@@ -187,7 +187,12 @@ describe("the window", () => {
     expect(html).toContain("title-display");
     expect(html).toContain(">Πρώτα βήματα<");
     expect(html).toMatch(/data-guide-body[^>]*class="scroll-fade-y/);
-    for (const section of FIRST_STEPS.sections) expect(html).toContain(`data-guide-section="${section.id}"`);
+    for (const section of FIRST_STEPS.sections) expect(html).toContain(`data-reading-section="${section.id}"`);
+    const contents = html.match(/<nav\b[^>]*aria-label="Ενότητες"[\s\S]*?<\/nav>/)![0];
+    expect(contents.match(/<button\b/g)).toHaveLength(FIRST_STEPS.sections.length);
+    expect(contents.match(/aria-current="location"/g)).toHaveLength(1);
+    expect(contents).toContain("row-current");
+    expect(contents).toContain("hidden sm:block");
     expect(html).toContain("<table");
     expect(html).toContain("δεν αλλάζει ποτέ τα αρχεία της μουσικής σου");
   });
@@ -222,7 +227,7 @@ describe("where it opens from", () => {
 
   test("the palette, Settings › «Σύστημα», the first-run step and the macOS menu «Βοήθεια»", () => {
     expect(src("components/CommandPalette.tsx")).toContain("openFirstSteps()");
-    expect(src("pages/Settings.tsx")).toMatch(/label="Πρώτα βήματα"[\s\S]{0,300}onClick=\{openFirstSteps\}/);
+    expect(src("pages/Settings.tsx")).toMatch(/<Button[^>]*onClick=\{openFirstSteps\}[^>]*>[\s\S]{0,100}Πρώτα βήματα/);
     expect(src("components/FirstRun.tsx")).toContain("onClick={openFirstSteps}");
     const lib = read("native/src-tauri/src/lib.rs");
     expect(lib).toContain(`const FIRST_STEPS_JS: &str = "window.dispatchEvent(new Event('cm:first-steps'))";`);

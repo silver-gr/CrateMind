@@ -1,110 +1,101 @@
-import { useLayoutEffect, useRef } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useLayoutEffect } from "react";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
+import { DialogTitle } from "../components/ui/dialog";
 import { GlassPanel } from "../components/ui/GlassPanel";
-import { PageHeader } from "../components/ui/PageHeader";
-import { CHANGELOG_PATH, CHANGELOG_TITLE, REPOSITORY } from "../lib/appInfo";
-import { cn } from "../lib/cn";
+import { ReadingContents } from "../components/ReadingContents";
+import { CHANGELOG_TITLE, openReleaseHistory, REPOSITORY } from "../lib/appInfo";
 import { ArrowUpRight, HistoryIcon, Waypoints } from "../lib/icons";
 import { RELEASE_HISTORY } from "../lib/releaseHistory";
 import { openWhatsNew, WHATS_NEW_TITLE } from "../lib/tour";
+import { useReadingContents } from "../lib/useReadingContents";
 
 const archiveDate = new Intl.DateTimeFormat("el-GR", { dateStyle: "short", timeZone: "UTC" });
 const articleDate = new Intl.DateTimeFormat("el-GR", { dateStyle: "long", timeZone: "UTC" });
+const versions = RELEASE_HISTORY.map(release => release.version);
+const contents = RELEASE_HISTORY.map(({ version, date }) => ({
+  id: version,
+  label: (
+    <span className="flex items-center justify-between gap-2 tabular-nums">
+      <span className="font-mono text-xs">{version}</span>
+      <time dateTime={date} className="text-xs font-normal text-cm-muted">{archiveDate.format(new Date(date))}</time>
+    </span>
+  ),
+}));
 
-const versionHref = (version: string) => `${CHANGELOG_PATH}?version=${encodeURIComponent(version)}`;
-
-export default function Changelog() {
-  const [params] = useSearchParams();
-  const navigate = useNavigate();
-  const requestedVersion = params.get("version");
-  const release = RELEASE_HISTORY.find(({ version }) => version === requestedVersion) ?? RELEASE_HISTORY[0];
+function Release({ release }: { release: (typeof RELEASE_HISTORY)[number] }) {
   const versionLabel = release.version.includes("-rc.") ? "Υποψήφια έκδοση" : "Έκδοση";
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const articleRef = useRef<HTMLElement>(null);
-  const currentLink = useRef<HTMLAnchorElement>(null);
+  return (
+    <article data-reading-section={release.version} aria-labelledby={`release-${release.version}-title`}>
+      <GlassPanel className="p-4 sm:p-6">
+        <header>
+          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-cm-muted tabular-nums">
+            <span className="font-medium text-cm-text">{versionLabel} <span className="font-mono">{release.version}</span></span>
+            <span aria-hidden="true">·</span>
+            <time dateTime={release.date}>{articleDate.format(new Date(release.date))}</time>
+          </p>
+          <h2 id={`release-${release.version}-title`} className="title-display mt-2 text-xl leading-snug text-balance text-cm-text sm:text-2xl">{release.title}</h2>
+          <p className="mt-3 max-w-[65ch] text-sm leading-6 text-cm-text">{release.summary}</p>
+        </header>
 
+        {release.changes.length > 0 && (
+          <ul role="list" className="mt-5 divide-y divide-cm-border border-t border-cm-border">
+            {release.changes.map(({ title, body }) => (
+              <li key={title} className="py-3.5">
+                <h3 className="text-ui leading-5 font-semibold text-cm-text">{title}</h3>
+                <p className="mt-1 max-w-[65ch] text-sm leading-6 text-cm-muted">{body}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <footer className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-cm-border pt-4">
+          {(release.version === "1.0.0-rc.4" || release.version === "1.0.0") && (
+            <Button type="button" variant="outline" size="sm" onClick={openWhatsNew}>
+              <Waypoints aria-hidden="true" />
+              {WHATS_NEW_TITLE}
+            </Button>
+          )}
+          <a href={`${REPOSITORY}/releases`} target="_blank" rel="noopener noreferrer"
+            className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-sm text-sm font-medium text-cm-cyan underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cm-cyan">
+            Πλήρεις σημειώσεις στο GitHub
+            <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />
+          </a>
+        </footer>
+      </GlassPanel>
+    </article>
+  );
+}
+
+export function ReleaseHistoryBody({ version }: { version?: string }) {
+  const { current, scroller, showSection } = useReadingContents(versions);
   useLayoutEffect(() => {
-    if (bodyRef.current) bodyRef.current.scrollTop = 0;
-    if (articleRef.current) articleRef.current.scrollTop = 0;
-    currentLink.current?.scrollIntoView({ block: "nearest" });
-  }, [release.version]);
+    if (version) showSection(version, true);
+  }, [version, showSection]);
 
   return (
-    <div className="@container/changelog flex h-full min-h-0 flex-col">
-      <PageHeader icon={HistoryIcon} title={CHANGELOG_TITLE} className="flex-nowrap px-4 [&>div:last-child]:min-w-0 @min-[28rem]/changelog:px-6" />
-      <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto @min-[44rem]/changelog:overflow-hidden">
-        <div className="mx-auto max-w-5xl px-4 @min-[28rem]/changelog:px-6 @min-[44rem]/changelog:grid @min-[44rem]/changelog:h-full @min-[44rem]/changelog:grid-cols-[13rem_minmax(0,1fr)] @min-[44rem]/changelog:gap-6">
-          <div className="pt-5 @min-[44rem]/changelog:hidden">
-            <label htmlFor="changelog-version" className="micro-label mb-1.5 block text-cm-muted">Έκδοση</label>
-            <select id="changelog-version" value={release.version} onChange={(event) => navigate(versionHref(event.currentTarget.value))}
-              className="surface-field h-11 w-full rounded-md border px-3 text-base text-cm-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cm-cyan">
-              {RELEASE_HISTORY.map(({ version, date }) => (
-                <option key={version} value={version}>{version} · {archiveDate.format(new Date(date))}</option>
-              ))}
-            </select>
-          </div>
-
-          <nav aria-labelledby="changelog-index-heading" className="hidden min-h-0 flex-col border-r border-cm-border @min-[44rem]/changelog:flex">
-            <h2 id="changelog-index-heading" className="micro-label px-2 pt-5 pb-2 text-cm-muted">Εκδόσεις</h2>
-            <ol className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-3 pb-28">
-              {RELEASE_HISTORY.map(({ version, date }) => {
-                const current = release.version === version;
-                return (
-                  <li key={version}>
-                    <Link to={versionHref(version)} ref={current ? currentLink : undefined} aria-current={current ? "page" : undefined}
-                      className={cn("flex min-h-10 items-center justify-between gap-2 rounded-md px-2.5 text-ui text-cm-text tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cm-cyan",
-                        current ? "bg-(--cm-selected) font-semibold shadow-[inset_2px_0_0_var(--color-cm-cyan)]" : "hover:bg-(--cm-hover)")}>
-                      <span className="font-mono text-xs">{version}</span>
-                      <time dateTime={date} className="text-xs font-normal text-cm-muted">{archiveDate.format(new Date(date))}</time>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ol>
-          </nav>
-
-          <article ref={articleRef} aria-labelledby="changelog-release-title" className="min-h-0 min-w-0 pt-4 pb-28 @min-[44rem]/changelog:overflow-y-auto @min-[44rem]/changelog:pt-5 @min-[44rem]/changelog:pr-2">
-            <GlassPanel className="p-4 @min-[28rem]/changelog:p-6">
-              <header>
-                <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-cm-muted tabular-nums">
-                  <span className="font-medium text-cm-text">{versionLabel} <span className="font-mono">{release.version}</span></span>
-                  <span aria-hidden="true">·</span>
-                  <time dateTime={release.date}>{articleDate.format(new Date(release.date))}</time>
-                </p>
-                <h2 id="changelog-release-title" className="title-display mt-2 text-xl leading-snug text-balance text-cm-text @min-[44rem]/changelog:text-2xl">{release.title}</h2>
-                <p className="mt-3 max-w-[65ch] text-sm leading-6 text-cm-text">{release.summary}</p>
-              </header>
-
-              {release.changes.length > 0 && (
-                <ul role="list" className="mt-5 divide-y divide-cm-border border-t border-cm-border">
-                  {release.changes.map(({ title, body }) => (
-                    <li key={title} className="py-3.5">
-                      <h3 className="text-ui leading-5 font-semibold text-cm-text">{title}</h3>
-                      <p className="mt-1 max-w-[65ch] text-sm leading-6 text-cm-muted">{body}</p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              <footer className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-cm-border pt-4">
-                {(release.version === "1.0.0-rc.4" || release.version === "1.0.0") && (
-                  <Button type="button" variant="outline" size="sm" onClick={openWhatsNew}>
-                    <Waypoints aria-hidden="true" />
-                    {WHATS_NEW_TITLE}
-                  </Button>
-                )}
-                <a href={`${REPOSITORY}/releases`} target="_blank" rel="noopener noreferrer"
-                  className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-sm text-sm font-medium text-cm-cyan underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cm-cyan">
-                  Πλήρεις σημειώσεις στο GitHub
-                  <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />
-                </a>
-              </footer>
-            </GlassPanel>
-          </article>
-          <span role="status" className="sr-only">{release.title}</span>
+    <>
+      <header className="flex shrink-0 items-center gap-3 border-b border-cm-border px-6 pt-5 pb-4 pr-14">
+        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-cm-cyan/10 text-cm-cyan ring-1 ring-inset ring-cm-cyan/20">
+          <HistoryIcon className="size-5" />
+        </span>
+        <DialogTitle className="title-display text-xl leading-7 text-cm-text">{CHANGELOG_TITLE}</DialogTitle>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+        <ReadingContents label="Εκδόσεις" items={contents} current={current} onSelect={showSection} compactOnMobile />
+        <div ref={scroller} data-release-history-body tabIndex={0} role="region" aria-label="Σημειώσεις εκδόσεων"
+          className="scroll-fade-y relative min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-5 outline-none sm:px-6">
+          {RELEASE_HISTORY.map(release => <Release key={release.version} release={release} />)}
         </div>
       </div>
-    </div>
+    </>
   );
+}
+
+/** Open the archive over the Library, honouring older bookmarks to a specific version. */
+export default function ReleaseHistoryRoute() {
+  const [params] = useSearchParams();
+  const version = params.get("version") ?? undefined;
+  useEffect(() => { openReleaseHistory(version); }, [version]);
+  return <Navigate to="/library" replace />;
 }

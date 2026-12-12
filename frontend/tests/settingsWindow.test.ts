@@ -188,3 +188,46 @@ describe("one window, mounted once", () => {
     expect(dialog).toMatch(/onInteractOutside=\{event => \{[\s\S]*?closest\("\[data-sonner-toaster\]"\)\) event\.preventDefault\(\)/);
   });
 });
+
+
+describe("Settings scroll boundaries", () => {
+  test("the toolbar only reveals its selected tab sideways, and the fixed window cannot scroll", () => {
+    const toolbar = read("../src/components/settings/SettingsToolbar.tsx");
+    expect(toolbar).toContain('ref={viewportRef}');
+    expect(toolbar).toContain("viewport.scrollLeft += tab.left - bounds.left");
+    expect(toolbar).toContain("viewport.scrollLeft += tab.right - bounds.right");
+    expect(toolbar).not.toMatch(/\.scrollIntoView\(/);
+    expect(toolbar).not.toMatch(/\.scrollTop\s*=/);
+    expect(read("../src/components/SettingsDialog.tsx")).toContain("bottom-0 z-50 overflow-clip");
+    const settings = read("../src/pages/Settings.tsx");
+    expect(settings).toContain("flex-col overflow-clip rounded-2xl");
+    expect(settings).not.toMatch(/\.scrollIntoView\(/);
+    expect(settings).toContain("panel.scrollTop +=");
+    expect(settings).toContain("data-settings-scroll");
+    const coach = read("../src/components/TourCoach.tsx");
+    expect(coach).toContain('closest<HTMLElement>("[data-settings-scroll]")');
+    expect(coach).not.toContain("scrollIntoView");
+  });
+});
+
+
+describe("System's About actions", () => {
+  test("five independently findable icon buttons wrap in order, then version help and the independent tips switch", () => {
+    const settings = read("../src/pages/Settings.tsx");
+    const card = settings.slice(settings.indexOf('<SettingsCard title="Σχετικά">'), settings.indexOf("<TestToolsSettings />"));
+    const actions = [...card.matchAll(/<Button data-setting-row[^>]*onClick=\{([^\n]+?)\}[^\n]*>[\s\S]*?<\/Button>/g)];
+    expect(actions.length).toBe(5);
+    expect(actions.map(action => action[1])).toEqual(['openAbout', '() => openReleaseHistory()', 'openWhatsNew', 'openFirstSteps', '() => openGlossary()']);
+    for (const [index, label] of ['Σχετικά με το CrateMind', '{CHANGELOG_TITLE}', '{WHATS_NEW_TITLE}', 'Πρώτα βήματα', 'Λεξικό όρων'].entries()) {
+      expect(actions[index][0]).toContain(label);
+      expect(actions[index][0]).toContain('variant="outline"');
+      expect(actions[index][0]).toContain('aria-hidden className="size-3.5"');
+    }
+    expect(card).toContain('className="flex flex-wrap gap-1"');
+    const help = card.indexOf('Συντελεστές, άδεια και σύνδεσμοι.');
+    expect(help).toBeGreaterThan(card.indexOf('onClick={() => openGlossary()}'));
+    expect(card.indexOf('label={HINTS_LABEL}')).toBeGreaterThan(help);
+    expect(card).toContain('APP_VERSION');
+    expect(card).not.toContain('<Link');
+  });
+});

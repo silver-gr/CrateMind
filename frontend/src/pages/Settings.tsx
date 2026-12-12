@@ -19,7 +19,8 @@ import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isDesktopRuntime, LOGS_HELP, openLogsFolder } from "../lib/desktopRuntime";
 import { announceExport } from "../lib/exportDone";
 import { ExportFolderSettings } from "../components/ExportFolderSettings";
-import { APP_VERSION, CHANGELOG_PATH, CHANGELOG_TITLE, openAbout } from "../lib/appInfo";
+import { APP_VERSION, CHANGELOG_TITLE, openAbout, openReleaseHistory } from "../lib/appInfo";
+import { openGlossary } from "../lib/glossary";
 import { openFirstSteps } from "../lib/firstSteps";
 import { HINTS_HELP, HINTS_LABEL, openWhatsNew, updateTourState, useTourState, WHATS_NEW_TITLE } from "../lib/tour";
 import { api } from "../lib/api";
@@ -107,6 +108,11 @@ import {
   Scan,
   Search,
   AudioWaveform,
+  BookOpen,
+  HistoryIcon,
+  Info,
+  Lightbulb,
+  Signpost,
   ShieldCheck,
   ChevronDown,
   X,
@@ -121,6 +127,7 @@ const BACKUP_KEEP_DAYS = ["1", "2", "3", "4", "5", "6", "7"];
 const LANDING_FLASH_MS = 1400;
 /** How long after the last keystroke the Settings search scrolls to what it found. */
 const SEARCH_LAND_MS = 250;
+const ABOUT_ACTION_CLASS = "gap-1 text-xs has-[>svg]:px-1";
 
 
 export default function Settings() {
@@ -164,7 +171,6 @@ export default function Settings() {
   const [scanFingerprint, setScanFingerprint] = usePref("scanFingerprint");
   const [recordingFormat, setRecordingFormat] = usePref("recordingFormat");
   const [waveformPalette, setWaveformPalette] = usePref("waveformPalette");
-  const [waveformFollowEq, setWaveformFollowEq] = usePref("waveformFollowEq");
   const [deckViewPosition, setDeckViewPosition] = usePref("deckViewPosition");
   const [navBarPosition, setNavBarPosition] = usePref("navBarPosition");
   const [navBarAutoHide, setNavBarAutoHide] = usePref("navBarAutoHide");
@@ -565,12 +571,6 @@ export default function Settings() {
                   options={[{ value: "top", label: "Πάνω" }, { value: "bottom", label: "Κάτω, πάνω από τα decks" }]}
                 />
               </SettingRow>
-              <SettingToggle
-                label="Η κυματομορφή ακολουθεί το EQ"
-                help="Στις μεγάλες κυματομορφές των δύο decks: όσο χαμηλώνεις LOW, MID ή HIGH, το χρώμα αυτής της ζώνης σβήνει και η κυματομορφή ξεθωριάζει. Το σχήμα της δεν αλλάζει."
-                checked={waveformFollowEq}
-                onCheckedChange={setWaveformFollowEq}
-              />
               <WaveformStructureSettings />
             </SettingsCard>
             <MilkdropSettings />
@@ -976,23 +976,26 @@ export default function Settings() {
             <OscOutSettings />
             <UpdateSettings />
             <SettingsCard title="Σχετικά">
-              <SettingRow
-                label="Σχετικά με το CrateMind"
-                help={`${APP_VERSION ? `Έκδοση ${APP_VERSION}. ` : ""}Συντελεστές, άδεια και σύνδεσμοι.`}
-              >
-                <Button variant="outline" size="sm" onClick={openAbout}>Άνοιγμα</Button>
-              </SettingRow>
-              <SettingRow label={CHANGELOG_TITLE}>
-                <Button asChild variant="outline" size="sm">
-                  <Link to={CHANGELOG_PATH} replace={false} aria-label="Άνοιγμα ιστορικού εκδόσεων">Άνοιγμα</Link>
-                </Button>
-              </SettingRow>
-              <SettingRow label="Πρώτα βήματα" help="Ο οδηγός της εφαρμογής: από τον πρώτο φάκελο ως το πρώτο set, την εγγραφή και τα αντίγραφα ασφαλείας.">
-                <Button variant="outline" size="sm" onClick={openFirstSteps}>Άνοιγμα</Button>
-              </SettingRow>
-              <SettingRow label={WHATS_NEW_TITLE} help="Τα νέα της έκδοσης σε βήματα, με «Δείξε μου» για το καθένα.">
-                <Button variant="outline" size="sm" onClick={openWhatsNew}>Άνοιγμα</Button>
-              </SettingRow>
+              <div className="px-4">
+                <div className="flex flex-wrap gap-1">
+                  <Button data-setting-row variant="outline" size="sm" className={ABOUT_ACTION_CLASS} onClick={openAbout}>
+                    <Info aria-hidden className="size-3.5" />Σχετικά με το CrateMind
+                  </Button>
+                  <Button data-setting-row variant="outline" size="sm" className={ABOUT_ACTION_CLASS} onClick={() => openReleaseHistory()}>
+                    <HistoryIcon aria-hidden className="size-3.5" />{CHANGELOG_TITLE}
+                  </Button>
+                  <Button data-setting-row variant="outline" size="sm" className={ABOUT_ACTION_CLASS} onClick={openWhatsNew} title="Τα νέα της έκδοσης σε βήματα, με «Δείξε μου» για το καθένα.">
+                    <Lightbulb aria-hidden className="size-3.5" />{WHATS_NEW_TITLE}
+                  </Button>
+                  <Button data-setting-row variant="outline" size="sm" className={ABOUT_ACTION_CLASS} onClick={openFirstSteps} title="Ο οδηγός της εφαρμογής: από τον πρώτο φάκελο ως το πρώτο set, την εγγραφή και τα αντίγραφα ασφαλείας.">
+                    <Signpost aria-hidden className="size-3.5" />Πρώτα βήματα
+                  </Button>
+                  <Button data-setting-row variant="outline" size="sm" className={ABOUT_ACTION_CLASS} onClick={() => openGlossary()} title="Οι όροι της εφαρμογής με απλά λόγια: dB, LUFS, limiter, EQ, Sync, Camelot και άλλοι.">
+                    <BookOpen aria-hidden className="size-3.5" />Λεξικό όρων
+                  </Button>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-pretty text-cm-muted">{`${APP_VERSION ? `Έκδοση ${APP_VERSION}. ` : ""}Συντελεστές, άδεια και σύνδεσμοι.`}</p>
+              </div>
               <SettingToggle
                 label={HINTS_LABEL}
                 help={HINTS_HELP}
@@ -1000,9 +1003,6 @@ export default function Settings() {
                 onCheckedChange={next => updateTourState(s => ({ ...s, hints: next }))}
                 disabled={!tour}
               />
-              <SettingRow label="Λεξικό όρων" help="Οι όροι της εφαρμογής με απλά λόγια: dB, LUFS, limiter, EQ, Sync, Camelot και άλλοι.">
-                <Button asChild variant="outline" size="sm"><Link to="/glossary">Άνοιγμα</Link></Button>
-              </SettingRow>
               {isDesktopRuntime() && (
                 <SettingRow label="Αρχείο καταγραφής" help={LOGS_HELP}>
                   <Button variant="outline" size="sm" onClick={() => { openLogsFolder().catch(error => toast.error((error as Error).message)); }}>
@@ -1027,7 +1027,7 @@ export default function Settings() {
       <TabsPrimitive.Root
         value={section.id}
         onValueChange={value => selectSection(value)}
-        className="cm-settings-panel glass-strong backdrop-blur-[5px] pointer-events-auto flex max-h-full min-h-0 w-full max-w-[720px] flex-col overflow-hidden rounded-2xl shadow-2xl shadow-black/30"
+        className="cm-settings-panel glass-strong backdrop-blur-[5px] pointer-events-auto flex max-h-full min-h-0 w-full max-w-[720px] flex-col overflow-clip rounded-2xl shadow-2xl shadow-black/30"
       >
         <header className="shrink-0 border-b border-cm-border">
           <div className="cm-settings-titlebar flex min-h-11 items-center gap-3 px-4 pt-2.5">
@@ -1066,6 +1066,7 @@ export default function Settings() {
         <TabsPrimitive.Content
           key={section.id}
           ref={panelRef}
+          data-settings-scroll
           value={section.id}
           className="scroll-fade-y min-h-0 shrink overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/40 focus-visible:ring-inset"
         >

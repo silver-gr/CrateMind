@@ -38,7 +38,7 @@ const DRAWER = "[role=dialog][aria-modal=false]";
 /** Passes of the 500 ms re-measure a walk step waits for its control after a navigation before it docks. */
 const WAIT_PASSES = 3;
 /** The windows that hide a Settings step of the walk: every app window but Settings («whatsnew» is lane B's name). */
-const OTHER_WINDOWS: readonly string[] = ["palette", "guide", "video", "whatsnew", "transition"];
+const OTHER_WINDOWS: readonly AppWindow[] = ["palette", "guide", "video", "whatsnew", "transition", "glossary", "release-history"];
 
 /** `hole`: what the message points at, left clear of the dark layer (a docked message can point too). */
 type Spot = { at: "dock"; hole?: Box } | { at: "anchor"; left: number; top: number; hole: Box } | { at: "wait"; passes: number; navigated: boolean };
@@ -220,7 +220,12 @@ export default function TourCoach() {
       if (found.length && scrolls.current > 0) {
         const whole = found.every(row => (visiblePart(row)?.height ?? 0) >= row.getBoundingClientRect().height - 1);
         scrolls.current = whole ? 0 : scrolls.current - 1;
-        if (!whole) found[0].scrollIntoView({ block: "center" });
+        const panel = found[0].closest<HTMLElement>("[data-settings-scroll]");
+        if (!whole && panel) {
+          const row = found[0].getBoundingClientRect();
+          const bounds = panel.getBoundingClientRect();
+          panel.scrollTop += row.top + row.height / 2 - bounds.top - bounds.height / 2;
+        }
       }
       const part = union(found.map(visiblePart));
       light(found.length === 1 ? found[0] : null);
@@ -311,7 +316,7 @@ export default function TourCoach() {
     let hidden: boolean;
     // The deck-restore question is wide and waits for an answer: a step under it could not be pressed.
     if (visualsOpen() || blockersSetup() || document.querySelector(".cm-toast-ask") !== null) hidden = true;
-    else if (tip.show?.kind === "settings") hidden = OTHER_WINDOWS.some(name => isWindowOpen(name as AppWindow));
+    else if (tip.show?.kind === "settings") hidden = OTHER_WINDOWS.some(isWindowOpen);
     else { const b = blockers(false); hidden = b.surface || b.window; }
     setWalkHidden(hidden);
     if (hidden) light(null); else measure(true);

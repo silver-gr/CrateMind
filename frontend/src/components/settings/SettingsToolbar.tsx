@@ -48,13 +48,21 @@ export function SettingsToolbar({
   dimmed?: ReadonlySet<SettingsSectionId>;
   marks?: Partial<Record<SettingsSectionId, SectionMark>>;
 }) {
+  const viewportRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const viewport = viewportRef.current;
+    const active = activeRef.current;
+    if (!viewport || !active) return;
+    const bounds = viewport.getBoundingClientRect();
+    const tab = active.getBoundingClientRect();
+    // Move only this strip sideways; scrollIntoView can also move the fixed dialog and the page behind it.
+    if (tab.left < bounds.left) viewport.scrollLeft += tab.left - bounds.left;
+    else if (tab.right > bounds.right) viewport.scrollLeft += tab.right - bounds.right;
   }, [current]);
 
   return (
-    <div className="overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div ref={viewportRef} className="overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <TabsPrimitive.List aria-label="Ενότητες ρυθμίσεων" className="mx-auto flex w-max gap-0.5 px-3 pt-1 pb-2">
         {sections.map(section => {
           const Icon = ICONS[section.id];
