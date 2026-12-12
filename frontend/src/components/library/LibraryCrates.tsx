@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useListMotion } from "../../lib/useListMotion";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
+import { cn } from "../../lib/cn";
 import type { SavedSearch } from "../../lib/types";
 import { parseQueryChips } from "../../lib/queryChips";
 import { useFacets } from "../../lib/facets";
@@ -29,6 +30,7 @@ import {
 import { Archive, AudioWaveform, Pin, Star, Trash2, Save, Loader2, Wrench } from "../../lib/icons";
 import { Tip } from "../ui/tooltip";
 import { HoldButton } from "../ui/HoldButton";
+import { FAB, FAB_PLAIN } from "./DeckMatchFabs";
 
 function sortSearches(list: SavedSearch[]): SavedSearch[] {
   return [...list].sort((a, b) => {
@@ -161,18 +163,11 @@ export default function LibraryCrates({
   const unpinned = searches.filter((s) => !s.pinned);
 
   return (
-    <section id="library-crates" aria-label="Crates" className="flex min-h-0 min-w-0 flex-col">
+    <section id="library-crates" aria-label="Crates" className="relative flex min-h-0 min-w-0 flex-col">
       <div data-tour="library-crates" className="panel-head-edge flex shrink-0 items-center justify-between px-3 py-1.5">
         <h2 className="text-sm font-semibold">Crates</h2>
-        <Tip text="Αποθήκευση αναζήτησης ως crate" off={!canSave}>
-          <Button type="button" variant="outline" size="icon-xs" disabled={!canSave} onClick={onSave}
-            aria-label="Αποθήκευση αναζήτησης ως crate" title={canSave ? undefined : "Γράψε πρώτα μια αναζήτηση"}
-            className="disabled:pointer-events-auto disabled:cursor-not-allowed">
-            <Save aria-hidden="true" />
-          </Button>
-        </Tip>
       </div>
-      <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2">
+      <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-2 pb-16 scroll-pb-16">
         {loading ? (
           <div className="flex items-center justify-center py-6">
             <Loader2 className="h-6 w-6 animate-spin text-cm-faint" />
@@ -246,6 +241,13 @@ export default function LibraryCrates({
           </ActionContextMenu>
         )}
       </div>
+      <Tip text="Αποθήκευση αναζήτησης ως crate" side="top" off={!canSave}>
+        <button type="button" disabled={!canSave} onClick={onSave}
+          aria-label="Αποθήκευση αναζήτησης ως crate" title={canSave ? undefined : "Γράψε πρώτα μια αναζήτηση"}
+          className={cn(FAB, FAB_PLAIN, "absolute right-3 bottom-2 z-10 w-10 disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-50")}>
+          <Save aria-hidden="true" className="size-4" />
+        </button>
+      </Tip>
 
       {analyzeTarget && (
         <AnalyzeBpmDialog

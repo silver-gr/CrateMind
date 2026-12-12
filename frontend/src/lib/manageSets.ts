@@ -1,32 +1,47 @@
 import { apiMessage } from "./facets";
+import { clickSelect } from "./selection";
 import { deleteSetAndCleanUp } from "./setActions";
 import type { SetSummary } from "./types";
 
-/** «Διαχείριση sets»: how the list is ordered. */
-export type SetSortKey = "name" | "date" | "size";
-export interface SetSort { key: SetSortKey; desc: boolean }
+export type SetSortKey = "date" | "duration";
+export type SetSort = { key: SetSortKey; desc: boolean } | null;
 
-export const SET_SORT_LABELS: Record<SetSortKey, string> = { name: "Όνομα", date: "Ημερομηνία", size: "Μέγεθος" };
+export const SET_SORT_LABELS: Record<SetSortKey, string> = { date: "Ημερομηνία", duration: "Διάρκεια" };
+
+export function nextSetSort(sort: SetSort, key: SetSortKey): SetSort {
+  if (sort?.key !== key) return { key, desc: true };
+  return sort.desc ? { key, desc: false } : null;
+}
 
 /** The date a set shows: its own date when it has one, else the day it was made. */
 export function setShownDate(set: SetSummary): string {
   return set.date || set.created_at;
 }
 
-/** The sets whose name contains the filter, in the chosen order (ties: newest first). */
+/** The sets whose name contains the filter, with the highest id first when all sort values tie. */
 export function visibleSets(sets: SetSummary[], filter: string, sort: SetSort): SetSummary[] {
   const needle = filter.trim().toLocaleLowerCase("el");
   const shown = needle ? sets.filter(set => set.title.toLocaleLowerCase("el").includes(needle)) : [...sets];
   const compare = (a: SetSummary, b: SetSummary) =>
-    sort.key === "name" ? a.title.localeCompare(b.title, "el", { sensitivity: "base", numeric: true })
+    !sort ? a.title.localeCompare(b.title, "el", { sensitivity: "base", numeric: true })
       : sort.key === "date" ? setShownDate(a).localeCompare(setShownDate(b))
-        : a.track_count - b.track_count || a.duration_seconds - b.duration_seconds;
-  return shown.sort((a, b) => (sort.desc ? -1 : 1) * compare(a, b) || b.id - a.id);
+        : a.duration_seconds - b.duration_seconds || a.track_count - b.track_count;
+  return shown.sort((a, b) => (sort?.desc ? -1 : 1) * compare(a, b) || b.id - a.id);
 }
 
-/** «Επιλογή όλων των κενών»: the shown sets with no tracks. */
+/** «Επιλογή κενών»: the shown sets with no tracks. */
 export function emptySetIds(sets: SetSummary[]): number[] {
   return sets.filter(set => set.track_count === 0).map(set => set.id);
+}
+
+export function selectSetRow(
+  ids: readonly number[], selected: ReadonlySet<number>, anchor: number | null, id: number,
+  keys: { shift: boolean; toggle: boolean }, activeId: number | null, canActivate: boolean,
+) {
+  // The active set supplies a range's fallback, but does not seed a toggle selection.
+  const rangeStart = anchor !== null && ids.includes(anchor) ? anchor : activeId;
+  const next = clickSelect(ids, selected, rangeStart, ids.indexOf(id), keys);
+  return { selected: next.open && !canActivate ? new Set([id]) : next.selected, anchor: id, open: next.open && canActivate };
 }
 
 export function deleteSetsMessage(count: number): string {
