@@ -57,7 +57,7 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
       )}
       {hosting && (
         <div className="pointer-events-none absolute right-16 bottom-3 left-3 z-30 flex justify-end">
-          <div data-split-mix-line className="glass pointer-events-auto flex h-10 max-w-full min-w-0 items-center rounded-full border border-cm-border-hi px-3.5 shadow-cm-3">
+          <div data-split-mix-line className="glass cm-dense pointer-events-auto flex h-10 max-w-full min-w-0 items-center rounded-full border border-cm-border-hi px-3.5 shadow-cm-3">
             <MixStatusLine s={s} now={now} />
           </div>
         </div>
