@@ -5,9 +5,11 @@
   window.__cratemindNativeQa=report;
   const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const wait=async(predicate,timeout=15000)=>{const deadline=Math.min(budgetDeadline,Date.now()+timeout);while(Date.now()<deadline){if(predicate())return;await delay(100)}throw Error('Timed out waiting for rendered application')};
-  // A page the nav bar lists is reached by its link; any other (the bar holds six pages since 2026-12-05) as the native
-  // menu reaches it: the page's own cm:navigate event, which routes without a page load.
-  const navigate=async(path)=>{await wait(()=>document.querySelector('a[href="/library"]'));const link=document.querySelector('a[href="'+path+'"]');if(link)link.click();else window.dispatchEvent(new CustomEvent('cm:navigate',{detail:path}))};
+  // Use the native menu's route even when a previous launch left the navigation bar hidden.
+  const navigate=async(path)=>{
+    await wait(()=>document.querySelector('main'));
+    window.dispatchEvent(new CustomEvent('cm:navigate',{detail:path}));
+  };
   const probe=async(name,fn)=>{try{report.checks[name]={ok:true,value:await fn()}}catch(error){report.checks[name]={ok:false,error:String(error),...(error.unverified?{unverified:true}: {})}}};
   const bounded=async(promise,timeout,label)=>{
     let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(label+' timed out')),Math.max(1,Math.min(timeout,budgetDeadline-Date.now())))})])}finally{clearTimeout(timer)}
@@ -39,10 +41,7 @@
   };
   const selectTheme=async(value)=>{
     if(document.documentElement.dataset.theme===value)return;
-    // The top bar's toggle gives way under a 1,475 px bar (the default window is 1,440 px wide); Settings › «Εμφάνιση»,
-    // open during the background probes, always has the choice.
-    const button=Array.from(document.querySelectorAll('button[aria-label^="Εναλλαγή σε "]')).find(node=>node.offsetParent!==null)
-      ||Array.from(settingsWindow()?.querySelectorAll('[role="group"][aria-label="Θέμα εμφάνισης"] button')||[]).find(node=>node.textContent.trim()===(value==='dark'?'Νυχτερινό Κενό':'Ηλιακό Φως'));
+    const button=settingsWindow()?.querySelector('button[data-theme-choice="'+value+'"]');
     if(!button)throw Error('Theme toggle is unavailable');
     button.click();await wait(()=>document.documentElement.dataset.theme===value,3000);
   };
@@ -197,7 +196,8 @@
       // Fresh fixtures start with the split off. Close the side panels to leave room for both columns.
       const split=()=>document.querySelector('button[data-library-part-toggle="set"]');
       try{await wait(()=>split(),5000)}catch{throw Error('Library split toggle did not render')}
-      for(const side of ['left','right'])document.querySelector('button[data-panel-toggle="'+side+'"][aria-pressed="true"]')?.click();
+      // The navigation bar shares a side with a page panel and must stay as the fixture left it.
+      for(const side of ['left','right'])document.querySelector('button[data-panel-toggle="'+side+'"][aria-pressed="true"]:not([aria-label="Μπάρα πλοήγησης"])')?.click();
       if(split().getAttribute('aria-pressed')!=='true')split().click();
       const trigger=()=>document.querySelector('[data-split-head] button[aria-label="Νέο set"]');
       try{await wait(()=>trigger(),5000)}catch{throw Error('Library New set button did not render')}
@@ -326,7 +326,11 @@
       source.disconnect();limiter.disconnect();
       return {module_path:moduleUrl.pathname,sample_rate:rate,frames:rendered.length,input_peak:inputPeak,output_peak:peak,ceiling,stereo_ratio_max_error:stereoError,sample_peak_verified:true,true_peak_verified:false};
     });
-    await probe('settings_greek',async()=>{await navigate('/settings');await wait(()=>settingsWindow());return settingsWindow().innerText.slice(0,1600)});
+    await probe('settings_greek',async()=>{
+      window.dispatchEvent(new CustomEvent('cm:settings',{detail:{target:'appearance'}}));
+      await wait(()=>settingsWindow());
+      return settingsWindow().innerText.slice(0,1600);
+    });
     await showAppearance().catch(()=>{});
     const originalTheme=document.documentElement.dataset.theme;
     const originalBackground=backgroundPicker()?.dataset.backgroundValue||'quiet';
@@ -376,10 +380,17 @@
         return restored;
       });
     }
-    await probe('library_greek',async()=>{await navigate('/library');await wait(()=>Array.from(document.querySelectorAll('input')).some(node=>(node.placeholder||'').startsWith('Αναζήτηση — π.χ.')));return document.body.innerText.slice(0,1600)});
+    await probe('library_greek',async()=>{
+      await navigate('/library');
+      await wait(()=>!settingsWindow()&&document.querySelector('[data-library-search] input[aria-label="Αναζήτηση στη συλλογή"]'));
+      return document.body.innerText.slice(0,1600);
+    });
     await probe('library_table_controls',async()=>{
-      await wait(()=>document.querySelectorAll('[role="columnheader"]').length>5,3000);
-      const headers=Array.from(document.querySelectorAll('[role="columnheader"]')).map(node=>node.querySelector('button')?.getAttribute('aria-label')||node.textContent.trim());
+      // The set probes leave the split open. It has its own column defaults.
+      document.querySelector('button[data-library-part-toggle="set"][aria-pressed="true"]')?.click();
+      const columns=()=>document.querySelectorAll('[data-library-part] [data-table-head] [role="columnheader"]');
+      await wait(()=>!document.querySelector('[data-library-split]')&&columns().length>5,3000);
+      const headers=Array.from(columns()).map(node=>node.querySelector('button')?.getAttribute('aria-label')||node.textContent.trim());
       const buttons=Array.from(document.querySelectorAll('main button'));
       if(!buttons.some(node=>node.getAttribute('aria-label')==='Στήλες συλλογής')||!buttons.some(node=>node.getAttribute('aria-label')==='Επαναφορά μεγεθών στηλών'))throw Error('Library table adjustment controls are missing');
       if(!headers.includes('Μελωδία')||!headers.includes('Ιδιορρυθμία')||headers.some(label=>['Δημιουργήθηκε','Τελευταίο','Είδος'].includes(label)))throw Error('Library fixture defaults do not match the configured columns');
