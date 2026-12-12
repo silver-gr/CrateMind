@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { flattenGroups, groupTracks, stepVisible, type GroupContext, type TrackGroup } from "../src/lib/libraryGrouping";
+import { flattenGroups, foldedOf, groupTracks, initialFolding, stepVisible, toggleFolding, type GroupContext, type TrackGroup } from "../src/lib/libraryGrouping";
 import { sortTracks } from "../src/lib/trackSort";
 import type { SearchMembership, Track } from "../src/lib/types";
 
@@ -46,11 +46,35 @@ describe("groupTracks", () => {
     expect(groupTracks(sorted, "energy", ctx({ profile: "therapy" }))[0].label).toBe("Διέγερση 2");
   });
 
+  test("substyle: most tracks first, ties by name, «Χωρίς τιμή» last; every other grouping keeps its order", () => {
+    const sorted = [
+      track(1, { psy_substyle: "full_on" }), track(2, { psy_substyle: "dark" }), track(3, { psy_substyle: "dark" }),
+      track(4), track(5), track(6), track(7, { psy_substyle: "forest" }),
+    ];
+    expect(shape(groupTracks(sorted, "substyle", ctx())).map(([, ids]) => ids)).toEqual([[2, 3], [7], [1], [4, 5, 6]]);
+    expect(groupTracks(sorted, "substyle", ctx()).at(-1)?.label).toBe("Χωρίς τιμή");
+    const roles = [track(1, { set_role: "peak" }), track(2, { set_role: "bridge" }), track(3, { set_role: "peak" })];
+    expect(shape(groupTracks(roles, "role", ctx())).map(([label]) => label)).toEqual(["γέφυρα", "κορύφωση"]);
+  });
+
+  test("sub-genre groups start folded, new groups included; the others start open", () => {
+    const groups = groupTracks([track(1, { psy_substyle: "dark" }), track(2, { psy_substyle: "forest" })], "substyle", ctx());
+    const start = initialFolding("substyle");
+    expect([...foldedOf(groups, start)].sort()).toEqual(groups.map(g => g.id).sort());
+    const opened = toggleFolding(start, groups[0].id);
+    expect([...foldedOf(groups, opened)]).toEqual([groups[1].id]);
+    expect([...foldedOf(groups, toggleFolding(opened, groups[0].id))].sort()).toEqual(groups.map(g => g.id).sort());
+    for (const key of ["status", "energy", "role", "bpm", "key", "genre", "year", "folder", "crates"] as const) {
+      expect(foldedOf(groups, initialFolding(key)).size).toBe(0);
+    }
+  });
+
   test("role and substyle: alphabetical by their Greek label", () => {
     const sorted = [track(1, { set_role: "peak" }), track(2, { set_role: "bridge" }), track(3), track(4, { set_role: "closer" })];
     expect(shape(groupTracks(sorted, "role", ctx()))).toEqual([
       ["γέφυρα", [2]], ["κλείσιμο", [4]], ["κορύφωση", [1]], ["Χωρίς τιμή", [3]],
     ]);
+    // Sub-genres of equal size fall back to their names (they order by count first, since 2026-12-12).
     const styles = [track(1, { psy_substyle: "full_on" }), track(2, { psy_substyle: "dark" })];
     expect(groupTracks(styles, "substyle", ctx()).map(g => g.tracks[0].id)).toEqual([2, 1]);
   });
@@ -62,7 +86,8 @@ describe("groupTracks", () => {
       track(3, { psy_substyle: "darkpsy", artist_substyle: "hi-tech" }),
       track(4),
     ];
-    expect(shape(groupTracks(sorted, "substyle", ctx())).map(([, ids]) => ids)).toEqual([[3], [1, 2], [4]]);
+    // By count (2026-12-12): hi-tech's two tracks before darkpsy's one.
+    expect(shape(groupTracks(sorted, "substyle", ctx())).map(([, ids]) => ids)).toEqual([[1, 2], [3], [4]]);
     expect(sortTracks(sorted, { key: "substyle", dir: "asc" }).map(t => t.id)).toEqual([3, 1, 2, 4]);
   });
 

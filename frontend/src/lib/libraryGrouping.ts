@@ -86,6 +86,32 @@ function bucketize(
 
 const byNumber = (dir: 1 | -1) => (a: Bucket, b: Bucket) => dir * ((a.rank as number) - (b.rank as number));
 const byText = (a: Bucket, b: Bucket) => compareText(String(a.rank), String(b.rank));
+/** Most tracks first, then by name (the sub-genres: the owner, 2026-12-12, "order groups by item count"). */
+const byCount = (a: Bucket, b: Bucket) => b.tracks.length - a.tracks.length || byText(a, b);
+
+/** A grouping whose groups all start folded when it is chosen (the owner, 2026-12-12: sub-genres). */
+export const STARTS_FOLDED: ReadonlySet<GroupKey> = new Set(["substyle"]);
+
+/**
+ * Which groups are folded. `open` false: `ids` are the folded groups; `open` true: every group is folded but `ids`,
+ * so a group that a new search brings stays folded too.
+ */
+export interface GroupFolding { key: GroupKey; ids: ReadonlySet<string>; open: boolean }
+
+const NONE: ReadonlySet<string> = new Set();
+/** The folding a grouping starts with: all folded for `STARTS_FOLDED`, else none. */
+export const initialFolding = (key: GroupKey): GroupFolding => ({ key, ids: NONE, open: STARTS_FOLDED.has(key) });
+/** The folded group ids of `groups` under `folding`. */
+export function foldedOf(groups: readonly TrackGroup[] | null, folding: GroupFolding): ReadonlySet<string> {
+  if (!folding.open) return folding.ids;
+  return new Set((groups ?? []).filter(group => !folding.ids.has(group.id)).map(group => group.id));
+}
+/** One group folded or unfolded, the rest as they are. */
+export function toggleFolding(folding: GroupFolding, groupId: string): GroupFolding {
+  const ids = new Set(folding.ids);
+  if (!ids.delete(groupId)) ids.add(groupId);
+  return { ...folding, ids };
+}
 
 function parentDir(path: string): string {
   const normal = path.replace(/\\/g, "/");
@@ -166,7 +192,7 @@ export function groupTracks(sorted: readonly Track[], key: Exclude<GroupKey, "no
         if (!value) return null;
         const label = valueLabel(value);
         return { id: `${key}:${value}`, label, rank: label };
-      }, byText);
+      }, key === "substyle" ? byCount : byText);
     case "bpm":
       return bucketize(sorted, t => {
         // Band the rounded tempo, the value the BPM cell shows.

@@ -91,7 +91,7 @@ import { TRACKS_REMOVED, type TracksRemovedDetail } from "../lib/libraryRemoval"
 import { useLibraryRemoval } from "../lib/useLibraryRemoval";
 import { PROFILE_UPDATED, patchTrackProfile, type ProfileUpdatedDetail } from "../lib/fastRating";
 import { TRACK_TAGS_CHANGED, type TrackTagsChangedDetail } from "../lib/profileUpdates";
-import { GROUP_KEYS, flattenGroups, groupTracks, stepVisible, type GroupKey } from "../lib/libraryGrouping";
+import { GROUP_KEYS, flattenGroups, foldedOf, groupTracks, initialFolding, stepVisible, toggleFolding, type GroupFolding, type GroupKey } from "../lib/libraryGrouping";
 import { axisLabel } from "../lib/labels";
 import { announceProfile } from "../lib/profileUpdates";
 import { queueRowFields } from "../lib/queuePaging";
@@ -173,7 +173,7 @@ export default function Library() {
   const [crateFallback, setCrateFallback] = useState(false);
   const groupBy: GroupKey = !GROUP_KEYS.includes(storedGroupBy) || (!isDj && DJ_ONLY_GROUPS.has(storedGroupBy))
     || (storedGroupBy === "crates" && crateFallback) ? "none" : storedGroupBy;
-  const [collapsedGroups, setCollapsedGroups] = useState<{ key: GroupKey; ids: ReadonlySet<string> }>({ key: "none", ids: NO_COLLAPSED });
+  const [collapsedGroups, setCollapsedGroups] = useState<GroupFolding>(() => initialFolding("none"));
   const [membership, setMembership] = useState<SearchMembership[] | null>(null);
   // Bumped by track and crate mutations; membership covers the whole library, so a query change does not refetch.
   const [membershipRevision, setMembershipRevision] = useState(0);
@@ -666,7 +666,9 @@ export default function Library() {
     if (groupBy === "none" || (groupBy === "crates" && membership === null)) return null;
     return groupTracks(sorted, groupBy, { profile, keyFormat, crates: membership ?? [], appliedQuery });
   }, [sorted, groupBy, profile, keyFormat, membership, appliedQuery]);
-  const collapsed = collapsedGroups.key === groupBy ? collapsedGroups.ids : NO_COLLAPSED;
+  // Sub-genre groups start folded whenever that grouping is chosen, a stored choice at the page's start included.
+  const folding = collapsedGroups.key === groupBy ? collapsedGroups : initialFolding(groupBy);
+  const collapsed = useMemo(() => foldedOf(groups, folding), [groups, folding]);
   const grouped = useMemo(() => (groups ? flattenGroups(groups, collapsed) : null), [groups, collapsed]);
   const view = grouped ? grouped.view : sorted;
 
@@ -689,7 +691,7 @@ export default function Library() {
       setRevealing(null);
       return;
     }
-    if (sorted.some(t => t.id === revealing.id)) { setCollapsedGroups({ key: groupBy, ids: NO_COLLAPSED }); return; }
+    if (sorted.some(t => t.id === revealing.id)) { setCollapsedGroups({ key: groupBy, ids: NO_COLLAPSED, open: false }); return; }
     if (revealing.stale === null && appliedQuery.trim() !== "") { setRevealing({ id: revealing.id, stale: tracks }); runQuery(""); return; }
     setRevealing(null);
     toast("Το κομμάτι δεν είναι στη λίστα των Αρχείων.");
@@ -709,23 +711,19 @@ export default function Library() {
   }, [flash]);
 
   const toggleGroup = useCallback((groupId: string) => {
-    setCollapsedGroups(current => {
-      const ids = new Set(current.key === groupBy ? current.ids : []);
-      if (!ids.delete(groupId)) ids.add(groupId);
-      return { key: groupBy, ids };
-    });
+    setCollapsedGroups(current => toggleFolding(current.key === groupBy ? current : initialFolding(groupBy), groupId));
   }, [groupBy]);
 
   // «Ανάπτυξη όλων» / «Σύμπτυξη όλων» beside the grouping's choice: every group of the list on show, open or folded.
   const foldedCount = groups ? groups.reduce((n, group) => n + (collapsed.has(group.id) ? 1 : 0), 0) : 0;
-  const expandAllGroups = () => setCollapsedGroups({ key: groupBy, ids: NO_COLLAPSED });
-  const collapseAllGroups = () => { if (groups) setCollapsedGroups({ key: groupBy, ids: new Set(groups.map(group => group.id)) }); };
+  const expandAllGroups = () => setCollapsedGroups({ key: groupBy, ids: NO_COLLAPSED, open: false });
+  const collapseAllGroups = () => setCollapsedGroups({ key: groupBy, ids: NO_COLLAPSED, open: true });
 
   function changeGroupBy(value: string) {
     const next = GROUP_KEYS.find(key => key === value);
     if (!next) return;
     setCrateFallback(false);
-    setCollapsedGroups({ key: next, ids: NO_COLLAPSED });
+    setCollapsedGroups(initialFolding(next));
     setStoredGroupBy(next);
   }
 

@@ -85,8 +85,9 @@ test("the side panel keeps its four tabs mounted; the toolbar has no toggle for 
   expect(library).toContain("{groups && groups.length > 0 && (");
   expect(library).toContain('["expand", "Ανάπτυξη όλων των ομάδων", ChevronsDown, expandAllGroups, foldedCount === 0]');
   expect(library).toContain('["collapse", "Σύμπτυξη όλων των ομάδων", ChevronsUp, collapseAllGroups, foldedCount === groups.length]');
-  expect(library).toContain("const expandAllGroups = () => setCollapsedGroups({ key: groupBy, ids: NO_COLLAPSED });");
-  expect(library).toContain("setCollapsedGroups({ key: groupBy, ids: new Set(groups.map(group => group.id)) })");
+  expect(library).toContain("const expandAllGroups = () => setCollapsedGroups({ key: groupBy, ids: NO_COLLAPSED, open: false });");
+  expect(library).toContain("const collapseAllGroups = () => setCollapsedGroups({ key: groupBy, ids: NO_COLLAPSED, open: true });");
+  expect(library).toContain("const folding = collapsedGroups.key === groupBy ? collapsedGroups : initialFolding(groupBy);");
   const table = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
   expect(table.indexOf("{headTools}")).toBeGreaterThan(table.indexOf("<ColumnsButton set={columnSet}"));
   expect(library).toContain('next.delete("panel");');
