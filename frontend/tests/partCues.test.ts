@@ -23,7 +23,8 @@ describe("the 193 BPM track", () => {
   const pb = phraseBlocks(STRUCTURE_193, GRID_193, DURATION_193);
   test("with no cues, pads 1–8 suggest its parts by tier, in time order", () => {
     expect(shown(partCueSuggestions(pb, EMPTY, []))).toEqual([
-      "Εισαγωγή 0:00.0", "Κύριο μέρος 0:19.9", "Drop 0:59.7", "Break 2:46.6", "Drop 3:19.0", "Drop 4:48.5", "Drop 5:18.3", "Κλείσιμο 6:57.8",
+      // The returns after 4-bar stops (0:59.7, 5:18.3) are «Groove» (no drop), so two breaks take their pads.
+      "Εισαγωγή 0:00.0", "Κύριο μέρος 0:19.9", "Break 0:54.7", "Break 2:46.6", "Drop 3:19.0", "Break 4:38.5", "Drop 4:48.5", "Κλείσιμο 6:57.8",
     ]);
   });
   test("each suggestion names its pad, its part's kind and its start, a beat long", () => {
@@ -33,12 +34,12 @@ describe("the 193 BPM track", () => {
       expect(g?.source_s).toBe(g!.time_s);
       expect(g?.beat_s).toBeCloseTo(60 / 193, 9);
     });
-    expect(ghosts.map(g => g?.kind)).toEqual(["intro", "main", "drop", "break", "drop", "drop", "drop", "outro"]);
+    expect(ghosts.map(g => g?.kind)).toEqual(["intro", "main", "break", "break", "drop", "break", "drop", "outro"]);
   });
 });
 
 // Twelve parts on a 150 BPM grid (a bar is 1.6 s): intro, main, break, drop, break, build-up, drop, the longest break, drop,
-// a short break, drop, closing.
+// a short break, a groove (a 4-bar stop is no drop), closing.
 const BAR = 1.6;
 const grid150: BeatGrid = { kind: "straight", anchor: 0, period: 0.4, estimated: false, overridden: false, source: "cratemind" };
 const LAYOUT: [number, boolean, string?][] = [[16, false], [32, true], [8, false], [32, true], [16, false], [8, true, "buildup"], [32, true], [24, false], [16, true], [4, false], [16, true], [16, false]];
@@ -51,8 +52,8 @@ const partAt = (time_s: number) => pb12.parts.findIndex(p => Math.abs(p.start_s 
 const indexes = (ghosts: ReturnType<typeof partCueSuggestions>) => ghosts.filter(g => g).map(g => partAt(g!.time_s));
 
 describe("tiers", () => {
-  test("the track has twelve parts, four of them «Drop»", () => {
-    expect(pb12.parts.map(p => p.name)).toEqual(["Εισαγωγή", "Κύριο μέρος", "Break", "Drop", "Break", "Build-up", "Drop", "Break", "Drop", "Break", "Drop", "Κλείσιμο"]);
+  test("the track has twelve parts, three of them «Drop», the return after a 4-bar stop «Groove»", () => {
+    expect(pb12.parts.map(p => p.name)).toEqual(["Εισαγωγή", "Κύριο μέρος", "Break", "Drop", "Break", "Build-up", "Drop", "Break", "Drop", "Break", "Groove", "Κλείσιμο"]);
   });
   test("part counts select the edges, then first bass and longest break, respecting saved cues", () => {
     expect(indexes(partCueSuggestions(pb12, EMPTY, [], 2))).toEqual([0, 11]);
@@ -61,8 +62,8 @@ describe("tiers", () => {
     expect(indexes(ghostsFor("parts", STRUCTURE12, grid150, DUR12, DEFAULT_CUE_RULES, EMPTY, [], 4))).toEqual([0, 1, 7, 11]);
     expect(["2", "4", "8", "1", null, undefined].map(cuePartCountOf)).toEqual([2, 4, 8, 8, 8, 8]);
   });
-  test("eight pads: the start, the first bass, the closing, every drop, then the longest break", () => {
-    expect(indexes(partCueSuggestions(pb12, EMPTY, []))).toEqual([0, 1, 3, 6, 7, 8, 10, 11]);
+  test("eight pads: the start, the first bass, the closing, every drop, then the breaks, longer first", () => {
+    expect(indexes(partCueSuggestions(pb12, EMPTY, []))).toEqual([0, 1, 3, 4, 6, 7, 8, 11]);
   });
   test("three free pads: the start, the first bass and the closing; ties go to the earlier part", () => {
     const cues = [cue(1, 300_000), cue(2, 301_000), cue(3, 302_000), cue(4, 303_000), cue(5, 304_000)];
@@ -70,11 +71,11 @@ describe("tiers", () => {
     expect(ghosts.map(g => g && partAt(g.time_s))).toEqual([null, null, 0, null, 1, null, null, 11]);
     expect(indexes(partCueSuggestions(pb12, [1, 2, 3, null, null, null, null, 4], cues.slice(0, 4)))).toEqual([0, 1, 3, 11]);
   });
-  test("with every drop placed, the breaks follow, longer first, then the build-up", () => {
+  test("with every drop placed, the breaks follow, longer first, then the build-up, then the groove", () => {
     const ten = [...EMPTY, null, null];
-    expect(indexes(partCueSuggestions(pb12, ten, []))).toEqual([0, 1, 2, 3, 4, 6, 7, 8, 10, 11]);
+    expect(indexes(partCueSuggestions(pb12, ten, []))).toEqual([0, 1, 2, 3, 4, 6, 7, 8, 9, 11]);
     const eleven = [...ten, null];
-    expect(indexes(partCueSuggestions(pb12, eleven, []))).toEqual([0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11]);
+    expect(indexes(partCueSuggestions(pb12, eleven, []))).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11]);
     expect(indexes(partCueSuggestions(pb12, [...eleven, null], []))).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   });
 });

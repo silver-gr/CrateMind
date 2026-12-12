@@ -2,7 +2,7 @@
 // track's measured parts. Pure: where a pad would land, or null when that jump cannot be made.
 import { snapToBar, timeAfterBars, type BeatGrid } from "./beatGrid";
 import { cueJump, quantizeGrid } from "./quantize";
-import { sectionKinds, type StructureSection } from "./trackStructure";
+import { realDrops, sectionKinds, type StructureSection } from "./trackStructure";
 
 /** Pads 1–8: the top row goes back, the bottom row forward, each from the centre outwards in size. */
 export const JUMP_BARS = [-32, -16, -8, -4, 4, 8, 16, 32] as const;
@@ -69,6 +69,17 @@ export function partJumps(sections: readonly StructureSection[] | null | undefin
     start(sections.length - 1),
   ];
   return targets.map(t => (t != null && inside(t, duration) ? t : null));
+}
+
+/**
+ * The deck menu's «Επόμενο drop»: the start of the next real drop (`realDrops`) ahead of `position`, null when there is
+ * none. The Shift pads' «Επόμ. drop» keeps every bass entrance (`partJumps`).
+ */
+export function nextRealDrop(sections: readonly StructureSection[] | null | undefined, position: number, duration: number): number | null {
+  if (!sections?.length || !Number.isFinite(position) || !(duration > 0)) return null;
+  const drops = realDrops(sections);
+  const at = sections.findIndex((s, i) => drops[i] && s.start_s > position + PART_NEAR_S);
+  return at >= 0 && inside(sections[at].start_s, duration) ? sections[at].start_s : null;
 }
 
 /**

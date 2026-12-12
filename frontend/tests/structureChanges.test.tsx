@@ -118,20 +118,21 @@ describe("display roles leave the measured structure in charge of playback", () 
 
   test("role names and colours reach the parts, marks, map and cues, with the underlying change kept in the detail", () => {
     const parts = sectionParts(roles.sections);
-    expect(parts.map(p => p.kind)).toEqual(["intro", "drop", "groove", "breakdown", "drop", "groove", "outro"]);
-    expect(parts.map(p => p.name)).toEqual(["Εισαγωγή", "Drop", "Groove", "Breakdown", "Drop", "Groove", "Κλείσιμο"]);
+    // The first main part is no drop whatever its stored role (no build-up before it); the return after 16 bars is one.
+    expect(parts.map(p => p.kind)).toEqual(["intro", "groove", "groove", "breakdown", "drop", "groove", "outro"]);
+    expect(parts.map(p => p.name)).toEqual(["Εισαγωγή", "Groove", "Groove", "Breakdown", "Drop", "Groove", "Κλείσιμο"]);
     expect(parts[2].detail).toBe("Πρίμα ↓");
     const blocks = phraseBlocks(roles, grid, 224)!;
     expect(blocks.parts.map(p => p.name)).toEqual(parts.map(p => p.name));
-    expect(blocks.blocks.find(b => b.name === "Groove")?.detail).toBe("Πρίμα ↓");
+    expect(blocks.blocks.find(b => b.name === "Groove" && b.detail)?.detail).toBe("Πρίμα ↓");
     expect(sectionMarks(roles.sections).map(p => p.text)).toContain("Groove · 24 bars");
     const html = renderToStaticMarkup(<StructureMap sections={roles.sections} duration={224} tips />);
     expect(html).toContain("Groove · Πρίμα ↓");
     expect(html).toContain("@[3.75rem]/part:block");
     const suggestions = partCueSuggestions(blocks, Array(8).fill(null), []).filter(s => s != null);
-    expect(suggestions.map(s => s.label)).toEqual(["Εισαγωγή", "Drop", "Breakdown", "Drop", "Κλείσιμο"]);
-    expect(suggestions.map(s => s.kind)).toEqual(["intro", "drop", "breakdown", "drop", "outro"]);
-    expect(mixPoints(roles.sections).map(p => mixPointSection(p, roles.sections))).toEqual(["drop", "breakdown", "drop", "outro"]);
+    expect(suggestions.map(s => s.label)).toEqual(["Εισαγωγή", "Groove", "Breakdown", "Drop", "Κλείσιμο"]);
+    expect(suggestions.map(s => s.kind)).toEqual(["intro", "groove", "breakdown", "drop", "outro"]);
+    expect(mixPoints(roles.sections).map(p => mixPointSection(p, roles.sections))).toEqual(["groove", "breakdown", "drop", "outro"]);
   });
 
   test("nonempty mix cues and all automation boundaries stay the same even when the roles change", () => {

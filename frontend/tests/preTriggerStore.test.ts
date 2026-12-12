@@ -521,7 +521,8 @@ describe("the deck menu's state", () => {
     const s = w.store;
     let st = s.sectionEndState("A");
     expect(st.reason).toBeNull();
-    expect(st.rows.map(r => r.label)).toEqual(["Παύση", "Επόμενο drop · 0:26", "Επόμενο break · 1:17", "Πρώτο μπάσο · 0:26", "Loop στο επόμενο μέρος"]);
+    // «Επόμενο drop» is the next real drop (after the break), not the first bass at 0:26.
+    expect(st.rows.map(r => r.label)).toEqual(["Παύση", "Επόμενο drop · 1:42", "Επόμενο break · 1:17", "Πρώτο μπάσο · 0:26", "Loop στο επόμενο μέρος"]);
     expect(st.rows.every(r => r.reason === SECTION_END_REASONS.paused)).toBe(true);
     await w.play("A", 20);
     st = s.sectionEndState("A");
@@ -537,7 +538,8 @@ describe("the deck menu's state", () => {
     s.queueJump("A", { time: 150, label: "z" });
     st = s.sectionEndState("A");
     expect(st.pending).toBe(4);
-    expect(st.rows.map(r => r.reason)).toEqual([SECTION_END_REASONS.full, null, null, null, null]);
+    // «Πρώτο μπάσο» is no longer queued under «Επόμενο drop»'s time, so the full queue refuses it too.
+    expect(st.rows.map(r => r.reason)).toEqual([SECTION_END_REASONS.full, null, null, SECTION_END_REASONS.full, null]);
     s.runSectionEnd("A", "loop");
     s.runSectionEnd("A", "pause");
     st = s.sectionEndState("A");

@@ -8,7 +8,8 @@ import { toast } from "sonner";
 import { isDesktopRuntime, interceptExternalLinks } from "./lib/desktopRuntime";
 import { loadPreferences, preferenceStorage } from "./lib/preferenceStorage";
 import { applyTheme, followSystemTheme, getTheme } from "./lib/theme";
-import { getPref, moveOldDefaultBackground } from "./lib/prefs";
+import { getPref, moveOldDefaultBackground, subscribePrefs } from "./lib/prefs";
+import { dropGapBeatsFrom, setDropGapBeats } from "./lib/trackStructure";
 import { initTour } from "./lib/tour";
 import { installMidiBridge } from "./lib/midi";
 import { installDeckEventLog } from "./lib/deckEventLog";
@@ -61,6 +62,9 @@ async function bootstrap() {
     setCrossfaderCurve(getPref("crossfaderCurve")); // «Crossfader»
     setStartPitchRange(getPref("pitchRange")); // «Εύρος pitch fader»: the decks start with the chosen span
     setPurePlay(getPref("purePlay")); // «Καθαρή αναπαραγωγή στο 0%»: before any deck engine exists
+    // «Drop μετά από παύση μπάσου»: read when a track's names are computed; a change (Settings, a reset) applies from then on.
+    setDropGapBeats(dropGapBeatsFrom(getPref("dropGapBars")));
+    subscribePrefs(prefs => setDropGapBeats(dropGapBeatsFrom(prefs.dropGapBars)));
     if (isDesktopRuntime()) {
       interceptExternalLinks(message => toast.error(message));
       window.addEventListener("pagehide", () => { void preferenceStorage.flush().catch(() => {}); });

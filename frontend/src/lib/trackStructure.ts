@@ -27,8 +27,17 @@ export type BaseSectionKind = "intro" | "buildup" | "main" | "break" | "outro";
 export type SectionKind = BaseSectionKind | "drop" | "groove" | "breakdown";
 export const ROLE_LABELS: Record<StructureRole, string> = { drop: "Drop", groove: "Groove", breakdown: "Breakdown", buildup: "Build-up" };
 export const SECTION_LABELS: Record<BaseSectionKind, string> = { intro: "Εισαγωγή", buildup: "Build-up", main: "Κύριο μέρος", break: "Break", outro: "Κλείσιμο" };
-/** A main part the bass returns in: after a build-up or a break (the first main, after the intro, is not one). */
+/** A main part the bass returns in after a build-up, or after a long enough stop (`realDrops`). */
 export const DROP_LABEL = "Drop";
+
+/** Beats without bass a return needs to be a drop: 8 bars (the owner's, 2026-12-12; a shorter stop is a groove going on). */
+export const REAL_DROP_GAP_BEATS = 32;
+let dropGapBeats = REAL_DROP_GAP_BEATS;
+/** «Drop μετά από παύση μπάσου»: "4" bars, else 8. */
+export const dropGapBeatsFrom = (bars: unknown): number => (bars === "4" ? 16 : REAL_DROP_GAP_BEATS);
+/** Set by main.tsx once the preferences load and on every change of «Drop μετά από παύση μπάσου»; read when names are computed. */
+export function setDropGapBeats(beats: number): void { dropGapBeats = beats === 16 ? 16 : REAL_DROP_GAP_BEATS; }
+export const getDropGapBeats = (): number => dropGapBeats;
 
 /**
  * What each section is: a build-up as the backend marked it, any other bass the main part, and the rest from where it
@@ -40,10 +49,33 @@ export function sectionKinds(sections: readonly StructureSection[]): BaseSection
   return sections.map((s, i) => s.kind === "buildup" ? "buildup" : s.bass ? "main" : i < first || first < 0 ? "intro" : i > last ? "outro" : "break");
 }
 
-/** Each section's name: `labels` by kind, and «Drop» for a main part right after a build-up or a break (every return of the bass). */
-export function sectionNames(sections: readonly StructureSection[], labels: Record<BaseSectionKind, string> = SECTION_LABELS): string[] {
+/**
+ * Which sections are real drops: a main part the bass returns in after a build-up (a build-up section, or a part shown as
+ * «Build-up» since the last bass, so a build-up and a short pause before the drop count), or (not the first main part)
+ * after `gapBeats` or more without bass. A shorter stop is the groove going on. A build-up ends a no-bass stretch: only
+ * the sections since the last bass count toward the gap.
+ */
+export function realDrops(sections: readonly StructureSection[], gapBeats: number = dropGapBeats): boolean[] {
   const kinds = sectionKinds(sections);
-  return kinds.map((kind, i) => (kind === "main" && (kinds[i - 1] === "buildup" || kinds[i - 1] === "break") ? DROP_LABEL : labels[kind]));
+  let gap = 0, seen = false, built = false;
+  return sections.map((s, i) => {
+    if (kinds[i] === "main") {
+      const drop = built || (seen && gap >= gapBeats);
+      seen = true; gap = 0; built = false;
+      return drop;
+    }
+    if (kinds[i] === "buildup") { gap = 0; built = true; return false; }
+    gap += s.beats;
+    if (s.role === "buildup" || (Array.isArray(s.changes) && s.changes.some(c => c?.role === "buildup"))) built = true;
+    return false;
+  });
+}
+
+/** Each section's name: `labels` by kind, «Drop» for a real drop (`realDrops`) and «Groove» for any other return of the bass. */
+export function sectionNames(sections: readonly StructureSection[], labels: Record<BaseSectionKind, string> = SECTION_LABELS): string[] {
+  const kinds = sectionKinds(sections), drops = realDrops(sections);
+  const first = kinds.indexOf("main");
+  return kinds.map((kind, i) => (drops[i] ? DROP_LABEL : kind === "main" && i !== first ? ROLE_LABELS.groove : labels[kind]));
 }
 
 export const CHANGE_LABELS: Record<StructureChangeKind, string> = {
@@ -54,19 +86,30 @@ export const CHANGE_SHORT: Record<StructureChangeKind, string> = { ...CHANGE_LAB
 /** A display subpart, retaining its measured parent and its colour unless it carries a display role. Playback helpers keep reading the original sections. */
 export type SectionPart = { section: number; start_s: number; beats: number; offset_beats: number; bass: boolean; level: number; kind: SectionKind; name: string; baseKind: BaseSectionKind; baseName: string; change?: StructureChangeKind; detail?: string };
 export function sectionParts(sections: StructureSection[], duration = structureDuration(sections), labels = SECTION_LABELS): SectionPart[] {
-  const kinds = sectionKinds(sections), names = sectionNames(sections, labels);
+  const kinds = sectionKinds(sections), names = sectionNames(sections, labels), drops = realDrops(sections);
+  const first = kinds.indexOf("main");
   const roleOf = (role?: StructureRole) => role && Object.prototype.hasOwnProperty.call(ROLE_LABELS, role) ? role : undefined;
+  // A main part's stored drop/groove role gives way to the rule: a real drop, else a groove (the first main part keeps
+  // what it had: «Groove» with a v5 role, «Κύριο μέρος» without). An inner change marked as a drop is the groove going on.
+  const sectionRole = (s: StructureSection, i: number): StructureRole | undefined => {
+    const role = roleOf(s.role);
+    if (kinds[i] !== "main" || role === "buildup" || role === "breakdown") return role;
+    return drops[i] ? "drop" : i === first ? (role ? "groove" : undefined) : "groove";
+  };
+  const changeRole = (role?: StructureRole) => (roleOf(role) === "drop" ? "groove" : roleOf(role));
   return sections.flatMap((s, section) => {
     const end = sections[section + 1]?.start_s ?? duration;
     const changes = (Array.isArray(s.changes) ? s.changes : []).filter(c => c && Number.isInteger(c.offset_beats) && c.offset_beats > 0 && c.offset_beats < s.beats
       && Number.isFinite(c.start_s) && c.start_s > s.start_s && c.start_s < end && Object.prototype.hasOwnProperty.call(CHANGE_LABELS, c.kind))
       .sort((a, b) => a.start_s - b.start_s)
       .filter((c, i, all) => i === 0 || (c.start_s > all[i - 1].start_s && c.offset_beats > all[i - 1].offset_beats));
-    const starts: { start_s: number; offset_beats: number; kind?: StructureChangeKind; role?: StructureRole }[] = [{ start_s: s.start_s, offset_beats: 0, role: s.role }, ...changes];
-    const parentKind: SectionKind = roleOf(s.role) ?? (names[section] === DROP_LABEL ? "drop" : kinds[section]);
+    const own = sectionRole(s, section);
+    const starts: { start_s: number; offset_beats: number; kind?: StructureChangeKind; role?: StructureRole }[] = [{ start_s: s.start_s, offset_beats: 0, role: own },
+      ...changes.map(c => ({ ...c, role: changeRole(c.role) }))];
+    const parentKind: SectionKind = own ?? kinds[section];
     return starts.map((c, i) => ({ section, start_s: c.start_s, offset_beats: c.offset_beats,
-      beats: (starts[i + 1]?.offset_beats ?? s.beats) - c.offset_beats, bass: s.bass, level: s.level, kind: roleOf(c.role) ?? parentKind,
-      name: c.role && roleOf(c.role) ? ROLE_LABELS[c.role] : c.kind ? CHANGE_LABELS[c.kind] : names[section],
+      beats: (starts[i + 1]?.offset_beats ?? s.beats) - c.offset_beats, bass: s.bass, level: s.level, kind: c.role ?? parentKind,
+      name: c.role ? ROLE_LABELS[c.role] : c.kind ? CHANGE_LABELS[c.kind] : names[section],
       baseKind: kinds[section], baseName: names[section], ...(c.kind ? { change: c.kind, detail: CHANGE_LABELS[c.kind] } : {}),
     }));
   });
@@ -102,11 +145,11 @@ export function structureSummary(sections: StructureSection[]): string {
 export type MixPoint = { time_s: number; label: string; kind: "first-bass" | "build-up" | "break" | "return" | "last-out"; detail: string };
 /**
  * The points a DJ mixes around: the first bass (the first drop, when a build-up leads into it), each build-up and
- * break, the bass coming back after them, and where the bass ends.
+ * break, the bass coming back after them («Drop» for a real drop, else «Groove»), and where the bass ends.
  * `detail`: how long what starts there lasts (for the first bass: how long the intro or the build-up before it was).
  */
 export function mixPoints(sections: StructureSection[]): MixPoint[] {
-  const kinds = sectionKinds(sections);
+  const kinds = sectionKinds(sections), drops = realDrops(sections);
   const first = kinds.indexOf("main");
   const points: MixPoint[] = [];
   sections.forEach((s, i) => {
@@ -114,7 +157,7 @@ export function mixPoints(sections: StructureSection[]): MixPoint[] {
     if (kinds[i] === "main") points.push(i === first
       ? { time_s: s.start_s, label: "Πρώτο μπάσο", kind: "first-bass", detail: i === 0 ? "από την αρχή"
         : kinds[i - 1] === "buildup" ? `drop μετά από ${formatBars(sections[i - 1].beats)} build-up` : `μετά από ${formatBars(sections[i - 1].beats)} εισαγωγής` }
-      : { time_s: s.start_s, label: DROP_LABEL, kind: "return", detail: `παίζει ${length}` });
+      : { time_s: s.start_s, label: drops[i] ? DROP_LABEL : ROLE_LABELS.groove, kind: "return", detail: `παίζει ${length}` });
     else if (kinds[i] === "buildup") points.push({ time_s: s.start_s, label: "Build-up", kind: "build-up", detail: `κρατάει ${length} ως το drop` });
     else if (kinds[i] === "break") points.push({ time_s: s.start_s, label: "Break", kind: "break", detail: `κρατάει ${length}` });
     else if (kinds[i] === "outro" && i > 0) points.push({ time_s: s.start_s, label: "Τέλος μπάσου", kind: "last-out", detail: `κλείσιμο ${length}` });

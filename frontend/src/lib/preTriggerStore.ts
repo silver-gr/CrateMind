@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import type { StretchDeck } from "./audio/stretchDeck";
 import { loadCuePadSlots, type CuePadStorage } from "./cuePads";
-import { partJumps } from "./jumpPads";
+import { nextRealDrop, partJumps } from "./jumpPads";
 import { deckTransportOf, transportOwnerOf, type DeckTransport } from "./mix/deckTransport";
 import { getMixSession } from "./mix/mixSession";
 import type { DeckCommand } from "./midi";
@@ -61,7 +61,7 @@ const ROW_LABELS: Record<SectionEndRowId, string> = {
   pause: "Παύση", drop: "Επόμενο drop", break: "Επόμενο break", bass: "Πρώτο μπάσο", loop: "Loop στο επόμενο μέρος",
 };
 const ROW_IDS: readonly SectionEndRowId[] = ["pause", "drop", "break", "bass", "loop"];
-/** Which of `partJumps`' entries each jump row takes. */
+/** Which of `partJumps`' entries each jump row takes («Επόμενο drop» takes `nextRealDrop` instead). */
 const JUMP_INDEX: Partial<Record<SectionEndRowId, number>> = { drop: 4, break: 5, bass: 1 };
 
 const liveDeps = (): Deps => ({
@@ -481,11 +481,12 @@ export function createPreTriggerStore(partial: Partial<Deps> = {}) {
     const pos = engine.positionAt(engine.landsAt());
     const sections = t.trackId === null ? undefined : deps.structureOf(t.trackId)?.sections;
     const jumps = partJumps(sections, t.grid, t.bpm, pos, t.duration);
+    const nextDrop = nextRealDrop(sections, pos, t.duration);
     const last = items[items.length - 1];
     const noBound = items.length === 0 && !engine.loop && nextBoundary(t.grid, t.bpm, sections, pos, t.duration) === null;
     const rows = ROW_IDS.map((id): SectionEndRow => {
       const index = JUMP_INDEX[id];
-      const target = index === undefined ? null : jumps[index];
+      const target = id === "drop" ? nextDrop : index === undefined ? null : jumps[index];
       const label = target !== null ? `${ROW_LABELS[id]} · ${formatClock(target)}` : ROW_LABELS[id];
       const checked = id === "pause" ? items.some(i => i.kind === "pause") : id === "loop" ? items.some(i => i.kind === "loop")
         : target !== null && items.some(i => i.kind === "jump" && i.source === target);
@@ -512,7 +513,8 @@ export function createPreTriggerStore(partial: Partial<Deps> = {}) {
     if (!t) return false;
     const engine = t.engine;
     const sections = deps.structureOf(t.trackId!)?.sections;
-    const time = partJumps(sections, t.grid, t.bpm, engine.positionAt(engine.landsAt()), t.duration)[JUMP_INDEX[id]!];
+    const pos = engine.positionAt(engine.landsAt());
+    const time = id === "drop" ? nextRealDrop(sections, pos, t.duration) : partJumps(sections, t.grid, t.bpm, pos, t.duration)[JUMP_INDEX[id]!];
     if (time === null || !sections) return refuse("last-part");
     const at = sections.findIndex(s => s.start_s === time);
     const name = id === "bass" ? ROW_LABELS.bass : at >= 0 ? sectionNames(sections)[at] : ROW_LABELS[id];

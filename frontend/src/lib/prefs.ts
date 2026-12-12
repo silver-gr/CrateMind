@@ -132,6 +132,7 @@ export interface Prefs {
   phraseMeter: boolean; // «Μετρητής φράσεων»: a strip under the decks' facts row with each deck's part, its bar in it, and «Sync φράσης» (components/PhraseMeterStrip.tsx)
   preTrigger: boolean; // «Ενέργειες στο τέλος του μέρους»: a jump, a pause, a section loop or a start can be queued for the end of the playing part (lib/preTriggerStore.ts)
   preTriggerShiftPad: boolean; // «Shift + cue pad: άλμα στο τέλος του μέρους»: on the controller, Shift + a cue pad queues the jump instead of deleting the cue (lib/midi.ts)
+  dropGapBars: "4" | "8"; // «Drop μετά από παύση μπάσου»: bars without bass before a return is named «Drop» (lib/trackStructure.ts setDropGapBeats; anything else reads as 8)
   cuePreDrop: "0" | "4" | "8" | "16"; // «Cue πριν το drop»: bars before the bass returns for the suggested cue of pad 7 (lib/trackStructure.ts cueRulesFrom)
   cuePointsOff: ("first-bass" | "break" | "pre-drop" | "last-bass")[]; // «Σημεία που προτείνονται»: the suggested cue points switched off; empty = all four
   cuePartCount: "2" | "4" | "8"; // Maximum structure suggestions on empty pads; saved cues always keep their slots.
@@ -238,6 +239,7 @@ export const DEFAULT_PREFS: Prefs = {
   phraseMeter: false,
   preTrigger: false,
   preTriggerShiftPad: false,
+  dropGapBars: "8",
   cuePreDrop: "8",
   cuePointsOff: [],
   cuePartCount: "8",

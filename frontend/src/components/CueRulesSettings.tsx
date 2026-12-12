@@ -31,6 +31,7 @@ export function CueRulesSettings() {
   const [cuePreDrop, setPreDrop] = usePref("cuePreDrop");
   const [cueSuggestMode, setMode] = usePref("cueSuggestMode");
   const [cuePartCount, setPartCount] = usePref("cuePartCount");
+  const [dropGapBars, setDropGap] = usePref("dropGapBars");
   const mode = cueSuggestModeOf(cueSuggestMode);
   const partCount = cuePartCountOf(cuePartCount);
   const stored: readonly CuePointId[] = cuePointsOff;
@@ -100,6 +101,10 @@ export function CueRulesSettings() {
       </figure>
       <SettingRow label="Σημεία που προτείνονται" help="Για τα «Σημεία μίξης» και τη «Γρήγορη προετοιμασία». Τα cues που έχεις ήδη κρατήσει μένουν.">
         {CUE_POINT_IDS.map(id => <SmartChip key={id} tone="muted" active={!rules.off.has(id)} onClick={() => toggle(id)}>{chipText[id]}</SmartChip>)}
+      </SettingRow>
+      <SettingRow label="Drop μετά από παύση μπάσου" help="Πόσα bars χωρίς μπάσο πρέπει να περάσουν για να λέγεται «Drop» η επιστροφή του· μια μικρότερη παύση είναι «Groove». Μετά από build-up είναι πάντα «Drop». Ισχύει για τα tracks που φορτώνονται από εδώ και πέρα.">
+        <ChoiceGroup ariaLabel="Drop μετά από παύση μπάσου" value={dropGapBars === "4" ? "4" : "8"} onChange={setDropGap}
+          options={[{ value: "4", label: "4 bars" }, { value: "8", label: "8 bars" }]} />
       </SettingRow>
       <SettingRow label="Cue πριν το drop" help="Πόσα bars πριν επιστρέψει το μπάσο μπαίνει το pad 7. Αν το break δεν είναι μακρύτερο, το pad μένει άδειο.">
         <ChoiceGroup ariaLabel="Cue πριν το drop" value={preDrop} onChange={setPreDrop}

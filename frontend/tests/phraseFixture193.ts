@@ -46,4 +46,5 @@ export const STRUCTURE_193: TrackStructure = {
 };
 
 /** What the blocks read, part by part: the part's short name on its first block, then each block's bars. */
-export const BLOCKS_193 = "Εισ. 16 | Κύριο 16 12 | Break 4 | Drop 16 16 16 16 16 6 | Break 10 16 | Drop 16 16 16 16 | Break 8 | Drop 16 4 | Break 4 | Drop 16 16 16 16 16 | Κλείσ. 12";
+// The returns after the two 4-bar stops are «Groove»: a drop needs 8 bars without bass or a build-up before it.
+export const BLOCKS_193 = "Εισ. 16 | Κύριο 16 12 | Break 4 | Groove 16 16 16 16 16 6 | Break 10 16 | Drop 16 16 16 16 | Break 8 | Drop 16 4 | Break 4 | Groove 16 16 16 16 16 | Κλείσ. 12";
