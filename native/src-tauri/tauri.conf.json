@@ -23,7 +23,8 @@
       "resources/frontend/": "frontend/",
       "resources/tool-inventory.json": "tool-inventory.json",
       "resources/NOTICES.txt": "NOTICES.txt",
-      "resources/licenses/": "licenses/"
+      "resources/licenses/": "licenses/",
+      "icons/alert-icon.png": "alert-icon.png"
     },
     "macOS": {
       "minimumSystemVersion": "15.0"

@@ -744,6 +744,7 @@ dependencies = [
  "midir",
  "objc2",
  "objc2-app-kit",
+ "objc2-core-foundation",
  "objc2-foundation",
  "rfd",
  "rtrb 0.4.1",

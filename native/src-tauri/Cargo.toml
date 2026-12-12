@@ -35,6 +35,8 @@ tungstenite = "0.30"
 # The Mac app's own updater (updates_mac.rs). Its key, endpoint and requireSignedVersion come from the committed
 # tauri.preview.conf.json only; no capability grants it to a page.
 tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls", "system-proxy"] }
+# The quit question's system alert with the app's icon (lib.rs mac_alert); rfd already brings this crate in.
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFBase", "CFString", "CFURL", "CFUserNotification"] }
 
 # The master_host example pumps AppKit events itself so a plugin editor can open.
 [target.'cfg(target_os = "macos")'.dev-dependencies]

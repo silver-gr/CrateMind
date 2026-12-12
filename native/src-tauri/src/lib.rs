@@ -146,29 +146,66 @@ fn request_quit(window: tauri::WebviewWindow, host: Arc<Host>, data: PathBuf, wh
         let asked = window.eval_with_callback(script, move |raw| { let _ = tx.try_send(raw == "\"1\""); }).is_ok();
         // No answer within 1 s (startup screen, hung page): close without asking.
         let held = busy || (asked && rx.recv_timeout(Duration::from_secs(1)).unwrap_or(false));
-        let close = !held || {
-            let buttons = rfd::MessageButtons::OkCancelCustom(yes.into(), "Άκυρο".into());
-            // Windows (rfd without common-controls-v6) shows OK/Cancel and answers Ok.
-            #[cfg(windows)]
-            let answer = rfd::MessageDialog::new().set_level(rfd::MessageLevel::Warning).set_title("CrateMind")
-                .set_description(question.as_str()).set_buttons(buttons).set_parent(&window).show();
-            // Elsewhere the async dialog: rfd shows it from a thread of its own. The blocking one holds the main
-            // thread for as long as it is open, and with it the controller, the LEDs and the window.
-            #[cfg(not(windows))]
-            let answer = tauri::async_runtime::block_on(rfd::AsyncMessageDialog::new().set_level(rfd::MessageLevel::Warning)
-                .set_title("CrateMind").set_description(question.as_str()).set_buttons(buttons).show());
-            match answer {
-                rfd::MessageDialogResult::Ok => true,
-                rfd::MessageDialogResult::Custom(label) => label == yes,
-                _ => false,
-            }
-        };
+        let close = !held || ask_to_close(&window, &question, yes);
         if close {
             if matches!(why, Quit::Install { .. }) { update_flow::RESTART.store(true, std::sync::atomic::Ordering::SeqCst); }
             close_main(&window, &host, &data);
         }
         QUIT_CHECK.store(false, Ordering::Release);
     });
+}
+/// The quit question with «Άκυρο» and `yes`; true for `yes`. Called from `request_quit`'s own thread.
+/// The Mac: the system alert rfd's async dialog shows, called here so that it carries the app's icon (the owner's,
+/// 2026-12-12), on this thread, so the main thread, and with it the controller, the LEDs and the window, stays free.
+#[cfg(target_os = "macos")]
+fn ask_to_close(window: &tauri::WebviewWindow, question: &str, yes: &str) -> bool {
+    mac_alert(question, yes, window.app_handle().path().resource_dir().ok().map(|dir| dir.join(ALERT_ICON)))
+}
+/// Windows (rfd without common-controls-v6) shows OK/Cancel and answers Ok; elsewhere rfd's async dialog, from a
+/// thread of its own.
+#[cfg(not(target_os = "macos"))]
+fn ask_to_close(window: &tauri::WebviewWindow, question: &str, yes: &str) -> bool {
+    let buttons = rfd::MessageButtons::OkCancelCustom(yes.into(), "Άκυρο".into());
+    #[cfg(windows)]
+    let answer = rfd::MessageDialog::new().set_level(rfd::MessageLevel::Warning).set_title("CrateMind")
+        .set_description(question).set_buttons(buttons).set_parent(window).show();
+    #[cfg(not(windows))]
+    let answer = {
+        let _ = window;
+        tauri::async_runtime::block_on(rfd::AsyncMessageDialog::new().set_level(rfd::MessageLevel::Warning)
+            .set_title("CrateMind").set_description(question).set_buttons(buttons).show())
+    };
+    match answer {
+        rfd::MessageDialogResult::Ok => true,
+        rfd::MessageDialogResult::Custom(label) => label == yes,
+        _ => false,
+    }
+}
+/// The app icon without the transparent margin the Dock's icon keeps (`icons/alert-icon.png`, a bundle resource):
+/// the system alert draws its icon in a fixed 64 pt box, so the bare squircle comes out about 16% larger.
+#[cfg(target_os = "macos")]
+const ALERT_ICON: &str = "alert-icon.png";
+/// A two-button system alert (CFUserNotification, as rfd's async dialog on the Mac) with the app's icon; true for
+/// `yes`. Without the icon file (a development run) it shows the caution icon, as before. It blocks the calling
+/// thread only, never the main one.
+#[cfg(target_os = "macos")]
+fn mac_alert(question: &str, yes: &str, icon: Option<PathBuf>) -> bool {
+    use objc2_core_foundation::{
+        kCFUserNotificationCautionAlertLevel, kCFUserNotificationDefaultResponse, kCFUserNotificationNoteAlertLevel,
+        CFOptionFlags, CFString, CFUserNotification, CFURL,
+    };
+    let icon = icon.filter(|path| path.is_file()).and_then(CFURL::from_file_path);
+    let level = if icon.is_some() { kCFUserNotificationNoteAlertLevel } else { kCFUserNotificationCautionAlertLevel };
+    let (header, message) = (CFString::from_str("CrateMind"), CFString::from_str(question));
+    let (ok, cancel) = (CFString::from_str(yes), CFString::from_str("Άκυρο"));
+    let mut response: CFOptionFlags = 0;
+    // SAFETY: every pointer is a live CF object or None, and `response` outlives the call.
+    let failed = unsafe {
+        CFUserNotification::display_alert(0.0, level, icon.as_deref(), None, None, Some(&header), Some(&message), Some(&ok),
+            Some(&cancel), None, &mut response)
+    };
+    // The low two bits name the button.
+    failed == 0 && response & 0x3 == kCFUserNotificationDefaultResponse
 }
 // «Οθόνες» lists the pages this install and profile have: the page sends the sidebar's list once it loads
 // (`set_menu_screens`, frontend lib/nativeMenu.ts). Until then, the pages every install has in either profile.
