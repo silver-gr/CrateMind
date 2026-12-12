@@ -269,12 +269,25 @@ jobs:
           backend="$GITHUB_WORKSPACE/native/src-tauri/target/release/bundle/macos/CrateMind.app/Contents/Resources/backend/cratemind-backend"
           codesign --display --verbose=2 "$backend" 2>&1 | grep -E "^(Authority|Runtime|TeamIdentifier|Signature)" || true
           cd "$(mktemp -d)" && env -i HOME="$HOME" TMPDIR="$TMPDIR" PATH= "$backend" --self-test | tail -1
+      # The DMG's window (the owner, 2026-12-12): a background with the wordmark, a one-line hint and an arrow,
+      # the app beside the Applications link, the app's icon on the volume (scripts/desktop/dmg/settings.py).
+      # dmgbuild, pinned with hashes, writes Finder's view itself and copies the app with ditto; the check after
+      # it proves the app in the image is build/dmg's, byte for byte, with its signature whole.
       - name: DMG
         run: |
           mkdir -p build/dmg
           ditto "native/src-tauri/target/release/bundle/macos/CrateMind.app" "build/dmg/CrateMind.app"
-          ln -s /Applications build/dmg/Applications
-          hdiutil create -volname "CrateMind" -srcfolder build/dmg -fs HFS+ -format UDZO -ov build/CrateMind-mac-arm64.dmg
+          uv venv --python 3.13 "$RUNNER_TEMP/dmgbuild"
+          uv pip install --python "$RUNNER_TEMP/dmgbuild" --require-hashes -r scripts/desktop/dmg/requirements.txt
+          "$RUNNER_TEMP/dmgbuild/bin/dmgbuild" -s scripts/desktop/dmg/settings.py -D app=build/dmg/CrateMind.app \
+            CrateMind build/CrateMind-mac-arm64.dmg
+          mount="$(mktemp -d)"
+          hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mount" build/CrateMind-mac-arm64.dmg
+          diff -rq "$mount/CrateMind.app" build/dmg/CrateMind.app
+          codesign --verify --deep --strict "$mount/CrateMind.app"
+          test "$(readlink "$mount/Applications")" = /Applications
+          test -f "$mount/.background.tiff" && test -f "$mount/.VolumeIcon.icns"
+          hdiutil detach "$mount"
       - name: Sign, notarize and staple the DMG
         if: env.CRATEMIND_MACOS_SIGN_IDENTITY != ''
         env:

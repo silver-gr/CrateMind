@@ -134,7 +134,21 @@ def test_the_mac_job_checks_the_built_bundle_and_names_the_dmg():
     build = job.index("bun run build:preview")
     app = "native/src-tauri/target/release/bundle/macos/CrateMind.app"
     check = job.index(f'python3 scripts/desktop/check_hidden_ids.py plist "{app}/Contents/Info.plist"')
-    dmg = job.index("hdiutil create")
+    dmg = job.index('"$RUNNER_TEMP/dmgbuild/bin/dmgbuild" -s scripts/desktop/dmg/settings.py')
     assert build < check < dmg
     assert "CrateMind Preview" not in job and "CrateMind.Preview" not in job
-    assert '-volname "CrateMind"' in job and job.count("build/CrateMind-mac-arm64.dmg") == 3
+    # dmgbuild's volume name and file (2026-12-12; `hdiutil create -volname "CrateMind"` before), the mount that
+    # checks it, the signing step and the upload.
+    assert "\n            CrateMind build/CrateMind-mac-arm64.dmg\n" in job and job.count("build/CrateMind-mac-arm64.dmg") == 4
+
+
+def test_the_dmg_settings_name_files_that_exist():
+    """The DMG window's background (1x and 2x) is committed, and settings.py points at it and lays out the two icons."""
+    folder = ROOT / "scripts/desktop/dmg"
+    settings = (folder / "settings.py").read_text()
+    assert 'background = "scripts/desktop/dmg/background.png"' in settings
+    assert (folder / "background.png").is_file() and (folder / "background@2x.png").is_file()
+    assert 'symlinks = {"Applications": "/Applications"}' in settings
+    assert 'icon_locations = {app_name: (180, 218), "Applications": (500, 218)}' in settings
+    assert "--require-hashes -r scripts/desktop/dmg/requirements.txt" in WORKFLOW
+    assert "dmgbuild==" in (folder / "requirements.txt").read_text()
