@@ -1,4 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
+import { renderToString } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { applyRemotePrefs, DEFAULT_PREFS, getPref, hasPrefWriter, setPref, setPrefWriter } from "../src/lib/prefs";
 import { preferenceStorage } from "../src/lib/preferenceStorage";
@@ -7,6 +8,7 @@ import {
   pickMilkdrop, publishMilkdropView, setMilkdropFavourites, stepMilkdropTarget,
 } from "../src/lib/projectm";
 import { startVisualsFeed } from "../src/lib/visualsFeed";
+import { VisualsLayer } from "../src/components/visuals/VisualsLayer";
 import { silentWave } from "../src/lib/visualsAudio";
 import { visualsMessage, visualsPrefs, type VisualsDemand, type VisualsFrame, type VisualsMessage } from "../src/lib/visualsLink";
 import { createTrackWatcher } from "../src/lib/visualsTrack";
@@ -466,4 +468,17 @@ test("the bootstrap branch skips the main page installs, migrations, player, and
   expect(read("visualsWindow/boot.tsx")).not.toContain("preferenceStorage");
   expect(read("visualsWindow/VisualsWindowScreen.tsx")).toContain('dataset.visualsFullscreen === "1"');
   expect(read("lib/visualsFeed.ts")).toContain('"./visualsTick.worker.ts?worker&url"');
+});
+
+test("window copy and shortcut groups render without in-window controls", () => {
+  const html = renderToString(<VisualsLayer host="window" fullscreen={false} scene="line-spiral" awake reduce={false}
+    name={null} status="Δεν φτάνει ήχος από το κύριο παράθυρο."
+    shortcuts={{ mac: false, closing: false, onClose() {} }}
+    onShortcuts={() => {}} onScene={() => {}} onTrackNameMode={() => {}} onExit={() => {}} onFullscreen={() => {}} />);
+  // No close button in the separate window (the owner, 2026-12-11): its title bar closes it, and the hints name Esc.
+  expect(html).not.toContain("data-visuals-exit");
+  expect(html).toMatch(/Esc<\/kbd> κλείσιμο/);
+  expect(html).toContain("Δεν φτάνει ήχος από το κύριο παράθυρο.");
+  expect(html).not.toContain("Ξεχωριστό παράθυρο");
+  expect(html).not.toContain("Decks");
 });

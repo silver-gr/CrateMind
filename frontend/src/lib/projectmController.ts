@@ -140,8 +140,6 @@ export function createProjectmController(deps: ControllerDeps): Controller {
   let before: { at: number; showing: string | null } = { at: -1, showing: null };
   let changeTimer = 0;
   let showing: string | null = null;
-  // An explicit choice before the first picture must not fall through to automatic startup.
-  let startAutomatically = true;
   let drawn = 0;
   let pollTimer = 0;
   let rereadId = 0;
@@ -463,7 +461,10 @@ export function createProjectmController(deps: ControllerDeps): Controller {
     publish();
     if (phase !== "idle") return;
     if (!want && !gapTimer) drain();
-    if (!want && !queued && !hostStop && !showing && startAutomatically && names.length > 0) wantNext(1, false);
+    // A pick waiting for the folder's reread holds back the automatic first preset; once it lands or fails, the first
+    // preset starts as usual (a failed first pick never leaves the picture black).
+    const pickWaiting = pickAfterRead !== null || (pendingList?.pick ?? null) !== null;
+    if (!want && !queued && !hostStop && !showing && !pickWaiting && names.length > 0) wantNext(1, false);
     const back = spare();
     if (back.dead) { replace(back); return; }
     if (!back.ready || back.pending) return;
@@ -638,7 +639,6 @@ export function createProjectmController(deps: ControllerDeps): Controller {
       reread();
       return;
     }
-    if (!showing) startAutomatically = false;
     want = { index, dir: 1, hand: true, how: "fade", skip: new Set(), pick: true };
   }
 

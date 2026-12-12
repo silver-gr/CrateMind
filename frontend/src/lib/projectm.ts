@@ -478,7 +478,7 @@ export type MilkdropPack = "original" | "cream" | "textures";
 export interface MilkdropJob {
   pack: MilkdropPack;
   state: "running" | "done" | "stopped" | "failed";
-  phase: "download" | "extract" | "publish" | null;
+  phase: "download" | "extract" | "publish" | "check" | null;
   published: number;
   skipped: number;
   bytes: number;

@@ -528,6 +528,14 @@ describe("picks", () => {
     expect(h.remembered).toEqual(["c"]);
   });
 
+  test("a first pick that fails lets the first preset start: the picture never stays black", async () => {
+    const h = harness({ auto: false, order: "folder", names: ["a", "b", "c"], policy: name => name === "c" ? "abort" : "ok" });
+    h.controller.pick("c");
+    await h.advance(4000);
+    expect(h.last()?.preset).toBe("a");
+    expect(h.remembered).toEqual([]);
+  });
+
   test("a pick under «Μόνο αγαπημένα» checks eligibility both now and when dequeued", async () => {
     const h = harness({ auto: false, order: "folder", favouritesOnly: true, favourites: ["a", "b", "d"] });
     await h.advance(3000);
