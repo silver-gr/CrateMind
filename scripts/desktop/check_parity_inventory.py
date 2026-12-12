@@ -914,6 +914,15 @@ def validate_inventory(baseline: dict, acceptance: dict, root: Path = ROOT) -> d
             validate_oracle(reference, root)
     source = (root / "frontend/src/app/App.tsx").read_text()
     screen_paths = re.findall(r'<Route\s+path="([^"]+)"', source)
+    # Quick Prep opens over the Library. Its classified alias now shares the path constant
+    # used by the cue preparation links. Resolve that constant only while the route exists.
+    prep_routes = re.findall(r'<Route\s+path=\{PREP_PATH\}', source)
+    if prep_routes:
+        prep = (root / "frontend/src/lib/prepQueue.ts").read_text()
+        match = re.search(r'export const PREP_PATH = "([^"]+)"', prep)
+        if not match:
+            raise ValueError("Cannot resolve Quick Prep route")
+        screen_paths.extend([match[1]] * len(prep_routes))
     screens = acceptance["screens"]
     if len(screen_paths) != len(set(screen_paths)) or set(screen_paths) != set(screens):
         raise ValueError("Unclassified or removed frontend route/screen")
