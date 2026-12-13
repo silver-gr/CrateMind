@@ -515,6 +515,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
         }}>
       <div
         ref={parentRef}
+        // The Mac see-through fades the full table's last rows above the dock (index.css `[data-table-fade]`).
+        data-table-fade={compact ? undefined : ""}
         className={cn(
           // Full: no scroll-fade mask, as a masked ancestor stops the sticky header's backdrop blur (rows would show through its glass).
           // The vertical bar is the overlay below (the horizontal one stays): no width taken, shown while in use.

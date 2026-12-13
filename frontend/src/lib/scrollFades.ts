@@ -1,10 +1,11 @@
 /**
- * Edge state for the `scroll-fade`, `scroll-fade-y` and `scroll-fade-b` utilities (index.css). The desktop WebView
+ * Edge state for the `scroll-fade`, `scroll-fade-y` and `scroll-fade-b` utilities and the full track table's
+ * `data-table-fade` scroller (index.css). The desktop WebView
  * does not run the scroll-driven CSS animations these used, so one capture-phase scroll listener marks any scrolled
  * fade element with `data-at-top` / `data-at-bottom`, and a frame-batched MutationObserver re-checks them all when
  * content changes (lists load, rows appear) or the window resizes. The CSS shows a fade only on the "false" side.
  */
-const SELECTOR = ".scroll-fade, .scroll-fade-y, .scroll-fade-b";
+const SELECTOR = ".scroll-fade, .scroll-fade-y, .scroll-fade-b, [data-table-fade]";
 
 export function scrollEdges(scrollTop: number, clientHeight: number, scrollHeight: number): { atTop: boolean; atBottom: boolean } {
   return { atTop: scrollTop <= 1, atBottom: scrollTop + clientHeight >= scrollHeight - 2 };

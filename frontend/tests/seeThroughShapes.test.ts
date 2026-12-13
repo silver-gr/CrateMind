@@ -169,3 +169,13 @@ test("the solid places keep the solid share and every part strength comes out as
   expect(watcher).toContain('document.querySelector("[data-deck-screen][data-screen-solid]")');
   expect(watcher).toContain('attributeFilter: ["data-screen-solid"]');
 });
+
+test("the full table's rows fade above the dock only in the Mac see-through, where WebKit keeps the header's blur (2026-12-14)", () => {
+  const css = read("../src/index.css");
+  expect(css).toContain(':root[data-see-through] [data-table-fade][data-at-bottom="false"] {');
+  expect(read("../src/lib/scrollFades.ts")).toContain('const SELECTOR = ".scroll-fade, .scroll-fade-y, .scroll-fade-b, [data-table-fade]";');
+  // The compact table already fades (scroll-fade-y); the full one carries no mask class of its own (Chromium's header blur).
+  const table = read("../src/components/TrackTable.tsx");
+  expect(table).toContain('data-table-fade={compact ? undefined : ""}');
+  expect(table).toContain('compact ? "scroll-fade-y overflow-x-hidden" : "overflow-x-auto"');
+});

@@ -781,6 +781,13 @@ html, body, #root { height: 100%; }
 :root[data-see-through][data-strip-over-dock] .cm-dock-wedge[data-dock-wedge="left"] { display: none; }
 /* The bit outside the dock's top right corner is see-through like the dock (lib/seeThroughShapes.ts). */
 :root[data-see-through][data-dock-right-bare] .cm-dock-wedge[data-dock-wedge="right"] { display: none; }
+/* The full track table's rows fade out over their last 28 px while more rows lie below (the owner, 2026-12-14: rows were
+   cut off on the dock's edge). Only in the Mac see-through: a mask makes the scroller a backdrop root, which in Chromium
+   and WebView2 stops the sticky header's blur (TrackTable), and system WebKit was measured to keep it (2026-12-14). */
+:root[data-see-through] [data-table-fade][data-at-bottom="false"] {
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to bottom, black calc(100% - 28px), transparent 100%);
+}
 /* While a «Διαφάνεια» slider is held (lib/seeThrough.ts holdSeeThroughTuning), the Settings window's dark overlay steps
    aside, so the window behind shows the change as it is made. */
 :root[data-see-through-tuning] [data-slot="dialog-overlay"] { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
