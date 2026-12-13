@@ -92,7 +92,10 @@ const CREDITS: CreditGroup[] = [
   },
   {
     heading: "Controller",
-    rows: [{ role: "Η βάση για την αντιστοίχιση του Mixtrack Platinum FX", names: "Mixxx" }],
+    rows: [
+      { role: "Η βάση για την αντιστοίχιση του Mixtrack Platinum FX", names: "Mixxx" },
+      { role: "Η βάση για την αντιστοίχιση του DDJ-FLX4", names: "AlphaTheta (επίσημη λίστα MIDI) · Mixxx" },
+    ],
   },
 ];
 

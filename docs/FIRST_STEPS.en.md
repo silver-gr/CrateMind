@@ -109,14 +109,16 @@ In the navigation bar press «Sets» (the «Χτίσιμο set» page, Set build
 - «CUE GAIN» and «CUE MIX» **do not change the sound yet**: there is no headphone output. What you hear is the master.
 - The deck settings (start point, crossfader curve, pitch range, controller) are in Settings › «Decks». Auto Gain, which brings tracks to a similar loudness, is in Settings › «Ήχος» (Audio) and is on from the start.
 
-**Controller:** only the **Numark Mixtrack Platinum FX** is supported. Connect it over USB, with no setup: in a wide enough window the top bar shows that it is connected, and the two decks open by themselves. The four buttons above the pads choose the pad group:
+**Controller:** the **Numark Mixtrack Platinum FX** and the **Pioneer DJ DDJ-FLX4** are supported. Connect it over USB, with no setup: in a wide enough window the top bar shows which one is connected, and the two decks open by themselves. One at a time: if you connect both, the Mixtrack is the one used. The four buttons above the pads choose the pad group (on the DDJ-FLX4 by its own names, in brackets):
 
-- **CUE:** the cue pads.
-- **AUTO LOOP («Βαθμολόγηση», Rating):** pads 1 to 5 the energy band, 6 to 8 the melody band; with Shift, 1 to 5 darkness and 6 to 8 εγκεκριμένο, banger, απόφυγε.
-- **SAMPLE («Κατάσταση», Status):** εγκεκριμένο, banger, απόφυγε and the four roles; with Shift, pads 1 to 5 rate the transition from the previous track and pad 6 adds the track to «Ενεργό set» (Active set: the set you opened last).
-- **FADER CUTS («Άλματα», Jumps):** jumps of 4 to 32 bars back and forward without losing the beat; with Shift, a jump to the parts of the track (first bass, next break and others).
+- **CUE (HOT CUE):** the cue pads.
+- **AUTO LOOP (PAD FX1), «Βαθμολόγηση» (Rating):** pads 1 to 5 the energy band, 6 to 8 the melody band; with Shift, 1 to 5 darkness and 6 to 8 εγκεκριμένο, banger, απόφυγε.
+- **SAMPLE (SAMPLER), «Κατάσταση» (Status):** εγκεκριμένο, banger, απόφυγε and the four roles; with Shift, pads 1 to 5 rate the transition from the previous track and pad 6 adds the track to «Ενεργό set» (Active set: the set you opened last).
+- **FADER CUTS (BEAT JUMP), «Άλματα» (Jumps):** jumps of 4 to 32 bars back and forward without losing the beat; with Shift, a jump to the parts of the track (first bass, next break and others).
 
-«Άλματα», Shift in «Κατάσταση», the «Βαθμολόγηση» layout and jog nudge have not been tried on the controller itself yet. If something doesn't do what it says, Settings › «Decks» › «Controller» › «Καταγραφή όλων των μηνυμάτων» (Log all messages) shows what the controller sends and what CrateMind understood; send that along with an [issue](https://github.com/silver-gr/CrateMind/issues/new/choose).
+On the DDJ-FLX4, with SHIFT the four buttons choose other pad modes (KEYBOARD, PAD FX2, BEAT LOOP, KEY SHIFT) that do nothing in CrateMind: press one of the four again without SHIFT. Its effects are run by BEAT FX: CH SELECT picks the deck, FX SELECT the effect, LEVEL/DEPTH the WET and ON/OFF turns it on and off.
+
+**The DDJ-FLX4 has not been tried on a real controller yet**, on the Mac or on Windows. On the Mixtrack, «Άλματα», Shift in «Κατάσταση», the «Βαθμολόγηση» layout and jog nudge have not been tried on the controller itself yet. If something doesn't do what it says, Settings › «Decks» › «Controller» › «Καταγραφή όλων των μηνυμάτων» (Log all messages) shows what the controller sends and what CrateMind understood; send that along with an [issue](https://github.com/silver-gr/CrateMind/issues/new/choose).
 
 ## 7. Recording
 

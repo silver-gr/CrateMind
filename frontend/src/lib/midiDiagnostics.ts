@@ -3,7 +3,7 @@
 // raw log of every message, off by default.
 import { useSyncExternalStore } from "react";
 import { FX_BUTTON_LABELS } from "./fxButtons";
-import type { DeckCommand, MidiOutput } from "./midi";
+import type { ControllerDecoder, DeckCommand, MidiOutput } from "./midi";
 import type { PadBank } from "./padBank";
 
 export type MidiTriple = [number, number, number];
@@ -99,8 +99,9 @@ const BANK_LABEL: Record<PadBank, string> = { cue: "Cue", tag: "Βαθμολόγ
 const EQ_LABEL = { hi: "HI", mid: "MID", lo: "LOW" } as const;
 const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
-/** One decoded output in Greek, e.g. "Deck B · Sync", "EQ LOW (Deck A)", "Φόρτωση στο Deck A". */
-export function describeMidiOutput(o: MidiOutput): string {
+/** One decoded output in Greek, e.g. "Deck B · Sync", "EQ LOW (Deck A)", "Φόρτωση στο Deck A". `dec`: another controller
+ * than the Mixtrack (the DDJ-FLX4), whose Beat FX controls have their own names. */
+export function describeMidiOutput(o: MidiOutput, dec?: ControllerDecoder): string {
   switch (o.kind) {
     case "key": return `Πλήκτρο ${o.shiftKey ? "Shift + " : ""}${o.key}`;
     case "bank": return `Deck ${o.deck} · Ομάδα pads: ${BANK_LABEL[o.bank]}`;
@@ -115,12 +116,18 @@ export function describeMidiOutput(o: MidiOutput): string {
         : o.cmd === "tag" ? ` ${(o.value % 8) + 1}${o.value >= 8 ? " με Shift" : ""}` : "";
       return o.cmd === "note" ? `${DECK_CMD_LABEL.note} (FX ${o.deck === "A" ? 1 : 2})` : `Deck ${o.deck} · ${DECK_CMD_LABEL[o.cmd]}${pad}`;
     }
-    case "fxrack":
+    case "fxrack": {
       if (o.control === "paddle") return `Deck ${o.deck} · Μοχλός FX`;
+      const prefix = "deck" in o && o.deck ? `Deck ${o.deck} · ` : "";
+      if (o.control === "toggle") return `${prefix}Beat FX ON/OFF`;
+      if (dec && o.control === "amount") return `${prefix}Beat FX Level/Depth`;
+      if (dec && o.control === "beats") return `${prefix}Beat FX BEAT ${o.value > 0 ? "▷" : "◁"}`;
+      if (dec && o.control === "step") return `${prefix}Beat FX Select · ${o.value > 0 ? "επόμενο" : "προηγούμενο"} εφέ`;
       if (o.control === "pick") return `Κουμπί FX ${FX_BUTTON_LABELS[o.button]} · επιλογή εφέ`;
       if (o.control === "store") return `Shift + κουμπί FX ${FX_BUTTON_LABELS[o.button]} · αποθήκευση εφέ`;
       if (o.control === "step") return `Shift + FX Beats · ${o.value > 0 ? "επόμενο" : "προηγούμενο"} εφέ`;
       return o.control === "amount" ? "FX Wet/Dry" : `FX Beats ${o.value > 0 ? "+" : "−"}`;
+    }
     case "mixer": {
       const what = o.control === "eq" ? `EQ ${EQ_LABEL[o.band]}`
         : o.control === "bend" ? `Bend ${o.dir > 0 ? "+" : o.dir < 0 ? "−" : "(άφημα)"}`
@@ -158,13 +165,15 @@ export const HELD_BACK_NOTE = "αγνοήθηκε: ανοιχτό μενού ή 
 /** What a message did: its outputs in Greek, «χωρίς ενέργεια» for a known one that does nothing by itself (a pitch coarse
  * byte, a jog standstill, a Load press), «χωρίς αντιστοίχιση» when no mapping matched. With `msg`, a release no mapping
  * uses reads «άφημα, χωρίς ενέργεια»: most buttons act on the press, so it is no mapping problem. With `heldBack`, an
- * output the bridge dropped says so, so the log never reads as if a pad wrote. */
-export const describeMidiOutputs = (outputs: readonly MidiOutput[], unhandled: boolean, msg?: MidiTriple, heldBack?: (o: MidiOutput) => boolean) =>
-  msg && isShiftNote(msg) ? (msg[0] >= 0x90 && msg[2] > 0 ? "Shift πατημένο" : "Shift αφημένο")
+ * output the bridge dropped says so, so the log never reads as if a pad wrote. With `dec` (another controller than the
+ * Mixtrack) the Mixtrack's byte helpers (its Shift note, its jog, Shift + Bend) are not asked: the decoder names its own. */
+export const describeMidiOutputs = (outputs: readonly MidiOutput[], unhandled: boolean, msg?: MidiTriple, heldBack?: (o: MidiOutput) => boolean, dec?: ControllerDecoder) =>
+  !dec && msg && isShiftNote(msg) ? (msg[0] >= 0x90 && msg[2] > 0 ? "Shift πατημένο" : "Shift αφημένο")
   : unhandled ? (msg && !isLoggable(msg) ? "άφημα, χωρίς ενέργεια" : "χωρίς αντιστοίχιση")
-    : outputs.length > 0 ? (msg && shiftBendRelease(msg))
-      ?? outputs.map(o => (heldBack?.(o) ? `${describeMidiOutput(o)} · ${HELD_BACK_NOTE}` : describeMidiOutput(o))).join(", ")
-      : msg && isDroppedJog(msg) ? `Deck ${msg[0] === 0xb0 ? "A" : "B"} · Jog: το deck παίζει, χωρίς ενέργεια` : "χωρίς ενέργεια";
+    : outputs.length > 0 ? (!dec && msg ? shiftBendRelease(msg) : null)
+      ?? outputs.map(o => (heldBack?.(o) ? `${describeMidiOutput(o, dec)} · ${HELD_BACK_NOTE}` : describeMidiOutput(o, dec))).join(", ")
+      : (dec && msg ? dec.rawName(msg, outputs) : null)
+        ?? (!dec && msg && isDroppedJog(msg) ? `Deck ${msg[0] === 0xb0 ? "A" : "B"} · Jog: το deck παίζει, χωρίς ενέργεια` : "χωρίς ενέργεια");
 
 /** Newest first. A CC that repeats the newest row (same status, data1 and meaning: a knob, a fader, the jog) updates that
  * row and counts up, so one turn is one row; notes always get their own row, so press and release both show. */

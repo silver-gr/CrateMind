@@ -5,14 +5,15 @@
 // Mapping source: Mixxx's "Numark Mixtrack Platinum FX" mapping.
 import { noteMidiInput } from "./deckEventLog";
 import { controllerPick, controllerStep, controllerStore, stepDeck, type DeckTempo } from "./fxButtons";
-import { controllerAmount, controllerBeats, controllerDisconnected, getLastFxDeck, paddle } from "./fxRack";
+import { controllerAmount, controllerBeats, controllerDisconnected, controllerToggle, getFxRack, getLastFxDeck, paddle } from "./fxRack";
 import { hasOpenSurface } from "./keyboardGuard";
 import { createKnobMoves } from "./knobFlash";
 import { setFxPickerPeek } from "./fxPickerPeek";
 import { deckLayerWarningDue, describeMidiOutputs, noteRawMidi, noteUnhandledMidi, rawMidiLogOn } from "./midiDiagnostics";
 import { deckTransportOf, transportOwnerOf } from "./mix/deckTransport";
-import { ccToBipolar, getMixer, releaseBends, setCrossfader, setDeckBend, setDeckEq, setDeckFilter, setDeckPitchFromController, setDeckTrim, setCueGain, setCueMix, setMasterGain, setMidiConnected, setMixerVolume, toggleKeylock, type EqBand } from "./mixer";
+import { ccToBipolar, getMixer, releaseBends, resetPickup, setCrossfader, setDeckBend, setDeckEq, setDeckFilter, setDeckPitchFromController, setDeckTrim, setCueGain, setCueMix, setMasterGain, setMidiConnected, setMixerVolume, toggleKeylock, type EqBand } from "./mixer";
 import { pressJumpPad } from "./jumpPadActions";
+import { FLX4, MIXTRACK, setControllerDevice, type ControllerId } from "./controllers";
 import { phraseSyncPress } from "./phraseSyncActions";
 import { queuePad, queueToggle } from "./preTriggerStore";
 import { getPadBank, resetPadBanks, setPadBank, setPadShift, type PadBank } from "./padBank";
@@ -93,10 +94,13 @@ export type MidiOutput =
   | { kind: "mixer"; control: "nudge"; deck: DeckId; dir: -1 | 1 }
   | { kind: "mixer"; control: "keylock"; deck: DeckId }
   | { kind: "fxrack"; control: "paddle"; deck: DeckId; value: PaddlePosition }
-  | { kind: "fxrack"; control: "amount"; value: number }
-  | { kind: "fxrack"; control: "beats"; value: -1 | 1 }
+  /** `deck` (DDJ-FLX4's CH SELECT only): the deck it acts on; absent, the one deck `stepDeck` gives (the key is then left out). */
+  | { kind: "fxrack"; control: "amount"; value: number; deck?: DeckId }
+  | { kind: "fxrack"; control: "beats"; value: -1 | 1; deck?: DeckId }
   /** Shift + BEATS: the previous or next effect, on one deck (`stepDeck`). */
-  | { kind: "fxrack"; control: "step"; value: -1 | 1 }
+  | { kind: "fxrack"; control: "step"; value: -1 | 1; deck?: DeckId }
+  /** DDJ-FLX4 BEAT FX ON/OFF: that deck's effect on or off (`controllerToggle`). */
+  | { kind: "fxrack"; control: "toggle"; deck?: DeckId }
   /** An FX button (0..5, `FX_SELECT_NOTES`) with «Τα κουμπιά FX διαλέγουν εφέ» on: its effect on one deck (`stepDeck`), or with Shift,
    * the current effect stored on it. */
   | { kind: "fxrack"; control: "pick"; button: number }
@@ -191,11 +195,11 @@ const cutGuarded = (state: MidiState, now: number) =>
  * μέρος», value 0; Mixxx's map, unconfirmed on the hardware), 34 half / 36 loop in, 35 double / 37 loop out. */
 const LOOP_NOTES: Record<number, DeckCommand["cmd"]> = { 0x40: "loop-toggle", 0x41: "loop-section", 0x34: "loop-half", 0x35: "loop-double", 0x36: "loop-in", 0x37: "loop-out" };
 
-/** A pad press off /tag: what it does depends on the deck's pad bank. Shift + pad is d1 >= 0x1C. In the jump bank the Shift
- * button's own state counts too: whether the pads change their notes with Shift in FADER CUTS mode is unconfirmed. */
-function padOutputs(deck: DeckId, d1: number, bank: PadBank, shiftHeld: boolean, queue = false): MidiOutput[] {
-  const pad = (d1 - 0x14) % 8;
-  const shifted = d1 >= 0x1c;
+/** A pad press off /tag (pad 0..7, `shifted`: its Shift layer): what it does depends on the deck's pad bank. In the jump
+ * bank the Shift button's own state counts too: whether the pads change their notes with Shift in FADER CUTS mode is
+ * unconfirmed. `queue`: Shift + cue pad puts the jump in the deck's queue (lib/preTriggerStore.ts) in place of deleting
+ * the cue. The DDJ-FLX4's decoder (lib/midiFlx4.ts) calls it too. */
+export function padBankOutputs(deck: DeckId, pad: number, shifted: boolean, bank: PadBank, shiftHeld: boolean, queue: boolean): MidiOutput[] {
   if (bank === "jump") return [{ kind: "jump", deck, pad, shifted: shifted || shiftHeld }];
   if (bank === "tag") return [{ kind: "deck", deck, cmd: "tag", value: pad + (shifted ? 8 : 0) }];
   if (bank === "status" && shifted) return pad < 5 ? [{ kind: "pair", deck, rating: pad + 1 }] : pad === 5 ? [{ kind: "set-add", deck }] : [];
@@ -203,10 +207,14 @@ function padOutputs(deck: DeckId, d1: number, bank: PadBank, shiftHeld: boolean,
   if (shifted && queue) return [{ kind: "pretrigger", deck, action: "pad", pad }];
   return [{ kind: "deck", deck, cmd: shifted ? "pad-delete" : "pad", value: pad }];
 }
+/** The Mixtrack's pads: Shift + pad is d1 >= 0x1C. */
+function padOutputs(deck: DeckId, d1: number, bank: PadBank, shiftHeld: boolean, queue: boolean): MidiOutput[] {
+  return padBankOutputs(deck, (d1 - 0x14) % 8, d1 >= 0x1c, bank, shiftHeld, queue);
+}
 
 /** decodeMidi's result when no mapping matched: compared by identity, so a handled message that yields nothing (a pitch MSB, a jog
  * standstill, a Load press) is never mistaken for an unknown one. Never mutated. */
-const UNHANDLED: MidiOutput[] = [];
+export const UNHANDLED: MidiOutput[] = [];
 export const isUnhandled = (outputs: MidiOutput[]) => outputs === UNHANDLED;
 
 /** Pure decoder: one [status, data1, data2] triple -> outputs; mutates `state`. */
@@ -454,8 +462,41 @@ export const heldBack = (o: MidiOutput, surfaceOpen: boolean): boolean =>
 export const HELD_BACK_TOAST = "Ο controller δεν έκανε τίποτα: κλείσε πρώτα το ανοιχτό μενού ή παράθυρο.";
 export const announcesHeldBack = (o: MidiOutput) => !(o.kind === "action" && o.action.type === "browse");
 
-export function installMidiBridge(): () => void {
+/** A second controller's decoder (lib/midiFlx4.ts), handed in by main.tsx so that this module never imports it. */
+export type ControllerDecoder = {
+  device: ControllerId;
+  /** The window event that carries its bytes ("cratemind:midi-flx4"), the same bare-array detail as "cratemind:midi". */
+  event: string;
+  /** Keeps its own state and reads the pad banks itself. */
+  decode: (msg: [number, number, number], ctx: MidiContext) => MidiOutput[];
+  /** Either deck's SHIFT: the pad layer's lights and the deck log. */
+  shift: () => boolean;
+  /** On a disconnect or a device change. */
+  reset: () => void;
+  /** The raw log's name for a message that did nothing (SHIFT, a dropped jog turn), else null. */
+  rawName: (msg: [number, number, number], outputs: readonly MidiOutput[]) => string | null;
+};
+/** A DDJ-FLX4 ON/OFF or FX SELECT with no deck to act on (the Mixtrack's own toast names its BEATS knob). */
+export const FLX4_BEAT_FX_TOAST = "Beat FX: παίξε πρώτα ένα deck ή άναψε το FX του.";
+
+export function installMidiBridge(extra?: ControllerDecoder): () => void {
   const state = createMidiState();
+  // The Mixtrack Platinum FX: today's state and decoder, as a decoder record.
+  const mixtrack: ControllerDecoder = {
+    device: MIXTRACK,
+    event: "cratemind:midi",
+    decode: (msg, ctx) => {
+      // The on-screen switch may have changed a bank since the last message.
+      state.bank.A = getPadBank("A"); state.bank.B = getPadBank("B");
+      return decodeMidi(msg, state, ctx);
+    },
+    shift: () => state.shift,
+    reset: () => {
+      state.pitchMsb = { A: null, B: null }; state.bank = { A: "cue", B: "cue" }; state.paddle = { A: null, B: null };
+      state.shift = false; state.cuts = { A: false, B: false }; state.cutPads = { A: 0, B: 0 }; state.cutGuardUntil = 0;
+    },
+    rawName: () => null,
+  };
   const bus = createDeckBus(detail => window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail })));
   const nudge = createJogNudge(setDeckBend);
   // The one deck the controller's shared FX controls act on (Wet/Dry, BEATS, Shift + BEATS, the FX buttons).
@@ -470,11 +511,15 @@ export function installMidiBridge(): () => void {
     const t = deckTransportOf(deck);
     return !t || t.trackId === null ? "empty" : t.trackBpm != null ? "bpm" : "none";
   };
+  // A DDJ-FLX4 ON/OFF or FX SELECT that finds no deck says so (only while the rack can act at all).
+  const noFxDeck = () => { if (getFxRack().available) toast(FLX4_BEAT_FX_TOAST, { id: "flx4-beat-fx" }); };
 
   // Whether a controller has been heard since the last disconnect (a connected status, or a message: after a page
   // reload messages can come before any status). The shell reports "not connected" every 2 s while none is plugged in.
   let heard = false;
-  function onMidi(e: Event) {
+  // The controller the last connected status named; null before one and after a disconnect.
+  let activeDevice: ControllerId | null = null;
+  function onMessages(e: Event, dec: ControllerDecoder) {
     const detail = (e as CustomEvent).detail;
     if (!Array.isArray(detail)) return;
     heard = true;
@@ -482,23 +527,22 @@ export function installMidiBridge(): () => void {
       tagRoute: window.location.pathname === "/tag" || taggingShown(), now: performance.now(), nudge: canNudge, playing: isPlaying, fxPick: getPref("fxButtonsPickEffect"),
       preTrigger: getPref("preTrigger"), shiftPadQueue: getPref("preTriggerShiftPad"),
     };
+    const other = dec === mixtrack ? undefined : dec; // the raw log and the deck log name the Mixtrack's bytes by default
     for (const m of detail) {
       if (!Array.isArray(m) || m.length !== 3 || !m.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) continue;
       const msg = m as [number, number, number];
-      // The on-screen switch may have changed a bank since the last message.
-      state.bank.A = getPadBank("A"); state.bank.B = getPadBank("B");
-      const outputs = decodeMidi(msg, state, ctx);
-      setPadShift(state.shift);
-      // The FX pickers a Shift + BEATS step opened close as soon as Shift is up (a no-op while they are closed).
-      if (!state.shift) setFxPickerPeek(null);
+      const outputs = dec.decode(msg, ctx);
+      setPadShift(dec.shift());
+      // The FX pickers a Shift + BEATS step opened close as soon as Shift is up (a no-op while they are closed). Mixtrack only.
+      if (dec === mixtrack && !state.shift) setFxPickerPeek(null);
       // Asked once per message that could be held back, and before the outputs run (a dispatched key may close a surface).
       const surfaceOpen = outputs.some(o => heldBack(o, true)) && hasOpenSurface();
-      if (rawMidiLogOn()) noteRawMidi(msg, describeMidiOutputs(outputs, isUnhandled(outputs), msg, o => heldBack(o, surfaceOpen)));
+      if (rawMidiLogOn()) noteRawMidi(msg, describeMidiOutputs(outputs, isUnhandled(outputs), msg, o => heldBack(o, surfaceOpen), other));
       if (surfaceOpen && outputs.some(o => heldBack(o, true) && announcesHeldBack(o))) toast.info(HELD_BACK_TOAST, { id: "midi-held-back" });
-      if (outputs.some(reachesDeck)) noteMidiInput(msg, state.shift, outputs, ctx.now); // the deck log's "last input": one slot
+      if (outputs.some(reachesDeck)) noteMidiInput(msg, dec.shift(), outputs, ctx.now, dec === mixtrack ? undefined : dec); // the deck log's "last input": one slot
       if (isUnhandled(outputs)) {
         noteUnhandledMidi(msg);
-        if (deckLayerWarningDue(msg, deckLayerWarnedAt, ctx.now)) {
+        if (dec === mixtrack && deckLayerWarningDue(msg, deckLayerWarnedAt, ctx.now)) {
           deckLayerWarnedAt = ctx.now;
           toast.warning("Ο controller είναι στο layer Deck 3/4. Πάτησε το κουμπί deck για να γυρίσεις στο Deck 1/2.");
         }
@@ -536,11 +580,13 @@ export function installMidiBridge(): () => void {
           bus.flush();
           pressJumpPad(o.deck, o.pad, o.shifted);
         } else if (o.kind === "fxrack") {
-          // Not guarded by hasOpenSurface: a held effect must always be able to end.
+          // Not guarded by hasOpenSurface: a held effect must always be able to end. A DDJ-FLX4 output may name its deck.
           if (o.control === "paddle") paddle(o.deck, o.value);
-          else if (o.control === "amount") controllerAmount(o.value, fxDeck());
-          else if (o.control === "beats") controllerBeats(o.value, fxDeck());
-          else if (o.control === "step") { const on = controllerStep(o.value, deckTempo, fxDeck()); if (on) setFxPickerPeek(on); }
+          else if (o.control === "amount") controllerAmount(o.value, o.deck ?? fxDeck());
+          else if (o.control === "beats") controllerBeats(o.value, o.deck ?? fxDeck());
+          else if (o.control === "step" && dec === mixtrack) { const on = controllerStep(o.value, deckTempo, fxDeck()); if (on) setFxPickerPeek(on); }
+          else if (o.control === "step") { const d = o.deck ?? fxDeck(); if (d) controllerStep(o.value, deckTempo, d); else noFxDeck(); }
+          else if (o.control === "toggle") { const d = o.deck ?? fxDeck(); if (d) controllerToggle(d); else noFxDeck(); }
           else if (o.control === "pick") controllerPick(o.button, deckTempo, fxDeck());
           else controllerStore(o.button, fxDeck());
         } else if (o.kind === "phrase-sync") {
@@ -559,30 +605,49 @@ export function installMidiBridge(): () => void {
       }
     }
   }
+  const onMixtrack = (e: Event) => onMessages(e, mixtrack);
+  const onExtra = (e: Event) => { if (extra) onMessages(e, extra); };
   function onStatus(e: Event) {
-    const connected = (e as CustomEvent).detail?.connected;
+    const detail = (e as CustomEvent).detail;
+    const connected = detail?.connected;
     if (typeof connected !== "boolean") return;
-    if (!connected) {
+    // No device named: the Mixtrack (the shell names only the DDJ-FLX4).
+    const device: ControllerId | null = connected ? (detail.device === FLX4 ? FLX4 : MIXTRACK) : null;
+    // One controller unplugged and another plugged in within one scan: the page never sees connected: false.
+    const changed = connected && activeDevice !== null && activeDevice !== device;
+    if (!connected || changed) {
       // A held nudge goes now, even when setMidiConnected(false) below finds the controller already counted as gone.
       nudge.release("A"); nudge.release("B");
-      state.pitchMsb = { A: null, B: null }; state.bank = { A: "cue", B: "cue" }; state.paddle = { A: null, B: null };
-      state.shift = false; state.cuts = { A: false, B: false }; state.cutPads = { A: 0, B: 0 }; state.cutGuardUntil = 0;
+      mixtrack.reset();
+      extra?.reset();
       // Only when a controller goes: without one, a pad bank chosen on screen must stay.
       if (heard) resetPadBanks();
       knobs.reset();
       controllerDisconnected();
+      setFxPickerPeek(null);
+      if (changed) {
+        // setMidiConnected(false) does these on a disconnect; a device change keeps the two decks, so done here.
+        releaseBends();
+        resetPickup();
+        bus.send({ deck: "A", cmd: "cue-release", value: 0 });
+        bus.send({ deck: "B", cmd: "cue-release", value: 0 });
+      }
     }
+    activeDevice = device;
+    setControllerDevice(device);
     heard = connected;
     setMidiConnected(connected);
   }
 
-  window.addEventListener("cratemind:midi", onMidi);
+  window.addEventListener("cratemind:midi", onMixtrack);
+  if (extra) window.addEventListener(extra.event, onExtra);
   window.addEventListener("cratemind:midi-status", onStatus);
   return () => {
     bus.flush();
     nudge.cancel("A"); nudge.cancel("B");
     releaseBends();
-    window.removeEventListener("cratemind:midi", onMidi);
+    window.removeEventListener("cratemind:midi", onMixtrack);
+    if (extra) window.removeEventListener(extra.event, onExtra);
     window.removeEventListener("cratemind:midi-status", onStatus);
   };
 }

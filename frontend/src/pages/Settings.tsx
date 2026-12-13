@@ -2,7 +2,9 @@ import { PlaybackOptions } from "../components/PlaybackOptions";
 import { ThemeSwitch } from "../components/ThemeSwitch";
 import { FONT_SIZE_LABEL, FONT_SIZE_OPTIONS, ROW_SIZE_LABEL, ROW_SIZE_OPTIONS, TABLE_SIZE_HELP, fontSizeOf, rowSizeOf } from "../lib/tableLook";
 import { PAD_MODE_HELP } from "../lib/bankPads";
-import { PAD_BANK_BUTTON, PAD_BANK_LABEL } from "../lib/padBank";
+import { PAD_BANK_LABEL } from "../lib/padBank";
+import { padBankButtons, useControllerDevice } from "../lib/controllers";
+import { controllerCardText, showsFxButtons } from "../lib/controllerUi";
 import { MasterHostSection } from "../components/MasterHostSection";
 import { TestToolsSettings } from "../components/TestToolsSettings";
 import { NowPlayingSettings } from "../components/NowPlayingSettings";
@@ -1087,20 +1089,25 @@ function ControllerSettings() {
   const entries = useUnhandledMidi();
   const [jogNudge, setJogNudge] = usePref("jogNudge");
   const [fxPick, setFxPick] = usePref("fxButtonsPickEffect");
+  const device = useControllerDevice();
+  const card = controllerCardText(device);
+  const buttons = padBankButtons(device);
   const [preTrigger] = usePref("preTrigger");
   const [shiftPad, setShiftPad] = usePref("preTriggerShiftPad");
   return (
     <SettingsCard
       id={anchorDomId("controller")}
       title="Controller"
-      description="Υποστηρίζεται ένα controller, το Numark Mixtrack Platinum FX. Άλλα controllers δεν αναγνωρίζονται ακόμη."
+      description={card.description}
     >
       <SettingToggle
         label="Jog nudge όταν παίζει το deck"
-        help="Όσο ένα deck παίζει, το γύρισμα του jog ανεβάζει ή κατεβάζει λίγο το tempo για όσο γυρίζει, όπως τα κουμπιά bend. Όταν είναι κλειστό, το jog δεν κάνει τίποτα σε deck που παίζει. Το jog δεν σταματά και δεν μετακινεί ποτέ ένα deck που παίζει: με Shift, ή όσο κρατάς ένα κουμπί bend, το γύρισμα εκεί δεν κάνει τίποτα. Σε σταματημένο deck το jog μετακινεί τη θέση όπως πριν, και με Shift πιο γρήγορα. Τη θέση ενός deck που παίζει την αλλάζεις με κλικ στη μεγάλη ή στη μικρή κυματομορφή, από τα cue pads και τα jump pads."
+        help="Όσο ένα deck παίζει, το γύρισμα του jog ανεβάζει ή κατεβάζει λίγο το tempo για όσο γυρίζει, όπως τα κουμπιά bend. Όταν είναι κλειστό, το jog δεν κάνει τίποτα σε deck που παίζει. Το jog δεν σταματά και δεν μετακινεί ποτέ ένα deck που παίζει: με Shift, ή όσο κρατάς ένα κουμπί bend, το γύρισμα εκεί δεν κάνει τίποτα. Σε σταματημένο deck το jog μετακινεί τη θέση όπως πριν, και με Shift πιο γρήγορα. Τη θέση ενός deck που παίζει την αλλάζεις με κλικ στη μεγάλη ή στη μικρή κυματομορφή, από τα cue pads και τα jump pads. Στο DDJ-FLX4 το ίδιο κάνουν η πάνω πλευρά του jog και το πλαϊνό του δαχτυλίδι."
         checked={jogNudge}
         onCheckedChange={setJogNudge}
       />
+      {/* The six FX buttons are the Mixtrack's; the DDJ-FLX4 shows its own help in their place. The card shows only in the desktop app. */}
+      {showsFxButtons(true, device) ? <>
       <SettingToggle
         label="Τα κουμπιά FX διαλέγουν εφέ"
         help="Κάθε ένα από τα έξι κουμπιά FX βάζει το εφέ του σε ένα deck: σε αυτό που έπαιξε τελευταίο, αλλιώς σε αυτό που άναψε τελευταίο το FX του. Το άλλο deck κρατά το δικό του εφέ. Το εφέ κάθε κουμπιού το διαλέγεις εδώ από κάτω, με δεξί κλικ σε ένα εφέ στη λίστα του deck, ή με Shift + κουμπί, που του δίνει το εφέ που έχει τώρα εκείνο το deck. Όσο είναι κλειστό, τα κουμπιά γράφουν σημειώσεις μετάβασης, όπως πριν. Shift + Beats αλλάζει εφέ με τη σειρά της λίστας, στο ίδιο deck, πάντα."
@@ -1108,6 +1115,14 @@ function ControllerSettings() {
         onCheckedChange={setFxPick}
       />
       <FxButtonRows />
+      </> : card.help && (
+        <div className="px-4 pt-1.5">
+          <p data-setting-row className="py-1 text-ui text-cm-text">DDJ-FLX4</p>
+          <ul aria-label="DDJ-FLX4" className="max-w-prose list-disc space-y-1 pl-5 text-xs leading-relaxed text-cm-muted">
+            {card.help.map(line => <li key={line}>{line}</li>)}
+          </ul>
+        </div>
+      )}
       <SettingToggle
         label="Shift + cue pad: άλμα στο τέλος του μέρους"
         help="Στην ομάδα Cue του controller, Shift + pad βάζει το άλμα στο cue του pad σε αναμονή για το τέλος του μέρους, αντί να σβήνει το cue. Όσο είναι ανοιχτό, το cue σβήνεται από το μενού του pad στην οθόνη («Διαγραφή cue…»). Θέλει ανοιχτό το «Ενέργειες στο τέλος του μέρους» (Decks › Mixer)."
@@ -1115,6 +1130,8 @@ function ControllerSettings() {
         onCheckedChange={setShiftPad}
         disabled={!preTrigger}
       />
+      {/* Mixxx's map of the Mixtrack; the DDJ-FLX4's Shift presses are in its own help above. */}
+      {showsFxButtons(true, device) && (
       <div className="px-4 pt-1.5">
         <p data-setting-row className="text-ui text-cm-text">Συντομεύσεις με Shift</p>
         <ul aria-label="Συντομεύσεις του controller με Shift" className="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
@@ -1127,6 +1144,7 @@ function ControllerSettings() {
         </ul>
         <p className="mt-1 text-xs text-cm-faint">Τα Shift + Sync, Shift + Play και Shift + AUTO LOOP ακολουθούν τον χάρτη του Mixxx και δεν έχουν επιβεβαιωθεί στη συσκευή· αν ένα δεν κάνει τίποτα, δες τα «Μηνύματα χωρίς αντιστοίχιση».</p>
       </div>
+      )}
       <div className="px-4 pt-1.5">
         <details className="group/pads min-w-0">
           <summary data-setting-row className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-ui text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
@@ -1135,17 +1153,18 @@ function ControllerSettings() {
           </summary>
           <div className="pb-1 pl-5">
             <p className="mt-1 max-w-prose text-xs leading-relaxed text-cm-muted">
-              Τα τέσσερα κουμπιά πάνω από τα pads διαλέγουν τι κάνουν τα οκτώ pads κάθε deck. Τα pads στην οθόνη δείχνουν την ομάδα που είναι ενεργή και κάνουν το ίδιο με κλικ· η ομάδα αλλάζει και με δεξί κλικ σε ένα pad.
+              {card.padIntro}
             </p>
             <ul aria-label="Ομάδες pads" className="mt-2 grid grid-cols-[auto_auto_1fr] gap-x-4 gap-y-1 text-xs">
               {PAD_MODE_HELP.map(row => (
                 <li key={row.bank} className="contents">
-                  <span className="font-mono text-cm-faint">{PAD_BANK_BUTTON[row.bank]}</span>
+                  <span className="font-mono text-cm-faint">{buttons[row.bank]}</span>
                   <span className="text-cm-text">{PAD_BANK_LABEL[row.bank]}</span>
                   <span className="text-cm-muted">{row.text}</span>
                 </li>
               ))}
             </ul>
+            {card.padNote && <p className="mt-2 max-w-prose text-xs leading-relaxed text-cm-muted">{card.padNote}</p>}
           </div>
         </details>
       </div>

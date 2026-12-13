@@ -233,6 +233,12 @@ export function controllerBeats(delta: number, deck: DeckId | null) {
   if (presetById(current().decks[deck].preset)?.slider?.place === "stepper") stepSlider(deck, delta);
   else stepBeats(deck, delta);
 }
+/** DDJ-FLX4 BEAT FX ON/OFF: a plain on/off of that deck's effect, as the FX row's button (latched). With no deck it does nothing. */
+export function controllerToggle(deck: DeckId | null) {
+  if (!deck) return;
+  if (current().decks[deck].on) release(deck);
+  else engage(deck, "latch");
+}
 /** Window blur or controller disconnect: ends holds only, never latches. */
 export function releaseHeld() {
   for (const deck of DECKS) if (current().decks[deck].held) release(deck, true);

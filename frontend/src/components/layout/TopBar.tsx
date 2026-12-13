@@ -10,6 +10,8 @@ import { TRACKS_REMOVED } from "../../lib/libraryRemoval";
 import { INSTALL_NOW, installNow, updateAnnouncement, updateChipText, useAppUpdate, type UpdateState } from "../../lib/appUpdate";
 import { usePref } from "../../lib/prefs";
 import { useMidiConnected } from "../../lib/mixer";
+import { useControllerDevice } from "../../lib/controllers";
+import { controllerStatusName } from "../../lib/controllerUi";
 import { useTwoDeck } from "../../lib/player";
 import { useOutsideMaster } from "../../lib/recorder";
 import type { Job } from "../../lib/types";
@@ -309,14 +311,15 @@ function useRightGroup(content: RefObject<HTMLDivElement | null>, centre: RefObj
 
 /** Plain text that ignores the pointer, so it drags the window like the empty strip. */
 function ControllerStatus({ update, macJob = false, waiting = false }: { update: boolean; macJob?: boolean; waiting?: boolean }) {
-  const connected = useMidiConnected();
+  const name = controllerStatusName(useMidiConnected(), useControllerDevice());
+  const connected = name !== null;
   const tiers = update ? (macJob ? CONTROLLER_TIERS_UPDATE_JOB : CONTROLLER_TIERS_UPDATE) : waiting ? WAITING_TIERS.controller : CONTROLLER_TIERS;
   return (
     <div className={cn(barChip, "pointer-events-none border-transparent px-1 dark:border-transparent", tiers.chip)}>
       <DjController aria-hidden className={cn("size-4", connected ? "text-cm-cyan" : "text-cm-faint")} />
-      {/* The controller's full name where the bar has the room, «Mixtrack» alone under that, then the icon alone. */}
+      {/* The controller's full name where the bar has the room, «Mixtrack» alone under that, then the icon alone. «DDJ-FLX4» has no short form. */}
       <span className={cn("whitespace-nowrap", tiers.name, connected ? "text-cm-text" : "text-cm-faint")}>
-        {connected ? <>Mixtrack<span className={tiers.full}> Platinum FX</span></> : "Κανένα controller"}
+        {name ? <>{name.short}{name.rest && <span className={tiers.full}>{name.rest}</span>}</> : "Κανένα controller"}
       </span>
     </div>
   );

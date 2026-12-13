@@ -16,7 +16,7 @@
 
 - For any DJ at home. It was made for psytrance (sub-genres, BPM ranges, energy judged within the track's own genre), but it also works for house, techno, trance, drum & bass, downtempo and whatever else you have.
 - For preparation: getting to know your collection, rating tracks, finding what goes with what, building and listening to a set, practising mixes, recording a mix.
-- With or without a controller. The only supported controller is the Numark Mixtrack Platinum FX.
+- With or without a controller. Two controllers are supported: the Numark Mixtrack Platinum FX and the Pioneer DJ DDJ-FLX4 (the DDJ-FLX4 has not been tried on a real controller yet).
 - For one person on one computer: no account, no cloud.
 
 ## What it is not
@@ -124,7 +124,7 @@ The full list, with the names of the buttons and settings: [`docs/FEATURES.en.md
 - There is no headphone output (cueing) yet.
 - To bring in playlists from Traktor or rekordbox, export them as M3U8 or UTF-8 M3U first. CrateMind matches only tracks already in your collection.
 - The beatgrid can be corrected only as to the first beat of the bar (the DOWNBEAT tool): there is no fine shift or correction of its tempo.
-- One controller: the Numark Mixtrack Platinum FX, and only in the desktop app. The «Άλματα» (Jumps) pad mode (FADER CUTS), Shift on the «Κατάσταση» (Status) pads (SAMPLE), the layout of «Βαθμολόγηση» (Rating) (AUTO LOOP), jog nudge and the effects' sliders from the BEATS knob have not been tried on the controller itself yet.
+- Two controllers, and only in the desktop app: the Numark Mixtrack Platinum FX and the Pioneer DJ DDJ-FLX4. The DDJ-FLX4 has not been tried on a real controller yet, on the Mac or on Windows: it was built from the maker's official MIDI list and from Mixxx's mapping. With both plugged in, the Mixtrack is the one used. On the Mixtrack, the «Άλματα» (Jumps) pad mode (FADER CUTS), Shift on the «Κατάσταση» (Status) pads (SAMPLE), the layout of «Βαθμολόγηση» (Rating) (AUTO LOOP), jog nudge and the effects' sliders from the BEATS knob have not been tried on the controller itself yet.
 - The app is in Greek only, and a few words stay in English (BPM, beatgrid, tag, export).
 - There is no version for Linux or for Intel Macs.
 - The Mac app's self-update has not yet been tried end to end on a real Mac; the update archive is checked in every CI build. On Windows, the update states in the top bar and «Εγκατάσταση τώρα» (Install now) were tried on a real computer with a test update from a local folder (install and reopen); the question when a deck holds a track and the refusal while «REC» records have not been tried there yet.

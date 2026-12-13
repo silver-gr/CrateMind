@@ -12,6 +12,7 @@ import { getPref, moveOldDefaultBackground, subscribePrefs } from "./lib/prefs";
 import { dropGapBeatsFrom, setDropGapBeats } from "./lib/trackStructure";
 import { initTour } from "./lib/tour";
 import { installMidiBridge } from "./lib/midi";
+import { createFlx4Decoder } from "./lib/midiFlx4";
 import { installDeckEventLog } from "./lib/deckEventLog";
 import { setCrossfaderCurve, setStartPitchRange } from "./lib/mixer";
 import { setPurePlay } from "./lib/audio/stretchDeck";
@@ -37,7 +38,7 @@ function PreferenceWriteNotice() {
 
 const visualsWindow = new URLSearchParams(location.search).has("visuals-window");
 if (!visualsWindow) {
-installMidiBridge();
+installMidiBridge(createFlx4Decoder()); // the Mixtrack Platinum FX, and the DDJ-FLX4 on its own event
 installDeckEventLog();
 installScrollFades();
 installScrollGlow();
