@@ -410,7 +410,7 @@ export default function SetTimeline({
                   <SmartChip key={code} tone={ROLE_LOOK[code].tone} icon={ROLE_LOOK[code].icon} title={ROLE_MEANING[code]} className="px-1.5 py-0 text-2xs">{capFirst(ROLE_LABEL[code])}</SmartChip>
                 ))}
                 {libraryProfile === "dj" && <VoiceTag voice={row.profile?.vocal_density} />}
-                <StatusBadge status={row.profile?.personal_status} solid />
+                <StatusBadge status={row.profile?.personal_status} profile={libraryProfile} solid />
               </div>
 
               {/* Fixed metadata columns stay aligned across every track. */}

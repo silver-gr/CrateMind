@@ -24,9 +24,9 @@ export function useShownSplitPart(): LibrarySplitPart | null {
 }
 
 /** The Library part keeps at least this much of the page column. */
-export const LIBRARY_SPLIT_MIN = 560;
+export const LIBRARY_SPLIT_MIN = 540;
 /** The set column's narrowest, default (the owner's ~980 px) and widest width. */
-export const SET_SPLIT_MIN = 480;
+export const SET_SPLIT_MIN = 470;
 export const SET_SPLIT_DEFAULT = 980;
 export const SET_SPLIT_MAX = 1600;
 export const SPLIT_WIDTH_KEY = "cm:library-split-width";
@@ -45,7 +45,7 @@ export function splitWidth(stored: number, room: number): number {
   return Math.max(SET_SPLIT_MIN, Math.min(stored, room));
 }
 
-export const SPLIT_EMPTY_HINT = "Σύρε εδώ κομμάτια από τον πίνακα, ή πάτα το + στη γραμμή τους.";
+export const SPLIT_EMPTY_HINT = "Σύρε εδώ κομμάτια από τον πίνακα ή κάνε δεξί κλικ σε ένα κομμάτι και διάλεξε «Προσθήκη στο…» με το όνομα του ενεργού set.";
 
 export const SPLIT_PARTS = {
   set: {

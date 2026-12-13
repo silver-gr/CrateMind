@@ -9,7 +9,7 @@ import type { BeatGridDto } from "./types";
 
 /** What a track is missing for a mix, in the order shown. */
 export type MixGate = "downbeat" | "grid" | "structure";
-/** Why a fact is unknown: never analysed, a read that failed, or a grid measured before the bar line was scored. */
+/** Why a fact is unknown: never analysed, unreadable data, or a grid measured before the bar line was scored. */
 export type UnknownReason = "unmeasured" | "failed" | "unscored";
 export type MixReadiness =
   | { state: "loading" }
@@ -30,6 +30,16 @@ export interface MeasuredInputs {
   bpm: number | null;
 }
 
+function validStructureMeasurements({ quality, sections }: TrackStructure): boolean {
+  if (!Number.isFinite(quality) || !Array.isArray(sections) || sections.length === 0) return false;
+  for (const section of sections) {
+    if (!section || !Number.isFinite(section.start_s) || section.start_s < 0 ||
+        !Number.isFinite(section.beats) || section.beats <= 0 ||
+        typeof section.bass !== "boolean" || !Number.isFinite(section.level)) return false;
+  }
+  return true;
+}
+
 /**
  * «Έτοιμο για mix»: the three gates the decks already act on. A bar line that is not a guess (`barLineUncertain`, or the
  * user's downbeat), a grid Sync trusts (`quantizeGrid` with the tempo `loadSettings` gives it), and a sure structure
@@ -40,6 +50,7 @@ export function mixReadiness({ measured, dto, downbeat, structure, bpm }: Measur
   if (measured === false) return { state: "unknown", reason: "unmeasured" };
   if (measured === null || downbeat.failed) return { state: "unknown", reason: "failed" };
   if (measured === undefined || dto === undefined || structure === undefined || !downbeat.ready) return { state: "loading" };
+  if (structure && !validStructureMeasurements(structure)) return { state: "unknown", reason: "failed" };
   const grid = buildBeatGrid(dto, bpm, null, downbeat.value);
   const gates: MixGate[] = [];
   if (barLineUncertain(grid)) gates.push("downbeat");
@@ -65,6 +76,7 @@ export type BreakFact =
 
 /** «Μεγαλύτερο break»: the longest break of a sure structure in whole bars. It does not wait for the grid or the downbeat. */
 export function breakFact(measured: boolean | null | undefined, structure: TrackStructure | null | undefined): BreakFact {
+  if (structure && !validStructureMeasurements(structure)) return { state: "unknown", reason: "failed" };
   if (structure && structure.quality >= STRUCTURE_SURE) {
     const longest = longestBreak(structure.sections);
     return longest ? { state: "bars", bars: Math.max(1, Math.round(longest.beats / 4)), start_s: longest.start_s } : { state: "none" };

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { PAD_BOX, PAD_GRID, bigFace } from "../src/components/BankPads";
 import { CuePads } from "../src/components/CuePads";
+import { StatusBadge } from "../src/components/ui/StatusBadge";
 import type { CueState } from "../src/components/PlayerCues";
 import { PAD_BANK_ICON, PAD_MODE_HELP, bankPadFaces, bankPadPress, padBankMenuEntries } from "../src/lib/bankPads";
 import { ROLE_LOOK, STATUS_LOOK } from "../src/lib/roleLook";
@@ -106,8 +107,9 @@ describe("what the on-screen pads show and send", () => {
     expect(upper.slice(5).map(face => [face.color, face.icon, face.meter])).toEqual([STATUS_LOOK.approved, STATUS_LOOK.weapon, STATUS_LOOK.avoid].map(look => [{ tone: look.tone }, look.icon, undefined]));
     expect(upper.slice(5).map(face => face.icon)).toEqual([CheckCircle2, Crosshair, Ban]);
     // The statuses keep StatusBadge's tones.
-    const badge = readFileSync(new URL("../src/components/ui/StatusBadge.tsx", import.meta.url), "utf8");
-    for (const [status, look] of Object.entries(STATUS_LOOK)) expect(badge).toContain(`${status}: { tone: "${look.tone}" }`);
+    for (const [status, look] of Object.entries(STATUS_LOOK)) {
+      expect(renderToString(<StatusBadge status={status} quietUnknown={false} solid />)).toContain(`bg-cm-${look.tone}`);
+    }
     const status = bankPadFaces("status", false, "dj");
     const looks = [STATUS_LOOK.approved, STATUS_LOOK.weapon, STATUS_LOOK.avoid, ROLE_LOOK.bridge, ROLE_LOOK.opener, ROLE_LOOK.reset, ROLE_LOOK.closer];
     expect(status.slice(0, 7).map(face => [face.color, face.icon])).toEqual(looks.map(look => [{ tone: look.tone }, look.icon]));

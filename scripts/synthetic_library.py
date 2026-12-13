@@ -167,10 +167,18 @@ def build(folder: Path, count: int, identity: bool, seed: int = 7) -> dict[str, 
                 "edited": 0, "source_version": 2, "imported_at": now,
                 "downbeat_confidence": round(rng.uniform(0.3, 1), 2),
             })
-            sections = [{"start": i * 60.0, "end": (i + 1) * 60.0, "bass": i % 3 != 0} for i in range(8)]
+            beat_seconds = 60 / bpm
+            beats_per_section = int(duration / beat_seconds) // (8 * 4) * 4
+            sections = [
+                {"start_s": round(i * beats_per_section * beat_seconds, 3), "beats": beats_per_section,
+                 "bass": i % 3 != 0, "level": 1.0 if i % 3 != 0 else 0.2}
+                for i in range(8)
+            ]
             structures.append({
                 "track_id": tid, "version": 4, "quality": 0.8, "created_at": now,
-                "data": json.dumps({"bpm": bpm, "sections": sections, "phrases": [i * 13.2 for i in range(36)]}),
+                "data": json.dumps({"bpm": bpm, "sections": sections,
+                                    "anchors": [sections[i]["start_s"] for i in range(1, len(sections), 3)],
+                                    "phrases": [round(beat * beat_seconds, 3) for beat in range(0, 8 * beats_per_section, 32)]}),
             })
         if sound_rng.random() < 0.9:
             centre = centres[tracks[-1]["genre"]]

@@ -7,7 +7,7 @@ import type { CarriedTransition } from "../src/lib/transitions/carry";
 import { pairWarnings } from "../src/lib/setChecks";
 
 // The set rows as «Χτίσιμο set» draws them, recorded from the code before the set column was shared with «Αρχεία»
-// (.omc/plans/2026-12-10-library-set-split.md §6). It must still render byte for byte the same.
+// (.omc/plans/2026-12-10-library-set-split.md §6), with the compact Therapy status wording from the 1.0 audit.
 
 const noop = () => {};
 

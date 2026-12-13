@@ -642,7 +642,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           })()}
                         </div>
                       );
-                      case "status": return <div key={id} role="cell" className="flex h-full min-w-0 items-center justify-center px-1.5"><StatusBadge status={t.personal_status} solid /></div>;
+                      case "status": return <div key={id} role="cell" className="flex h-full min-w-0 items-center justify-center px-1.5"><StatusBadge status={t.personal_status} profile={libraryProfile} solid /></div>;
                       case "energy": case "darkness": case "valence": case "melody": case "weirdness": return (
                         <div key={id} role="cell" className="min-w-0 px-3 text-center">
                           {ratingBands && id !== "valence" && id !== "weirdness" && t[id] != null

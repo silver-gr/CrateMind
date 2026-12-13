@@ -850,7 +850,7 @@ export default function Library() {
   // J/K navigation
   useLayoutEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (isTypingTarget(e.target)) return;
+      if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || isTypingTarget(e.target)) return;
       if (e.key !== "j" && e.key !== "k") return;
       if (inView || tagShown) return;
       const selectedId = selected?.track.id;

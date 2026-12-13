@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { StatusBadge } from "../src/components/ui/StatusBadge";
 import { statusLabel } from "../src/lib/labels";
@@ -7,8 +6,7 @@ import { Ban, CheckCircle2, CircleDashed, Crosshair, Headphones, Zzz } from "../
 import { STATUS_LOOK } from "../src/lib/roleLook";
 import { STATUS_MEANING } from "../src/lib/tasteProfile";
 import { STATUS_VALUES } from "../src/lib/types";
-
-const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+import { getPref, setPref } from "../src/lib/prefs";
 
 describe("status labels", () => {
   test("the six stored statuses keep their labels", () => {
@@ -16,22 +14,38 @@ describe("status labels", () => {
     expect(STATUS_VALUES.map(status => statusLabel(status, "dj"))).toEqual(["άγνωστο", "δοκιμή", "εγκεκριμένο", "banger", "αποσυρμένο", "απόφυγε"]);
   });
 
-  test("the two leftover statuses no list offers have no label and no tone of their own", () => {
-    expect(statusLabel("needs_review", "dj")).not.toBe("έλεγχος");
-    expect(statusLabel("overplayed", "dj")).not.toBe("πολυπαιγμένο");
-    const badge = read("components/ui/StatusBadge.tsx");
-    const tones = badge.slice(badge.indexOf("const STATUS"), badge.indexOf("};"));
-    expect([...tones.matchAll(/^\s+(\w+): \{ tone/gm)].map(match => match[1])).toEqual([...STATUS_VALUES]);
-    // A stored one (an import) still shows, in the muted tone of an unknown word.
-    const [old, unknown] = [renderToString(<StatusBadge status="overplayed" />), renderToString(<StatusBadge status="unknown" quietUnknown={false} />)];
-    expect(old).toContain("overplayed");
-    expect(old.match(/class="([^"]*)"/)![1]).toBe(unknown.match(/class="([^"]*)"/)![1]);
+  test("Therapy's approved and legacy weapon pills fit a short Greek label and expose the full label", () => {
+    const previous = getPref("libraryProfile");
+    try {
+      setPref("libraryProfile", "therapy");
+      for (const status of ["approved", "weapon"]) {
+        const pill = renderToString(<StatusBadge status={status} solid />);
+        expect(pill).toContain('title="Εγκεκριμένο"');
+        expect(pill).toContain('aria-hidden="true">Έγκριση</span>');
+        expect(pill).toContain('class="sr-only">Εγκεκριμένο</span>');
+        expect(renderToString(<StatusBadge status={status} />)).toContain("Εγκεκριμένο");
+      }
+    } finally { setPref("libraryProfile", previous); }
   });
 
-  test("the six stored statuses keep their tones", () => {
-    const badge = read("components/ui/StatusBadge.tsx");
-    for (const line of ['unknown: { tone: "muted" }', 'testing: { tone: "blue" }', 'approved: { tone: "cyan" }', 'weapon: { tone: "chartreuse" }', 'retired: { tone: "muted" }', 'avoid: { tone: "rose" }']) {
-      expect(badge).toContain(line);
+  test("unrecognized stored statuses use the Greek unknown badge for each profile", () => {
+    for (const profile of ["dj", "therapy"] as const) {
+      const unknown = renderToString(<StatusBadge status="unknown" profile={profile} quietUnknown={false} />);
+      expect(unknown).toContain(statusLabel("unknown", profile));
+      for (const status of ["needs_review", "overplayed", "candidate"]) {
+        expect(renderToString(<StatusBadge status={status} profile={profile} />)).toBe(unknown);
+      }
+    }
+  });
+
+  test("all six stored statuses use their shared tones and their profile's full label", () => {
+    for (const status of STATUS_VALUES) {
+      for (const profile of ["dj", "therapy"] as const) {
+        const outline = renderToString(<StatusBadge status={status} profile={profile} quietUnknown={false} />);
+        expect(outline).toContain(`>${statusLabel(status, profile)}<`);
+      }
+      const pill = renderToString(<StatusBadge status={status} profile="dj" quietUnknown={false} solid />);
+      expect(pill).toContain(`bg-cm-${STATUS_LOOK[status].tone}`);
     }
   });
 
