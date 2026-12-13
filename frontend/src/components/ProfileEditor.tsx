@@ -1,4 +1,4 @@
-import { useEffect, useState, type Ref } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { nativeAction } from "../lib/desktopRuntime";
@@ -10,6 +10,7 @@ import type { Facet, FacetValue, Profile, SoundCloudTrackDetail } from "../lib/t
 import { editorStatus, statusLabel, statusValues } from "../lib/labels";
 import { apiMessage, notifyFacetsChanged, tagDisplayName, useFacets } from "../lib/facets";
 import { changedProfileFields, numFields, type NumField } from "../lib/profileFields";
+import { profileDraftKey, restoreProfileDraft, stashProfileDraft } from "../lib/profileDrafts";
 import { getPref } from "../lib/prefs";
 import { STATUS_LOOK } from "../lib/roleLook";
 import { FacetEditor } from "./FacetEditor";
@@ -124,11 +125,16 @@ export default function ProfileEditor({
   const capabilities = useCapabilities();
   const [keyFormat] = usePref("keyFormat");
   const [fileGenreChip] = usePref("fileGenreChip");
-  const [draft, setDraft] = useState<Partial<Profile>>(detail.profile ?? {});
+  // Unsaved edits are kept per profile and track (lib/profileDrafts.ts): another track, a layout switch or leaving the
+  // page no longer drops a note typed but not saved.
+  const draftKey = profileDraftKey(getPref("libraryProfile"), detail.track.id);
+  const [draft, setDraft] = useState<Partial<Profile>>(() => restoreProfileDraft(draftKey, detail.profile).draft);
   // The profile as it was loaded with this track. A save sends only what differs from it: the Library
   // patches detail.profile when a deck or a pad writes, and a diff against that would send the
   // editor's older value back over the deck's write.
-  const [base, setBase] = useState<Partial<Profile>>(detail.profile ?? {});
+  const [base, setBase] = useState<Partial<Profile>>(() => restoreProfileDraft(draftKey, detail.profile).base);
+  const latest = useRef({ draft, base });
+  latest.current = { draft, base };
   const [saving, setSaving] = useState(false);
   const [newTag, setNewTag] = useState("");
   const [facetBusy, setFacetBusy] = useState(false);
@@ -145,9 +151,13 @@ export default function ProfileEditor({
   const tagCount = detail.tags.length;
 
   useEffect(() => {
-    setDraft(detail.profile ?? {});
-    setBase(detail.profile ?? {});
-  }, [detail.track.id]);
+    const start = restoreProfileDraft(draftKey, detail.profile);
+    setDraft(start.draft);
+    setBase(start.base);
+    // On a track change or an unmount, keep what was typed and not saved for this track.
+    return () => stashProfileDraft(draftKey, latest.current.draft, latest.current.base);
+  }, [draftKey]);
+  const unsaved = therapy && Object.keys(changedProfileFields(draft, base)).length > 0;
 
   const set = (patch: Partial<Profile>) => setDraft((d) => ({ ...d, ...patch }));
 
@@ -220,6 +230,17 @@ export default function ProfileEditor({
       {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
       {saving ? "Αποθήκευση…" : "Αποθήκευση προφίλ"}
     </SpecularButton>
+  );
+  const saveBlock = (
+    <div className="min-w-0 space-y-1.5">
+      {unsaved && (
+        <div role="status" className="flex items-center justify-between gap-2 text-xs text-cm-amber">
+          <span className="min-w-0">Μη αποθηκευμένες αλλαγές</span>
+          <Button type="button" size="xs" variant="ghost" onClick={() => setDraft(base)} disabled={saving}>Απόρριψη</Button>
+        </div>
+      )}
+      {saveAction}
+    </div>
   );
 
   // The track's vocabularies and free tags: in the «Προαιρετικά» card for a DJ, in the folding panel in therapy.
@@ -529,7 +550,7 @@ export default function ProfileEditor({
       </GlassPanel>
       )}
 
-      {therapy && (footerTarget ? createPortal(saveAction, footerTarget) : <div className="pt-1">{saveAction}</div>)}
+      {therapy && (footerTarget ? createPortal(saveBlock, footerTarget) : <div className="pt-1">{saveBlock}</div>)}
     </div>
   );
 }
