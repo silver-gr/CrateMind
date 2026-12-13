@@ -1100,7 +1100,8 @@ body {
 .cm-visuals-keys[data-closing] { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .cm-visuals-keys { transition: none; } }
 :root[data-reduce-motion] .cm-visuals-keys { transition: none; }
-:root[data-visuals] [data-sonner-toaster] { display: none !important; }
+/* «Οπτικά» hides the toasts, except a recording that stopped by itself (SHOWN_OVER_VISUALS in lib/recorder.ts). */
+:root[data-visuals] [data-sonner-toast]:not(.cm-toast-visuals) { display: none !important; }
 /* Windows' own caption buttons stand over everything (WindowControls.tsx) and cannot be pressed under the mode. */
 :root[data-visuals] [data-window-controls] { display: none !important; }
 

@@ -185,6 +185,10 @@ function saved(files: string[], seconds: number, clipped: number, missing: strin
   }
 }
 
+/** «Οπτικά» hides every toast except these (index.css): a recording that stopped by itself must not go unnoticed
+ *  behind the visuals (the owner, 2026-12-13: "yes, show that one"). */
+export const SHOWN_OVER_VISUALS = "cm-toast-visuals";
+
 async function abort(s: Session, error: unknown) {
   if (session !== s || state.status !== "on") return;
   session = null;
@@ -192,6 +196,7 @@ async function abort(s: Session, error: unknown) {
   s.port.close();
   publish({ status: "off" });
   toast.error(`Η εγγραφή σταμάτησε: ${messageOf(error)}`, {
+    className: SHOWN_OVER_VISUALS,
     description: `Κρατήθηκε ό,τι γράφτηκε ως τότε (${formatElapsed((s.lastAck - s.startedAt) / 1000)} περίπου): ${s.files.join(", ")}`,
     action: revealAction(s.files[0] ?? s.file),
     duration: Infinity,
@@ -304,6 +309,7 @@ export async function stopRecording(): Promise<void> {
   } catch (error) {
     // A 404 here means the backend already closed the file: its own reason is the flush error.
     toast.error(`Η εγγραφή σταμάτησε με σφάλμα: ${messageOf(flushError ?? error)}`, {
+      className: SHOWN_OVER_VISUALS,
       description: `Κρατήθηκε ό,τι γράφτηκε: ${s.files.join(", ")}`,
       action: revealAction(s.files[0] ?? s.file),
       duration: Infinity,

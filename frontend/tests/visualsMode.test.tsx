@@ -224,7 +224,11 @@ describe("the wiring (read from source)", () => {
     expect(mode).toContain('app?.setAttribute("inert", "")');
     expect(mode).toContain('app?.removeAttribute("inert")');
     expect(mode).toContain('focus.matches(":focus-visible")'); // only a keyboard focus holds the controls
-    expect(css).toContain(":root[data-visuals] [data-sonner-toaster] { display: none !important; }");
+    expect(css).toContain(":root[data-visuals] [data-sonner-toast]:not(.cm-toast-visuals) { display: none !important; }");
+    // Except a recording that stopped by itself (the owner, 2026-12-13): both of its toasts carry the class.
+    const recorder = src("lib/recorder.ts");
+    expect(recorder).toContain('export const SHOWN_OVER_VISUALS = "cm-toast-visuals";');
+    expect(recorder.match(/Η εγγραφή σταμάτησε[^`]*`, \{\n\s+className: SHOWN_OVER_VISUALS,/g)?.length).toBe(2);
     expect(src("components/layout/SoftAuroraBackground.tsx")).toContain('covered ? "visuals"');
   });
 
