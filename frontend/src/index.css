@@ -518,8 +518,9 @@ html, body, #root { height: 100%; }
    owner's of 2026-12-13, "make the whole app see-through, starting very low for all things that are solid". 1 is the
    old whole background. The cut image (lib/seeThroughShapes.ts, or its fallback below) is intersected with every older
    mask layer at this strength, so those layers' own strengths are divided by it first and come out as before; only the
-   layers that were whole come out at this share. Keep it at or above the highest of them (0.6). */
-:root { --cm-see-through-solid: 0.92; }
+   layers that were whole come out at this share. Every value here is a default: Settings › «Εμφάνιση» › «Διαφάνεια»
+   writes them all on <html> (lib/seeThroughLevels.ts, capped there so no part strength exceeds this share). */
+:root { --cm-see-through-solid: 0.85; --cm-see-through-cards: 0.6; --cm-see-through-lanes: 0.85; }
 :root[data-see-through] body { background: transparent; }
 :root[data-see-through] {
   --cm-views-corner-center-y: max(0px, calc(var(--radius-2xl) - var(--cm-views-crop-top, 0px)));
@@ -710,30 +711,32 @@ html, body, #root { height: 100%; }
   -webkit-mask-image: radial-gradient(circle at 0 100%, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
   mask-image: radial-gradient(circle at 0 100%, transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
 }
-:root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: 0.3; }
-:root[data-see-through] .cm-background[data-airy] { --cm-see-through-top: 0.6; }
+:root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: var(--cm-see-through-keep-vivid, 0.3); }
+:root[data-see-through] .cm-background[data-airy] { --cm-see-through-top: var(--cm-see-through-top-airy, 0.6); }
 /* Fills in steps, the owner's (2026-12-03): fields, selects, tab tracks, heads, the query bar and every card, the side
    panels' included (the well, the strong glass, the glass), stay the most solid, at about 60%, and so do the page headers;
    the floating layers (menus and right-click menus, select lists, popovers, dialogs, the Settings window, toasts, the
    floating nav bar: --cm-overlay) 64%; the dock's own fill goes. Floating layers blur what is under them
    by 5 px (the toasts' 4 px is their own class) and page headers by 3 px, so the page under them still reads as a page. */
 :root[data-see-through] {
-  --cm-glass: oklch(0.245 0.008 274 / 0.6);
-  --cm-glass-strong: oklch(0.275 0.009 274 / 0.62);
-  --cm-well: oklch(0.165 0.006 274 / 0.55);
+  /* The cards' share (0.6 by default, «Κάρτες και πεδία»): the strong glass 0.02 above it, the well 0.05 below. */
+  --cm-glass: oklch(0.245 0.008 274 / var(--cm-see-through-cards));
+  --cm-glass-strong: oklch(0.275 0.009 274 / calc(var(--cm-see-through-cards) + 0.02));
+  --cm-well: oklch(0.165 0.006 274 / calc(var(--cm-see-through-cards) - 0.05));
   --cm-overlay: oklch(0.275 0.009 274 / 0.64);
   --cm-overlay-menu: oklch(0.275 0.009 274 / 0.8);
   --cm-overlay-solid: oklch(0.275 0.009 274 / 0.82);
   --cm-overlay-dense: oklch(0.275 0.009 274 / 0.9);
   /* The lanes' screen paints its own ground, so the background is cut out under it (lib/seeThroughShapes.ts, the
-     `data-screen-solid` screen) and its fill keeps the solid share. «Διαφανές πάνελ κυματομορφών» keeps its own fill. */
-  --cm-wave-bg: oklch(0.14 0.006 274 / var(--cm-see-through-solid));
+     `data-screen-solid` screen) and its fill keeps its own share («Κυματομορφές decks»). «Διαφανές πάνελ κυματομορφών»
+     keeps its own fill (styles/deck.css, `--cm-wave-clear`). */
+  --cm-wave-bg: oklch(0.14 0.006 274 / var(--cm-see-through-lanes));
 }
 :root[data-see-through]:is([data-theme="light"], .light) {
-  --cm-wave-bg: oklch(1 0 0 / var(--cm-see-through-solid));
-  --cm-glass: oklch(0.992 0.002 274 / 0.6);
-  --cm-glass-strong: oklch(1 0 0 / 0.62);
-  --cm-well: oklch(0.945 0.005 274 / 0.55);
+  --cm-wave-bg: oklch(1 0 0 / var(--cm-see-through-lanes));
+  --cm-glass: oklch(0.992 0.002 274 / var(--cm-see-through-cards));
+  --cm-glass-strong: oklch(1 0 0 / calc(var(--cm-see-through-cards) + 0.02));
+  --cm-well: oklch(0.945 0.005 274 / calc(var(--cm-see-through-cards) - 0.05));
   --cm-overlay: oklch(1 0 0 / 0.64);
   --cm-overlay-menu: oklch(1 0 0 / 0.8);
   --cm-overlay-solid: oklch(1 0 0 / 0.82);
@@ -778,6 +781,9 @@ html, body, #root { height: 100%; }
 :root[data-see-through][data-strip-over-dock] .cm-dock-wedge[data-dock-wedge="left"] { display: none; }
 /* The bit outside the dock's top right corner is see-through like the dock (lib/seeThroughShapes.ts). */
 :root[data-see-through][data-dock-right-bare] .cm-dock-wedge[data-dock-wedge="right"] { display: none; }
+/* While a «Διαφάνεια» slider is held (lib/seeThrough.ts holdSeeThroughTuning), the Settings window's dark overlay steps
+   aside, so the window behind shows the change as it is made. */
+:root[data-see-through-tuning] [data-slot="dialog-overlay"] { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 body {
   margin: 0;

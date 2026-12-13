@@ -16,7 +16,7 @@
   --cm-deck-a-lit: oklch(0.81 0.125 205);
   --cm-deck-b-lit: oklch(0.84 0.23 142);
   --cm-wave-bg: oklch(0.14 0.006 274);
-  --cm-wave-bg-translucent: oklch(0.14 0.006 274 / 0.45);
+  --cm-wave-bg-translucent: oklch(0.14 0.006 274 / var(--cm-wave-clear, 0.45));
   --cm-wave-seam: oklch(1 0 0 / 0.10);
   /* The shared playhead (lanes, caps, overview line) is the app's cyan; on a beat while cueing it turns deck B's neon green. */
   --cm-playhead: var(--cm-cyan);
@@ -28,7 +28,7 @@
   --cm-deck-a: oklch(0.46 0.15 230);
   --cm-deck-b: oklch(0.47 0.16 145);
   --cm-wave-bg: oklch(1 0 0 / 0.72);
-  --cm-wave-bg-translucent: oklch(1 0 0 / 0.42);
+  --cm-wave-bg-translucent: oklch(1 0 0 / calc(var(--cm-wave-clear, 0.45) - 0.03));
   --cm-wave-seam: oklch(0.21 0.012 274 / 0.14);
   --cm-playhead: var(--cm-cyan);
 }

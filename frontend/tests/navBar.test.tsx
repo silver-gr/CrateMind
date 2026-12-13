@@ -247,9 +247,9 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(read("../src/pages/Library.tsx")).toContain("useLayoutEffect(() => watchLibraryViewsShape(viewsBar.current), []);");
   });
   test("two groups of backgrounds keep their own title and surrounding strengths", () => {
-    expect(css).toContain(":root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: 0.3; }");
+    expect(css).toContain(":root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: var(--cm-see-through-keep-vivid, 0.3); }");
     // The two whose layer already lets the desktop through keep more over the title bar.
-    expect(css).toContain(":root[data-see-through] .cm-background[data-airy] { --cm-see-through-top: 0.6; }");
+    expect(css).toContain(":root[data-see-through] .cm-background[data-airy] { --cm-see-through-top: var(--cm-see-through-top-airy, 0.6); }");
     expect(read("../src/components/layout/SoftAuroraBackground.tsx")).toContain('data-airy={(AIRY_BACKGROUNDS as readonly string[]).includes(background) ? "" : undefined}');
     expect(read("../src/components/backgrounds/backgrounds.ts")).toContain('export const AIRY_BACKGROUNDS = ["line-spiral", "prismatic-burst-prism"] as const;');
     expect(read("../src/components/layout/SoftAuroraBackground.tsx")).toContain('data-vivid={(VIVID_BACKGROUNDS as readonly string[]).includes(background) ? "" : undefined}');
@@ -261,7 +261,8 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(vivid).not.toContain("quiet-drift");
   });
   test("fills in steps: fields, heads, floating layers and page headers the most solid, panel cards thinner, the dock clear", () => {
-    expect(css).toMatch(/:root\[data-see-through\] \{\n  --cm-glass: oklch\([^)]*\/ 0\.6\);\n  --cm-glass-strong: oklch\([^)]*\/ 0\.62\);\n  --cm-well: oklch\([^)]*\/ 0\.55\);\n  --cm-overlay: oklch\([^)]*\/ 0\.64\);/);
+    // The cards' share is a setting since 2026-12-13 (tests/seeThroughLevels.test.ts: 0.6 by default, so 0.62 and 0.55 as before).
+    expect(css).toMatch(/:root\[data-see-through\] \{\n  \/\*[^*]*\*\/\n  --cm-glass: oklch\([^)]*\/ var\(--cm-see-through-cards\)\);\n  --cm-glass-strong: oklch\([^)]*\/ calc\(var\(--cm-see-through-cards\) \+ 0\.02\)\);\n  --cm-well: oklch\([^)]*\/ calc\(var\(--cm-see-through-cards\) - 0\.05\)\);\n  --cm-overlay: oklch\([^)]*\/ 0\.64\);/);
     // Tooltips keep their 90% fill even while the other floating layers become more transparent.
     expect(css).toContain("--cm-tip-overlay: var(--cm-overlay);");
     expect(css).toMatch(/\[data-theme="light"\],[\s\S]*?--cm-tip-overlay: oklch\(0\.145 [^)]*\);/);

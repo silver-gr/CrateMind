@@ -1,5 +1,7 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { isDesktopRuntime, nativeAction } from "./desktopRuntime";
+import { usePref } from "./prefs";
+import { seeThroughVars } from "./seeThroughLevels";
 import { isMacPlatform } from "./settingsWindow";
 
 /** Only the Mac app has a window material to show; everywhere else the page keeps its look. */
@@ -17,6 +19,36 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 /** Whether the window is see-through now (the nav bar's strips drop their own fill then). */
 export function useSeeThroughOn(): boolean {
   return useSyncExternalStore(subscribe, () => on, () => false);
+}
+
+/**
+ * Settings › «Εμφάνιση» › «Διαφάνεια» (the owner, 2026-12-13): writes each surface's share on <html> (`seeThroughVars`),
+ * so a slider changes the window as it moves. The see-through's own variables act only under `data-see-through`; the
+ * clear lanes' share (`--cm-wave-clear`) acts in every host. A change of <html>'s style redraws the shapes
+ * (lib/seeThroughShapes.ts). Mounted once, in AppShell.
+ */
+export function useSeeThroughLevels(): void {
+  const [levels] = usePref("seeThrough");
+  useLayoutEffect(() => {
+    const style = document.documentElement.style;
+    for (const [name, value] of Object.entries(seeThroughVars(levels))) style.setProperty(name, value);
+  }, [levels]);
+}
+
+/**
+ * While a «Διαφάνεια» slider is held, the Settings window's dark overlay steps aside (`data-see-through-tuning` on
+ * <html>, index.css), so the window behind shows the change as it is made; it comes back when the pointer lets go.
+ */
+export function holdSeeThroughTuning(): void {
+  const root = document.documentElement;
+  root.dataset.seeThroughTuning = "";
+  const done = () => {
+    delete root.dataset.seeThroughTuning;
+    window.removeEventListener("pointerup", done);
+    window.removeEventListener("pointercancel", done);
+  };
+  window.addEventListener("pointerup", done);
+  window.addEventListener("pointercancel", done);
 }
 
 /**

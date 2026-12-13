@@ -155,15 +155,15 @@ test("the mask takes the two images above its own layers, and nothing changes wi
 
 test("the solid places keep the solid share and every part strength comes out as before (the owner, 2026-12-13)", () => {
   const css = read("../src/index.css");
-  expect(css).toContain(":root { --cm-see-through-solid: 0.92; }");
+  expect(css).toContain(":root { --cm-see-through-solid: 0.85; --cm-see-through-cards: 0.6; --cm-see-through-lanes: 0.85; }");
   // The cut multiplies every older layer by the share, so each part strength is divided by it first.
   expect(css).toContain("--cm-solid-cut: linear-gradient(rgb(0 0 0 / var(--cm-see-through-solid)), rgb(0 0 0 / var(--cm-see-through-solid)));");
   expect(css).toContain("rgb(0 0 0 / calc(var(--cm-see-through-top) / var(--cm-see-through-solid)))");
   expect(css).toContain("rgb(0 0 0 / calc(var(--cm-see-through-keep) / var(--cm-see-through-solid)))");
   expect(css).toContain("--cm-wedge-l: calc((var(--cm-see-through-keep) + (var(--cm-see-through-top) - var(--cm-see-through-keep)) * var(--cm-deck-edge-l, 0)) / var(--cm-see-through-solid));");
   // The lanes' screen paints its own ground at the share, over a hole in the background; the clear screen keeps its own fill.
-  expect(css).toContain("--cm-wave-bg: oklch(0.14 0.006 274 / var(--cm-see-through-solid));");
-  expect(css).toContain("--cm-wave-bg: oklch(1 0 0 / var(--cm-see-through-solid));");
+  expect(css).toContain("--cm-wave-bg: oklch(0.14 0.006 274 / var(--cm-see-through-lanes));");
+  expect(css).toContain("--cm-wave-bg: oklch(1 0 0 / var(--cm-see-through-lanes));");
   expect(read("../src/components/DeckViewSlot.tsx")).toContain('<div data-deck-screen data-screen-solid={translucent ? undefined : ""}');
   const watcher = read("../src/lib/seeThroughShapes.ts");
   expect(watcher).toContain('document.querySelector("[data-deck-screen][data-screen-solid]")');

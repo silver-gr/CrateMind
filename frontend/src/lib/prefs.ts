@@ -14,6 +14,7 @@ import type { DjRangeKey } from "./tempoRanges";
 import type { TableFontSize, TableRowSize } from "./tableLook";
 import { normalizeRecordingFormat, type RecordingFormatPref } from "./recordingCore";
 import type { LibrarySplitPart } from "./librarySplit";
+import { SEE_THROUGH_DEFAULTS, normalizeSeeThrough, type SeeThroughLevels } from "./seeThroughLevels";
 import type { IntroLeadEntry } from "./transitions/introLead";
 import type { MixExit } from "./mixPoint";
 
@@ -59,6 +60,7 @@ export interface Prefs {
   waveformStrongGrid: boolean; // deck scroll-waveform «Έντονο beatgrid»: bolder beat/bar lines than the subtle default
   waveformFollowEq: boolean; // «Η κυματομορφή ακολουθεί το EQ»: the deck lanes fade and dim a band's colour with LOW / MID / HIGH (lib/waveEq.ts); off = the stored colours
   waveformTranslucent: boolean; // deck waveform panels partly see-through («Διαφανές πάνελ κυματομορφών»)
+  seeThrough: SeeThroughLevels; // Settings › «Εμφάνιση» › «Διαφάνεια»: how much each surface lets through, in percent (lib/seeThroughLevels.ts)
   deckViewPosition: "top" | "bottom"; // two-deck waveform panel: under the title bar, or above the dock
   navBarPosition: "right" | "left" | "bottom"; // where the folded sidebar's bar of icons with captions stands (lib/navBar.ts)
   navBarAutoHide: boolean; // that bar hides by itself and comes when the pointer rests at its edge
@@ -171,6 +173,7 @@ export const DEFAULT_PREFS: Prefs = {
   waveformStrongGrid: false,
   waveformFollowEq: true,
   waveformTranslucent: false,
+  seeThrough: SEE_THROUGH_DEFAULTS,
   deckViewPosition: "top",
   navBarPosition: "left",
   navBarAutoHide: false,
@@ -337,6 +340,7 @@ function read(): Prefs {
       visualsMilkdropOrder: stored?.visualsMilkdropOrder === "folder" ? "folder" : "random",
       visualsMilkdropName: stored?.visualsMilkdropName === true,
       librarySplit: stored?.librarySplit === true,
+      seeThrough: normalizeSeeThrough(stored?.seeThrough),
       librarySplitPart: stored?.librarySplitPart === "tag" ? "tag" : "set",
     };
   } catch {

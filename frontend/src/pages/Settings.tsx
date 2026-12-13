@@ -12,6 +12,7 @@ import { OscOutSettings } from "../components/OscOutSettings";
 import BackgroundPicker from "../components/backgrounds/BackgroundPicker";
 import { FactsPartSetting, WaveformStructureSettings } from "../components/WaveformStructureSettings";
 import { MilkdropSettings } from "../components/MilkdropSettings";
+import { SeeThroughSettings } from "../components/SeeThroughSettings";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { viewHref } from "../lib/libraryViews";
@@ -547,6 +548,7 @@ export default function Settings() {
               </SettingRow>
               <SettingToggle label="Μειωμένη κίνηση" checked={reduceMotion} onCheckedChange={setReduceMotion} />
             </SettingsCard>
+            <SeeThroughSettings />
             <SettingsCard title="Διάταξη">
               <SettingRow label="Πυκνότητα">
                 <ChoiceGroup
