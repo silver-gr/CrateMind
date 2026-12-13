@@ -68,7 +68,7 @@ export function ContinuePanel() {
     return track ? [{ ...e, track }] : [];
   });
   function loadOnDeck(deck: DeckId, track: Track) {
-    if (!loadDeck(deck, track, { play: false, ifIdle: true })) toast(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
+    if (!loadDeck(deck, track, { play: false, ifIdle: true })) toast.info(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
   }
 
   return (

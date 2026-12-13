@@ -186,7 +186,7 @@ export default function Prep({ source, focusDialog, onClose, offerUndo, undoNoti
         onProgress: (done, total) => { if (mounted.current && !abort.signal.aborted) setBatch({ phase: "count", done, total }); },
       });
       if (plan.stopped || abort.signal.aborted || !mounted.current) { setBatch(null); return; }
-      if (plan.cues === 0) { toast(batchNothingText(plan.counts)); setBatch(null); return; }
+      if (plan.cues === 0) { toast.info(batchNothingText(plan.counts)); setBatch(null); return; }
       setBatch({ phase: "confirm", plan, title, cut, rules: counted });
     } catch {
       setBatch(null);
@@ -208,7 +208,7 @@ export default function Prep({ source, focusDialog, onClose, offerUndo, undoNoti
       });
       if (result.kept.length) setLastCueBatch({ title, kept: result.kept });
       if (result.kept.length) toast.success(<CountText text={batchDoneText(result)} />);
-      else toast(batchDoneText(result));
+      else toast.info(batchDoneText(result));
       if (result.failed) toast.error(batchFailedText(result.failed));
       if (mounted.current) setLastBatch(getLastCueBatch());
     } finally {
@@ -230,7 +230,7 @@ export default function Prep({ source, focusDialog, onClose, offerUndo, undoNoti
       });
       setLastCueBatch(result.left.length ? { title: last.title, kept: result.left } : null);
       // Nothing removed or changed and some failed: «Τα cues είχαν ήδη αφαιρεθεί.» would be false, so only the error shows.
-      if (!(result.removed === 0 && result.changed === 0 && result.failed > 0)) toast(<CountText text={batchUndoText(result)} />);
+      if (!(result.removed === 0 && result.changed === 0 && result.failed > 0)) toast.info(<CountText text={batchUndoText(result)} />);
       if (result.failed > 0) toast.error(batchUndoFailedText);
     } finally {
       if (mounted.current) { setLastBatch(getLastCueBatch()); setBatch(null); }
@@ -362,8 +362,8 @@ function PrepTrack({ track, actions, position, onNext, onSkip, busy, onKeeping, 
       const message = kept.length === 1 ? `Κρατήθηκε 1 cue (pad ${pads})` : `Κρατήθηκαν ${kept.length} cues (pads ${pads})`;
       offerUndo(`prep-cues-${id}`, message, trackLine(track), () => void undoKeep(cueIo(), kept).then(({ removed, failed: lost }) => {
         if (lost) toast.error("Κάποια cues δεν αφαιρέθηκαν.");
-        else if (!removed) toast("Τα cues είχαν ήδη αφαιρεθεί.");
-        else toast(removed === 1 ? "Αφαιρέθηκε 1 cue" : `Αφαιρέθηκαν ${removed} cues`);
+        else if (!removed) toast.info("Τα cues είχαν ήδη αφαιρεθεί.");
+        else toast.info(removed === 1 ? "Αφαιρέθηκε 1 cue" : `Αφαιρέθηκαν ${removed} cues`);
       }));
     } finally { setKeeping(false); onKeeping(false); }
   }
@@ -372,7 +372,7 @@ function PrepTrack({ track, actions, position, onNext, onSkip, busy, onKeeping, 
     const at = grid && refS != null ? Math.max(0, timeAfterBars(grid, snapToBar(grid, refS, "nearest"), -4)) : null;
     const transport = deckTransportOf(deck);
     if (at != null && transport?.trackId === id && transport.ready && !transport.playing) { transport.seekTo(at); return; }
-    if (!load(deck, track, { play: false, ifIdle: true, placed: at != null ? "seek" : undefined })) { toast(`Το Deck ${deck} παίζει — δεν φορτώθηκε`); return; }
+    if (!load(deck, track, { play: false, ifIdle: true, placed: at != null ? "seek" : undefined })) { toast.info(`Το Deck ${deck} παίζει — δεν φορτώθηκε`); return; }
     // The decks' own start-point wait: a newer load, a transition owner, a media error or a deck moved meanwhile ends it.
     if (at != null) seekWhenLoaded(deck, id, Promise.resolve(at));
   }

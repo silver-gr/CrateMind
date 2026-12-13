@@ -316,7 +316,7 @@ export function useSetEditor(setId: number | null, { followOutsideWrites = false
     if (!from || !to || !transition) return;
     const setTrackIds = new Set(rows.map(row => row.track.id));
     if (shouldRequireSecondPress(slots, deckIsPlaying, setTrackIds, getMixSession()) && !previewPress.current.confirm(Date.now())) {
-      toast(MIX_COPY.pressAgain);
+      toast.info(MIX_COPY.pressAgain);
       return;
     }
     previewPress.current.reset();

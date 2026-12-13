@@ -317,7 +317,7 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
         if (generation !== loadGeneration.current) return;
         const cursorGone = errorStatus(e) === 404;
         if (cursorGone) {
-          toast(apiMessage(e));
+          toast.info(apiMessage(e));
           void load(query, false);
         } else {
           toast.error(apiMessage(e));
@@ -364,7 +364,7 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
   // Read at dispatch time so a key or a portalled control cannot rate during a hide or close.
   const canRate = useCallback(() => !embedded || taggingShown(), [embedded]);
   const listen = (deck: DeckId) => {
-    if (current && !loadDeck(deck, current, { play: true, ifIdle: true })) toast(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
+    if (current && !loadDeck(deck, current, { play: true, ifIdle: true })) toast.info(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
   };
 
   // A profile write elsewhere (a pad bank, a deck's fast rating, this page's own keys): patch its queue row (the status

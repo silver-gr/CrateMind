@@ -64,7 +64,7 @@ export function LlmSettings() {
     if (problem) return void toast.error(problem);
     if (!fromEnv("model") && !form.model.trim()) return void toast.error("Γράψε το όνομα του μοντέλου.");
     const patch = savePatch(form, view);
-    if (Object.keys(patch).length === 0) return void toast("Δεν άλλαξε κάτι.");
+    if (Object.keys(patch).length === 0) return void toast.info("Δεν άλλαξε κάτι.");
     setBusy("save");
     try {
       apply(await api.saveLlmSettings(patch));

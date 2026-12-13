@@ -111,7 +111,7 @@ export function useTrackMenu(options: TrackMenuOptions): {
       : await addManyToSet(set.id, tracks.map(track => track.id));
     if (added === null) return;
     if (added === 0) {
-      toast(`Όλα υπάρχουν ήδη στο «${set.title}»`);
+      toast.info(`Όλα υπάρχουν ήδη στο «${set.title}»`);
       return;
     }
     rememberSetTarget(set.id);
@@ -154,7 +154,7 @@ export function useTrackMenu(options: TrackMenuOptions): {
         artistFiltered: o.artistFiltered,
         play: o.play ?? playRouted,
         load: (deck: DeckId, track: Track) => {
-          if (!load(deck, track, { play: false, ifIdle: true })) toast(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
+          if (!load(deck, track, { play: false, ifIdle: true })) toast.info(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
         },
         addToOwnSet: inOwnSet ? undefined : o.ownSet?.add,
         addToSet: (set, tracks) => void addTo(set, tracks),

@@ -385,7 +385,7 @@ export default function CommandPalette() {
       return { title: set.title, tracks: tracks.map(row => row.track) };
     },
     addSetTrack: (setId, trackId) => api.addSetTrack(setId, trackId),
-    toast: { success: message => { toast.success(message); }, info: message => { toast(message); }, error: message => { toast.error(message); } },
+    toast: { success: message => { toast.success(message); }, info: message => { toast.info(message); }, error: message => { toast.error(message); } },
   };
 
   function remember(key: string) {
@@ -440,7 +440,7 @@ export default function CommandPalette() {
   function rateTrack(track: Track, cmd: PaletteCommand) {
     setOpen(false);
     const action = commandAction(cmd, profile);
-    if (action && alreadyHolds(cmd, track, profile)) { toast(`Το «${track.title || track.file_name}» το έχει ήδη. Δεν γράφτηκε τίποτα.`); return; }
+    if (action && alreadyHolds(cmd, track, profile)) { toast.info(`Το «${track.title || track.file_name}» το έχει ήδη. Δεν γράφτηκε τίποτα.`); return; }
     if (action) void writeRating(action, { id: track.id, title: track.title || track.file_name }, shownValues(track, action), profile);
   }
 

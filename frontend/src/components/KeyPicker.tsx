@@ -35,7 +35,7 @@ export function changeKey(track: Track, action: KeyAction, format?: KeyFormat): 
   const request: Request = { trackId: track.id, name, before: shownKey(track), manual: handKey(track), action, format };
   return send(request).then(result => {
     publish(result);
-    toast(keyChangeText(action, request.before, result.effective_key, format), {
+    toast.info(keyChangeText(action, request.before, result.effective_key, format), {
       description: (
         <>
           <span className="block truncate text-cm-text/80">{name}</span>

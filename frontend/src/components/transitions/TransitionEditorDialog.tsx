@@ -288,7 +288,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     if (!mixable) return;
     const pair = new Set([from.track.id, to.track.id]);
     if (shouldRequireSecondPress(player.slots, player.deckIsPlaying, pair, getMixSession()) && !gate.current.confirm(Date.now())) {
-      toast(MIX_COPY.pressAgain);
+      toast.info(MIX_COPY.pressAgain);
       return;
     }
     gate.current.reset();
@@ -394,7 +394,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                 value={p.preset}
                 autoLocked={!state.auto}
                 onChange={preset => {
-                  if (preset === "auto" && !state.auto) toast(CONTROL_COPY.autoLocked);
+                  if (preset === "auto" && !state.auto) toast.info(CONTROL_COPY.autoLocked);
                   else dispatch({ type: "preset", preset });
                 }}
               />

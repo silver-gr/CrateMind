@@ -336,6 +336,6 @@ export function useMasterHostWatcher(twoDeck: boolean): void {
   useEffect(() => {
     if (twoDeck || !session) return;
     void stopMasterHost();
-    toast("Τα plugins VST3 σταμάτησαν: λειτουργούν μόνο με δύο decks.");
+    toast.info("Τα plugins VST3 σταμάτησαν: λειτουργούν μόνο με δύο decks.");
   }, [twoDeck]);
 }

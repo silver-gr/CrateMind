@@ -65,7 +65,6 @@ import { OverviewHover } from "./OverviewHover";
 import { DeckScrollWaveform } from "./DeckScrollWaveform";
 import { BpmOctaveButtons } from "./BpmOctaveButtons";
 
-let toneToastShown = false;
 let pitchToastShown = false;
 let reloadToastShown = false;
 
@@ -106,7 +105,7 @@ export default function MiniPlayer({
   const { slots, eject, load } = usePlayer();
   // A track dragged from a list loads here, but never over a playing deck.
   const trackDrop = useTrackDrop((track) => {
-    if (!load(deck, track, { play: false, ifIdle: true })) toast(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
+    if (!load(deck, track, { play: false, ifIdle: true })) toast.info(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
   });
   const primary = deck === "A";
   const { track: current, token, autoPlay } = slots[deck];
@@ -332,14 +331,9 @@ export default function MiniPlayer({
     return () => clearInterval(timer);
   }, [fx, media]);
 
-  // EQ/filter. Values set before the graph exists are stored and applied when it is built; tell the user once.
+  // EQ/filter. Values set before the graph exists are stored and applied when it is built (no toast: nothing is lost).
   useEffect(() => {
-    const audio = mediaRef.current;
-    if (!audio || setPlaybackTone(audio, fx)) return;
-    if (!toneToastShown && (fx.filter !== 0 || Object.values(fx.eq).some(v => v !== 0))) {
-      toneToastShown = true;
-      toast("Πάτησε αναπαραγωγή για ενεργοποίηση της επεξεργασίας ήχου.");
-    }
+    if (mediaRef.current) setPlaybackTone(mediaRef.current, fx);
   }, [fx, media]);
 
   // Trim joins auto-gain in the pre-EQ dB stage (single-deck mode uses the neutral fx, so it is 0 there).
@@ -361,7 +355,7 @@ export default function MiniPlayer({
     const m = mediaRef.current;
     if (!twoDeck || !current || !m || m === engineRef.current || m.paused || reloadToastShown || isEngineUnavailable()) return;
     reloadToastShown = true;
-    toast("Φόρτωσε ξανά το κομμάτι για pitch/key lock.");
+    toast.info("Φόρτωσε ξανά το κομμάτι για pitch/key lock.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [twoDeck]);
 
@@ -430,7 +424,7 @@ export default function MiniPlayer({
   function announceNoPitch() {
     if (pitchToastShown) return;
     pitchToastShown = true;
-    toast("Pitch/key lock μη διαθέσιμα για αυτό το κομμάτι — παίζει στο αρχικό tempo.");
+    toast.info("Pitch/key lock μη διαθέσιμα για αυτό το κομμάτι — παίζει στο αρχικό tempo.");
   }
 
   // A failed engine load (decode, size, worklet) retries the same track on the element at its original tempo.
@@ -513,9 +507,9 @@ export default function MiniPlayer({
       deleteCue: cueState.deleteCue,
       createCue: cueState.createCue,
       toast: {
-        info: message => { toast(message); },
+        info: message => { toast.info(message); },
         error: message => { toast.error(message); },
-        undo: (message, onUndo) => { toast(message, { duration: 6000, action: { label: "Αναίρεση", onClick: onUndo } }); },
+        undo: (message, onUndo) => { toast.info(message, { duration: 6000, action: { label: "Αναίρεση", onClick: onUndo } }); },
       },
     };
   }
@@ -532,7 +526,7 @@ export default function MiniPlayer({
   function noteTransition(index: number) {
     void rateTransition(index, loadInfoOf("A"), loadInfoOf("B"), {
       create: body => api.createPairNote(body),
-      toast: { success: message => { toast.success(message); }, error: message => { toast.error(message); }, info: message => { toast(message); } },
+      toast: { success: message => { toast.success(message); }, error: message => { toast.error(message); }, info: message => { toast.info(message); } },
       flash: flashNote,
       emit: () => { window.dispatchEvent(new CustomEvent("cratemind:pair-note")); },
     });
@@ -541,25 +535,25 @@ export default function MiniPlayer({
   function loopCommand(op: LoopOp | "section", value = 0) {
     const engine = engineRef.current;
     if (!engine || mediaRef.current !== engine || !hasCurrentSource(engine)) {
-      if (mediaRef.current !== engine) toast("Φόρτωσε ξανά το κομμάτι για loop");
+      if (mediaRef.current !== engine) toast.info("Φόρτωσε ξανά το κομμάτι για loop");
       return;
     }
     if (op === "section") {
       // value > 0: a track time inside the part to loop (an explicit place); 0: the part at the playhead.
       const part = current ? sectionLoopOf(current.id, gridRef.current, deckBpmRef.current, value > 0 ? value : engine.currentTime, engine.duration, value > 0) : null;
-      if (!part) toast("Loop μέρους: εδώ δεν υπάρχει μετρημένο μέρος.");
-      else if (engine.setLoop(part.loop.start, part.loop.end)) toast(`Loop στο μέρος: ${part.label}`);
-      else toast("Loop: δεν χωράει στο κομμάτι.");
+      if (!part) toast.info("Loop μέρους: εδώ δεν υπάρχει μετρημένο μέρος.");
+      else if (engine.setLoop(part.loop.start, part.loop.end)) toast.info(`Loop στο μέρος: ${part.label}`);
+      else toast.info("Loop: δεν χωράει στο κομμάτι.");
       setLooping(engine.loop !== null);
       deckDrawRef.current?.();
       return;
     }
     const plan = planLoop(op, { position: engine.currentTime, duration: engine.duration, bpm: deckBpm, loop: engine.loop, beats: loopBeatsRef.current, grid: quantGrid() });
-    if (!plan.ok) { toast(plan.reason === "no-bpm" ? "Loop: λείπει το BPM." : plan.reason === "limit" ? "Loop: όρια 1/8 – 32 beats." : "Loop: δεν χωράει στο κομμάτι."); return; }
+    if (!plan.ok) { toast.info(plan.reason === "no-bpm" ? "Loop: λείπει το BPM." : plan.reason === "limit" ? "Loop: όρια 1/8 – 32 beats." : "Loop: δεν χωράει στο κομμάτι."); return; }
     if (plan.kind === "clear") engine.clearLoop();
     else if (plan.kind === "beats") loopBeatsRef.current = plan.beats;
     else if (engine.setLoop(plan.loop.start, plan.loop.end)) loopBeatsRef.current = plan.beats;
-    else toast("Loop: δεν χωράει στο κομμάτι.");
+    else toast.info("Loop: δεν χωράει στο κομμάτι.");
     setLoopBeats(loopBeatsRef.current); setLooping(engine.loop !== null);
     // A loop moved on a paused deck changes no state above, so nothing would draw the lane's band again.
     deckDrawRef.current?.();
@@ -567,20 +561,20 @@ export default function MiniPlayer({
   // Pitch features need the stretch engine; an element deck is pinned at rate 1.
   function pitchEngineReady(): boolean {
     if (twoDeckRef.current && mediaRef.current != null && mediaRef.current === engineRef.current) return true;
-    toast("Φόρτωσε ξανά το κομμάτι για pitch");
+    toast.info("Φόρτωσε ξανά το κομμάτι για pitch");
     return false;
   }
   /** Sync toggles the lock: this deck takes the other deck's tempo and beats and keeps following it (lockTick). */
   function syncDeck() {
     if (getMixer().syncLock === deck) { setSyncLock(null); return; }
     if (!pitchEngineReady()) return;
-    if (getMixSession().status !== "idle") { toast("Sync: δεν γίνεται όσο τρέχει αυτόματο mix."); return; }
+    if (getMixSession().status !== "idle") { toast.info("Sync: δεν γίνεται όσο τρέχει αυτόματο mix."); return; }
     const other: DeckId = deck === "A" ? "B" : "A";
     const own = syncSourceOf(deck);
     const ref = syncSourceOf(other);
-    if (!own || !ref) { toast("Sync: το άλλο deck είναι άδειο."); return; }
+    if (!own || !ref) { toast.info("Sync: το άλλο deck είναι άδειο."); return; }
     const result = planSync(own, ref);
-    if (!result.ok) { toast(result.reason === "no-bpm" ? "Sync: λείπει το BPM σε ένα από τα decks." : "Sync: το tempo είναι εκτός εύρους pitch."); return; }
+    if (!result.ok) { toast.info(result.reason === "no-bpm" ? "Sync: λείπει το BPM σε ένα από τα decks." : "Sync: το tempo είναι εκτός εύρους pitch."); return; }
     setDeckRangePitch(deck, result.plan.range, result.plan.pitch);
     lockRef.current = { step: newLock(), refTrack: deckTransportOf(other)?.trackId ?? null, ownTrack: deckTransportOf(deck)?.trackId ?? null,
       pitch: result.plan.pitch, rate: null, tempo: null, snapUntil: performance.now() + 1000, hand: false, fold: result.fold, ownBpm: own.bpm, refBpm: ref.bpm };
@@ -613,7 +607,7 @@ export default function MiniPlayer({
     if (!result.ok) {
       if (!bothReady) return; // still loading: the BPM may not be known yet
       setSyncLock(null);
-      toast(result.reason === "no-bpm" ? "Sync: λείπει το BPM σε ένα από τα decks." : "Sync: το tempo είναι εκτός εύρους pitch.");
+      toast.info(result.reason === "no-bpm" ? "Sync: λείπει το BPM σε ένα από τα decks." : "Sync: το tempo είναι εκτός εύρους pitch.");
       return;
     }
     if (st.fold === null) { st.fold = result.fold; setSyncFold(result.fold); }
@@ -686,7 +680,7 @@ export default function MiniPlayer({
     if (!pitchEngineReady()) return;
     if (getMixer().syncLock === deck) { endLock(); setSyncLock(null); } // the DJ took the pitch back: first the held tempo goes into the fader
     const plan = cycleRange(getMixer().fx[deck]);
-    if (!plan) { toast("Το τρέχον tempo δεν χωράει σε άλλο εύρος pitch."); return; }
+    if (!plan) { toast.info("Το τρέχον tempo δεν χωράει σε άλλο εύρος pitch."); return; }
     setDeckRangePitch(deck, plan.range, plan.pitch);
   }
   useEffect(() => {
@@ -776,7 +770,7 @@ export default function MiniPlayer({
 
   const captureCue = useCallback(async (kind: TrackCueKind) => {
     const a = mediaRef.current;
-    if (cueState.pendingKinds.has(kind)) { toast("Η αποθήκευση cue βρίσκεται ήδη σε εξέλιξη."); return; }
+    if (cueState.pendingKinds.has(kind)) { toast.info("Η αποθήκευση cue βρίσκεται ήδη σε εξέλιξη."); return; }
     // Read both identity and playhead synchronously before the first async operation.
     const trackId = loadedTrackIdRef.current;
     if (!a || trackId == null || trackId !== current?.id

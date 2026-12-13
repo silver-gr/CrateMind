@@ -133,7 +133,7 @@ export function controllerPick(button: number, tempoOf: DeckTempoOf, deck: DeckI
   const id = fxButtonPresets()[button];
   if (!id) return;
   if (!deck) {
-    if (getFxRack().available) toast("Κουμπιά FX: παίξε πρώτα ένα deck ή άναψε το FX του.", { id: TOAST_ID });
+    if (getFxRack().available) toast.info("Κουμπιά FX: παίξε πρώτα ένα deck ή άναψε το FX του.", { id: TOAST_ID });
     return;
   }
   notePick(pickEffect(id, tempoOf, deck));
@@ -145,11 +145,11 @@ export function controllerStore(button: number, deck: DeckId | null) {
 /** Returns the deck the step acted on (its picker then shows the list), or null when it did nothing. */
 export function controllerStep(dir: -1 | 1, tempoOf: DeckTempoOf, deck: DeckId | null): DeckId | null {
   if (!deck) {
-    if (getFxRack().available) toast("Shift + BEATS: παίξε πρώτα ένα deck ή άναψε το FX του.", { id: TOAST_ID });
+    if (getFxRack().available) toast.info("Shift + BEATS: παίξε πρώτα ένα deck ή άναψε το FX του.", { id: TOAST_ID });
     return null;
   }
   const r = stepEffect(dir, tempoOf, deck);
-  if (r === "start" || r === "end") toast(r === "start" ? "Πρώτο εφέ της λίστας." : "Τελευταίο εφέ της λίστας.", { id: TOAST_ID });
+  if (r === "start" || r === "end") toast.info(r === "start" ? "Πρώτο εφέ της λίστας." : "Τελευταίο εφέ της λίστας.", { id: TOAST_ID });
   else notePick(r);
   return r === null ? null : deck;
 }

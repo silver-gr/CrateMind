@@ -139,7 +139,7 @@ function AutomixWindow({ source }: { source: AutomixSource }) {
   // A plain function: the deck loads must run inside the click to unlock the audio.
   function start() {
     if (!canStart) return;
-    if (shouldRequireSecondPress(slots, deckIsPlaying, new Set(ordered.map(t => t.id)), getMixSession()) && !press.current.confirm(Date.now())) { toast(MIX_COPY.pressAgain); return; }
+    if (shouldRequireSecondPress(slots, deckIsPlaying, new Set(ordered.map(t => t.id)), getMixSession()) && !press.current.confirm(Date.now())) { toast.info(MIX_COPY.pressAgain); return; }
     press.current.reset();
     if (startListMix({ load, mixer: getMixer }, { title, tracks: ordered, transitions: plan?.transitions ?? [], plain: form.mode === "play", endless })) closeAutomix();
   }

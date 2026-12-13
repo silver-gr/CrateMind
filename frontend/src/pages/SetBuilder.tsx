@@ -309,7 +309,7 @@ export default function SetBuilder() {
     if (mixing()) { toast.error("Τρέχει μίξη set — δεν φορτώθηκε"); return; }
     api.getTrack(rec.track_id).then(detail => {
       if (mixing()) { toast.error("Τρέχει μίξη set — δεν φορτώθηκε"); return; }
-      if (!load(deck, detailTrack(detail), { play: false, ifIdle: true })) toast(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
+      if (!load(deck, detailTrack(detail), { play: false, ifIdle: true })) toast.info(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
     }).catch(() => toast.error("Το κομμάτι δεν φορτώθηκε"));
   }
 

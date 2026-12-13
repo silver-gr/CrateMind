@@ -46,7 +46,7 @@ const liveIo: SetPadIo = {
   setTrackIds: async setId => (await api.getSet(setId)).tracks.map(row => row.track.id),
   addSetTrack: (setId, trackId) => api.addSetTrack(setId, trackId),
   now: () => Date.now(),
-  toast: { success: message => { toast.success(message); }, error: message => { toast.error(message); }, info: message => { toast(message); } },
+  toast: { success: message => { toast.success(message); }, error: message => { toast.error(message); }, info: message => { toast.info(message); } },
   emit: () => { window.dispatchEvent(new CustomEvent("cratemind:pair-note")); },
 };
 

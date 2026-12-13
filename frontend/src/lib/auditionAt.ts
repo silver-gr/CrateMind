@@ -169,7 +169,7 @@ export function useAuditionAt(): (track: Track, seconds: number) => void {
       load: (d, t, o) => live.current.load(d, t, o),
       token: d => live.current.slots[d].token,
       unlock: twoDeck => { if (getPref("autoGain") || getPref("audioLimiter") || twoDeck) void unlockPlaybackAudio().catch(() => {}); },
-      toast: text => { toast(text); },
+      toast: text => { toast.info(text); },
     });
   }, []);
 }

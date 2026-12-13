@@ -24,7 +24,7 @@ export function useSetMixButton({ setId, loadedSetId, rows, savingOrder, transit
     if (state !== "idle" || !canStart) return;
     const tracks = rows.map(row => row.track);
     if (shouldRequireSecondPress(slots, deckIsPlaying, new Set(tracks.map(track => track.id))) && !mixPress.current.confirm(Date.now())) {
-      toast(MIX_COPY.pressAgain);
+      toast.info(MIX_COPY.pressAgain);
       return;
     }
     mixPress.current.reset();

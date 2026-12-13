@@ -672,7 +672,7 @@ export default function Settings() {
                 label={PURE_PLAY_LABEL}
                 help={PURE_PLAY_HELP}
                 checked={purePlayPref}
-                onCheckedChange={on => { setPurePlayPref(on); if (setPurePlay(on)) toast(PURE_PLAY_LATER); }}
+                onCheckedChange={on => { setPurePlayPref(on); if (setPurePlay(on)) toast.info(PURE_PLAY_LATER); }}
               />
             </SettingsCard>
             {isDesktopRuntime() && <ControllerSettings />}

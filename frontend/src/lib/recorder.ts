@@ -128,7 +128,7 @@ function revealAction(file: string) {
 /** The backend's new notes (a next file, an encoder that stopped), each once: an info note neutral, else a warning. */
 function showNotes(s: Session, status: RecordingStatus) {
   for (const note of status.notes.slice(s.notesShown)) {
-    if (note.level === "info") toast.message(note.text, { duration: 20_000 });
+    if (note.level === "info") toast.info(note.text, { duration: 20_000 });
     else toast.warning(note.text, { duration: 20_000 });
   }
   s.notesShown = Math.max(s.notesShown, status.notes.length);

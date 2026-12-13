@@ -93,7 +93,7 @@ export default function NextUpStrip() {
       if (seq !== loadSeq.current) return;
       const again = refusal();
       if (again) { toast.error(again, { id: "next-up" }); return; }
-      if (load(target, detailTrack(d), { play: false, ifIdle: true })) toast(`Φορτώθηκε στο Deck ${target}`, { id: "next-up" });
+      if (load(target, detailTrack(d), { play: false, ifIdle: true })) toast.info(`Φορτώθηκε στο Deck ${target}`, { id: "next-up" });
       else toast.error(`Το Deck ${target} παίζει — δεν φορτώθηκε`, { id: "next-up" });
     }).catch(() => { if (seq === loadSeq.current) toast.error("Δεν ήταν δυνατή η φόρτωση του κομματιού.", { id: "next-up" }); });
   };

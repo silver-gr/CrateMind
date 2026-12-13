@@ -185,9 +185,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const playRouted = (track: Track) => {
     const twoDeck = isTwoDeck(getMixer().midiConnected, slotsRef.current.B.track);
     const route = routePlay(slotsRef.current, deckIsPlaying, lastActiveDeck, twoDeck);
-    if (!route) { toast("Και τα δύο decks παίζουν"); return; }
+    if (!route) { toast.info("Και τα δύο decks παίζουν"); return; }
     load(route.deck, track, { play: route.play });
-    if (!route.play) toast(`Φορτώθηκε στο Deck ${route.deck}`);
+    if (!route.play) toast.info(`Φορτώθηκε στο Deck ${route.deck}`);
   };
   // An empty deck keeps no key shift («Μετατόπιση τονικότητας» belongs to the track it was chosen for).
   const eject = (deck: DeckId) => { setDeckKeyShift(deck, 0); commit(ejectFromSlots(slotsRef.current, deck)); };

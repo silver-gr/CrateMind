@@ -38,7 +38,7 @@ function requestFor(track: Track, action: Action): Request {
 function announce(result: BpmUpdate, request: Request) {
   const reset = request.action === "reset";
   publish(result);
-  toast(bpmChangeText(request.action, request.before, result.effective_bpm), {
+  toast.info(bpmChangeText(request.action, request.before, result.effective_bpm), {
     description: (
       <>
         <span className="block truncate text-cm-text/80">{request.name}</span>
@@ -81,7 +81,7 @@ export async function changeBpmMany(tracks: readonly Track[], action: Action, on
     action === "reset" ? null : "Αποθηκεύτηκε μόνο στο CrateMind, όχι στα tags ή στο djay.",
   ].filter(Boolean).join(" ");
   if (done.length === 0) { toast.error(`${MANY_LABEL[String(action)]}: δεν άλλαξε κανένα κομμάτι.`, { description: notes || undefined }); return; }
-  toast(`${MANY_LABEL[String(action)]} σε ${done.length.toLocaleString("el-GR")} ${done.length === 1 ? "κομμάτι" : "κομμάτια"}`, {
+  toast.info(`${MANY_LABEL[String(action)]} σε ${done.length.toLocaleString("el-GR")} ${done.length === 1 ? "κομμάτι" : "κομμάτια"}`, {
     description: notes || undefined,
     action: action === "reset" ? undefined : { label: "Αναίρεση", onClick: () => done.forEach(undo) },
   });

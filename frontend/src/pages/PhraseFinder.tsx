@@ -154,9 +154,9 @@ export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }
 
   function loadOnDeck(deck: DeckId, track: Track, seconds?: number) {
     const transport = deckTransportOf(deck);
-    if (transportOwnerOf(deck)) { toast(`Το Deck ${deck} είναι σε μετάβαση`); return; }
+    if (transportOwnerOf(deck)) { toast.info(`Το Deck ${deck} είναι σε μετάβαση`); return; }
     if (seconds != null && transport?.trackId === track.id && transport.ready && !transport.playing) { transport.seekTo(seconds); return; }
-    if (transport?.playing || !load(deck, track, { play: false, ifIdle: true, placed: seconds != null ? "seek" : undefined })) { toast(`Το Deck ${deck} παίζει — δεν φορτώθηκε`); return; }
+    if (transport?.playing || !load(deck, track, { play: false, ifIdle: true, placed: seconds != null ? "seek" : undefined })) { toast.info(`Το Deck ${deck} παίζει — δεν φορτώθηκε`); return; }
     if (seconds != null) seekWhenLoaded(deck, track.id, Promise.resolve(seconds));
   }
 

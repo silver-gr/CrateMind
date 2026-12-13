@@ -117,7 +117,7 @@ function follow(job: Job): void {
 async function start(request: () => Promise<Job>, started: string): Promise<boolean> {
   try {
     follow(await request());
-    toast(started);
+    toast.info(started);
     return true;
   } catch (error) {
     toast.error((error as Error).message);

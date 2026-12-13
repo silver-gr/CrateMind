@@ -15,7 +15,7 @@ export type MidiActionPlayer = {
   deckIsPlaying: (deck: DeckId) => boolean;
 };
 
-export function performMidiAction(action: MidiAction, player: MidiActionPlayer, notify: (message: string) => void = m => { toast(m); }) {
+export function performMidiAction(action: MidiAction, player: MidiActionPlayer, notify: (message: string) => void = m => { toast.info(m); }) {
   switch (action.type) {
     case "browse": moveBrowse(action.delta); return;
     case "cycle-focus": cycleFocus(); return;

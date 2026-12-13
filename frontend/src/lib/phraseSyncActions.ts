@@ -35,7 +35,7 @@ export const liveIo: PhraseIo = {
   source: syncSourceOf,
   structure: peekTrackStructure,
   sync: deck => { window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd: "sync", value: 0 } })); },
-  toast: text => { toast(text); },
+  toast: text => { toast.info(text); },
 };
 
 const otherOf = (deck: DeckId): DeckId => (deck === "A" ? "B" : "A");

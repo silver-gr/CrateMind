@@ -66,7 +66,7 @@ const JUMP_INDEX: Partial<Record<SectionEndRowId, number>> = { drop: 4, break: 5
 
 const liveDeps = (): Deps => ({
   timers: { set: (fn, ms) => setTimeout(fn, ms), clear: h => clearTimeout(h as ReturnType<typeof setTimeout>) },
-  toast: message => { toast(message); },
+  toast: message => { toast.info(message); },
   send: detail => { window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail })); },
   structureOf: peekTrackStructure,
   padStorage: preferenceStorage,

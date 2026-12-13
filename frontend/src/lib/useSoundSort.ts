@@ -43,7 +43,7 @@ export function useSoundSort(): {
       if (!live) return;
       const why = unsortableText(answer);
       if (why) {
-        toast(why.title, { description: why.body });
+        toast.info(why.title, { description: why.body });
         setSeed(null);
         setOrder(null);
         return;

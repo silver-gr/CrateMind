@@ -122,7 +122,7 @@ describe("source contracts", () => {
     expect(buttons.match(/aria-disabled=\{inFlight\}/g)).toHaveLength(4);
     expect(buttons).toContain('if (request.action === "reset" && document.activeElement === resetRef.current) halfRef.current?.focus();');
     // Focus moves before announce() publishes: the patched track then unmounts the reset button.
-    expect(buttons).toContain("publish(result);\n  toast(");
+    expect(buttons).toContain("publish(result);\n  toast.info(");
     expect(buttons.indexOf("halfRef.current?.focus()")).toBeGreaterThan(-1);
     expect(buttons.indexOf("halfRef.current?.focus()")).toBeLessThan(buttons.indexOf("announce(result, request);"));
   });

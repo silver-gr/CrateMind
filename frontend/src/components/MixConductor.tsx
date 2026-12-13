@@ -36,7 +36,7 @@ export default function MixConductor() {
       setCrossfader,
       slots: () => slotsRef.current,
       load: (deck, track, opts) => loadRef.current(deck, track, opts),
-      toast: message => { toast(message); },
+      toast: message => { toast.info(message); },
       announce: announceMix,
       // Read on every call: the conductor is built once, the switch can change under it.
       structure: id => (getPref("transitionStructureTiming") ? peekTrackStructure(id) : null),
@@ -53,7 +53,7 @@ export default function MixConductor() {
     resolve: (a, b) => api.automixPlan({ track_ids: [a, b] }).then(r => r.transitions[0] ?? null),
     excluded: () => excludedTracks({ A: slotsRef.current.A.track?.id ?? null, B: slotsRef.current.B.track?.id ?? null },
       [...getPref("recentDeckLoads"), ...sessionDeckLoads()], Date.now()),
-    toast: message => { toast(message); },
+    toast: message => { toast.info(message); },
   }), []);
 
   // A load or an eject on either deck is news for the session.

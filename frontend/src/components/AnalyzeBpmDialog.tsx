@@ -109,7 +109,7 @@ export function AnalyzeBpmDialog({
 
   function close(next: boolean) {
     if (starting) return;
-    if (!next && job) toast("Η ανάλυση BPM συνεχίζεται στο παρασκήνιο");
+    if (!next && job) toast.info("Η ανάλυση BPM συνεχίζεται στο παρασκήνιο");
     onOpenChange(next);
   }
 

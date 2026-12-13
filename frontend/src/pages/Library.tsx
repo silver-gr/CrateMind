@@ -704,7 +704,7 @@ export default function Library() {
     if (sorted.some(t => t.id === revealing.id)) { setCollapsedGroups({ key: groupBy, ids: NO_COLLAPSED, open: false }); return; }
     if (revealing.stale === null && appliedQuery.trim() !== "") { setRevealing({ id: revealing.id, stale: tracks }); runQuery(""); return; }
     setRevealing(null);
-    toast("Το κομμάτι δεν είναι στη λίστα των Αρχείων.");
+    toast.info("Το κομμάτι δεν είναι στη λίστα των Αρχείων.");
     // `runQuery` is the page's plain function; the effect follows what it reads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealing, loading, inView, view, sorted, tracks, groupBy, appliedQuery]);
@@ -774,7 +774,7 @@ export default function Library() {
   }
 
   function loadOnDeck(deck: DeckId, track: Track) {
-    if (!loadDeck(deck, track, { play: false, ifIdle: true })) toast(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
+    if (!loadDeck(deck, track, { play: false, ifIdle: true })) toast.info(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
   }
 
   async function addToActiveSet(trackId: number) {
@@ -791,7 +791,7 @@ export default function Library() {
     const added = await addManyToSet(activeSetId, list.map(t => t.id));
     const title = sets.find(set => set.id === activeSetId)?.title ?? "set";
     if (added) toast.success(`Προστέθηκαν ${added} στο «${title}»`, { action: { label: "Άνοιγμα", onClick: () => navigate(`/sets?id=${activeSetId}`) } });
-    else if (added === 0) toast(`Όλα υπάρχουν ήδη στο «${title}»`);
+    else if (added === 0) toast.info(`Όλα υπάρχουν ήδη στο «${title}»`);
   }
 
   // Stable, as every prop the set column takes (it is memo'd; the page renders on every keystroke in the search).
@@ -805,7 +805,7 @@ export default function Library() {
   // A track dropped on the set column is appended to the active set, with the same question for a repeat as «+».
   const dropOnSet = useCallback(async (track: Track) => {
     if (activeSetId === null) {
-      toast(setsState === "ready" ? "Δεν υπάρχει set. Φτιάξε ένα με «Νέο set»." : "Τα sets δεν έχουν φορτωθεί ακόμη.");
+      toast.info(setsState === "ready" ? "Δεν υπάρχει set. Φτιάξε ένα με «Νέο set»." : "Τα sets δεν έχουν φορτωθεί ακόμη.");
       return;
     }
     if (await stableAddToSet(activeSetId, track.id)) toast.success(`Προστέθηκε «${track.title || track.file_name}» στο set`);
@@ -885,7 +885,7 @@ export default function Library() {
       grouped ? stepVisible(grouped.order, new Set(view.map(t => t.id)), trackId, delta) : null,
     onCursor: (track, index) => { selectFromUser(track.id); tableRef.current?.scrollToIndex(index); },
     addToSet: track => {
-      if (activeSetId === null) toast(setsState === "ready" ? "Δεν υπάρχει set. Φτιάξε ένα με «Νέο set»." : "Τα sets δεν έχουν φορτωθεί ακόμη.");
+      if (activeSetId === null) toast.info(setsState === "ready" ? "Δεν υπάρχει set. Φτιάξε ένα με «Νέο set»." : "Τα sets δεν έχουν φορτωθεί ακόμη.");
       else void addToActiveSet(track.id);
     },
   }, selected?.track.id);
