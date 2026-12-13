@@ -305,7 +305,13 @@ impl Feed for MacFeed {
 /// Starts the updater. Where the plugin is not registered or `update_flow::gate` refuses (not a release build, or a QA
 /// run without a test hook), it only publishes Unavailable; where the app runs from a DMG, a translocated path or
 /// outside a bundle, Unavailable with `location`, and no request is made.
-pub fn start(app: AppHandle, data: &Path, switch: impl Fn() -> bool + Send + 'static, publish: impl Fn(&UpdateState) + Send + 'static) {
+pub fn start(
+    app: AppHandle,
+    data: &Path,
+    switch: impl Fn() -> bool + Send + 'static,
+    download_switch: impl Fn() -> bool + Send + 'static,
+    publish: impl Fn(&UpdateState) + Send + 'static,
+) {
     let hook = test_feed().is_some();
     HOOK.store(hook, SeqCst);
     let unavailable = |error: Option<Failure>| update_flow::set(UpdateState { phase: update_flow::Phase::Unavailable, error, ..UpdateState::default() });
@@ -355,7 +361,15 @@ pub fn start(app: AppHandle, data: &Path, switch: impl Fn() -> bool + Send + 'st
             Kept::Nothing => discard(&cache),
         }
         let mut feed = MacFeed { app, cache, bundle, update: None, password: false };
-        update_flow::Loop { feed: &mut feed, clock: &update_flow::SystemClock, wake: &woken, switch: &switch, publish: &publish, hook }.run();
+        update_flow::Loop {
+            feed: &mut feed,
+            clock: &update_flow::SystemClock,
+            wake: &woken,
+            switch: &switch,
+            download_switch: &download_switch,
+            publish: &publish,
+            hook,
+        }.run();
     });
 }
 

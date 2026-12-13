@@ -106,7 +106,7 @@ fn diagnostic(window: &tauri::WebviewWindow, allowed: &security::AllowedOrigin, 
     let _ = show_splash(window);
 }
 const QUIT_QUESTION: &str = "Ένα deck παίζει. Κλείσιμο του CrateMind;";
-/// «Εγκατάσταση τώρα» asks this only while a deck holds a track or a job runs (the owner's rule, 2026-12-08).
+/// «Εγκατάσταση τώρα» asks this when a deck holds a track, telemetry is missing or a job runs.
 fn install_question(version: &str) -> String {
     format!("Το CrateMind θα κλείσει για να εγκατασταθεί η {} και θα ανοίξει ξανά μόνο του. Ένα deck έχει track ή τρέχει μια εργασία. Κλείσιμο τώρα;", update_flow::version_text(version))
 }
@@ -118,14 +118,28 @@ fn install_busy(arguments: &serde_json::Value) -> Result<bool, String> {
     native_actions::strict_keys(arguments, &["busy"])?;
     arguments.get("busy").and_then(|v| v.as_bool()).ok_or_else(|| "Μη έγκυρες παράμετροι ενημέρωσης".to_string())
 }
-/// `update_check_now` takes no argument.
+/// `update_check_now` and `update_download_now` take no arguments.
 fn check_now_arguments(arguments: &serde_json::Value) -> Result<(), String> { native_actions::strict_keys(arguments, &[]) }
 // One quit check at a time: a request while one runs is dropped (its close was already prevented).
 static QUIT_CHECK: AtomicBool = AtomicBool::new(false);
 // "1" while deck A or B plays; never throws. wry JSON-encodes the result, so the callback receives "\"1\"".
 const PLAYING_JS: &str = r#"(()=>{try{const f=window.__cratemindDecks;const s=typeof f==="function"?f():null;return s&&((s.A&&s.A.playing===true)||(s.B&&s.B.playing===true))?"1":"0"}catch(e){return "0"}})()"#;
-// "1" while deck A or B holds a track, playing or paused (frontend lib/deckTelemetry.ts); never throws.
-const LOADED_JS: &str = r#"(()=>{try{const f=window.__cratemindDecks;const s=typeof f==="function"?f():null;return s&&((s.A&&s.A.durationMs>0)||(s.B&&s.B.durationMs>0))?"1":"0"}catch(e){return "0"}})()"#;
+// "1" while deck A or B holds a track, playing or paused (frontend lib/deckTelemetry.ts); "?" without usable telemetry.
+const LOADED_JS: &str = r#"(()=>{
+    try {
+        const f=window.__cratemindDecks;
+        const s=typeof f==="function"?f():null;
+        if(!s||![s.A,s.B].every(d=>d===null||Number.isFinite(d?.durationMs))) return "?";
+        return (s.A&&s.A.durationMs>0)||(s.B&&s.B.durationMs>0)?"1":"0";
+    } catch(e) { return "?"; }
+})()"#;
+
+fn quit_needs_confirmation(why: &Quit, asked: bool, telemetry: impl FnOnce() -> Option<bool>) -> bool {
+    match why {
+        Quit::Close => asked && telemetry().unwrap_or(false),
+        Quit::Install { busy, .. } => *busy || !asked || telemetry().unwrap_or(true),
+    }
+}
 // The main window's close, as before: save the geometry, stop the supervisor (it stops the backend, then exits), hide.
 fn close_main(window: &tauri::WebviewWindow, host: &Host, data: &Path) {
     storage::save_geometry(data, window);
@@ -133,19 +147,25 @@ fn close_main(window: &tauri::WebviewWindow, host: &Host, data: &Path) {
     let _ = window.hide();
 }
 // Red button, Alt+F4, the page's caption button, «Έξοδος» and Cmd+Q: ask first only while a deck plays.
-// «Εγκατάσταση τώρα»: ask first only while a deck holds a track or a job runs; on yes the app closes, installs and reopens.
+// «Εγκατάσταση τώρα»: ask if a deck may hold a track or a job runs; on yes the app closes, installs and reopens.
 // The eval reply and the macOS alert both run on the main thread, so the wait happens on a thread of its own.
 fn request_quit(window: tauri::WebviewWindow, host: Arc<Host>, data: PathBuf, why: Quit) {
     if host.stop.load(Ordering::Acquire) || QUIT_CHECK.swap(true, Ordering::AcqRel) { return; }
     std::thread::spawn(move || {
-        let (script, question, yes, busy) = match &why {
-            Quit::Close => (PLAYING_JS, QUIT_QUESTION.to_string(), "Κλείσιμο", false),
-            Quit::Install { version, busy } => (LOADED_JS, install_question(version), "Εγκατάσταση", *busy),
+        let (script, question, yes) = match &why {
+            Quit::Close => (PLAYING_JS, QUIT_QUESTION.to_string(), "Κλείσιμο"),
+            Quit::Install { version, .. } => (LOADED_JS, install_question(version), "Εγκατάσταση"),
         };
         let (tx, rx) = std::sync::mpsc::sync_channel(1);
-        let asked = window.eval_with_callback(script, move |raw| { let _ = tx.try_send(raw == "\"1\""); }).is_ok();
-        // No answer within 1 s (startup screen, hung page): close without asking.
-        let held = busy || (asked && rx.recv_timeout(Duration::from_secs(1)).unwrap_or(false));
+        let asked = window.eval_with_callback(script, move |raw| {
+            let reply = match raw.as_str() {
+                "\"1\"" => Some(true),
+                "\"0\"" => Some(false),
+                _ => None,
+            };
+            let _ = tx.try_send(reply);
+        }).is_ok();
+        let held = quit_needs_confirmation(&why, asked, || rx.recv_timeout(Duration::from_secs(1)).ok().flatten());
         let close = !held || ask_to_close(&window, &question, yes);
         if close {
             if matches!(why, Quit::Install { .. }) { update_flow::RESTART.store(true, std::sync::atomic::Ordering::SeqCst); }
@@ -596,25 +616,26 @@ pub fn run() {
                         let _ = publish_window.eval(update_flow::page_script(state));
                     }
                 };
+                #[cfg(any(windows, target_os = "macos"))]
+                let update_switch = |field: &'static str, action: &'static str| {
+                    let switch_data = data.clone();
+                    // Each switch reports an unreadable preference once, until the reason changes or goes away.
+                    let reason = Mutex::new(None);
+                    move || match storage::load_update_switch(&switch_data, field) {
+                        Ok(on) => { update_flow::log_changed(&reason, None); on }
+                        Err(why) => { update_flow::log_changed(&reason, Some(&format!("automatic {action} off: {why}"))); false }
+                    }
+                };
                 #[cfg(windows)]
-                {
-                    let switch_data = data.clone();
-                    // An unreadable switch is read again at every due tick: its reason is logged once, until it changes.
-                    let reason = std::sync::Mutex::new(None);
-                    updates::start(&data, move || match storage::load_update_switch(&switch_data) {
-                        Ok(on) => { update_flow::log_changed(&reason, None); on }
-                        Err(why) => { update_flow::log_changed(&reason, Some(&format!("automatic checks off: {why}"))); false }
-                    }, _publish);
-                }
+                updates::start(
+                    &data, update_switch(storage::UPDATE_SWITCH, "checks"),
+                    update_switch(storage::UPDATE_DOWNLOAD, "downloads"), _publish,
+                );
                 #[cfg(target_os = "macos")]
-                {
-                    let switch_data = data.clone();
-                    let reason = std::sync::Mutex::new(None);
-                    updates_mac::start(app.handle().clone(), &data, move || match storage::load_update_switch(&switch_data) {
-                        Ok(on) => { update_flow::log_changed(&reason, None); on }
-                        Err(why) => { update_flow::log_changed(&reason, Some(&format!("automatic checks off: {why}"))); false }
-                    }, _publish);
-                }
+                updates_mac::start(
+                    app.handle().clone(), &data, update_switch(storage::UPDATE_SWITCH, "checks"),
+                    update_switch(storage::UPDATE_DOWNLOAD, "downloads"), _publish,
+                );
                 #[cfg(not(any(windows, target_os = "macos")))]
                 update_flow::set(update_flow::UpdateState { phase: update_flow::Phase::Unavailable, ..Default::default() });
             }
@@ -717,6 +738,13 @@ pub fn run() {
                                     // «Έλεγχος τώρα»: wakes the updater, which checks only when idle and not within a minute.
                                     let result = check_now_arguments(&arguments).and_then(|_| {
                                         if update_flow::wake() { Ok((false, serde_json::Value::Null)) } else { Err("Αυτή η εγκατάσταση δεν ενημερώνεται μόνη της.".into()) }
+                                    });
+                                    let _ = running.send(&native_actions::result_record(&id, result));
+                                    continue;
+                                }
+                                if action == "update_download_now" {
+                                    let result = check_now_arguments(&arguments).and_then(|_| {
+                                        update_flow::download_now().map(|()| (false, serde_json::Value::Null)).map_err(str::to_string)
                                     });
                                     let _ = running.send(&native_actions::result_record(&id, result));
                                     continue;
@@ -838,7 +866,11 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{check_now_arguments, install_busy, install_question, menu_screens, menu_script, splash_origin, splash_size, startup_url_for, visuals_ask, visuals_fullscreen_script, visuals_url, VisualsAsk, BASE_SCREENS, LOADED_JS, PLAYING_JS, SPLASH_SIZE, SPLASH_SIZE_LARGE};
+    use super::{
+        check_now_arguments, install_busy, install_question, menu_screens, menu_script, quit_needs_confirmation,
+        splash_origin, splash_size, startup_url_for, visuals_ask, visuals_fullscreen_script, visuals_url, Quit,
+        VisualsAsk, BASE_SCREENS, LOADED_JS, PLAYING_JS, SPLASH_SIZE, SPLASH_SIZE_LARGE,
+    };
     #[test]
     fn the_visuals_window_action_takes_exactly_one_of_three_shapes() {
         assert_eq!(visuals_ask(&serde_json::json!({"open": true})), Ok(VisualsAsk::Open));
@@ -871,12 +903,27 @@ mod tests {
             assert!(install_busy(&bad).is_err(), "{bad}");
         }
         // A loaded deck is one with a length, playing or paused; the close question still asks only for a playing one.
-        assert!(LOADED_JS.contains("s.A.durationMs>0") && LOADED_JS.contains("s.B.durationMs>0") && LOADED_JS.contains("catch(e){return \"0\"}"));
+        assert!(LOADED_JS.contains("s.A.durationMs>0") && LOADED_JS.contains("s.B.durationMs>0"));
+        assert!(LOADED_JS.contains("catch(e) { return \"?\"; }"));
         assert!(PLAYING_JS.contains("s.A.playing===true"));
         assert_eq!(check_now_arguments(&serde_json::json!({})), Ok(()));
         for bad in [serde_json::json!({"x": 1}), serde_json::json!(null), serde_json::json!([])] {
             assert!(check_now_arguments(&bad).is_err(), "{bad}");
         }
+    }
+    #[test]
+    fn only_install_asks_when_deck_telemetry_fails() {
+        let install = Quit::Install { version: "1.0.1".into(), busy: false };
+        assert!(quit_needs_confirmation(&install, false, || unreachable!()), "eval failed");
+        assert!(!quit_needs_confirmation(&Quit::Close, false, || unreachable!()));
+        for why in [&install, &Quit::Close] {
+            assert!(quit_needs_confirmation(why, true, || Some(true)));
+            assert!(!quit_needs_confirmation(why, true, || Some(false)));
+        }
+        assert!(quit_needs_confirmation(&install, true, || None), "timeout or unknown telemetry");
+        assert!(!quit_needs_confirmation(&Quit::Close, true, || None));
+        let busy = Quit::Install { version: "1.0.1".into(), busy: true };
+        assert!(quit_needs_confirmation(&busy, true, || unreachable!()), "the backend reports work");
     }
     use crate::security;
     #[test]

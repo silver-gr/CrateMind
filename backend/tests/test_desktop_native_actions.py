@@ -298,20 +298,24 @@ def test_update_actions_take_nothing_from_the_page_and_install_now_waits_for_rec
     from app.services import recorder
     c, protocol = client()
     assert c.post("/api/desktop/native-actions", json={"action": "update_check_now", "arguments": {}}).status_code == 200
-    for action in ("update_check_now", "update_install_now"):
+    for action in ("update_check_now", "update_download_now", "update_install_now"):
         for arguments in ({"busy": False}, {"x": 1}, {"busy": True}):
-            assert c.post("/api/desktop/native-actions", json={"action": action, "arguments": arguments}).status_code == 422, (action, arguments)
+            response = c.post("/api/desktop/native-actions", json={"action": action, "arguments": arguments})
+            assert response.status_code == 422, (action, arguments)
+            assert response.json()["detail"] == "Μη έγκυρες παράμετροι ενημέρωσης."
     # The backend adds `busy` itself: true while any work runs.
     for busy in (False, True):
         monkeypatch.setattr(native_actions, "_work_running", lambda busy=busy: busy)
         assert c.post("/api/desktop/native-actions", json={"action": "update_install_now", "arguments": {}}).status_code == 200
     assert protocol.calls == [("update_check_now", {}), ("update_install_now", {"busy": False}), ("update_install_now", {"busy": True})]
-    # Never while a set is recorded: refused with the reason, and the shell is not asked.
+    # Downloading can run during a recording. Installing must be refused before reaching the shell.
     monkeypatch.setattr(recorder, "active", lambda: True)
+    assert c.post("/api/desktop/native-actions", json={"action": "update_download_now", "arguments": {}}).status_code == 200
+    assert protocol.calls[-1] == ("update_download_now", {})
     response = c.post("/api/desktop/native-actions", json={"action": "update_install_now", "arguments": {}})
     assert response.status_code == 409
     assert response.json()["detail"] == native_actions.INSTALL_WHILE_RECORDING
-    assert len(protocol.calls) == 3
+    assert len(protocol.calls) == 4
 
 
 def test_busy_counts_jobs_names_runs_and_recording_conversions(monkeypatch):

@@ -199,8 +199,8 @@ def native_action(req: NativeAction, request: Request):
                 or not all(path is None or _plugin_path(path) for path in slots.values())
                 or all(path is None for path in slots.values())):
             raise HTTPException(422, "Μη έγκυρες παράμετροι plugin.")
-    elif req.action == "update_check_now":
-        # «Έλεγχος τώρα» (frontend lib/appUpdate.ts): the shell's updater checks when it is idle.
+    elif req.action in {"update_check_now", "update_download_now"}:
+        # The updater owns the feed and version. Checking and downloading can run during a recording.
         if arguments:
             raise HTTPException(422, "Μη έγκυρες παράμετροι ενημέρωσης.")
     elif req.action == "update_install_now":

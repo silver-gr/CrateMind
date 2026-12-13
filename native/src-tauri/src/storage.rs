@@ -68,12 +68,12 @@ pub fn save_geometry(root: &Path, window: &tauri::WebviewWindow) {
         }
     }
 }
-/// «Αυτόματες ενημερώσεις» (`Prefs.updateCheck`, frontend lib/prefs.ts), read from the page's saved preferences: the
-/// key "cratemind:prefs:v1" holds the preferences as a JSON string. A missing file, key or field reads as on (the
-/// default); a file that exists but is too large, unreadable or not JSON reads as off, with the reason.
 pub const PREFS_KEY: &str = "cratemind:prefs:v1";
 pub const UPDATE_SWITCH: &str = "updateCheck";
-pub fn load_update_switch(root: &Path) -> Result<bool, String> {
+pub const UPDATE_DOWNLOAD: &str = "updateDownload";
+/// The preference blob is a JSON string. Missing file, key or field means on. An unreadable or invalid file
+/// returns the reason so the caller can log it and turn the switch off.
+pub fn load_update_switch(root: &Path, field: &str) -> Result<bool, String> {
     let path = root.join("preferences.json");
     let size = match std::fs::metadata(&path) {
         Ok(meta) => meta.len(),
@@ -90,7 +90,7 @@ pub fn load_update_switch(root: &Path) -> Result<bool, String> {
         .as_str()
         .and_then(|text| serde_json::from_str(text).ok())
         .ok_or_else(|| "saved preferences are not JSON".to_string())?;
-    Ok(prefs.get(UPDATE_SWITCH).and_then(|value| value.as_bool()).unwrap_or(true))
+    Ok(prefs.get(field).and_then(|value| value.as_bool()).unwrap_or(true))
 }
 #[cfg(test)]
 mod tests {
@@ -102,26 +102,30 @@ mod tests {
         dir
     }
     #[test]
-    fn the_update_switch_is_on_unless_saved_off_and_off_when_the_file_cannot_be_read() {
+    fn the_update_switches_are_independent_and_default_to_on_but_reject_unreadable_files() {
         let dir = folder("a");
-        assert_eq!(load_update_switch(&dir), Ok(true), "no file");
-        let write = |text: &str| std::fs::write(dir.join("preferences.json"), text).unwrap();
+        let switches = || [UPDATE_SWITCH, UPDATE_DOWNLOAD].map(|field| load_update_switch(&dir, field));
+        assert_eq!(switches(), [Ok(true), Ok(true)], "no file");
+        let path = dir.join("preferences.json");
+        // A directory has readable metadata but cannot be read as a preferences file.
+        std::fs::create_dir(&path).unwrap();
+        assert!(switches().iter().all(Result::is_err), "unreadable file");
+        std::fs::remove_dir(&path).unwrap();
+        let write = |text: &str| std::fs::write(&path, text).unwrap();
         write(r#"{"cratemind-theme":"light"}"#);
-        assert_eq!(load_update_switch(&dir), Ok(true), "no key");
+        assert_eq!(switches(), [Ok(true), Ok(true)], "no key");
         write(r#"{"cratemind:prefs:v1":"{\"theme\":\"dark\"}"}"#);
-        assert_eq!(load_update_switch(&dir), Ok(true), "no field");
+        assert_eq!(switches(), [Ok(true), Ok(true)], "no fields");
         write(r#"{"cratemind:prefs:v1":"{\"updateCheck\":false}"}"#);
-        assert_eq!(load_update_switch(&dir), Ok(false));
-        write(r#"{"cratemind:prefs:v1":"{\"updateCheck\":true}"}"#);
-        assert_eq!(load_update_switch(&dir), Ok(true));
-        write("not json");
-        assert!(load_update_switch(&dir).is_err());
-        write(r#"{"cratemind:prefs:v1":"{oops"}"#);
-        assert!(load_update_switch(&dir).is_err());
-        write(r#"{"cratemind:prefs:v1":5}"#);
-        assert!(load_update_switch(&dir).is_err());
+        assert_eq!(switches(), [Ok(false), Ok(true)]);
+        write(r#"{"cratemind:prefs:v1":"{\"updateCheck\":true,\"updateDownload\":false}"}"#);
+        assert_eq!(switches(), [Ok(true), Ok(false)]);
+        for invalid in ["not json", r#"{"cratemind:prefs:v1":"{oops"}"#, r#"{"cratemind:prefs:v1":5}"#] {
+            write(invalid);
+            assert!(switches().iter().all(Result::is_err), "{invalid}");
+        }
         write(&format!(r#"{{"pad":"{}"}}"#, "x".repeat(600 * 1024)));
-        assert!(load_update_switch(&dir).is_err(), "too large");
+        assert!(switches().iter().all(Result::is_err), "too large");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

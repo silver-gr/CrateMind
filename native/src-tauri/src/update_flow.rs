@@ -3,7 +3,8 @@
 //! title bar shows and the log file live here, so `cargo test` on any runner covers them.
 //!
 //! Rhythm: the first check ten seconds after launch, then once a day while the app stays open (an hour after a failed
-//! one), read by wall-clock time on a 15-minute tick (an `Instant` stops while a Mac sleeps). After Ready, no more checks.
+//! one), read by wall-clock time on a 15-minute tick (an `Instant` stops while a Mac sleeps). A find waiting for the
+//! user's download request, and a Ready update, suspend checks.
 //! Errors never show in the title bar: the state goes back to Idle with `error` set, which Settings puts into words.
 use serde::Serialize;
 use std::{
@@ -69,20 +70,22 @@ pub trait Feed {
 }
 
 /// The clock and the wait, injected so tests run without real waits.
-pub enum Tick { Timeout, Wake, Stop }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ask { Check, Download }
+pub enum Tick { Timeout, Wake(Ask), Stop }
 pub trait Clock {
     /// Wall-clock seconds since the Unix epoch.
     fn now(&self) -> u64;
     /// Waits up to `limit` for a wake.
-    fn wait(&self, wake: &Receiver<()>, limit: Duration) -> Tick;
+    fn wait(&self, wake: &Receiver<Ask>, limit: Duration) -> Tick;
     fn sleep(&self, limit: Duration);
 }
 pub struct SystemClock;
 impl Clock for SystemClock {
     fn now(&self) -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) }
-    fn wait(&self, wake: &Receiver<()>, limit: Duration) -> Tick {
+    fn wait(&self, wake: &Receiver<Ask>, limit: Duration) -> Tick {
         match wake.recv_timeout(limit) {
-            Ok(()) => Tick::Wake,
+            Ok(ask) => Tick::Wake(ask),
             Err(RecvTimeoutError::Timeout) => Tick::Timeout,
             Err(RecvTimeoutError::Disconnected) => Tick::Stop,
         }
@@ -93,7 +96,7 @@ impl Clock for SystemClock {
 // ---- Shared state ----------------------------------------------------------------------------------------------
 
 static STATE: Mutex<Option<UpdateState>> = Mutex::new(None);
-static WAKE: Mutex<Option<Sender<()>>> = Mutex::new(None);
+static WAKE: Mutex<Option<Sender<Ask>>> = Mutex::new(None);
 /// «Εγκατάσταση τώρα» was pressed and the app is closing for it: the adapter's exit step installs and reopens the app.
 pub static RESTART: AtomicBool = AtomicBool::new(false);
 /// Set on the Mac while an install runs at exit (`updates_mac::finish`): a quit that cannot be prevented (the Dock's
@@ -118,8 +121,24 @@ pub fn set(state: UpdateState) -> UpdateState { store(&state); state }
 /// A downloaded update waits to be installed.
 pub fn ready() -> bool { current().phase == Phase::Ready }
 /// The page's «Έλεγχος τώρα»: wakes the loop; false when no updater runs in this session.
-pub fn wake() -> bool { WAKE.lock().ok().and_then(|w| w.as_ref().map(|tx| tx.send(()).is_ok())).unwrap_or(false) }
-pub fn install_wake(tx: Sender<()>) { if let Ok(mut w) = WAKE.lock() { *w = Some(tx); } }
+pub fn wake() -> bool { WAKE.lock().ok().and_then(|w| w.as_ref().map(|tx| tx.send(Ask::Check).is_ok())).unwrap_or(false) }
+pub fn install_wake(tx: Sender<Ask>) { if let Ok(mut w) = WAKE.lock() { *w = Some(tx); } }
+
+pub fn download_now() -> Result<(), &'static str> {
+    const UNAVAILABLE: &str = "Αυτή η εγκατάσταση δεν ενημερώνεται μόνη της.";
+    // Keep the phase stable through the send. Leaving Found must come after any accepted ask,
+    // so the drain for this check can consume it before a later check finds another update.
+    let state = STATE.lock().map_err(|_| UNAVAILABLE)?;
+    let phase = state.as_ref().map_or(Phase::Idle, |s| s.phase);
+    if matches!(phase, Phase::Downloading | Phase::Ready) { return Ok(()); }
+    let wake = WAKE.lock().map_err(|_| UNAVAILABLE)?;
+    let tx = wake.as_ref().ok_or(UNAVAILABLE)?;
+    if phase == Phase::Found {
+        tx.send(Ask::Download).map_err(|_| UNAVAILABLE)
+    } else {
+        Err("Δεν υπάρχει ενημέρωση για λήψη.")
+    }
+}
 
 /// The script that tells the page: fixed text around serde's JSON (no other interpolation).
 pub fn page_script(state: &UpdateState) -> String {
@@ -309,32 +328,52 @@ pub fn is_due(now: u64, last: Option<(u64, bool)>) -> bool {
 pub struct Loop<'a> {
     pub feed: &'a mut dyn Feed,
     pub clock: &'a dyn Clock,
-    pub wake: &'a Receiver<()>,
-    /// «Αυτόματες ενημερώσεις», read again at each due tick.
+    pub wake: &'a Receiver<Ask>,
+    /// «Αυτόματος έλεγχος για ενημερώσεις», read again at each due tick.
     pub switch: &'a dyn Fn() -> bool,
+    /// «Αυτόματη λήψη ενημερώσεων», read when a check finds an update.
+    pub download_switch: &'a dyn Fn() -> bool,
     pub publish: &'a dyn Fn(&UpdateState),
     /// A test hook is set: `-rc.N` versions count.
     pub hook: bool,
 }
 
 impl Loop<'_> {
-    fn show(&self, state: UpdateState) { let state = set(state); (self.publish)(&state); }
+    fn show(&self, state: UpdateState) -> UpdateState {
+        let state = set(state);
+        (self.publish)(&state);
+        state
+    }
 
-    /// One check, and the download that follows a find. Returns the outcome for the due-time rule (time, failed) and
-    /// whether an update is ready.
-    fn check(&mut self) -> ((u64, bool), bool) {
-        let started = self.clock.now();
-        let before = current();
+    fn idle(&self, error: Option<Failure>) -> UpdateState {
+        self.show(UpdateState { error, checked_at: Some(self.clock.now()), ..UpdateState::default() })
+    }
+
+    fn check(&mut self, before: UpdateState) -> UpdateState {
         self.show(UpdateState { phase: Phase::Checking, error: None, ..before });
-        let idle = |error: Option<Failure>, at: u64| UpdateState { phase: Phase::Idle, version: None, percent: None, error, needs_password: false, checked_at: Some(at) };
-        let found = match self.feed.check() {
+        let version = match self.feed.check() {
             Ok(Some(version)) if stable_version(&version, self.hook) => version,
-            Ok(_) => { self.show(idle(None, self.clock.now())); return ((started, false), false); }
-            Err(failure) => { self.show(idle(Some(failure), self.clock.now())); return ((started, true), false); }
+            Ok(_) => return self.idle(None),
+            Err(failure) => return self.idle(Some(failure)),
         };
-        let base = UpdateState { phase: Phase::Found, version: Some(found.clone()), percent: None, error: None, needs_password: self.feed.needs_password(), checked_at: Some(self.clock.now()) };
-        self.show(base.clone());
+        let found = UpdateState {
+            phase: Phase::Found,
+            version: Some(version),
+            needs_password: self.feed.needs_password(),
+            checked_at: Some(self.clock.now()),
+            ..UpdateState::default()
+        };
+        let automatic = (self.download_switch)();
+        let found = self.show(found);
+        if !automatic {
+            log("found, waiting for the user");
+            return found;
+        }
         self.clock.sleep(FOUND_DWELL);
+        self.download(found)
+    }
+
+    fn download(&mut self, base: UpdateState) -> UpdateState {
         self.show(UpdateState { phase: Phase::Downloading, ..base.clone() });
         let mut last: Option<u8> = None;
         let publish = self.publish;
@@ -346,31 +385,50 @@ impl Loop<'_> {
             }
         });
         match result {
-            Ok(()) => { self.show(UpdateState { phase: Phase::Ready, percent: None, ..base }); ((started, false), true) }
-            Err(failure) => { self.show(idle(Some(failure), self.clock.now())); ((started, true), false) }
+            Ok(()) => self.show(UpdateState { phase: Phase::Ready, ..base }),
+            Err(failure) => self.idle(Some(failure)),
         }
     }
 
     /// Runs until an update is ready or the clock says stop.
     pub fn run(&mut self) {
-        let mut woke = match self.clock.wait(self.wake, CHECK_DELAY) { Tick::Stop => return, Tick::Wake => true, Tick::Timeout => false };
-        let mut last: Option<(u64, bool)> = None;
+        let mut state = UpdateState::default();
+        let mut limit = CHECK_DELAY;
+        let mut last = None;
         let mut last_start: Option<u64> = None;
         loop {
-            let now = self.clock.now();
-            let manual = woke && last_start.is_none_or(|s| now < s || now - s >= WAKE_GAP.as_secs());
-            let automatic = !woke && is_due(now, last) && (self.switch)();
-            // A wake right after the delay or a tick also lets a due automatic check run.
-            let automatic = automatic || (woke && !manual && is_due(now, last) && (self.switch)());
-            if manual || automatic {
-                last_start = Some(now);
-                let (outcome, ready) = self.check();
-                last = Some(outcome);
-                // Wakes that arrived during the check are answered by it.
+            let tick = self.clock.wait(self.wake, limit);
+            limit = TICK;
+            let download_asked = match tick {
+                Tick::Stop => return,
+                Tick::Wake(Ask::Download) => true,
+                _ if state.phase == Phase::Found => false,
+                Tick::Timeout | Tick::Wake(Ask::Check) => {
+                    let now = self.clock.now();
+                    let manual = matches!(tick, Tick::Wake(Ask::Check))
+                        && last_start.is_none_or(|s| now < s || now - s >= WAKE_GAP.as_secs());
+                    if !(manual || is_due(now, last) && (self.switch)()) { continue; }
+                    last_start = Some(now);
+                    let started = self.clock.now();
+                    state = self.check(state);
+                    last = Some((started, state.error.is_some()));
+                    // This check answers queued checks. Coalesce queued downloads for this find only,
+                    // including any sent during Found's publication or the automatic dwell.
+                    let mut asked = false;
+                    while let Ok(ask) = self.wake.try_recv() { asked |= ask == Ask::Download; }
+                    asked
+                }
+            };
+            if download_asked && state.phase == Phase::Found {
+                log("download asked by the user");
+                state = self.download(state);
+                // Anything queued before the download finished was about the update just handled.
                 while self.wake.try_recv().is_ok() {}
-                if ready { return; }
+                if state.error.is_some() {
+                    last = state.checked_at.map(|at| (at, true));
+                }
             }
-            woke = match self.clock.wait(self.wake, TICK) { Tick::Stop => return, Tick::Wake => true, Tick::Timeout => false };
+            if state.phase == Phase::Ready { return; }
         }
     }
 }
@@ -422,19 +480,19 @@ mod tests {
     use std::{cell::{Cell, RefCell}, collections::VecDeque, sync::mpsc};
 
     /// A clock that advances on every wait; scripted wakes arrive at given times; stops after `until`.
-    struct FakeClock { now: Cell<u64>, until: u64, wakes: RefCell<VecDeque<u64>>, jumps: RefCell<VecDeque<(u64, u64)>> }
+    struct FakeClock { now: Cell<u64>, until: u64, wakes: RefCell<VecDeque<(u64, Ask)>>, jumps: RefCell<VecDeque<(u64, u64)>> }
     impl FakeClock {
         fn new(until: u64) -> Self { Self { now: Cell::new(1_000_000), until, wakes: RefCell::new(VecDeque::new()), jumps: RefCell::new(VecDeque::new()) } }
         fn start(&self) -> u64 { 1_000_000 }
     }
     impl Clock for FakeClock {
         fn now(&self) -> u64 { self.now.get() }
-        fn wait(&self, wake: &Receiver<()>, limit: Duration) -> Tick {
-            if wake.try_recv().is_ok() { return Tick::Wake; }
+        fn wait(&self, wake: &Receiver<Ask>, limit: Duration) -> Tick {
+            if let Ok(ask) = wake.try_recv() { return Tick::Wake(ask); }
             let target = self.now.get() + limit.as_secs();
             let front = self.wakes.borrow().front().copied();
-            if let Some(at) = front {
-                if at <= target { self.wakes.borrow_mut().pop_front(); self.now.set(at.max(self.now.get())); return if at > self.until { Tick::Stop } else { Tick::Wake }; }
+            if let Some((at, ask)) = front {
+                if at <= target { self.wakes.borrow_mut().pop_front(); self.now.set(at.max(self.now.get())); return if at > self.until { Tick::Stop } else { Tick::Wake(ask) }; }
             }
             self.now.set(target);
             let jump = self.jumps.borrow().front().copied();
@@ -444,13 +502,14 @@ mod tests {
         fn sleep(&self, limit: Duration) { self.now.set(self.now.get() + limit.as_secs()); }
     }
 
-    struct FakeFeed { answers: VecDeque<Result<Option<String>, Failure>>, download: Result<(), Failure>, checks: Vec<u64> }
+    struct FakeFeed { answers: VecDeque<Result<Option<String>, Failure>>, download: Result<(), Failure>, checks: Vec<u64>, downloads: usize }
     impl FakeFeed {
-        fn new(answers: Vec<Result<Option<String>, Failure>>) -> Self { Self { answers: answers.into(), download: Ok(()), checks: vec![] } }
+        fn new(answers: Vec<Result<Option<String>, Failure>>) -> Self { Self { answers: answers.into(), download: Ok(()), checks: vec![], downloads: 0 } }
     }
     impl Feed for FakeFeed {
         fn check(&mut self) -> Result<Option<String>, Failure> { self.answers.pop_front().unwrap_or(Ok(None)) }
         fn download(&mut self, progress: &mut dyn FnMut(Option<u8>)) -> Result<(), Failure> {
+            self.downloads += 1;
             for p in [None, Some(5), Some(5), Some(50), Some(100)] { progress(p); }
             self.download
         }
@@ -460,13 +519,19 @@ mod tests {
     static SERIAL: Mutex<()> = Mutex::new(());
 
     fn run_loop(feed: &mut FakeFeed, clock: &FakeClock, switch: &dyn Fn() -> bool, hook: bool) -> Vec<UpdateState> {
+        run_loop_with_download_switch(feed, clock, switch, &|| true, hook)
+    }
+
+    fn run_loop_with_download_switch(
+        feed: &mut FakeFeed, clock: &FakeClock, switch: &dyn Fn() -> bool, download_switch: &dyn Fn() -> bool, hook: bool,
+    ) -> Vec<UpdateState> {
         set(UpdateState::default());
         let (_tx, rx) = mpsc::channel();
         let seen = RefCell::new(Vec::new());
         let checks = RefCell::new(Vec::new());
         // A check is the moment Checking is published.
         let publish = |s: &UpdateState| { if s.phase == Phase::Checking { checks.borrow_mut().push(clock.now()); } seen.borrow_mut().push(s.clone()) };
-        Loop { feed, clock, wake: &rx, switch, publish: &publish, hook }.run();
+        Loop { feed, clock, wake: &rx, switch, download_switch, publish: &publish, hook }.run();
         feed.checks = checks.into_inner();
         seen.into_inner()
     }
@@ -539,6 +604,143 @@ mod tests {
     }
 
     #[test]
+    fn a_find_reads_the_download_switch_once_and_rests_until_a_restart_or_download() {
+        let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let clock = FakeClock::new(1_000_000 + 2 * DAY);
+        let first = clock.start() + CHECK_DELAY.as_secs();
+        clock.wakes.borrow_mut().push_back((first + 120, Ask::Check));
+        let mut feed = FakeFeed::new(vec![Ok(Some("1.0.1".into())), Ok(None)]);
+        let reads = RefCell::new(Vec::new());
+        // Off at Found, even though it would have read as on at launch and at a later check.
+        let states = run_loop_with_download_switch(&mut feed, &clock, &|| true, &|| {
+            reads.borrow_mut().push(clock.now());
+            clock.now() != first
+        }, false);
+        assert_eq!(*reads.borrow(), [first]);
+        assert_eq!(feed.checks, [first], "neither the manual request nor the daily tick rechecks");
+        assert_eq!(feed.downloads, 0);
+        assert_eq!(states.iter().map(|s| s.phase).collect::<Vec<_>>(), [Phase::Checking, Phase::Found]);
+
+        let clock = FakeClock::new(1_000_000 + 600);
+        let mut feed = FakeFeed::new(vec![Ok(None)]);
+        let states = run_loop(&mut feed, &clock, &|| true, false);
+        assert_eq!(feed.checks, [first]);
+        assert_eq!(states[0].checked_at, None);
+        assert!(states.iter().all(|s| s.version.is_none()));
+    }
+
+    #[test]
+    fn a_download_request_in_idle_never_starts_a_check_at_either_wait() {
+        let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        for after_launch in [false, true] {
+            let at = if after_launch { 20 } else { 5 };
+            let clock = FakeClock::new(1_000_000 + at + 1);
+            let asked_at = clock.start() + at;
+            clock.wakes.borrow_mut().push_back((asked_at, Ask::Download));
+            let mut feed = FakeFeed::new(vec![]);
+            run_loop(&mut feed, &clock, &|| clock.now() >= asked_at, false);
+            assert!(feed.checks.is_empty());
+        }
+    }
+
+    #[test]
+    fn an_asked_download_runs_immediately_even_during_the_check_cooldown() {
+        let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let first = 1_000_000 + CHECK_DELAY.as_secs();
+        let clock = FakeClock::new(first + 1);
+        clock.wakes.borrow_mut().push_back((first + 1, Ask::Download));
+        let mut feed = FakeFeed::new(vec![Ok(Some("1.0.1".into()))]);
+        let states = run_loop_with_download_switch(&mut feed, &clock, &|| true, &|| false, false);
+        assert_eq!(clock.now(), first + 1, "there is no dwell for an asked download");
+        assert_eq!(feed.checks, [first]);
+        assert_eq!(feed.downloads, 1);
+        assert_eq!(states[1].phase, Phase::Found);
+        assert_eq!(states[2].phase, Phase::Downloading);
+        assert_eq!(states.last().unwrap().phase, Phase::Ready);
+        assert!(!RESTART.load(SeqCst), "downloading never requests an install");
+    }
+
+    #[test]
+    fn an_asked_download_failure_starts_a_new_retry_interval_and_respects_the_check_switch() {
+        let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        for check_on in [true, false] {
+            let failure_at = 1_000_000 + 4 * 3600;
+            let retry_at = failure_at + RETRY_AFTER.as_secs();
+            let clock = FakeClock::new(retry_at + TICK.as_secs());
+            let first = clock.start() + CHECK_DELAY.as_secs();
+            if !check_on { clock.wakes.borrow_mut().push_back((first, Ask::Check)); }
+            clock.wakes.borrow_mut().push_back((failure_at, Ask::Download));
+            let mut feed = FakeFeed::new(vec![Ok(Some("1.0.1".into()))]);
+            feed.download = Err(Failure::Disk);
+            let states = run_loop_with_download_switch(&mut feed, &clock, &|| check_on, &|| false, false);
+            assert_eq!(feed.downloads, 1);
+            let failed = states.iter().find(|state| state.error.is_some()).unwrap();
+            assert_eq!(*failed, UpdateState { error: Some(Failure::Disk), checked_at: Some(failure_at), ..UpdateState::default() });
+            let expected = if check_on { vec![first, retry_at] } else { vec![first] };
+            assert_eq!(feed.checks, expected);
+        }
+    }
+
+    #[test]
+    fn a_check_drains_queued_downloads_only_for_its_own_find() {
+        let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        for (automatic, result, expected) in [
+            (false, Err(Failure::Disk), Phase::Found),
+            (true, Ok(()), Phase::Ready),
+            (true, Err(Failure::Disk), Phase::Found),
+        ] {
+            let clock = FakeClock::new(1_000_000 + 2 * 3600);
+            let (tx, rx) = mpsc::channel();
+            install_wake(tx);
+            let mut feed = FakeFeed::new(vec![Ok(Some("1.0.1".into())), Ok(Some("1.0.2".into()))]);
+            feed.download = result;
+            let automatic = Cell::new(automatic);
+            let download_switch = || automatic.replace(false);
+            let first_download_at = Cell::new(None);
+            let publish = |state: &UpdateState| {
+                if state.phase == Phase::Found && state.version.as_deref() == Some("1.0.1") {
+                    assert_eq!(download_now(), Ok(()));
+                    assert_eq!(download_now(), Ok(()));
+                }
+                if state.phase == Phase::Downloading && state.percent.is_none() {
+                    first_download_at.set(Some(clock.now()));
+                    assert_eq!(download_now(), Ok(()));
+                }
+            };
+            let dwell = if automatic.get() { FOUND_DWELL.as_secs() } else { 0 };
+            Loop { feed: &mut feed, clock: &clock, wake: &rx, switch: &|| true, download_switch: &download_switch, publish: &publish, hook: false }.run();
+            *WAKE.lock().unwrap() = None;
+            assert_eq!(feed.downloads, 1, "duplicate and stale requests never download the later find");
+            assert_eq!(first_download_at.get(), Some(clock.start() + CHECK_DELAY.as_secs() + dwell));
+            assert_eq!(current().phase, expected);
+            assert_eq!(current().version.as_deref(), Some(if expected == Phase::Found { "1.0.2" } else { "1.0.1" }));
+        }
+    }
+
+    #[test]
+    fn an_asked_download_discards_duplicates_before_another_check() {
+        let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let clock = FakeClock::new(1_000_000 + 1200);
+        let ask_at = clock.start() + 300;
+        clock.wakes.borrow_mut().extend([(ask_at, Ask::Download), (ask_at + 120, Ask::Check)]);
+        let (tx, rx) = mpsc::channel();
+        let mut feed = FakeFeed::new(vec![Ok(Some("1.0.1".into())), Ok(Some("1.0.2".into()))]);
+        feed.download = Err(Failure::Disk);
+        let publish = |state: &UpdateState| {
+            if state.phase == Phase::Downloading && state.percent.is_none() {
+                // Simulate older messages sitting behind the first request picked by the wait.
+                tx.send(Ask::Check).unwrap();
+                tx.send(Ask::Download).unwrap();
+            }
+        };
+        Loop { feed: &mut feed, clock: &clock, wake: &rx, switch: &|| true, download_switch: &|| false, publish: &publish, hook: false }.run();
+        assert_eq!(feed.downloads, 1);
+        assert_eq!(current().phase, Phase::Found);
+        assert_eq!(current().version.as_deref(), Some("1.0.2"));
+        assert_eq!(current().checked_at, Some(ask_at + 120));
+    }
+
+    #[test]
     fn a_pre_release_is_no_update_without_a_hook() {
         let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         let clock = FakeClock::new(1_000_000 + 600);
@@ -578,7 +780,7 @@ mod tests {
         let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
         let clock = FakeClock::new(1_000_000 + 4 * 3600);
         let t0 = clock.start();
-        clock.wakes.borrow_mut().extend([t0 + 30, t0 + 60, t0 + 3600]);
+        clock.wakes.borrow_mut().extend([t0 + 30, t0 + 60, t0 + 3600].map(|at| (at, Ask::Check)));
         let mut feed = FakeFeed::new(vec![]);
         run_loop(&mut feed, &clock, &|| false, false);
         assert_eq!(feed.checks, vec![t0 + 30, t0 + 3600], "the wake 30 s after a check is ignored");
@@ -632,15 +834,26 @@ mod tests {
     #[test]
     fn a_find_carries_whether_its_install_needs_the_password() {
         let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-        set(UpdateState::default());
-        let clock = FakeClock::new(1_000_000 + 600);
-        let (_tx, rx) = mpsc::channel();
-        let seen = RefCell::new(Vec::new());
-        let publish = |s: &UpdateState| seen.borrow_mut().push(s.clone());
-        Loop { feed: &mut PasswordFeed, clock: &clock, wake: &rx, switch: &|| true, publish: &publish, hook: false }.run();
-        let seen = seen.into_inner();
-        assert!(seen.iter().filter(|s| matches!(s.phase, Phase::Found | Phase::Downloading | Phase::Ready)).all(|s| s.needs_password));
-        assert_eq!(seen.last().unwrap().phase, Phase::Ready);
+        for automatic in [false, true] {
+            let clock = FakeClock::new(1_000_000 + 600);
+            if !automatic { clock.wakes.borrow_mut().push_back((clock.start() + 100, Ask::Download)); }
+            let (_tx, rx) = mpsc::channel();
+            let seen = RefCell::new(Vec::new());
+            let publish = |s: &UpdateState| seen.borrow_mut().push(s.clone());
+            Loop {
+                feed: &mut PasswordFeed,
+                clock: &clock,
+                wake: &rx,
+                switch: &|| true,
+                download_switch: &|| automatic,
+                publish: &publish,
+                hook: false,
+            }.run();
+            let seen = seen.into_inner();
+            assert_eq!(seen[1].phase, Phase::Found);
+            assert!(seen[1..].iter().all(|s| s.needs_password));
+            assert_eq!(seen.last().unwrap().phase, Phase::Ready);
+        }
         // The default (Windows) never needs one.
         assert!(!FakeFeed::new(vec![]).needs_password());
         set(UpdateState::default());
@@ -727,11 +940,11 @@ mod tests {
     }
 
     /// A feed whose check takes 90 s of the fake clock; the first receives two «Έλεγχος τώρα» meanwhile.
-    struct SlowFeed<'a> { clock: &'a FakeClock, wake: Sender<()>, checks: usize }
+    struct SlowFeed<'a> { clock: &'a FakeClock, wake: Sender<Ask>, checks: usize }
     impl Feed for SlowFeed<'_> {
         fn check(&mut self) -> Result<Option<String>, Failure> {
             self.checks += 1;
-            if self.checks == 1 { let _ = self.wake.send(()); let _ = self.wake.send(()); }
+            if self.checks == 1 { let _ = self.wake.send(Ask::Check); let _ = self.wake.send(Ask::Check); }
             self.clock.now.set(self.clock.now.get() + 90);
             Ok(None)
         }
@@ -746,7 +959,7 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         let mut feed = SlowFeed { clock: &clock, wake: tx, checks: 0 };
         // Left in the channel, they would start a second check right away: the first took longer than WAKE_GAP.
-        Loop { feed: &mut feed, clock: &clock, wake: &rx, switch: &|| true, publish: &|_| {}, hook: false }.run();
+        Loop { feed: &mut feed, clock: &clock, wake: &rx, switch: &|| true, download_switch: &|| true, publish: &|_| {}, hook: false }.run();
         assert_eq!(feed.checks, 1);
     }
 
@@ -760,7 +973,7 @@ mod tests {
         let (_tx, rx) = mpsc::channel();
         let seen = RefCell::new(Vec::new());
         let publish = |s: &UpdateState| seen.borrow_mut().push((s.phase, clock.now()));
-        Loop { feed: &mut feed, clock: &clock, wake: &rx, switch: &|| true, publish: &publish, hook: false }.run();
+        Loop { feed: &mut feed, clock: &clock, wake: &rx, switch: &|| true, download_switch: &|| true, publish: &publish, hook: false }.run();
         let seen = seen.into_inner();
         let at = |phase: Phase| seen.iter().find(|(p, _)| *p == phase).map(|(_, t)| *t).unwrap();
         assert_eq!(at(Phase::Downloading) - at(Phase::Found), FOUND_DWELL.as_secs());
@@ -823,7 +1036,39 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         install_wake(tx);
         assert!(wake());
-        assert_eq!(drained(&rx).len(), 1);
+        assert_eq!(drained(&rx), vec![Ask::Check]);
         if let Ok(mut w) = WAKE.lock() { *w = None; }
+    }
+
+    #[test]
+    fn download_now_only_sends_an_ask_in_found_and_leaves_restored_ready_alone() {
+        let _guard = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        *WAKE.lock().unwrap() = None;
+        set(UpdateState { phase: Phase::Unavailable, ..UpdateState::default() });
+        let unavailable = Err("Αυτή η εγκατάσταση δεν ενημερώνεται μόνη της.");
+        let no_update = Err("Δεν υπάρχει ενημέρωση για λήψη.");
+        assert_eq!(download_now(), unavailable);
+
+        let (tx, rx) = mpsc::channel();
+        install_wake(tx);
+        for phase in [Phase::Idle, Phase::Checking, Phase::Unavailable, Phase::Downloading, Phase::Ready] {
+            set(UpdateState { phase, ..UpdateState::default() });
+            let expected = if matches!(phase, Phase::Downloading | Phase::Ready) { Ok(()) } else { no_update };
+            assert_eq!(download_now(), expected);
+        }
+        assert!(drained(&rx).is_empty());
+        set(UpdateState { phase: Phase::Found, ..UpdateState::default() });
+        assert_eq!(download_now(), Ok(()));
+        assert_eq!(drained(&rx), vec![Ask::Download]);
+        drop(rx);
+        assert_eq!(download_now(), unavailable);
+
+        *WAKE.lock().unwrap() = None;
+        let restored = set(ready_at_start("1.0.1", ""));
+        assert_eq!(download_now(), Ok(()));
+        assert_eq!(current(), restored);
+        assert_eq!(restored.checked_at, None);
+        assert!(!RESTART.load(SeqCst));
+        set(UpdateState::default());
     }
 }
