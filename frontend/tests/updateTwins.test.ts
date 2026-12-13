@@ -45,6 +45,10 @@ describe("the shell and the page agree", () => {
     expect(prefs).toContain(`const KEY = "${key}";`);
     expect(field).toBe("updateCheck");
     expect(DEFAULT_PREFS.updateCheck).toBe(true);
+    // «Αυτόματη λήψη ενημερώσεων» (2026-12-13): the shell reads this field at each find; missing means on, as the default.
+    const download = /pub const UPDATE_DOWNLOAD: &str = "([^"]+)";/.exec(storage)?.[1];
+    expect(download).toBe("updateDownload");
+    expect(DEFAULT_PREFS.updateDownload).toBe(true);
   });
   test("on the rhythm the help names", () => {
     const seconds = (name: string) => {

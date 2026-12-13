@@ -408,7 +408,7 @@ export function UpdateChip({ state, windows = false, short = false, hidden = fal
           ? <StatusMark size={15} status="running" progress={state.percent === null ? null : state.percent / 100} srText="" />
           : <BarIcon ref={glyph.icon} icon={Download} className="size-4 shrink-0 text-cm-cyan" />}
         {!short && <span className={cn("whitespace-nowrap", tiers.full)}>{text.full}</span>}
-        <span className={cn("whitespace-nowrap font-mono tabular-nums", !short && tiers.short)}>{text.short}</span>
+        <span className={cn("whitespace-nowrap tabular-nums", downloading && "font-mono", !short && tiers.short)}>{text.short}</span>
       </button>
     </Tip>
   );
