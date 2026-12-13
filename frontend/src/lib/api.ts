@@ -213,8 +213,8 @@ export const api = {
 
   // tracks
   /** `after` is a keyset cursor (a track id); the server answers 404 when that track is gone. */
-  listTracks: (q?: string, limit = 300, offset = 0, after?: number) =>
-    req<Track[]>(`/tracks?limit=${limit}${offset ? `&offset=${offset}` : ""}${after != null ? `&after=${after}` : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}`),
+  listTracks: (q?: string, limit = 300, offset = 0, after?: number, signal?: AbortSignal) =>
+    req<Track[]>(`/tracks?limit=${limit}${offset ? `&offset=${offset}` : ""}${after != null ? `&after=${after}` : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}`, { signal }),
   listFolders: () => req<FolderCount[]>("/tracks/folders"),
   getTrack: (id: number) => req<SoundCloudTrackDetail>(`/tracks/${id}`),
   /** A track's sections and phrase lines; rejects (404) when it has no structure. */
@@ -287,9 +287,9 @@ export const api = {
     return result;
   },
   /** `within`: count only among the tracks that search selects (a Library view's scope). */
-  trackCount: (q: string, within?: string) =>
+  trackCount: (q: string, within?: string, signal?: AbortSignal) =>
     req<{ count: number }>(
-      `/tracks/count?q=${encodeURIComponent(q)}${within?.trim() ? `&within=${encodeURIComponent(within)}` : ""}`,
+      `/tracks/count?q=${encodeURIComponent(q)}${within?.trim() ? `&within=${encodeURIComponent(within)}` : ""}`, { signal },
     ),
   /** `q`: the statistics of only the tracks that search selects; blank, every track. */
   keyStats: (signal?: AbortSignal, q?: string) =>
@@ -401,8 +401,8 @@ export const api = {
         } : {}),
       }),
     }),
-  scanStatus: (jobId?: number) =>
-    req<Job | null>(`/scan/status${jobId ? `?job_id=${jobId}` : ""}`),
+  scanStatus: (jobId?: number, signal?: AbortSignal) =>
+    req<Job | null>(`/scan/status${jobId ? `?job_id=${jobId}` : ""}`, { signal }),
   getDjayImport: () => req<DjayImportStatus>("/import/djay"),
   startDjayImport: () => req<Job>("/import/djay", { method: "POST", body: "{}" }),
   removeDjayBeatgrids: () => req<{ removed: number }>("/import/djay", { method: "DELETE" }),
@@ -482,8 +482,8 @@ export const api = {
     }),
 
   // duplicates
-  listDuplicates: () => req<DuplicateGroup[]>("/duplicates"),
-  listMovedTracks: () => req<MovedTracks>("/duplicates/moved"),
+  listDuplicates: (signal?: AbortSignal) => req<DuplicateGroup[]>("/duplicates", { signal }),
+  listMovedTracks: (signal?: AbortSignal) => req<MovedTracks>("/duplicates/moved", { signal }),
   mergeMovedTracks: (pairs: { old_id: number; new_id: number }[]) =>
     req<{ merged: number; skipped: number }>("/duplicates/moved/merge", { method: "POST", body: JSON.stringify({ pairs }) }),
   resolveDuplicate: (
@@ -498,7 +498,7 @@ export const api = {
       .then(result => result.target === "set" ? announceSetCatalogChanged(result) : result),
 
   // sets
-  listSets: () => req<DJSet[]>("/sets"),
+  listSets: (signal?: AbortSignal) => req<DJSet[]>("/sets", { signal }),
   createSet: (title: string) =>
     req<DJSet>("/sets", { method: "POST", body: JSON.stringify({ title }) }).then(announceSetCatalogChanged),
   getSet: (id: number) => req<{ set: DJSet; tracks: SetTrackRow[] }>(`/sets/${id}`),

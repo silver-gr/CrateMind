@@ -1,4 +1,5 @@
 import { LoadingLine } from "../components/ui/LoadingLine";
+import { ReadFailure } from "../components/ui/ReadFailure";
 import { collectionOriginLabel, relationshipLabels } from "../lib/collectionLabels";
 import { invalidateCollectionOptions } from "../lib/collectionOptions";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
@@ -13,7 +14,9 @@ import { CollectionSources, ConsolidationReview } from "../components/Collection
 import { CollectionLineagePanel } from "./CollectionProvenance";
 import CollectionAlgebra from "../components/CollectionAlgebra";
 import { Choice, ProviderCounts, type Recording } from "../components/CompletenessControls";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useVerifiedRead } from "../lib/useVerifiedRead";
+import { verifiedCount, verifiedList } from "../lib/readWithTimeout";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -56,6 +59,7 @@ type Entry = {
   local_assets: { local_track_id: number; playable: boolean; audio_url: string | null }[];
 };
 type Detail = Collection & { entries: Entry[] };
+type CollectionPage = { items: Collection[]; total: number; collection_total?: number };
 const PAGE_SIZE = 100;
 const sources: Record<string, string> = { cratemind: "CrateMind", spotify: "Spotify", soundcloud: "SoundCloud" };
 const availability: Record<string, string> = {
@@ -63,10 +67,10 @@ const availability: Record<string, string> = {
   remote_only: "Μόνο στην πηγή",
   local_unavailable: "Τοπικό αρχείο μη διαθέσιμο",
 };
-async function request<T>(path: string, body?: unknown): Promise<T> {
+async function request<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const r = await fetch(
     `/api/identity/${path}`,
-    body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined,
+    body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { signal },
   );
   if (!r.ok) {
     const err = await r.json();
@@ -166,60 +170,37 @@ export default function Collections() {
     [service, setService] = useState("all"),
     [offset, setOffset] = useState(0),
     [revision, setRevision] = useState(0);
-  const [rows, setRows] = useState<{ items: Collection[]; total: number; collection_total?: number }>({ items: [], total: 0 }),
-    [detail, setDetail] = useState<Detail | null>(null),
-    [error, setError] = useState(""),
+  const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  const [listLoading, setListLoading] = useState(true),
-    [detailLoading, setDetailLoading] = useState(false);
   const [open, setOpen] = useState(false),
     [name, setName] = useState(""),
     [copy, setCopy] = useState<string | null>(null),
     [trackQuery, setTrackQuery] = useState(""),
     [tracks, setTracks] = useState<{ id: string; title: string; artist: string }[]>([]);
-  useEffect(() => {
-    let active = true;
-    setListLoading(true);
-    const timer = setTimeout(
-      () =>
-        request<typeof rows>(
-          `collection-browser?${new URLSearchParams({ q, service: service === "all" ? "" : service, offset: String(offset), all_sources: String(allSources), grouped: String(groupRelated) })}`,
-        )
-          .then((v) => {
-            if (active) setRows(v);
-          })
-          .catch((e) => {
-            if (active) setError(e.message);
-          })
-          .finally(() => {
-            if (active) setListLoading(false);
-          }),
-      180,
-    );
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [q, service, offset, revision, allSources, groupRelated]);
-  useEffect(() => {
-    let active = true;
-    setDetail(null);
-    setDetailLoading(Boolean(selected));
-    if (selected)
-      request<Detail>(`collection?id=${encodeURIComponent(selected)}&original=${original}`)
-        .then((v) => {
-          if (active) setDetail(v);
-        })
-        .catch((e) => {
-          if (active) setError(e.message);
-        })
-        .finally(() => {
-          if (active) setDetailLoading(false);
-        });
-    return () => {
-      active = false;
-    };
-  }, [selected, revision, original]);
+  const listPath = `collection-browser?${new URLSearchParams({ q, service: service === "all" ? "" : service, offset: String(offset), all_sources: String(allSources), grouped: String(groupRelated) })}`;
+  const detailPath = `collection?id=${encodeURIComponent(selected)}&original=${original}`;
+  const readList = useCallback(async (signal: AbortSignal) => {
+    const result = await request<CollectionPage>(listPath, undefined, signal);
+    verifiedList(result?.items);
+    verifiedCount({ count: result.total });
+    return result;
+  }, [listPath]);
+  const readDetail = useCallback(async (signal: AbortSignal) => {
+    const result = await request<Detail>(detailPath, undefined, signal);
+    verifiedList(result?.entries);
+    if (!result.availability || !result.provenance) throw new Error("Δεν φορτώθηκε η λίστα.");
+    const { playable_local, remote_only, local_unavailable } = result.availability;
+    for (const count of [playable_local, remote_only, local_unavailable]) verifiedCount({ count });
+    return result;
+  }, [detailPath]);
+  const list = useVerifiedRead(readList, { key: listPath, delay: 180, revision });
+  const current = useVerifiedRead(readDetail, { key: detailPath, enabled: Boolean(selected), revision });
+  const { data: rows, state: listState, reload: reloadList } = list;
+  const { data: detail, state: detailState, reload: reloadDetail } = current;
+  const listLoading = listState === "loading";
+  const listFailed = listState === "failed";
+  const detailLoading = Boolean(selected) && detailState === "loading";
+  const detailFailed = Boolean(selected) && detailState === "failed";
   useEffect(() => {
     setEntryFilter("");
     setUnique(false);
@@ -276,7 +257,7 @@ export default function Collections() {
     }
   }
   const groups = Array.from(
-    rows.items
+    (rows?.items ?? [])
       .reduce((map, c) => {
         const label = collectionOriginLabel(c);
         const group = map.get(label) || { label, items: [] as Collection[] };
@@ -315,6 +296,14 @@ export default function Collections() {
             {error}
           </p>
         )}
+        {(listFailed || detailFailed) && <ReadFailure
+          message={listFailed && detailFailed ? "Δεν φορτώθηκαν ο κατάλογος και η επιλεγμένη λίστα."
+            : listFailed ? "Δεν φορτώθηκε ο κατάλογος λιστών." : "Δεν φορτώθηκε η επιλεγμένη λίστα."}
+          stale={(listFailed && rows !== null) || (detailFailed && detail !== null)}
+          onRetry={() => {
+            if (listFailed) void reloadList();
+            if (detailFailed) void reloadDetail();
+          }} />}
         <ConsolidationReview onChanged={changed} />
         <div className="flex flex-wrap items-center gap-3">
           <SearchField
@@ -379,14 +368,14 @@ export default function Collections() {
               <span>
                 {listLoading ? (
                   "Φόρτωση λιστών…"
-                ) : (
+                ) : rows ? (
                   <>
                     <span className="font-medium tabular-nums text-cm-text">{fmt(rows.total)}</span> εγγραφές
                     {rows.collection_total && rows.collection_total !== rows.total ? ` από ${fmt(rows.collection_total)} λίστες` : ""}
                   </>
-                )}
+                ) : "Σύνολο εγγραφών άγνωστο"}
               </span>
-              <Pager offset={offset} limit={PAGE_SIZE} total={rows.total} onChange={setOffset} disabled={listLoading} />
+              {rows && <Pager offset={offset} limit={PAGE_SIZE} total={rows.total} onChange={setOffset} disabled={listLoading || listFailed} />}
             </div>
             <div className="overflow-x-auto" aria-busy={listLoading}>
               {listLoading ? (
@@ -416,7 +405,15 @@ export default function Collections() {
             {detailLoading ? (
               <LoadingLine label="Φόρτωση λίστας…" />
             ) : !detail ? (
-              <EmptyState icon={ListMusic} title="Διάλεξε λίστα" className="border-none bg-none py-16">Θα δεις τα περιεχόμενά της και τι από αυτά υπάρχει τοπικά.</EmptyState>
+              detailFailed || listFailed ? (
+                <EmptyState icon={ListMusic} title="Οι πληροφορίες λίστας δεν είναι διαθέσιμες" className="border-none bg-none py-16" />
+              ) : listLoading ? (
+                <LoadingLine label="Φόρτωση λιστών…" />
+              ) : rows?.total === 0 ? (
+                <EmptyState icon={ListMusic} title="Δεν βρέθηκαν λίστες" className="border-none bg-none py-16" />
+              ) : (
+                <EmptyState icon={ListMusic} title="Διάλεξε λίστα" className="border-none bg-none py-16">Θα δεις τα περιεχόμενά της και τι από αυτά υπάρχει τοπικά.</EmptyState>
+              )
             ) : (
               <>
                 <header className="space-y-2">
@@ -439,7 +436,7 @@ export default function Collections() {
                       αρχεία
                     </span>
                     <span>
-                      <span className="font-semibold tabular-nums text-cm-text">{fmt(detail.availability.unresolved)}</span> ανεπίλυτες
+                      <span className="font-semibold tabular-nums text-cm-text">{detail.availability.unresolved == null ? "άγνωστο" : fmt(detail.availability.unresolved)}</span> ανεπίλυτες
                     </span>
                   </p>
                   {relationshipLabels(detail.provenance.relationships) && (
@@ -497,7 +494,7 @@ export default function Collections() {
                           playable_local: `Τοπικά (${fmt(detail.availability.playable_local)})`,
                           remote_only: `Μόνο στην πηγή (${fmt(detail.availability.remote_only)})`,
                           local_unavailable: `Λείπουν αρχεία (${fmt(detail.availability.local_unavailable)})`,
-                          unresolved: `Ανεπίλυτες (${fmt(detail.availability.unresolved)})`,
+                          unresolved: `Ανεπίλυτες (${detail.availability.unresolved == null ? "άγνωστο" : fmt(detail.availability.unresolved)})`,
                         }}
                       />
                       <label className="flex cursor-pointer items-center gap-2 text-xs text-cm-muted">

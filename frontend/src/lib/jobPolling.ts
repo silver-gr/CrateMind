@@ -53,3 +53,27 @@ export async function pollJob(options: Options): Promise<Job | null> {
   }
   return null;
 }
+
+/** Follow a duplicate check briefly. Only the recorded terminal state can finish it. */
+export async function pollDuplicateScan(
+  id: number,
+  job: Job | null,
+  read: (id: number, signal: AbortSignal) => Promise<Job | null>,
+  signal: AbortSignal,
+  { polls = 120, wait = waitForPoll } = {},
+): Promise<{ status: "done" | "error"; job: Job } | { status: "continuing" | "unavailable" | "cancelled" }> {
+  let current: Job | null = job;
+  for (let i = 0; !signal.aborted; i++) {
+    if (current?.status === "done" || current?.status === "error") return { status: current.status, job: current };
+    if (i === polls) return { status: current?.status === "running" || current?.status === "pending" ? "continuing" : "unavailable" };
+    await wait(500, signal);
+    if (signal.aborted) break;
+    try {
+      const answer = await read(id, signal);
+      current = answer?.id === id ? answer : null;
+    } catch {
+      return { status: signal.aborted ? "cancelled" : "unavailable" };
+    }
+  }
+  return { status: "cancelled" };
+}

@@ -70,7 +70,9 @@ test("the cached blank list keeps its total, so a return to the page is as hones
 
 test("the pages ask through the cap, and the artist lists ask for every artist", () => {
   const library = source("pages/Library.tsx");
-  expect(library).toContain("await loadCapped(q, api.listTracks, api.trackCount)");
+  expect(library).toContain("await loadCapped(q,");
+  expect(library).toContain("api.listTracks(query, limit, 0, undefined, signal)");
+  expect(library).toContain("api.trackCount(query, undefined, signal)");
   expect(library).toContain("storeBlankList(fetched.rows, ticket, fetched.total)");
   expect(library).toContain("{countLabel(tracks.length, total)}");
   expect(library).toContain("{cutNotice(tracks.length, total, appliedQuery)}");

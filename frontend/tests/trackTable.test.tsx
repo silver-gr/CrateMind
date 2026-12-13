@@ -24,7 +24,7 @@ let storageSpy: ReturnType<typeof spyOn> | undefined;
 
 function render({ compact = true, play = true, tracks = [fixture], visibility = null as Record<string, boolean> | null,
   selectedId = undefined as number | undefined, selectedIds = undefined as Set<number> | undefined, loading = false,
-  rows = undefined as GroupRow[] | undefined, mountedFrom = 0 } = {}) {
+  rows = undefined as GroupRow[] | undefined, mountedFrom = 0, showEmpty = true } = {}) {
   // SSR does not measure a viewport; provide visible rows without changing the
   // table's sizing/column implementation or touching a real browser or library.
   virtualizerSpy = spyOn(virtual, "useVirtualizer").mockImplementation((options: any) => ({
@@ -40,7 +40,7 @@ function render({ compact = true, play = true, tracks = [fixture], visibility = 
       ? JSON.stringify({ version: 2, widths: { bpm: 88 }, visibility }) : null);
   return renderToString(<TrackTable tracks={tracks} variant={compact ? "compact" : "full"}
     onSelect={() => {}} onPlay={play ? () => {} : undefined}
-    sortKey="key" sortDir="asc" onSort={() => {}} selectedId={selectedId} loading={loading} rows={rows}
+    sortKey="key" sortDir="asc" onSort={() => {}} selectedId={selectedId} loading={loading} rows={rows} showEmpty={showEmpty}
     {...(selectedIds ? { selectedIds, onSelectionChange: () => {} } : {})} />);
 }
 
@@ -64,6 +64,13 @@ test("a missing file leaves its reason, artist, and remix readable in a selected
   expect(html).toContain(track.artist!);
   expect(html).toMatch(/<span data-remix-tag="true"> (?:<!-- -->)?\(Δοκιμή Remix\)<\/span>/);
   expect(html).not.toContain("opacity-40");
+});
+
+test("the library table gives empty guidance only when its list read was verified", () => {
+  expect(render({ compact: false, tracks: [] })).toContain("data-empty-result");
+  expect(render({ compact: false, tracks: [], loading: true })).not.toContain("data-empty-result");
+  expect(render({ compact: false, tracks: [], showEmpty: false })).not.toContain("data-empty-result");
+  expect(render({ compact: false, showEmpty: false })).toContain(fixture.title);
 });
 
 describe("TrackTable candidate panel layout", () => {
@@ -220,7 +227,8 @@ describe("TrackTable while a search runs", () => {
 
   test("the Library's count line keeps the last count", () => {
     const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
-    expect(library).toContain('{loading && tracks.length === 0 ? "Φόρτωση…" : <>');
+    expect(library).toContain("tracks.length === 0 && (verifiedQuery !== appliedQuery || listFailed)");
+    expect(library).toContain('(loading || !listFailed ? "Φόρτωση…" : "άγνωστο")');
     expect(library).toContain('className={cn("truncate whitespace-nowrap text-2xs text-cm-muted", STALE_FADE, loading && STALE_DIM)}');
   });
 });

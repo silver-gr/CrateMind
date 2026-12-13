@@ -121,11 +121,13 @@ test("the Library shows the cached rows at once, refreshes in the background and
   expect(library).toContain("useState(() => blankList(appliedQuery) === null)");
   // The mount refresh is a background one when rows were cached.
   expect(library).toContain("load(appliedQuery, cached !== null);");
-  // Only a fetched answer is stored; the catch sets the error line and leaves `tracks` as they are.
+  // Only a current answer is stored; failure leaves the cached rows visible and offers a retry.
   const loadBody = library.slice(library.indexOf("const load = useCallback"), library.indexOf("}, []);", library.indexOf("const load = useCallback")));
-  expect(loadBody.indexOf("storeBlankList(")).toBeLessThan(loadBody.indexOf("catch (e)"));
-  expect(loadBody.slice(loadBody.indexOf("catch (e)"))).not.toContain("setTracks");
-  expect(loadBody).toContain("setError((e as Error).message)");
+  expect(loadBody.indexOf("storeBlankList(")).toBeLessThan(loadBody.indexOf("catch {"));
+  expect(loadBody).toContain("if (request.signal.aborted || q !== appliedRef.current) return;");
+  expect(loadBody.slice(loadBody.indexOf("catch {"))).not.toContain("setTracks");
+  expect(loadBody).toContain("setListFailed(true)");
+  expect(library).toContain('stale={tracks.length > 0}');
   // The page follows profile writes on screen too.
   expect(library).toContain("window.addEventListener(PROFILE_UPDATED, onProfileUpdated)");
 });

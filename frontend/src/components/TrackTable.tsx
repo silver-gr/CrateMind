@@ -57,6 +57,7 @@ export interface TrackTableHandle {
 interface Props {
   tracks: Track[];
   loading?: boolean;
+  showEmpty?: boolean;
   /** The empty result's «Καθαρισμός φίλτρων»: empties the search (the Library's own table only). */
   onClearSearch?: () => void;
   selectedId?: number;
@@ -199,7 +200,7 @@ function MetricValue({ value, metric }: { value?: number | null; metric: "energy
 }
 
 const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
-  { tracks, loading = false, onClearSearch, selectedId, onSelect, onPlay, onPlayAt, matchKey, flashId, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0, trackHeadNote, columnSet = "main" },
+  { tracks, loading = false, showEmpty = true, onClearSearch, selectedId, onSelect, onPlay, onPlayAt, matchKey, flashId, variant = "full", sortKey, sortDir, onSort, selectedIds, onSelectionChange, rows, onToggleGroup, playedIds, rowMenu, headerMenu, headTools, endRoom = 0, trackHeadNote, columnSet = "main" },
   ref,
 ) {
   const selectionAnchor = useRef<number | null>(null);
@@ -531,7 +532,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
         {loading && rowCount === 0 ? (
           // A side column gets the one calm line; only the Library's own cold load keeps the turntable.
           compact ? <LoadingLine label="Φόρτωση tracks…" /> : <CatalogLoading title="Φόρτωση συλλογής…" />
-        ) : rowCount === 0 ? (
+        ) : rowCount === 0 && showEmpty ? (
           // An empty library says how to add music; with tracks in the library, no row means the filter matched nothing.
           <div data-empty-result className="flex flex-1 items-center justify-center p-4">
             <EmptyLibraryGate className="w-full max-w-[500px]">
