@@ -42,14 +42,21 @@ export function Keys({ combo, className }: { combo: string; className?: string }
   );
 }
 
-/** The keys in a tooltip share one pill. Each glyph still gets its own font. */
+/** The keys in a tooltip, one small cap per key as in the Mac's own menus (the owner, 2026-12-14: «⌘,» in one pill read as one
+ *  key); alternatives («↑ / ↓») keep a plain slash between their caps. Each glyph still gets the system's font. */
 export function TipKeys({ combo }: { combo: string }) {
-  const keys = combo.split(/( \/ )/).flatMap(part => part === " / " ? ["/"] : shortcutKeys(part));
+  // null stands for the slash between alternatives.
+  const keys = combo.split(/( \/ )/).flatMap<string | null>(part => part === " / " ? [null] : shortcutKeys(part));
   return (
-    <span data-tip-keys={combo} className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-(--cm-tip-key) px-1.5 text-2xs leading-4 text-(--cm-tip-text)">
-      {keys.map((key, index) => (
-        <span key={index} className={MODIFIER_GLYPHS.has(key) ? "cm-key-glyph" : undefined}>{key}</span>
-      ))}
+    <span data-tip-keys={combo} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-2xs leading-4 text-(--cm-tip-text)">
+      {keys.map((key, index) => key === null
+        ? <span key={index} className="opacity-70">/</span>
+        : (
+          <span key={index} data-tip-key=""
+            className={cn("inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-[4px] bg-(--cm-tip-key) px-1", MODIFIER_GLYPHS.has(key) && "cm-key-glyph")}>
+            {key}
+          </span>
+        ))}
     </span>
   );
 }

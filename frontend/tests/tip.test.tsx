@@ -16,7 +16,7 @@ import { isVisualsShortcut, visualsShortcutText } from "../src/lib/visuals";
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 
-test("the open tooltip renders a centered borderless bubble, with one pill and one span per key", () => {
+test("the open tooltip renders a centered borderless bubble, with one cap per key", () => {
   const html = renderToStaticMarkup(
     <TooltipProvider><Tooltip open><TooltipBubble>
       <TipWithKey shortcut="⇧⌘S">Εναλλαγή πλαϊνής γραμμής</TipWithKey>
@@ -31,7 +31,9 @@ test("the open tooltip renders a centered borderless bubble, with one pill and o
   expect(bubble).toContain("fade-in-0");
   expect(bubble).not.toMatch(/\bborder\b|\bsurface-menu\b/);
   expect(html).not.toMatch(/data-tip-arrow|<svg|<kbd/);
-  expect(html).toMatch(/Εναλλαγή πλαϊνής γραμμής<\/span><span data-tip-keys="⇧⌘S" class="[^"]*rounded-full bg-\(--cm-tip-key\)[^"]*"><span class="cm-key-glyph">⇧<\/span><span class="cm-key-glyph">⌘<\/span><span>S<\/span><\/span>/);
+  // Since 2026-12-14 (the owner): each key its own cap, as in the Mac's menus, never one pill for the whole shortcut.
+  expect(html).toMatch(/Εναλλαγή πλαϊνής γραμμής<\/span><span data-tip-keys="⇧⌘S" class="[^"]*"><span data-tip-key="" class="[^"]*bg-\(--cm-tip-key\)[^"]*cm-key-glyph[^"]*">⇧<\/span><span data-tip-key="" class="[^"]*cm-key-glyph[^"]*">⌘<\/span><span data-tip-key="" class="[^"]*">S<\/span><\/span>/);
+  expect(html.match(/data-tip-keys="[^"]*" class="([^"]*)"/)?.[1]).not.toContain("--cm-tip-key");
   const source = read("components/ui/tooltip.tsx");
   expect(source).toContain("sideOffset = 4");
   expect(source).toContain("sideOffset={sideOffset}");
@@ -42,10 +44,14 @@ test("the open tooltip renders a centered borderless bubble, with one pill and o
   expect(css).not.toMatch(/\bborder(?:-width|-style|-color)?:/);
 });
 
-test("the tooltip key pill keeps each word, glyph, and alternative distinct", () => {
-  expect(renderToStaticMarkup(<TipKeys combo="Ctrl+Shift+O" />)).toContain("<span>Ctrl</span><span>Shift</span><span>O</span>");
-  expect(renderToStaticMarkup(<TipKeys combo="↑ / ↓" />)).toContain("<span>↑</span><span>/</span><span>↓</span>");
-  expect(renderToStaticMarkup(<TipKeys combo="/" />)).toContain("<span>/</span>");
+test("the tooltip's keys keep each word, glyph, and alternative distinct", () => {
+  const caps = (combo: string) => [...renderToStaticMarkup(<TipKeys combo={combo} />).matchAll(/<span data-tip-key="" class="[^"]*">([^<]*)<\/span>/g)].map(m => m[1]);
+  expect(caps("Ctrl+Shift+O")).toEqual(["Ctrl", "Shift", "O"]);
+  expect(caps("⌘,")).toEqual(["⌘", ","]);
+  // Alternatives: a plain slash between the caps, in no cap of its own; a lone slash key is a cap.
+  expect(caps("↑ / ↓")).toEqual(["↑", "↓"]);
+  expect(renderToStaticMarkup(<TipKeys combo="↑ / ↓" />)).toContain('<span class="opacity-70">/</span>');
+  expect(caps("/")).toEqual(["/"]);
   expect(renderToStaticMarkup(<TipWithKey>Βοήθεια</TipWithKey>)).toBe("Βοήθεια");
 });
 
