@@ -1,14 +1,15 @@
 /**
  * The app's own updates, as the native shell reports them (native/src-tauri/src/update_flow.rs): found, downloading with
- * its percent, ready with «Εγκατάσταση τώρα». The shell sets `window.__cratemindUpdate` and fires `cm:update` on every
+ * its percent, or ready to install. The shell sets `window.__cratemindUpdate` and fires `cm:update` on every
  * change and on every page load; outside the desktop app nothing arrives, so no chip and no card show. The title bar's
  * chip (components/layout/TopBar.tsx) and Settings › «Σύστημα» › «Ενημερώσεις» (components/UpdateSettings.tsx) read
- * the same store. Plan: .omc/plans/2026-12-08-title-bar-updates.md.
+ * the same store and the same upgrade action.
  */
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { nativeAction } from "./desktopRuntime";
 import { errorStatus } from "./labels";
+import { openSettings } from "./settingsWindow";
 
 /** The shell's phases and reasons, in update_flow.rs's order (tests/updateTwins.test.ts reads them from there). */
 export const UPDATE_PHASES = ["idle", "checking", "found", "downloading", "ready", "unavailable"] as const;
@@ -47,12 +48,15 @@ const same = (a: UpdateState | null, b: UpdateState | null) => a !== null && b !
 
 let current: UpdateState | null = parseUpdateState((globalThis as Record<string, unknown>).__cratemindUpdate);
 const listeners = new Set<() => void>();
+let upgradeVersion: string | null = null;
+let busy = false;
 
 /** Takes the shell's message; the snapshot stays the same object until the state really changes. */
 export function receiveUpdateState(value: unknown): void {
   const next = parseUpdateState(value);
   if (next === null || same(current, next)) return;
   current = next;
+  continueUpgrade();
   listeners.forEach(listener => listener());
 }
 if (typeof window !== "undefined") {
@@ -77,38 +81,35 @@ export function updateVersionText(version: string | null): string {
 }
 
 const OPEN = "Άνοιγμα των ενημερώσεων στις Ρυθμίσεις";
-export const PASSWORD_LINE = "Θέλει τον κωδικό διαχειριστή του Mac: γίνεται μόνο με το «Εγκατάσταση τώρα».";
+export const DOWNLOAD_AND_INSTALL = "Λήψη και εγκατάσταση";
 export const INSTALL_NOW = "Εγκατάσταση τώρα";
-/** When the update installs: on close, or (a Mac whose install needs the administrator's password) only with
- *  «Εγκατάσταση τώρα», since an ordinary quit never stops at a password prompt. */
-export function whenInstalled(state: UpdateState): string {
-  return state.needs_password ? `Εγκαθίσταται μόνο με το «${INSTALL_NOW}»: θέλει τον κωδικό διαχειριστή του Mac.` : "Εγκαθίσταται όταν κλείσεις το CrateMind.";
+export const PASSWORD_LINE = `Χρειάζεται ο κωδικός διαχειριστή του Mac. Πάτα την ενημέρωση στην πάνω μπάρα ή επίλεξε «${DOWNLOAD_AND_INSTALL}» ή «${INSTALL_NOW}» στις Ρυθμίσεις.`;
+const INSTALL_ON_CLOSE = "Εγκαθίσταται όταν κλείσεις το CrateMind.";
+
+function whenInstalled(state: UpdateState): string {
+  return state.needs_password
+    ? `Χρειάζεται ο κωδικός διαχειριστή του Mac. Όταν ολοκληρωθεί η λήψη, πάτα την ενημέρωση στην πάνω μπάρα ή «${INSTALL_NOW}» στις Ρυθμίσεις.`
+    : INSTALL_ON_CLOSE;
 }
 
-/** The title bar's words: `full` in a wide bar, `short` in a narrow one, `label` for the accessible name and tooltip,
- *  `install` the Ready button's tooltip. null in every state the bar shows nothing for. */
-export function updateChipText(state: UpdateState | null): { full: string; short: string; label: string; install?: string } | null {
+/** Visible labels, the action's accessible name and its tooltip. */
+export function updateChipText(state: UpdateState | null): { full: string; short: string; label: string; tip: string } | null {
   if (!state) return null;
   const name = updateVersionText(state.version);
   if (!name) return null;
-  if (state.phase === "found") {
-    return { full: `Βρέθηκε ενημέρωση ${name}`, short: name, label: `Βρέθηκε η ενημέρωση ${name}· η λήψη ξεκινά σε λίγο. ${OPEN}` };
+  if (state.phase === "found" || state.phase === "ready") {
+    const full = `${name} διαθέσιμη · αναβάθμιση;`;
+    const action = state.phase === "found"
+      ? "Πάτα για λήψη, κλείσιμο, εγκατάσταση και επανεκκίνηση."
+      : `Η ${name} κατέβηκε. Πάτα για κλείσιμο, εγκατάσταση και επανεκκίνηση.`;
+    const label = `${full} ${action}`;
+    return { full, short: name, label, tip: state.needs_password ? `${label} ${PASSWORD_LINE}` : label };
   }
   if (state.phase === "downloading") {
-    const percent = state.percent === null ? null : `${state.percent}%`;
-    return {
-      full: `Ενημέρωση ${name} · λήψη${percent ? ` ${percent}` : "…"}`,
-      short: percent ?? "…",
-      label: `Λήψη της ενημέρωσης ${name}${percent ? `: ${percent}` : ""}. ${whenInstalled(state)} ${OPEN}`,
-    };
-  }
-  if (state.phase === "ready") {
-    return {
-      full: `Ενημέρωση ${name} έτοιμη`,
-      short: name,
-      label: `Η ενημέρωση ${name} είναι έτοιμη. ${state.needs_password ? whenInstalled(state) : `Εγκαθίσταται όταν κλείσεις το CrateMind, ή τώρα με το «${INSTALL_NOW}».`} ${OPEN}`,
-      install: `Εγκατάσταση της ${name} τώρα${state.needs_password ? `. ${PASSWORD_LINE}` : ""}`,
-    };
+    const short = state.percent === null ? "…" : `${state.percent}%`;
+    const full = `${name} · λήψη${state.percent === null ? "" : " "}${short}`;
+    const label = `${full}. ${OPEN}`;
+    return { full, short, label, tip: state.needs_password ? `${label}. ${whenInstalled(state)}` : label };
   }
   return null;
 }
@@ -117,9 +118,15 @@ export function updateChipText(state: UpdateState | null): { full: string; short
  *  5% step); "" in every state the bar shows nothing for. The title bar keeps one such region mounted, since a region
  *  that arrives already filled is usually not announced. */
 export function updateAnnouncement(state: UpdateState | null): string {
-  const text = updateChipText(state);
-  if (!state || !text) return "";
-  return state.phase === "downloading" ? `Λήψη της ενημέρωσης ${updateVersionText(state.version)}` : text.full;
+  if (!state) return "";
+  const name = updateVersionText(state.version);
+  if (!name) return "";
+  switch (state.phase) {
+    case "found": return `Βρέθηκε ενημέρωση ${name}`;
+    case "downloading": return `Λήψη της ενημέρωσης ${name}`;
+    case "ready": return `Ενημέρωση ${name} έτοιμη`;
+    default: return "";
+  }
 }
 
 /** «Έλεγχος τώρα»: the shell checks when it is idle and not within a minute of the last check. */
@@ -129,10 +136,58 @@ export function checkNow(): Promise<unknown> {
 
 /** «Εγκατάσταση τώρα» (title bar and Settings): the app closes, installs and reopens. A refusal with a status (REC
  *  records: 409) is toasted; a failure without one is the app closing, so it stays silent. */
-export function installNow(): Promise<void> {
-  return nativeAction("update_install_now").then(() => undefined, (error: unknown) => {
+export async function installNow(): Promise<void> {
+  if (busy) return;
+  busy = true;
+  try {
+    await nativeAction("update_install_now");
+  } catch (error) {
     if (errorStatus(error) !== undefined) toast.error((error as Error).message);
-  });
+  } finally {
+    busy = false;
+  }
+}
+
+/** A Found click follows this download only. Consume it before asking to install, since the shell's answer arrives
+ * before the deck question and a refusal leaves the update in Ready. */
+function continueUpgrade(): void {
+  if (upgradeVersion === null || current === null) return;
+  if (current.phase === "idle") {
+    upgradeVersion = null;
+    if (current.error) toast.error(UPDATE_FAILURE_TEXT[current.error]);
+  } else if (current.version !== upgradeVersion) {
+    upgradeVersion = null;
+  } else if (current.phase === "ready" && !busy) {
+    upgradeVersion = null;
+    void installNow();
+  }
+}
+
+export async function upgrade(): Promise<void> {
+  if (!current?.version) return;
+  if (current.phase === "downloading") {
+    openSettings("updates");
+    return;
+  }
+  if (busy) return;
+  if (current.phase === "ready") return installNow();
+  if (current.phase !== "found" || upgradeVersion !== null) return;
+
+  const version = current.version;
+  upgradeVersion = version;
+  busy = true;
+  try {
+    await nativeAction("update_download_now", {});
+  } catch (error) {
+    if (upgradeVersion === version) {
+      upgradeVersion = null;
+      toast.error(errorStatus(error) === undefined ? UPDATE_FAILURE_TEXT.other : (error as Error).message);
+    }
+  } finally {
+    busy = false;
+    // The shell can publish Ready before the download action answers.
+    continueUpgrade();
+  }
 }
 
 /** «Έλεγχος τώρα» is offered only when idle and not within a minute of the last check (the shell ignores it then). */
@@ -154,16 +209,23 @@ export const UPDATE_FAILURE_TEXT: Record<UpdateFailure, string> = {
   other: "Η ενημέρωση δεν ολοκληρώθηκε.",
 };
 
-export const UPDATE_AUTO_LABEL = "Αυτόματες ενημερώσεις";
-export const UPDATE_AUTO_HELP = "Περίπου δέκα δευτερόλεπτα μετά από κάθε άνοιγμα, και μετά μία φορά τη μέρα, η εφαρμογή ρωτά το GitHub για νέα έκδοση και την κατεβάζει. Εγκαθίσταται όταν κλείσεις το CrateMind, ή αμέσως με το «Εγκατάσταση τώρα». Δεν στέλνεται τίποτα από τη συλλογή σου. Με τον διακόπτη κλειστό, το «Έλεγχος τώρα» ελέγχει και κατεβάζει μόνο όταν το πατήσεις.";
+export const UPDATE_AUTO_LABEL = "Αυτόματος έλεγχος για ενημερώσεις";
+export const UPDATE_AUTO_HELP = "Το CrateMind ελέγχει για νέα έκδοση περίπου δέκα δευτερόλεπτα μετά το άνοιγμα και μετά μία φορά τη μέρα. Για έλεγχο με το χέρι, πάτα «Έλεγχος τώρα».";
+export const UPDATE_DOWNLOAD_LABEL = "Αυτόματη λήψη ενημερώσεων";
+export const UPDATE_DOWNLOAD_HELP = "Οι νέες εκδόσεις κατεβαίνουν στο παρασκήνιο. Η αλλαγή ισχύει από τον επόμενο έλεγχο.";
 export const UPDATE_NEVER = "Δεν έχει γίνει έλεγχος ακόμη.";
 export const UPDATE_CHECKING = "Έλεγχος για νέα έκδοση…";
 export const UPDATE_CURRENT = "Έχεις την τελευταία έκδοση";
 export const UPDATE_UNAVAILABLE = "Αυτή η εγκατάσταση δεν ενημερώνεται μόνη της.";
-/** The Mac's help adds this: an ordinary quit never stops at a password prompt (the owner's answer of 2026-12-08). */
-export const UPDATE_MAC_PASSWORD_HELP = "Σε Mac όπου η εγκατάσταση θέλει κωδικό διαχειριστή, η ενημέρωση περιμένει το «Εγκατάσταση τώρα».";
+export const UPDATE_MAC_PASSWORD_HELP = `Αν χρειάζεται κωδικός διαχειριστή, ξεκίνα την εγκατάσταση από την πάνω μπάρα ή με «${DOWNLOAD_AND_INSTALL}» ή «${INSTALL_NOW}» στις Ρυθμίσεις.`;
 
-export type UpdateRow = { mark: "pending" | "running" | "done" | "failed" | null; label: string; help: string | null; progress?: number | null; install: boolean };
+export type UpdateRow = {
+  mark: "pending" | "running" | "done" | "failed" | null;
+  label: string;
+  help: string | null;
+  progress?: number | null;
+  action: typeof DOWNLOAD_AND_INSTALL | typeof INSTALL_NOW | null;
+};
 
 const timeText = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" });
 
@@ -171,19 +233,25 @@ const timeText = (seconds: number) => new Date(seconds * 1000).toLocaleTimeStrin
 export function updateRow(state: UpdateState | null, pressed: boolean): UpdateRow {
   const chip = updateChipText(state);
   if (state?.phase === "unavailable") {
-    return { mark: null, label: state.error === "location" ? UPDATE_FAILURE_TEXT.location : UPDATE_UNAVAILABLE, help: null, install: false };
+    return { mark: null, label: state.error === "location" ? UPDATE_FAILURE_TEXT.location : UPDATE_UNAVAILABLE, help: null, action: null };
   }
-  if (pressed || state?.phase === "checking") return { mark: "running", label: UPDATE_CHECKING, help: null, progress: null, install: false };
-  if (state && chip && state.phase === "found") return { mark: "pending", label: chip.full, help: null, install: false };
-  if (state && chip && state.phase === "downloading") {
-    return { mark: "running", label: chip.full, help: whenInstalled(state), progress: state.percent === null ? null : state.percent / 100, install: false };
+  if (state?.phase === "checking" || (pressed && state?.phase === "idle")) {
+    return { mark: "running", label: UPDATE_CHECKING, help: null, progress: null, action: null };
   }
-  if (state && chip && state.phase === "ready") {
+  const lastCheck = state?.checked_at != null ? `Τελευταίος έλεγχος στις ${timeText(state.checked_at)}.` : null;
+  if (state && chip) {
+    const help = (...lines: (string | null)[]) => [...lines, lastCheck].filter(Boolean).join(" ") || null;
+    if (state.phase === "found") {
+      return { mark: "pending", label: chip.full, help: help(state.needs_password ? PASSWORD_LINE : null), action: DOWNLOAD_AND_INSTALL };
+    }
+    if (state.phase === "downloading") {
+      return { mark: "running", label: chip.full, help: help(whenInstalled(state)), progress: state.percent === null ? null : state.percent / 100, action: null };
+    }
     const failure = state.error === "install" && state.needs_password ? INSTALL_FAILED : state.error ? UPDATE_FAILURE_TEXT[state.error] : null;
-    const lines = [failure, state.needs_password ? PASSWORD_LINE : null].filter(Boolean);
-    return { mark: state.error ? "failed" : "done", label: chip.full, help: lines.length ? lines.join(" ") : "Εγκαθίσταται όταν κλείσεις το CrateMind.", install: true };
+    const installHelp = state.needs_password ? PASSWORD_LINE : failure ? null : INSTALL_ON_CLOSE;
+    return { mark: state.error ? "failed" : "done", label: chip.full, help: help(failure, installHelp), action: INSTALL_NOW };
   }
-  if (state?.error) return { mark: "failed", label: UPDATE_FAILURE_TEXT[state.error], help: state.checked_at === null ? null : `Τελευταία προσπάθεια στις ${timeText(state.checked_at)}.`, install: false };
-  if (state?.checked_at != null) return { mark: "done", label: UPDATE_CURRENT, help: `Τελευταίος έλεγχος στις ${timeText(state.checked_at)}.`, install: false };
-  return { mark: "pending", label: UPDATE_NEVER, help: null, install: false };
+  if (state?.error) return { mark: "failed", label: UPDATE_FAILURE_TEXT[state.error], help: state.checked_at === null ? null : `Τελευταία προσπάθεια στις ${timeText(state.checked_at)}.`, action: null };
+  if (lastCheck) return { mark: "done", label: UPDATE_CURRENT, help: lastCheck, action: null };
+  return { mark: "pending", label: UPDATE_NEVER, help: null, action: null };
 }

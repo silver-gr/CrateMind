@@ -3,8 +3,8 @@
 
 The same app this build made, packed one pre-release above the build's version with a marker file, as a local
 Velopack feed for the shell's test hook `CRATEMIND_UPDATE_TEST_DIR` (updates.rs). With the hook set, the installed
-build finds the kit's version, downloads it, shows «Βρέθηκε» → «λήψη» → «έτοιμη» in the title bar and installs it on
-close or with «Εγκατάσταση τώρα». Built only on pushes to windows-build (.github/workflows/windows.yml) and uploaded
+build finds the kit's version and shows «v… διαθέσιμη · αναβάθμιση;» in the title bar. The update can download
+automatically, or one click on the available update can download, install and restart the app. Built only on pushes to windows-build (.github/workflows/windows.yml) and uploaded
 as `windows-update-test-kit`, never named `cratemind-*`, so a release never publishes it.
 
 The version is one pre-release above the build and below the next real release, so the next real release still
@@ -43,12 +43,15 @@ with a marker file (ci-test-kit.txt). It is a test, never a release.
      & "$env:LOCALAPPDATA\\CrateMind.Preview\\current\\CrateMindPreview.exe"
 
 5. About ten seconds later (or at once with Settings > «Σύστημα» > «Ενημερώσεις» >
-   «Έλεγχος τώρα») the title bar shows «Βρέθηκε ενημέρωση», then «λήψη» (a local
-   feed reports only 50% and 100%), then «Ενημέρωση ... έτοιμη» with
-   «Εγκατάσταση τώρα».
-6. Try «Εγκατάσταση τώρα»: with a track on a deck it asks first; while REC records it
-   refuses. CrateMind closes, installs and reopens by itself.
-   Or close CrateMind normally while it says «έτοιμη»: it installs on close.
+   «Έλεγχος τώρα») the title bar shows «v… διαθέσιμη · αναβάθμιση;». With
+   «Αυτόματη λήψη ενημερώσεων» on, it shows «λήψη» (the local feed reports 50% and
+   100%), then the available label again. Turn the switch off before the check to
+   try an available update that waits for your click.
+6. Click the update in the title bar, or use «Λήψη και εγκατάσταση» for a waiting
+   update or «Εγκατάσταση τώρα» for a ready update in Settings. CrateMind downloads
+   if needed, closes, installs and reopens. With a loaded deck it asks before closing,
+   and with REC recording at install time it refuses. A downloaded update also
+   installs on an ordinary close.
    The app's own version (splash, title bar, «Σχετικά με το CrateMind») stays
    {version}: the kit is this same build, packed under {kit}. The update shows in
    %LOCALAPPDATA%\\CrateMind.Preview\\current: sq.version names {kit}, and

@@ -56,6 +56,7 @@ describe("the shell and the page agree", () => {
     expect(UPDATE_AUTO_HELP).toContain("δέκα δευτερόλεπτα");
     expect(seconds("RECHECK_EVERY")).toBe(24 * 3600);
     expect(UPDATE_AUTO_HELP).toContain("μία φορά τη μέρα");
+    expect(UPDATE_AUTO_HELP).not.toContain("και την κατεβάζει");
     expect(seconds("WAKE_GAP")).toBe(CHECK_GAP_S);
   });
   test("on the rhythm docs/PRIVACY and the README name, in both languages", () => {
@@ -85,6 +86,8 @@ describe("the shell and the page agree", () => {
         names: ["CHECK_DELAY", "RECHECK_EVERY"] },
     ];
     for (const { el, en, names } of docs) {
+      for (const label of ["Αυτόματος έλεγχος για ενημερώσεις", "Αυτόματη λήψη ενημερώσεων"]) expect(el).toContain(label);
+      for (const label of ["Automatically check for updates", "Automatically download updates"]) expect(en).toContain(label);
       for (const name of names) {
         const words = WORDS[seconds(name)];
         expect(words, `no words for ${name} = ${seconds(name)} s`).toBeDefined();

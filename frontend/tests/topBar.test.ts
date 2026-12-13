@@ -9,10 +9,10 @@ mock.module("../src/lib/audio/master-tap.worklet.js?worker&url", () => ({ defaul
 mock.module("../src/lib/audio/masterTap.worker.ts?worker&url", () => ({ default: "/test/masterTap.worker.js" }));
 (globalThis as { __MAXIMIZER__?: boolean }).__MAXIMIZER__ = true;
 mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new ArrayBuffer(8), createMaximizer: () => { throw new Error("not stubbed"); } }));
-const { ANALYSIS_DECK_PAUSE, ANALYZE_NEW, AnalysisChip, AnalysisWaitingChip, WAITING_TIERS, WORDMARK_TIERS, analysisChipText, analysisPercent, analysisState, clockText, RIGHT_GROUP, RIGHT_GROUP_ALL, rightGroup, rightGroupWidth, UpdateChip, UPDATE_CHIP_GONE, UPDATE_STATIC, UPDATE_TIERS } = await import("../src/components/layout/TopBar");
+const { ANALYSIS_DECK_PAUSE, ANALYZE_NEW, AnalysisChip, AnalysisWaitingChip, WAITING_TIERS, WORDMARK_TIERS, analysisChipText, analysisPercent, analysisState, clockText, RIGHT_GROUP, RIGHT_GROUP_ALL, rightGroup, rightGroupWidth, UpdateChip, UPDATE_STATIC, UPDATE_TIERS } = await import("../src/components/layout/TopBar");
 /** A right group with only the named items showing. */
 const only = (...on: Array<keyof typeof RIGHT_GROUP_ALL>) =>
-  ({ panelRight: false, search: false, settings: false, background: false, theme: false, clock: false, ...Object.fromEntries(on.map(key => [key, true])) }) as typeof RIGHT_GROUP_ALL;
+  ({ panelRight: false, search: false, settings: false, background: false, theme: false, clock: false, update: false, ...Object.fromEntries(on.map(key => [key, true])) }) as typeof RIGHT_GROUP_ALL;
 
 const { updateAnnouncement } = await import("../src/lib/appUpdate");
 const { loudnessTip } = await import("../src/components/layout/AppearanceControls");
@@ -158,12 +158,13 @@ describe("the bar over the title strip", () => {
     expect(pwa).toMatch(/\[data-top-bar\] \{\s*top: calc\(env\(titlebar-area-y, 0px\) \+ env\(titlebar-area-height, 0px\)\);/);
     expect(bar).toContain("data-top-bar");
   });
-  test("right of the centre: search, theme, background, settings, the clock, then every panel button at the edge", () => {
+  test("right of the centre: update, search, theme, background, settings, the clock, then every panel button at the edge", () => {
     const right = bar.slice(bar.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.length).toBeLessThan(bar.length);
     // The owner's order of 2026-12-11, read from the window's edge inwards: the panel buttons, the clock, settings,
     // the background, the theme, the search.
     const order = [
+      '<UpdateChip state={update} short hidden={!right.update} measureRef={updateRef} />',
       '<SearchBarButton className={right.search ? undefined : "hidden"} />',
       '<ThemeToggle tooltipSide="bottom" className={cn(barIcon, !right.theme && "hidden")} />',
       '<BackgroundSettingsButton className={right.background ? undefined : "hidden"} />',
@@ -194,11 +195,11 @@ describe("the bar over the title strip", () => {
   test("the right group shows what fits beside the centre, and gives way clock, search, settings, background, theme", () => {
     // The bar's own sizes: 28 px icon buttons, 7.5 px gaps (gap-1.5), the clock's 5 px margin on each side.
     expect(RIGHT_GROUP).toEqual({ icon: 28, gap: 7.5, clockMargin: 5, clearance: 12 });
-    const base = { panel: true, nav: false, clock: 60, windows: false };
+    const base = { panel: true, nav: false, clock: 60, windows: false, update: 0 };
     const full = rightGroupWidth(RIGHT_GROUP_ALL, base);
     // Search, theme, background, settings and the panel button; the clock with its two margins.
     expect(full).toBe(28 * 5 + 70 + 5 * 7.5);
-    expect(rightGroup({ ...base, room: full })).toEqual(RIGHT_GROUP_ALL);
+    expect(rightGroup({ ...base, room: full })).toEqual({ ...RIGHT_GROUP_ALL, update: false });
     expect(rightGroup({ ...base, room: full - 1 })).toEqual(only("panelRight", "search", "settings", "background", "theme"));
     expect(rightGroup({ ...base, room: 170 })).toEqual(only("panelRight", "search", "settings", "background", "theme"));
     expect(rightGroup({ ...base, room: 169 })).toEqual(only("panelRight", "settings", "background", "theme"));
@@ -210,7 +211,7 @@ describe("the bar over the title strip", () => {
     expect(rightGroup({ ...base, room: 63 })).toEqual(only("panelRight"));
     // Outside full screen no clock is drawn, so it takes no room.
     expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, clock: 0 })).toBe(170);
-    expect(rightGroup({ ...base, clock: 0, room: 170 })).toEqual(RIGHT_GROUP_ALL);
+    expect(rightGroup({ ...base, clock: 0, room: 170 })).toEqual({ ...RIGHT_GROUP_ALL, update: false });
     // The panel button never goes, off Windows, even with no room at all.
     expect(rightGroup({ ...base, room: -200 })).toEqual(only("panelRight"));
     // On Windows it moves to the left buttons only when even it would reach REC.
@@ -223,10 +224,21 @@ describe("the bar over the title strip", () => {
     expect(rightGroup({ ...nav, windows: true, room: 63 })).toEqual(only());
     // No right panel on the page: nothing to move, and the others still give way in order.
     expect(rightGroup({ ...base, panel: false, windows: true, room: 0 })).toEqual(only("panelRight"));
-    expect(rightGroupWidth(only("panelRight"), { panel: false, nav: false, clock: 60 })).toBe(0);
+    expect(rightGroupWidth(only("panelRight"), { panel: false, nav: false, clock: 60, update: 0 })).toBe(0);
+  });
+  test("the right update takes its measured width and gap and gives way just before the panels", () => {
+    const base = { panel: true, nav: false, clock: 60, windows: true, update: 88 };
+    const full = rightGroupWidth(RIGHT_GROUP_ALL, base);
+    expect(full).toBe(28 * 5 + 70 + 88 + 6 * 7.5);
+    expect(rightGroup({ ...base, room: full })).toEqual(RIGHT_GROUP_ALL);
+    expect(rightGroup({ ...base, room: full - 1 })).toEqual({ ...RIGHT_GROUP_ALL, clock: false });
+    expect(rightGroup({ ...base, room: 123.5 })).toEqual(only("panelRight", "update"));
+    expect(rightGroup({ ...base, room: 123 })).toEqual(only("panelRight"));
+    expect(rightGroup({ ...base, room: 27 })).toEqual(only());
+    expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, update: 53 })).toBe(full - 35);
   });
   test("the split's button counts in the right group before the right panel's, and moves with it on Windows", () => {
-    const base = { panel: true, nav: false, clock: 60, windows: false };
+    const base = { panel: true, nav: false, clock: 60, windows: false, update: 0 };
     expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, split: true })).toBe(rightGroupWidth(RIGHT_GROUP_ALL, base) + 28 + 7.5);
     expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, split: false })).toBe(rightGroupWidth(RIGHT_GROUP_ALL, base));
     // A page with the split and no right panel can still move it to the left on Windows.
@@ -245,8 +257,13 @@ describe("the bar over the title strip", () => {
     // so the answer does not hang on which way the window was resized.
     expect(hook).toContain("if (inRow && windows && panel && !group.panelRight) room += RIGHT_GROUP.icon + RIGHT_GROUP.gap;");
     expect(hook).toContain("new ResizeObserver(() => measure.current())");
-    expect(hook).toContain("for (const el of [content.current, centre.current, rec.current, clockEl.current]) if (el) observer.observe(el);");
+    expect(hook).toContain("for (const el of [content.current, centre.current, rec.current, clockEl.current, updateEl.current]) if (el) resize.observe(el);");
     expect(hook).toContain("useState<RightGroup>(RIGHT_GROUP_ALL)");
+    expect(hook).toContain("observer.current?.unobserve(updateEl.current)");
+    expect(hook).toContain("observer.current?.observe(el)");
+    expect(hook).toContain("updateEl.current?.offsetWidth");
+    expect(hook).toContain("update: updateEl.current ? updateWidth.current : 0");
+    expect(hook).toContain("useLayoutEffect(() => { measure.current(); });");
     expect(hook).not.toContain("requestAnimationFrame");
     expect(bar).toContain('<div ref={centre} className="relative flex items-center">');
     expect(bar).toContain('<div ref={rec} className="absolute inset-y-0 left-full ml-[6px] flex items-center gap-[6px]">');
@@ -267,7 +284,7 @@ describe("the bar over the title strip", () => {
     // The controller status stands left of the meter and REC right of it, both placed beside the meter's box, so the
     // meter stays on the centre line whatever their widths.
     const centre = row.slice(row.indexOf('<div ref={centre} className="relative flex items-center">'));
-    const status = centre.indexOf("{desktop && <ControllerStatus update={updating} macJob={!windows && job} waiting={waiting !== null} />}");
+    const status = centre.indexOf("{desktop && <ControllerStatus update={updateLeft} waiting={waiting !== null} />}");
     const meter = centre.indexOf("<LoudnessBarButton outside={outside} />");
     const rec = centre.indexOf("<TopBarRecord outside={outside} />");
     expect(status).toBeGreaterThan(-1);
@@ -357,76 +374,80 @@ describe("the bar over the title strip", () => {
 
 describe("the update chip", () => {
   const base = { version: "1.0.1", percent: null, error: null, needs_password: false, checked_at: null } as const;
-  const chip = (state: Record<string, unknown>) => renderToString(createElement(UpdateChip, { state: { ...base, ...state } as never }));
-  test("found, downloading with the ring's share, ready with the cyan install button beside the text, never inside it", () => {
+  const chip = (state: Record<string, unknown>, props = {}) => renderToString(createElement(UpdateChip, { state: { ...base, ...state } as never, ...props }));
+  test("one actionable chip with a cyan download icon, and a ring during download", () => {
     const found = chip({ phase: "found" });
-    expect(found).toContain('data-status="pending"');
-    expect(found).toContain("Βρέθηκε ενημέρωση v1.0.1");
-    expect(found).not.toContain("data-update-install");
+    const ready = chip({ phase: "ready" });
+    for (const html of [found, ready]) {
+      expect(html).toContain("v1.0.1 διαθέσιμη · αναβάθμιση;");
+      expect(html).toContain('class="size-4 shrink-0 text-cm-cyan"');
+      expect(html).toContain("hover:border-cm-cyan/50 hover:bg-cm-contrast/10 dark:hover:border-cm-cyan/50");
+      expect(html).not.toContain("data-status");
+    }
+    expect(found).toMatch(/aria-label="[^"]*λήψη, κλείσιμο, εγκατάσταση και επανεκκίνηση/);
+    expect(ready).toMatch(/aria-label="[^"]*κατέβηκε[^"]*κλείσιμο, εγκατάσταση και επανεκκίνηση/);
     const downloading = chip({ phase: "downloading", percent: 40 });
     expect(downloading).toContain('data-status="running"');
-    expect(downloading).toContain("Ενημέρωση v1.0.1 · λήψη 40%");
+    expect(downloading).toContain("v1.0.1 · λήψη 40%");
     expect(downloading).toContain(">40%</span>");
     expect(downloading).not.toContain("data-spinning");
-    expect(chip({ phase: "downloading" })).toContain("data-spinning"); // no report yet: the arc turns
-    const ready = chip({ phase: "ready" });
-    expect(ready).toContain('data-status="done"');
-    expect(ready).toContain("Ενημέρωση v1.0.1 έτοιμη");
-    expect(ready).toContain("Εγκατάσταση τώρα");
-    // The theme's primary pair (near-white letters on the light theme's darker cyan), and a focus ring that shows on it.
-    expect(ready).toMatch(/data-update-install[^>]*class="[^"]*bg-primary text-primary-foreground/);
-    // 4 px shorter than the chip's box (27 px since 2026-12-11, so 23) (the owner, 2026-12-08: the filled button read taller beside the chip's
-    // faint outline, though the two boxes were equal), centred on the same line.
-    expect(ready).toMatch(/data-update-install[^>]*class="[^"]*h-\[23px\]/);
-    expect(ready).toMatch(/data-update-install[^>]*class="[^"]*focus-visible:outline-offset-2 focus-visible:outline-cm-text/);
-    expect(ready).not.toMatch(/data-update-install[^>]*class="[^"]*(text-black|text-cm-muted|outline-cm-cyan)/);
-    expect(ready).not.toMatch(/<button[^>]*>(?:(?!<\/button>).)*<button/s); // no nested button
+    expect(chip({ phase: "downloading" })).toContain("data-spinning");
+    expect(downloading).toMatch(/aria-label="[^"]*Άνοιγμα των ενημερώσεων στις Ρυθμίσεις/);
     for (const html of [found, downloading, ready]) {
-      expect(html).not.toContain('role="img"'); // srText="": the button's own name says it
-      expect(html).not.toContain('role="status"'); // the bar's own region, mounted before the chip, announces it
+      expect(html.match(/<button\b/g)).toHaveLength(1);
+      expect(html).not.toContain('role="img"');
+      expect(html).not.toContain('role="status"');
     }
-    // The bar's region says the phase, never the percent, and is there (empty) before any phase shows.
+    const short = chip({ phase: "found" }, { short: true });
+    expect(short).toContain(">v1.0.1</span>");
+    expect(short).not.toContain(">v1.0.1 διαθέσιμη");
+    expect(short).toContain('data-tip="v1.0.1 διαθέσιμη');
+    expect(chip({ phase: "downloading", percent: 40 }, { short: true })).not.toContain(">v1.0.1 · λήψη 40%");
+    expect(chip({ phase: "found" }, { short: true, hidden: true })).toContain("absolute left-0 invisible w-max");
+    const bar = read("../src/components/layout/TopBar.tsx");
+    expect(bar).toContain('onClick={() => { glyph.play(); void upgrade(); }}');
+    expect(bar).toContain('{...glyph.hover}');
+  });
+
+  test("the mounted announcement names the phase and skips progress updates", () => {
     const say = (state: Record<string, unknown>) => updateAnnouncement({ ...base, ...state } as never);
     expect(say({ phase: "found" })).toBe("Βρέθηκε ενημέρωση v1.0.1");
     expect(say({ phase: "downloading", percent: 40 })).toBe("Λήψη της ενημέρωσης v1.0.1");
+    expect(say({ phase: "downloading", percent: 45 })).toBe(say({ phase: "downloading", percent: 40 }));
     expect(say({ phase: "ready" })).toBe("Ενημέρωση v1.0.1 έτοιμη");
-    for (const phase of ["idle", "checking", "unavailable"]) expect(say({ phase })).toBe("");
+    for (const phase of ["idle", "checking", "unavailable"]) {
+      expect(say({ phase })).toBe("");
+      expect(chip({ phase })).toBe("");
+    }
     expect(updateAnnouncement(null)).toBe("");
     const bar = read("../src/components/layout/TopBar.tsx");
     expect(bar).toContain('<span role="status" data-update-announce className="sr-only">{updateAnnouncement(update)}</span>');
-    expect(bar.indexOf("data-update-announce")).toBeLessThan(bar.indexOf("{updating && update && <UpdateChip state={update} windows={windows} job={job} />}"));
-    for (const phase of ["idle", "checking", "unavailable"]) expect(chip({ phase })).toBe("");
+    expect(bar.indexOf("data-update-announce")).toBeLessThan(bar.indexOf("<UpdateChip state={update}"));
   });
-  test("stands after the job chips, takes the wordmark's place and narrows the controller status", () => {
+
+  test("only the left placement replaces the wordmark and narrows the controller and meter layout", () => {
     const bar = read("../src/components/layout/TopBar.tsx");
-    const scan = bar.indexOf("{scan !== null && <ScanChip state={scan} />}");
-    const update = bar.indexOf("{updating && update && <UpdateChip state={update} windows={windows} job={job} />}");
-    expect(scan).toBeGreaterThan(0);
-    expect(update).toBeGreaterThan(scan);
-    expect(bar).toContain('updating ? "hidden" : wordmark.any');
-    expect(bar).toContain('<ControllerStatus update={updating} macJob={!windows && job} waiting={waiting !== null} />');
-    expect(bar).toContain('chip: "@max-[1040px]/topbar:hidden", name: "sr-only"');
-    expect(bar).toContain('chip: "@max-[1135px]/topbar:hidden", name: "sr-only"');
-    expect(bar).toContain("updating ? (!windows && job ? UPDATE_STATIC.macJob : UPDATE_STATIC.idle)");
-    expect(bar).toContain('className={cn("flex shrink-0 items-center gap-1.5", job && UPDATE_CHIP_GONE)}');
-    expect(bar).toContain("<UpdateChip state={update} windows={windows} job={job} />");
-    // Literal classes (Tailwind reads the source), measured per host and with or without a job chip; the short forms
-    // stand where the full ones give way.
+    expect(bar).toContain("const updateLeft = updating && !job;");
+    expect(bar).toContain('updateLeft ? "hidden" : wordmark.any');
+    expect(bar).toContain('<ControllerStatus update={updateLeft} waiting={waiting !== null} />');
+    expect(bar).toContain("updateLeft ? UPDATE_STATIC :");
+    expect(bar).not.toMatch(/macJob|UPDATE_CHIP_GONE|CONTROLLER_TIERS_UPDATE_JOB/);
+    const update = bar.indexOf("{updateLeft && update && <UpdateChip state={update} windows={windows} />}");
+    expect(update).toBeGreaterThan(bar.indexOf("data-top-bar-wordmark"));
+    expect(update).toBeLessThan(bar.indexOf("{waiting !== null && <AnalysisWaitingChip text={waiting} />}"));
+    expect(bar).toContain('{updating && job && update && <UpdateChip state={update} short hidden={!right.update} measureRef={updateRef} />}');
+
     const point = (cls: string) => Number(/@max-\[(\d+)px\]/.exec(cls)?.[1]);
-    expect(UPDATE_STATIC).toEqual({ idle: "@max-[960px]/topbar:static @max-[960px]/topbar:ml-1.5", macJob: "@max-[1135px]/topbar:static @max-[1135px]/topbar:ml-1.5" });
-    expect(UPDATE_CHIP_GONE).toBe("@max-[745px]/topbar:hidden");
-    const points: Record<string, number> = {};
-    for (const host of ["mac", "windows"] as const) for (const job of ["idle", "job"] as const) for (const form of ["progress", "ready"] as const) {
-      const tier = UPDATE_TIERS[host][job][form];
-      expect(tier.short).toBe(`hidden ${tier.full.replace(":hidden", ":inline")}`);
-      points[`${host}.${job}.${form}`] = point(tier.full);
+    for (const host of ["mac", "windows"] as const) {
+      for (const tier of Object.values(UPDATE_TIERS[host])) {
+        expect(tier.short).toBe(`hidden ${tier.full.replace(":hidden", ":inline")}`);
+        expect(point(tier.full)).toBeGreaterThan(point(UPDATE_STATIC));
+      }
     }
-    expect(points).toEqual({
-      "mac.idle.progress": 1155, "mac.idle.ready": 1525, "mac.job.progress": 1650, "mac.job.ready": 1945,
-      "windows.idle.progress": 975, "windows.idle.ready": 1385, "windows.job.progress": 1380, "windows.job.ready": 1730,
-    });
-    // Each full form gives way before the meter joins the row.
-    for (const value of Object.values(points)) expect(value).toBeGreaterThan(960);
-    expect(bar).toMatch(/className=\{cn\(barChip, "hover:text-cm-text", ready && tiers\.full\)\}/);
+    const classes = (html: string) => html.match(/class="[^"]*@max-[^"]*"/g);
+    const found = chip({ phase: "found" });
+    const ready = chip({ phase: "ready" });
+    expect(classes(found)?.length).toBeGreaterThan(0);
+    expect(classes(found)).toEqual(classes(ready));
   });
 });

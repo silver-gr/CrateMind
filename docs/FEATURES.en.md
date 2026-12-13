@@ -205,7 +205,7 @@ Two controllers are supported, the Numark Mixtrack Platinum FX and the Pioneer D
 |---|---|---|
 | Technology | Tauri 2, embedded Python backend | FastAPI on `:8000` + Vite on `:5173` |
 | Controller (MIDI) | Yes | No |
-| App updates | By themselves, on the Mac and on Windows: the top bar shows the download and «Εγκατάσταση τώρα» (Install now), and the switch «Αυτόματες ενημερώσεις» (Automatic updates) is in Settings › «Σύστημα» (System) › «Ενημερώσεις» (Updates) | No |
+| App updates | On the Mac and Windows, the top bar shows the available version and download progress. Click the update there to install and restart. Settings › «Σύστημα» (System) › «Ενημερώσεις» (Updates) has separate switches for automatic checks and downloads | No |
 | BPM/key calculation | Yes, locally and without online services | Yes (needs `ffmpeg`) |
 | Provider jobs (SoundCloud/Spotify) | No; stored results stay available. A local file can be linked by hand to a SoundCloud or Spotify record that is already stored | Yes, where enabled |
 
