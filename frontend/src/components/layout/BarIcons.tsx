@@ -403,6 +403,27 @@ const NudgedIcon = forwardRef<NavIconHandle, { dir: -1 | 1; children: ReactNode 
   );
 });
 
+const recPulse: Variants = {
+  normal: { scale: 1, opacity: 0.7 },
+  animate: { scale: [1, 1.6, 0.9, 1], opacity: [0.7, 1, 0.7], transition: { duration: 0.6, ease: "easeInOut" } },
+};
+
+/** The idle REC button's dot, played once on hover. */
+export const RecDot = forwardRef<NavIconHandle>(function RecDot(_, ref) {
+  const controls = useAnimationControls();
+  const still = useReducedMotionConfig();
+  useImperativeHandle(ref, () => ({
+    play: () => { if (!still) void controls.start("animate"); },
+    rest: () => { void controls.start("normal"); },
+  }), [controls, still]);
+  return (
+    <LazyMotion features={domMin} strict>
+      <m.span aria-hidden className="size-[8px] shrink-0 rounded-full bg-cm-rose"
+        variants={recPulse} initial="normal" animate={controls} />
+    </LazyMotion>
+  );
+});
+
 /** One top-bar glyph: `icon` drawn animated where the bar has its shape, else the icon itself, nudged towards `nudge`. */
 export const BarIcon = forwardRef<NavIconHandle, { icon: AppIcon; className?: string; nudge?: -1 | 1 }>(function BarIcon({ icon: Icon, className, nudge: dir = 1 }, ref) {
   const shape = BAR_ICON_SHAPES.get(Icon);
