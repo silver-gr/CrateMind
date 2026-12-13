@@ -792,9 +792,9 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
     </div>
   );
 
-  const QueueScroller = embedded ? "div" : "main";
   return (
     <div data-tagging-embedded={embedded || undefined}
+      inert={embedded && !splitVisible}
       className={embedded ? "@container/tagging flex h-full min-h-0 min-w-0 flex-col" : "flex h-full flex-col"} {...browse.bind}>
       {(!embedded || splitVisible) && trackMenuDialogs}
       {!embedded && <PageHeader
@@ -834,7 +834,7 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
       )}
 
       <div className="flex min-h-0 flex-1">
-        <QueueScroller data-tagging-scroll={embedded || undefined}
+        <section data-tagging-scroll={embedded || undefined} aria-label={embedded ? "Αξιολόγηση" : "Χαρακτηρισμός κομματιών"}
           className={cn("scroll-fade-y min-w-0 flex-1 overflow-y-auto", embedded ? "p-4 wrap-anywhere" : "p-6")}>
           {/* At most 1,200 px wide and centred: on a wide screen the card and the grids stretched too far. */}
           <div className="mx-auto flex min-h-full w-full max-w-[1200px] flex-col gap-5">
@@ -1094,7 +1094,7 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
           ) : emptyQueue}
           {embedded && <aside data-tagging-inline-cards>{railCards}</aside>}
           </div>
-        </QueueScroller>
+        </section>
 
         {!embedded && <TaggingQueueRail>{railCards}</TaggingQueueRail>}
       </div>

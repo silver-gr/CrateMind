@@ -109,9 +109,24 @@ export function BandMeter({
     ({ background: lit != null && i < lit ? fillColor(scale, i, count) : "var(--cm-track)" });
   const pill = cn("h-2 rounded-full transition-colors", pillClassName);
 
+  if (!onChange && lit == null) {
+    const text = bandMeterText(scale, value, label, false);
+    const empty = (
+      <span title={nativeTitle ? text : undefined} className={cn("min-w-0 truncate text-2xs text-cm-muted", className)}>
+        <span className="sr-only">{ariaLabel ?? label}: </span>χωρίς τιμή
+      </span>
+    );
+    return nativeTitle ? empty : <Tip text={text} side={tipSide}>{empty}</Tip>;
+  }
+
+  const group = { role: "group", "aria-label": ariaLabel ?? label, "aria-description": lit == null ? "Χωρίς τιμή" : undefined };
+  const meter = {
+    role: "meter", "aria-label": ariaLabel ?? label, "aria-valuemin": 1, "aria-valuemax": count,
+    "aria-valuenow": lit ?? undefined, "aria-valuetext": lit == null ? undefined : bands[lit - 1].name,
+  };
   if (layout === "labelled") {
     return (
-      <div role="group" aria-label={ariaLabel ?? label} className={cn("flex items-start gap-1", className)}>
+      <div {...(onChange ? group : meter)} className={cn("flex items-start gap-1", className)}>
         {bands.map((band, i) => {
           const on = lit === i + 1;
           const hinted = suggested?.band === i + 1;
@@ -132,7 +147,7 @@ export function BandMeter({
           return (
             <Tip key={band.name} text={text} side={tipSide}>
               {onChange ? (
-                <button type="button" aria-label={hinted ? `${label}: ${band.name} (πρόταση)` : `${label}: ${band.name}`} aria-pressed={on}
+                <button type="button" aria-label={hinted ? `${label}: ${band.name} (πρόταση)` : `${label}: ${band.name}`} aria-pressed={on} data-local-space
                   onClick={() => onChange(bandPress(scale, value, i + 1))}
                   className="min-w-0 flex-1 cursor-pointer rounded-sm pt-1 hover:brightness-125 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cm-cyan">
                   {face}
@@ -149,7 +164,7 @@ export function BandMeter({
 
   const text = bandMeterText(scale, value, label, !!onChange);
   const row = onChange ? (
-    <div role="group" aria-label={ariaLabel ?? label} title={nativeTitle ? text : undefined}
+    <div {...group} title={nativeTitle ? text : undefined}
       onClick={event => {
         if (event.detail === 0) return; // a keyboard press is the button's own
         const rect = event.currentTarget.getBoundingClientRect();
@@ -158,15 +173,14 @@ export function BandMeter({
       }}
       className={cn("flex cursor-pointer items-center gap-1", className)}>
       {bands.map((band, i) => (
-        <button key={band.name} type="button" aria-label={`${label}: ${band.name}`} aria-pressed={lit === i + 1}
+        <button key={band.name} type="button" aria-label={`${label}: ${band.name}`} aria-pressed={lit === i + 1} data-local-space
           // A pointer click is read by the row from its x; a keyboard press (detail 0) is this band's.
           onClick={event => { if (event.detail === 0) onChange(bandPress(scale, value, i + 1)); }}
           className={cn(pill, "flex-1 cursor-pointer hover:brightness-125")} style={pillStyle(i)} />
       ))}
     </div>
   ) : (
-    <div role="meter" aria-label={ariaLabel ?? label} aria-valuemin={1} aria-valuemax={count} aria-valuenow={lit ?? 0}
-      aria-valuetext={lit != null ? bands[lit - 1].name : "χωρίς τιμή"} title={nativeTitle ? text : undefined}
+    <div {...meter} title={nativeTitle ? text : undefined}
       className={cn("flex items-center gap-1", className)}>
       {bands.map((band, i) => <span key={band.name} className={cn(pill, "flex-1")} style={pillStyle(i)} />)}
     </div>

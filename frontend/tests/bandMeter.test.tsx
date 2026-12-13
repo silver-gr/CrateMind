@@ -66,12 +66,15 @@ describe("BandMeter", () => {
     expect(html).toContain('aria-valuetext="ροή"');
     expect(html).not.toContain("Πάτα ξανά");
     const empty = renderToStaticMarkup(<BandMeter scale="energy" label="Ενέργεια" value={null} />);
-    expect(empty).toContain('aria-valuetext="χωρίς τιμή"');
+    expect(empty).not.toContain('role="meter"');
+    expect(empty).not.toContain("aria-valuenow");
+    expect(empty).toContain(">χωρίς τιμή</");
     expect(empty).toContain('data-tip="Ενέργεια: χωρίς τιμή"');
   });
 
   test("on a list row the same text is a native title, with no bubble", () => {
     const html = renderToStaticMarkup(<BandMeter scale="energy" label="Ενέργεια" value={4} onChange={noop} nativeTitle />);
+    expect(html).toContain('role="group" aria-label="Ενέργεια"');
     expect(html).toContain(`title="${bandMeterText("energy", 4, "Ενέργεια", true).replace(/'/g, "&#x27;")}"`);
     expect(html).not.toContain("data-tip");
     expect(html).not.toContain("tooltip-trigger");
@@ -88,6 +91,7 @@ describe("BandMeter", () => {
     expect(html.match(/Πάτα ξανά για καθάρισμα\./g)).toHaveLength(1);
     const readOnly = renderToStaticMarkup(<BandMeter scale="melody" label="Μελωδία" value={2} layout="labelled" />);
     expect(buttons(readOnly)).toBe(0);
+    expect(readOnly).toMatch(/role="meter" aria-label="Μελωδία"[^>]+aria-valuenow="1"/);
     expect(readOnly).not.toContain("Πάτα ξανά");
     for (const band of BANDS.melody) expect(readOnly).toContain(`>${band.name}</span>`);
   });

@@ -99,6 +99,16 @@ export function pickSeconds(strip: Pick<WaveStrip, "duration">, fraction: number
   return Math.max(0, Math.min(clamp(fraction) * strip.duration, strip.duration - 2));
 }
 
+/** A keyboard step uses the same playable endpoints as a click on the strip. */
+export function stepWavePoint(key: string, seconds: number, duration: number): number | null {
+  const end = pickSeconds({ duration }, 1);
+  if (key === "Home") return 0;
+  if (key === "End") return end;
+  if (key === "ArrowLeft" || key === "ArrowDown") return Math.max(0, seconds - 5);
+  if (key === "ArrowRight" || key === "ArrowUp") return Math.min(end, seconds + 5);
+  return null;
+}
+
 /** Where the pointer is along a strip drawn in `box`: 0..1, or null for a box with no width. */
 export function hoverFraction(clientX: number, box: { left: number; width: number }): number | null {
   return box.width > 0 ? clamp((clientX - box.left) / box.width) : null;

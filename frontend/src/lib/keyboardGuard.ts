@@ -87,6 +87,8 @@ export function suppressPlaybackShortcut(target: EventTarget | null, code: strin
   if ((code === "Space" || code.startsWith("Arrow")) && el?.closest?.("[data-part-navigator]")) return true;
   // The set action buttons activate with Space just as the menu items did.
   if (code === "Space" && typeof el?.closest === "function" && el.closest("[data-set-split-actions] button")) return true;
+  // Rating, map and table buttons with local Space activation must not also start the deck.
+  if (code === "Space" && el?.closest?.("[data-local-space]")) return true;
   // Press-and-hold controls (pitch bend) own Space and Enter: holding must never toggle the transport.
   if ((code === "Space" || code === "Enter") && typeof el?.closest === "function" && el.closest("[data-hold-key]")) return true;
   // The prep window allows deck Space on its background while it is the top surface.

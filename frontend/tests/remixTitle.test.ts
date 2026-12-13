@@ -16,5 +16,5 @@ test("only the Library's full table uses it, and the full title stays reachable"
   const table = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
   expect(table.match(/splitRemix\(/g)).toHaveLength(1);
   expect(table).toContain('<div className="min-w-0" title={remix ? `${t.title}${t.artist ? ` · ${t.artist}` : ""}` : undefined}>');
-  expect(table).toContain('{remix && <span data-remix-tag className="opacity-60"> {remix.tag}</span>}');
+  expect(table).toContain('{remix && <span data-remix-tag> {remix.tag}</span>}');
 });

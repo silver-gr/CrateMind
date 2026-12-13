@@ -12,6 +12,15 @@ import type { Track } from "../src/lib/types";
 
 const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 
+test("the rating section is named and its hidden split is inert; the shell supplies main", () => {
+  const queue = source("pages/TaggingQueue.tsx");
+  expect(queue).not.toMatch(/<main\b|:\s*"main"/);
+  expect(queue).toContain('inert={embedded && !splitVisible}');
+  expect(queue).toContain('<section data-tagging-scroll={embedded || undefined}');
+  expect(queue).toContain('aria-label={embedded ? "Αξιολόγηση" : "Χαρακτηρισμός κομματιών"}');
+  expect(source("components/layout/AppShell.tsx")).toMatch(/<main\b/);
+});
+
 afterEach(() => {
   setTaggingShown(false);
   resetBrowseForTests();
@@ -56,10 +65,10 @@ test("the embedded queue shows one set of controls, progress, and inline help wi
   expect(embedded).toContain("{queueManagement}");
   for (const style of ["cm-page-header", "panel-head-edge", "bg-cm-bg", "px-4 pt-3.5 pb-4"]) expect(embedded).toContain(style);
   expect(queue).toMatch(/\{embedded && splitVisible && \(\s*<header data-tagging-split-head/);
-  expect(queue.indexOf("</header>", queue.indexOf("<header data-tagging-split-head"))).toBeLessThan(queue.indexOf("<QueueScroller"));
+  expect(queue.indexOf("</header>", queue.indexOf("<header data-tagging-split-head"))).toBeLessThan(queue.indexOf("<section data-tagging-scroll"));
   expect(queue).toMatch(/const queueNavigation = \([\s\S]*?Προηγούμενο[\s\S]*?Επόμενο/);
   expect(queue).toMatch(/const queueManagement = \([\s\S]*?Διαχείριση ουράς[\s\S]*?filters\.map[\s\S]*?Τυχαία σειρά[\s\S]*?\{embedded && [\s\S]*?\{folderSelect\}/);
-  expect(queue).toMatch(/<QueueScroller[\s\S]*?scroll-fade-y[\s\S]*?\{!embedded && queueControls\}/);
+  expect(queue).toMatch(/<section data-tagging-scroll[\s\S]*?scroll-fade-y[\s\S]*?\{!embedded && queueControls\}/);
   expect(queue).toContain('aria-label="Από φάκελο"');
   expect(queue).toMatch(/const queuePosition = \([\s\S]*?Απομένουν[\s\S]*?counts\.position[\s\S]*?progressLine\(progress\.done, progress\.total\)/);
   expect(queue).toMatch(/\) : emptyQueue\}\s*\{embedded && <aside data-tagging-inline-cards>\{railCards\}<\/aside>\}/);

@@ -311,7 +311,7 @@ export default function EnergyMaps({ query, onQuery }: LibraryViewProps) {
 }
 
 /** 5×5 heat grid: `axes.cols` (low→high) × `axes.rows` (high→low). Each cell = exact count. */
-function MapGrid({
+export function MapGrid({
   grid,
   gridMax,
   axes,
@@ -337,7 +337,7 @@ function MapGrid({
       <div
         className="grid items-stretch gap-1.5"
         style={{ gridTemplateColumns: `auto repeat(5, minmax(0, 1fr))` }}
-        role="grid"
+        role="group"
         aria-label={label}
       >
         {/* corner */}
@@ -367,6 +367,7 @@ function MapGrid({
                 <button
                   key={`c-${r[0]}-${c[0]}`}
                   type="button"
+                  data-local-space
                   onClick={() => onSelect(axes.cellQuery(c, r))}
                   title={`${colWord} ${colText(c, cIdx)} · ${rowWord} ${rowText(r, rIdx)} → ${count} κομμάτια`}
                   aria-label={cols.names && rows.names

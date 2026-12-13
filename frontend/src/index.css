@@ -268,9 +268,9 @@
   --muted: var(--cm-panel);
   --muted-foreground: var(--cm-muted);
   --accent: var(--cm-violet);
-  --accent-foreground: var(--cm-text);
+  --accent-foreground: oklch(0.195 0.006 274);
   --destructive: var(--cm-rose);
-  --destructive-foreground: var(--cm-text);
+  --destructive-foreground: oklch(0.195 0.006 274);
   --border: var(--cm-border);
   --input: var(--cm-border);
   --ring: var(--cm-cyan);
@@ -399,9 +399,9 @@
   --muted: var(--cm-panel);
   --muted-foreground: var(--cm-muted);
   --accent: var(--cm-violet);
-  --accent-foreground: var(--cm-text);
+  --accent-foreground: oklch(0.992 0.002 274);
   --destructive: var(--cm-rose);
-  --destructive-foreground: var(--cm-text);
+  --destructive-foreground: oklch(0.992 0.002 274);
   --border: var(--cm-border);
   --input: var(--cm-border);
   --ring: var(--cm-cyan);

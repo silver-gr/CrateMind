@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import TrackTable from "../src/components/TrackTable";
 import { preferenceStorage } from "../src/lib/preferenceStorage";
 import { forgetLibraryState, refreshLibraryState } from "../src/lib/libraryState";
+import type { GroupRow } from "../src/lib/libraryGrouping";
 import type { Track } from "../src/lib/types";
 
 const fixture: Track = {
@@ -22,14 +23,15 @@ let virtualizerSpy: ReturnType<typeof spyOn> | undefined;
 let storageSpy: ReturnType<typeof spyOn> | undefined;
 
 function render({ compact = true, play = true, tracks = [fixture], visibility = null as Record<string, boolean> | null,
-  selectedId = undefined as number | undefined, selectedIds = undefined as Set<number> | undefined, loading = false } = {}) {
+  selectedId = undefined as number | undefined, selectedIds = undefined as Set<number> | undefined, loading = false,
+  rows = undefined as GroupRow[] | undefined, mountedFrom = 0 } = {}) {
   // SSR does not measure a viewport; provide visible rows without changing the
   // table's sizing/column implementation or touching a real browser or library.
   virtualizerSpy = spyOn(virtual, "useVirtualizer").mockImplementation((options: any) => ({
     getTotalSize: () => options.count * options.estimateSize(),
     getVirtualItems: () => Array.from({ length: options.count }, (_, index) => ({
       index, size: options.estimateSize(), start: options.scrollMargin + index * options.estimateSize(),
-    })),
+    })).slice(mountedFrom),
     scrollToIndex: () => {},
   }) as any);
   storageSpy = spyOn(preferenceStorage, "getItem").mockImplementation(key => key === "cratemind:colw:v1"
@@ -38,9 +40,31 @@ function render({ compact = true, play = true, tracks = [fixture], visibility = 
       ? JSON.stringify({ version: 2, widths: { bpm: 88 }, visibility }) : null);
   return renderToString(<TrackTable tracks={tracks} variant={compact ? "compact" : "full"}
     onSelect={() => {}} onPlay={play ? () => {} : undefined}
-    sortKey="key" sortDir="asc" onSort={() => {}} selectedId={selectedId} loading={loading}
+    sortKey="key" sortDir="asc" onSort={() => {}} selectedId={selectedId} loading={loading} rows={rows}
     {...(selectedIds ? { selectedIds, onSelectionChange: () => {} } : {})} />);
 }
+
+test("the virtual table counts its header and exposed groups and indexes even a partially mounted list", () => {
+  const rows: GroupRow[] = [
+    { kind: "header", groupId: "folded", label: "Πτυγμένη ομάδα", collapsed: true, count: 40 },
+    { kind: "header", groupId: "open", label: "Ανοιχτή ομάδα", collapsed: false, count: 1 },
+    { kind: "track", index: 0 },
+  ];
+  const grouped = render({ compact: false, rows, mountedFrom: 1, selectedId: fixture.id });
+  expect(grouped).toContain('aria-rowcount="4"');
+  expect([...grouped.matchAll(/role="row" aria-rowindex="(\d+)"/g)].map(match => Number(match[1]))).toEqual([1, 3, 4]);
+  expect(grouped.match(/data-track-key-row="true"[^>]+tabindex="0"/g)).toHaveLength(1);
+  expect(render({ tracks: [] })).toContain('aria-rowcount="1"');
+});
+
+test("a missing file leaves its reason, artist, and remix readable in a selected row", () => {
+  const track = { ...fixture, title: "Κομμάτι (Δοκιμή Remix)", missing: true };
+  const html = render({ compact: false, tracks: [track], selectedId: track.id, selectedIds: new Set([track.id]), loading: true });
+  expect(html).toContain("(λείπει)");
+  expect(html).toContain(track.artist!);
+  expect(html).toMatch(/<span data-remix-tag="true"> (?:<!-- -->)?\(Δοκιμή Remix\)<\/span>/);
+  expect(html).not.toContain("opacity-40");
+});
 
 describe("TrackTable candidate panel layout", () => {
   test("ignores oversized compact saved widths and shares a panel-fitting header/body grid", () => {
@@ -163,14 +187,14 @@ describe("TrackTable while a search runs", () => {
     expect(html).toContain(fixture.title!);
     expect(html).toContain('aria-busy="true"');
     // Only the rows dim (never the scroller, whose sticky glass header must stay crisp), and only after 200 ms.
-    expect(html).toMatch(/role="rowgroup" class="transition-opacity duration-\(--cm-dur-fast\) ease-out opacity-60 delay-200"/);
+    expect(html).toMatch(/role="rowgroup" class="transition-opacity duration-\(--cm-dur-fast\) ease-out opacity-95 delay-200"/);
   });
 
   test("rows that are not waiting carry no dim and no delay", () => {
     const html = render();
     expect(html).toContain('aria-busy="false"');
     expect(html).toMatch(/role="rowgroup" class="transition-opacity duration-\(--cm-dur-fast\) ease-out"/);
-    expect(html).not.toContain("opacity-60 delay-200");
+    expect(html).not.toContain("opacity-95 delay-200");
   });
 
   test.each([[true, "Φόρτωση tracks…"], [false, "Φόρτωση συλλογής…"]])("shows the turntable only on a cold load: compact=%s", async (compact, title) => {

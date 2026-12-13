@@ -149,18 +149,24 @@ describe("a «Κυματομορφή» cell", () => {
       await settle();
     } finally { s.mockRestore(); t.mockRestore(); }
   }
-  const cell = (trackId: number) => renderToString(<WaveStripCell trackId={trackId} width={124} palette="cratemind-dark" theme="dark" duration={90} onPick={() => {}} />);
+  const cell = (trackId: number, canPick = true, tabIndex = 0) => renderToString(<WaveStripCell trackId={trackId} width={124}
+    palette="cratemind-dark" theme="dark" duration={90} tabIndex={tabIndex} onPick={canPick ? () => {} : undefined} />);
 
   test("a strip and a sure structure: the canvas, with the summary in its name", async () => {
     await prime({ "11": strip }, { "11": sure }, [11]);
     const html = cell(11);
     expect(html).toContain("<canvas");
-    expect(html).toMatch(/aria-label="Κυματομορφή, 1:30, δομή: [^"]+, κλικ για ακρόαση από το σημείο"/);
+    expect(html).toMatch(/role="slider" tabindex="0" aria-label="Κυματομορφή, 1:30, δομή: [^"]+"/);
+    expect(html).toContain("Με Enter ακούς από εκεί.");
+    expect(html).toContain('aria-valuemax="88" aria-valuenow="0" aria-valuetext="0:00"');
+    expect(cell(11, false)).toMatch(/<canvas role="img" aria-label="Κυματομορφή, 1:30, δομή: [^"]+"/);
+    expect(cell(11, false)).not.toContain("tabindex");
   });
   test("a structure and a strip answered none: the part blocks, one per section", async () => {
     await prime({ "12": null }, { "12": sure }, [12]);
-    const html = cell(12);
+    const html = cell(12, true, -1);
     expect(html).not.toContain("<canvas");
+    expect(html).toContain('role="slider" tabindex="-1"');
     expect(html).toContain("data-part-blocks");
     expect(html.match(/data-section-kind=/g)).toHaveLength(2);
     expect(html).toContain('data-section-kind="main"');
