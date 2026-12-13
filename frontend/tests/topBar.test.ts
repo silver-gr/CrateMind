@@ -341,17 +341,49 @@ describe("the bar over the title strip", () => {
     expect(meter).toContain("WebkitMaskSize: `${segment}px ${row}px`, maskSize: `${segment}px ${row}px`");
     expect(read("../src/components/layout/AppearanceControls.tsx")).toContain("row={6} segment={4} className=\"w-[188px] @max-[1250px]/topbar:w-[108px]\"");
   });
-  test("buttons take the pointer back; REC keeps its width while recording", () => {
-    expect(read("../src/components/RecordingControls.tsx")).toContain('export const barChip = "pointer-events-auto');
+  test("REC expands the same stop button beside the timer and gives the clipping mark its space back on disarm", async () => {
     const rec = read("../src/components/RecordingControls.tsx");
-    // As short as its words: the stop square right after the time, 2 px from the edge (the owner, 2026-12-12: no empty slot).
+    expect(rec).toContain('export const barChip = "pointer-events-auto');
     expect(rec).not.toMatch(/w-\[205px\]|data-rec-stop-slot|w-\[64px\]/);
-    expect(rec).toContain('"pointer-events-auto mr-[2px] flex size-[20px] shrink-0 items-center justify-center rounded-[4px]');
-    // The confirmation stands outside the box, under it; the square's second press and «Σίγουρα;» both stop.
-    expect(rec).toMatch(/<button type="button" data-rec-confirm aria-label="Σίγουρα; Διακοπή εγγραφής" \{\.\.\.stopClick\}\s+className="pointer-events-auto absolute top-full right-0 mt-1\.5/);
-    expect(rec).toContain("{dot(false)}REC");
+    expect(rec).not.toMatch(/data-rec-confirm|absolute top-full|Πάτα ξανά για διακοπή/);
+    expect(rec.match(/\{\.\.\.stopClick\}/g)).toHaveLength(1);
     expect(rec).toContain('"cursor-pointer font-bold tracking-wider hover:bg-cm-contrast/10 hover:text-cm-text');
     expect(rec).not.toContain('"Διακοπή"');
+
+    const { spyOn } = await import("bun:test");
+    const recorder = await import("../src/lib/recorder");
+    const { PlayerProvider } = await import("../src/lib/player");
+    const { TopBarRecord } = await import("../src/components/RecordingControls");
+    const { TooltipProvider } = await import("../src/components/ui/tooltip");
+    const state = spyOn(recorder, "useRecording");
+    const render = () => renderToString(createElement(PlayerProvider, {
+      children: createElement(TooltipProvider, null, createElement(TopBarRecord, { outside: false })),
+    }));
+    const recording = { status: "on", seconds: 4, clipped: 1, armed: false } as const;
+    try {
+      state.mockReturnValue(recording);
+      const square = render();
+      expect(square).toContain("data-rec-clipped=");
+      expect(square).toContain("size-[8px] shrink-0 rounded-full bg-cm-rose motion-safe:animate-pulse");
+      expect(square).toMatch(/<button[^>]*data-rec-stop="idle"[^>]*class="(?=[^"]*mr-\[2px\])(?=[^"]*size-\[21px\])[^"]*rounded-\[5px\]/);
+
+      state.mockReturnValue({ ...recording, armed: true });
+      const armed = render();
+      expect(armed.match(/<button\b/g)).toHaveLength(1);
+      expect(armed).not.toContain("data-rec-clipped");
+      expect(armed).toMatch(/data-rec-time[^>]*>00:04<\/span><button[^>]*aria-label="Σίγουρα; Διακοπή εγγραφής"[^>]*data-rec-stop="armed"/);
+      expect(armed).toContain('data-tip="Σίγουρα; Διακοπή εγγραφής"');
+      expect(armed).toMatch(/rounded-\[5px\][^"]*h-\[21px\][^"]*min-w-\[49px\][^"]*px-\[6px\][^"]*text-\[12\.5px\][^"]*font-semibold/);
+      expect(armed).toMatch(/<svg[^>]*class="[^"]*size-\[11px\][^"]*"[^>]*>.*<\/svg>Σίγουρα;<\/button>/);
+
+      state.mockReturnValue(recording);
+      expect(render()).toContain("data-rec-clipped=");
+
+      state.mockReturnValue({ ...recording, status: "stopping" });
+      expect(render()).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Αποθήκευση…"[^>]*data-rec-stop="saving"/);
+    } finally {
+      state.mockRestore();
+    }
   });
 });
 

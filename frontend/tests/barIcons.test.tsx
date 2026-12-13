@@ -77,12 +77,27 @@ describe("the top bar and Library's animated glyphs", () => {
     for (const [file, mark] of [
       ["../src/components/ui/ThemeToggle.tsx", '<BarIcon ref={glyph.icon} icon={isDark ? Sun : Moon} className="h-4 w-4" />'],
       ["../src/components/AutomixBarButton.tsx", '<BarIcon ref={glyph.icon} icon={Repeat} className="size-[16px]" />'],
+      ["../src/components/RecordingControls.tsx", '<RecDot ref={glyph.icon} />'],
       ["../src/components/layout/AppearanceControls.tsx", '<BarIcon ref={glyph.icon} icon={Volume2} className="size-4" />'],
       ["../src/components/layout/TopBar.tsx", '<BarIcon ref={glyph.icon} icon={AudioWaveform} className="size-4 shrink-0 text-cm-cyan" />'],
     ]) {
       expect(read(file)).toContain(mark);
       expect(read(file)).toContain("{...glyph.hover}");
     }
+  });
+
+  test("the idle REC dot swells once and returns to rest, with motion disabled when requested", async () => {
+    const source = read("../src/components/layout/BarIcons.tsx");
+    const dot = source.slice(source.indexOf("export const RecDot"), source.indexOf("/** One top-bar glyph"));
+    expect(dot).toContain("const controls = useAnimationControls()");
+    expect(dot).toContain("const still = useReducedMotionConfig()");
+    expect(dot).toContain('play: () => { if (!still) void controls.start("animate"); },');
+    expect(dot).toContain('rest: () => { void controls.start("normal"); },');
+    expect(source).toContain("normal: { scale: 1, opacity: 0.7 }");
+    expect(source).toMatch(/scale: \[1, 1\.6, 0\.9, 1\], opacity: \[0\.7, 1, 0\.7\], transition: \{ duration: 0\.6\b/);
+    const { RecDot } = await import("../src/components/layout/BarIcons");
+    const html = renderToString(<RecDot />);
+    expect(html).toMatch(/<span aria-hidden="true"[^>]*class="size-\[8px\] shrink-0 rounded-full bg-cm-rose"[^>]*style="opacity:0\.7/);
   });
 
   test("the Library plays the switcher and floating glyphs without changing their click targets", () => {
