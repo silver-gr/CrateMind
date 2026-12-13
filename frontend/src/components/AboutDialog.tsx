@@ -239,7 +239,7 @@ function AboutBody() {
       </header>
 
       <p className="cm-about-promise cm-about-rise text-ui leading-relaxed text-cm-text" style={rise(2)}>
-        <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-cm-chartreuse" />
+        <ShieldCheck aria-hidden="true" className="size-5.25 shrink-0 text-cm-chartreuse" />
         <span>
           Το CrateMind δεν αλλάζει, δεν μετακινεί και δεν διαγράφει ποτέ τα αρχεία της μουσικής σου.{" "}
           <span className="text-cm-muted">Κρατά μόνο τις δικές του σημειώσεις.</span>
@@ -277,7 +277,7 @@ function AboutBody() {
           <RollTitle>Οι μηχανές του CrateMind</RollTitle>
           <ul className="grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2">
             {ENGINES.map(({ icon: Icon, tone, title, text }) => (
-              <li key={title} className="flex items-start gap-3">
+              <li key={title} className="flex items-center gap-3">
                 <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-lg bg-current/10 ring-1 ring-inset ring-current/20", tone)}>
                   <Icon className="size-4" />
                 </span>
