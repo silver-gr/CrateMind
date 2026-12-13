@@ -3,6 +3,7 @@
 // build costs the backend seconds and hundreds of MB (measured on made-up libraries of 20,000 and 60,000 tracks), so the
 // page shows the first rows of the order it asked for and never calls that the whole library.
 import type { Track } from "./types";
+import { verifiedCount, verifiedList } from "./readWithTimeout";
 
 export const LIBRARY_LIST_CAP = 20000;
 
@@ -14,10 +15,10 @@ export async function loadCapped(
   q: string, list: (q: string, limit: number) => Promise<Track[]>, count: (q: string) => Promise<{ count: number }>,
   cap = LIBRARY_LIST_CAP,
 ): Promise<CappedList> {
-  const rows = await list(q, cap);
+  const rows = verifiedList(await list(q, cap));
   if (rows.length < cap) return { rows, total: rows.length };
   try {
-    return { rows, total: Math.max(rows.length, (await count(q)).count) };
+    return { rows, total: Math.max(rows.length, verifiedCount(await count(q))) };
   } catch {
     return { rows, total: null };
   }

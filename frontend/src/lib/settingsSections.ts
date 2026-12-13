@@ -105,9 +105,17 @@ export function anchorDomId(anchor: string): string {
   return `settings-${anchor}`;
 }
 
+export const jobStatusHref = (id: number) => `/settings?section=status:${id}`;
+
+export function settingsJobId(target: string | null): number | undefined {
+  const id = Number(target?.match(/^status:([1-9]\d*)$/)?.[1]);
+  return Number.isSafeInteger(id) ? id : undefined;
+}
+
 /** What `?section=` asks for: a section, or an older id (now a group) and the section that holds it. */
 export function resolveSettingsTarget(requested: string | null): { section: SettingsSectionId | null; anchor: string | null } {
   if (!requested) return { section: null, anchor: null };
+  if (settingsJobId(requested) !== undefined) requested = "status";
   const section = SETTINGS_SECTIONS.find(item => item.id === requested);
   if (section) return { section: section.id, anchor: null };
   const anchor = SETTINGS_ANCHORS.find(item => item.id === requested);

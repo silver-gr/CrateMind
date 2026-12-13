@@ -1,16 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, type ComponentType, type ReactNode } from "react";
 import { useReveal } from "../lib/useReveal";
 import { ViewHead } from "../components/library/ViewHead";
 import { LIMIT_NOTE, narrowQuery, queryHasLimit, type LibraryViewProps } from "../lib/libraryViews";
 import { api } from "../lib/api";
 import { energyMapAxes, energyMapTitle, type EnergyMapAxes } from "../lib/energyMapAxes";
+import { readEnergyMap, retainEnergyMap } from "../lib/energyMapCounts";
+import { useVerifiedRead } from "../lib/useVerifiedRead";
 import { usePref } from "../lib/prefs";
 import { cn } from "../lib/cn";
-import { BANDS, OLD_ROLE_VALUES, ROLE_VALUES, bandBarQuery, bandBars, bandQuery, roleBars } from "../lib/tasteProfile";
+import { bandBarQuery, bandBars, roleBars } from "../lib/tasteProfile";
 import { GlassPanel } from "../components/ui/GlassPanel";
 import { MetricCard } from "../components/ui/MetricCard";
 import { SectionHeader } from "../components/ui/SectionHeader";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ReadFailure } from "../components/ui/ReadFailure";
 import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { Gauge, Bars } from "../components/ui/Gauge";
 import type { ChipTone } from "../lib/queryChips";
@@ -48,7 +51,6 @@ const ROLE_TONES: Record<string, ChipTone> = {
   opener: "blue", bridge: "cyan", reset: "violet", closer: "magenta",
   peak: "chartreuse", builder: "amber", afterhours: "rose",
 };
-const ROLES: { code: string }[] = [...ROLE_VALUES, ...OLD_ROLE_VALUES].map((code) => ({ code }));
 
 // Page copy per profile. DJ: energy × darkness; therapy: arousal × valence (the second axis is valence).
 const COPY = {
@@ -82,6 +84,18 @@ const COPY = {
 const SCOPED = "Μετράει μόνο τα κομμάτια της τρέχουσας αναζήτησης.";
 // A search typed in the Library settles this long before the map counts again (each count is 44 or 47 requests).
 const QUERY_SETTLE_MS = 200;
+const UNKNOWN = <p className="text-xs text-cm-muted">Δεν υπάρχουν διαθέσιμες μετρήσεις.</p>;
+const PREVIOUS = <p className="text-xs text-cm-amber">Προηγούμενη μέτρηση</p>;
+
+function MapCoverage({ reading, loading, tone, label }: {
+  reading?: { value: number | null; stale: boolean }; loading: boolean; tone: ChipTone; label: string;
+}) {
+  return <div className="text-center">
+    {reading?.value != null ? <Gauge value={reading.value} size={92} tone={tone} sub={label} />
+      : <p className="text-xs text-cm-muted">{label} · {loading ? "…" : "άγνωστο"}</p>}
+    {reading?.stale && PREVIOUS}
+  </div>;
+}
 
 /** The Library's energy view: every count is taken among the tracks its present search shows (all of them while it is
  *  blank), and a bar or a cell narrows that search and returns to the table. */
@@ -97,95 +111,37 @@ export default function EnergyMaps({ query, onQuery }: LibraryViewProps) {
     if (q) go(q);
   };
 
-  const [energy, setEnergy] = useState<number[]>([]);
-  const [second, setSecond] = useState<number[]>([]);
-  const [roles, setRoles] = useState<Record<string, number>>({});
-  const [grid, setGrid] = useState<number[][]>([]); // [row][col] in display order
-  const [total, setTotal] = useState(0);
-  const [untagged, setUntagged] = useState(0);
-  // The profile the shown numbers were counted for: until the first count lands (and after a change of profile, whose
-  // buckets differ) the page shows its skeletons; a new search keeps the last numbers until its own land.
-  const [countedFor, setCountedFor] = useState<string | null>(null);
-  const loading = countedFor !== profile;
-  const [busy, setBusy] = useState(false);
-  // Only the latest load may land: a search can change while its 44 or 47 requests are out.
-  const latest = useRef(0);
-
   const containerRef = useRef<HTMLDivElement>(null);
-
-  const load = useCallback(async (scope: string) => {
-    const id = ++latest.current;
-    setBusy(true);
-    // Exact bucket counts — NOT a sampled list. Each call is `/tracks/count`, among the tracks `scope` selects.
-    const count = (q: string) => api.trackCount(q, scope).then((r) => r.count).catch(() => 0);
-    const [energyData, secondData, roleEntries, untaggedR, totalR] = await Promise.all([
-      // Therapy counts its ten steps; the DJ profile its five bands (the first from 0, so a stored 0 is counted).
-      Promise.all(
-        (therapy ? Array.from({ length: 10 }, (_, i) => `energy:${i + 1}`) : BANDS.energy.map((_, i) => bandQuery("energy", i + 1)))
-          .map(count),
-      ),
-      Promise.all(
-        (therapy ? Array.from({ length: 10 }, (_, i) => `valence:${i + 1}`) : BANDS.darkness.map((_, i) => bandQuery("darkness", i + 1)))
-          .map(count),
-      ),
-      // Therapy has no set roles: skip the role counts.
-      therapy ? Promise.resolve([]) : Promise.all(
-        ROLES.map(async (r) => [r.code, await count(`role:${r.code}`)] as const),
-      ),
-      count("untagged"),
-      // The total is the search itself (its `limit:N` included); a blank search counts every track.
-      api.trackCount(scope).then((r) => r.count).catch(() => 0),
-    ]);
-
-    // 2D grid — 25 parallel exact counts, still cheap.
-    const gridData = await Promise.all(
-      axes.rows.bands.map((r) =>
-        Promise.all(
-          axes.cols.bands.map((c) => count(axes.cellQuery(c, r))),
-        ),
-      ),
-    );
-    if (id !== latest.current) return;
-
-    setEnergy(energyData);
-    setSecond(secondData);
-    setRoles(Object.fromEntries(roleEntries));
-    setUntagged(untaggedR);
-    setTotal(totalR);
-    setGrid(gridData);
-    setCountedFor(profile);
-    setBusy(false);
-  }, [axes, therapy, profile]);
-
-  // The first count starts at once; a change of search waits for the typing to settle. Leaving drops any load still out.
-  const started = useRef(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => void load(query), started.current ? QUERY_SETTLE_MS : 0);
-    started.current = true;
-    return () => {
-      window.clearTimeout(timer);
-      latest.current++;
-    };
-  }, [load, query]);
+  const read = useCallback((signal: AbortSignal) =>
+    readEnergyMap(profile, query, (q, scope) => api.trackCount(q, scope, signal)), [profile, query]);
+  const { data: counts, state, reload } = useVerifiedRead(read, {
+    key: JSON.stringify([profile, query]), delay: QUERY_SETTLE_MS, merge: retainEnergyMap,
+  });
+  const busy = state === "loading";
+  const loading = busy && counts === null;
+  const total = counts?.total.value;
+  const failed = state === "failed" || (counts !== null && Object.values(counts).some(r => r.value === null || r.stale));
+  const energy = counts?.energy.value;
+  const second = counts?.second.value;
+  const roles = counts?.roles.value;
+  const grid = counts?.grid.value;
 
   // Once on mount: the [data-reveal] wrappers persist through loading.
   useReveal(containerRef);
 
-  const energyTagged = energy.reduce((a, b) => a + b, 0);
-  const secondTagged = second.reduce((a, b) => a + b, 0);
-  const tagCoverage = total > 0 ? (total - untagged) / total : 0;
-  const energyCoverage = total > 0 ? energyTagged / total : 0;
-  const secondCoverage = total > 0 ? secondTagged / total : 0;
-  const gridMax = Math.max(1, ...grid.flat());
+  const energyTagged = energy?.reduce((a, b) => a + b, 0);
+  const secondTagged = second?.reduce((a, b) => a + b, 0);
+  const gridMax = grid ? Math.max(1, ...grid.flat()) : 1;
+  const countText = (value?: number | null) => value ?? (loading ? "…" : "άγνωστο");
 
-  const TILES: { label: string; value: number | string; tone: ChipTone; icon: IconType }[] = [
-    { label: "Tracks", value: loading ? "…" : total, tone: "cyan", icon: Music2 },
-    { label: copy.tiles[0], value: loading ? "…" : energyTagged, tone: "amber", icon: Flame },
-    { label: copy.tiles[1], value: loading ? "…" : secondTagged, tone: "violet", icon: Moon },
-    { label: copy.tiles[2], value: loading ? "…" : untagged, tone: "blue", icon: Tags },
+  const TILES: { label: string; value: number | string; stale?: boolean; tone: ChipTone; icon: IconType }[] = [
+    { label: "Κομμάτια", value: countText(total), stale: counts?.total.stale, tone: "cyan", icon: Music2 },
+    { label: copy.tiles[0], value: countText(energyTagged), stale: counts?.energy.stale, tone: "amber", icon: Flame },
+    { label: copy.tiles[1], value: countText(secondTagged), stale: counts?.second.stale, tone: "violet", icon: Moon },
+    { label: copy.tiles[2], value: countText(counts?.untagged.value), stale: counts?.untagged.stale, tone: "blue", icon: Tags },
   ];
 
-  const empty = !loading && total === 0;
+  const empty = !busy && !failed && total === 0;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -195,6 +151,8 @@ export default function EnergyMaps({ query, onQuery }: LibraryViewProps) {
           layout follows the view's own width (`@container/view`, set by the Library), never the window's. */}
       <div ref={containerRef} aria-busy={busy || undefined} className="scroll-fade-y min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
       <div className="mx-auto w-full max-w-7xl space-y-6 px-6 pt-3 pb-24">
+        {!busy && failed && <ReadFailure message="Δεν ήταν δυνατή η ανάγνωση όλων των μετρήσεων."
+          stale={state === "failed" && counts !== null} onRetry={() => void reload()} />}
         {empty && scoped ? (
           // The search finds nothing: say so, not that the collection is empty.
           <EmptyState icon={BarChart3} title="Κανένα κομμάτι σε αυτή την αναζήτηση">
@@ -213,7 +171,8 @@ export default function EnergyMaps({ query, onQuery }: LibraryViewProps) {
             <div className="grid grid-cols-2 gap-3 @2xl/view:grid-cols-4">
               {TILES.map((t) => (
                 <div key={t.label} data-reveal>
-                  <MetricCard value={t.value} label={t.label} icon={t.icon} tone={t.tone} />
+                  <MetricCard value={t.value === "άγνωστο" ? <span className="text-sm">{t.value}</span> : t.value}
+                    label={t.label} icon={t.icon} tone={t.tone} hint={t.stale ? PREVIOUS : undefined} />
                 </div>
               ))}
             </div>
@@ -222,9 +181,9 @@ export default function EnergyMaps({ query, onQuery }: LibraryViewProps) {
             <GlassPanel className="p-5" data-reveal>
               <SectionHeader>Κάλυψη χαρακτηρισμού</SectionHeader>
               <div className="flex flex-wrap items-center justify-around gap-4">
-                <Gauge value={tagCoverage} size={92} tone="chartreuse" sub="Χαρακτ." />
-                <Gauge value={energyCoverage} size={92} tone="amber" sub={copy.gauges[0]} />
-                <Gauge value={secondCoverage} size={92} tone="violet" sub={copy.gauges[1]} />
+                <MapCoverage reading={counts?.tagCoverage} loading={loading} tone="chartreuse" label="Χαρακτ." />
+                <MapCoverage reading={counts?.energyCoverage} loading={loading} tone="amber" label={copy.gauges[0]} />
+                <MapCoverage reading={counts?.secondCoverage} loading={loading} tone="violet" label={copy.gauges[1]} />
               </div>
             </GlassPanel>
 
@@ -236,7 +195,7 @@ export default function EnergyMaps({ query, onQuery }: LibraryViewProps) {
                 </SectionHeader>
                 {loading ? (
                   <div className="h-[140px] animate-pulse rounded-xl bg-cm-contrast/[0.03]" />
-                ) : (
+                ) : energy ? (
                   <Bars
                     data={therapy
                       ? energy.map((c, i) => ({ label: String(i + 1), value: c, tone: ENERGY_TONES[i] }))
@@ -245,7 +204,8 @@ export default function EnergyMaps({ query, onQuery }: LibraryViewProps) {
                     onSelect={therapy ? (lbl) => go(`energy:${lbl}`) : bandGo("energy")}
                     className="w-full"
                   />
-                )}
+                ) : UNKNOWN}
+                {counts?.energy.stale && PREVIOUS}
                 <p className="mt-2 text-2xs text-cm-faint">{copy.energyHint}</p>
               </GlassPanel>
 
@@ -255,7 +215,7 @@ export default function EnergyMaps({ query, onQuery }: LibraryViewProps) {
                 </SectionHeader>
                 {loading ? (
                   <div className="h-[140px] animate-pulse rounded-xl bg-cm-contrast/[0.03]" />
-                ) : (
+                ) : second ? (
                   <Bars
                     data={therapy
                       ? second.map((c, i) => ({ label: String(i + 1), value: c, tone: DARK_TONES[i] }))
@@ -264,7 +224,8 @@ export default function EnergyMaps({ query, onQuery }: LibraryViewProps) {
                     onSelect={therapy ? (lbl) => go(`valence:${lbl}`) : bandGo("darkness")}
                     className="w-full"
                   />
-                )}
+                ) : UNKNOWN}
+                {counts?.second.stale && PREVIOUS}
                 <p className="mt-2 text-2xs text-cm-faint">{copy.secondHint}</p>
               </GlassPanel>
             </div>
@@ -277,7 +238,7 @@ export default function EnergyMaps({ query, onQuery }: LibraryViewProps) {
                 </SectionHeader>
                 {loading ? (
                   <div className="h-[130px] animate-pulse rounded-xl bg-cm-contrast/[0.03]" />
-                ) : (
+                ) : roles ? (
                   <Bars
                     data={roleBars(roles).map((bar) => ({ label: bar.label, value: bar.value, tone: ROLE_TONES[bar.code] }))}
                     height={130}
@@ -287,7 +248,8 @@ export default function EnergyMaps({ query, onQuery }: LibraryViewProps) {
                     }}
                     className="w-full"
                   />
-                )}
+                ) : UNKNOWN}
+                {counts?.roles.stale && PREVIOUS}
                 <p className="mt-2 text-2xs text-cm-faint">Κλικ → Αρχεία με <span className="font-mono">role:&lt;ρόλος&gt;</span>.</p>
               </GlassPanel>}
 
@@ -297,9 +259,10 @@ export default function EnergyMaps({ query, onQuery }: LibraryViewProps) {
                 </SectionHeader>
                 {loading ? (
                   <div className="h-[230px] animate-pulse rounded-xl bg-cm-contrast/[0.03]" />
-                ) : (
+                ) : grid ? (
                   <MapGrid grid={grid} gridMax={gridMax} axes={axes} label={copy.gridLabel} onSelect={go} />
-                )}
+                ) : UNKNOWN}
+                {counts?.grid.stale && PREVIOUS}
               </GlassPanel>
             </div>
           </>

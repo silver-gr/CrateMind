@@ -9,6 +9,12 @@ import { GlassPanel } from "../components/ui/GlassPanel";
 import { SectionHeader } from "../components/ui/SectionHeader";
 import { ViewHead } from "../components/library/ViewHead";
 import { LoadingLine } from "../components/ui/LoadingLine";
+import { ReadFailure } from "../components/ui/ReadFailure";
+import { SettingsLink } from "../components/SettingsLink";
+import { pollDuplicateScan } from "../lib/jobPolling";
+import { readWithTimeout, verifiedCount, verifiedList } from "../lib/readWithTimeout";
+import { useVerifiedRead } from "../lib/useVerifiedRead";
+import { jobStatusHref } from "../lib/settingsSections";
 import { EmptyState } from "../components/ui/EmptyState";
 import { EmptyLibraryGate } from "../components/EmptyLibrary";
 import { Button } from "@/components/ui/button";
@@ -187,49 +193,59 @@ function MovedTracksSection({ moved, reload }: { moved: MovedTracks; reload: () 
 /** The Library's «Διπλότυπα» view. It does not follow the Library's search: it lists every group that waits for a
  *  decision and every moved-track pair. Of the view props it takes only `onQuery`, for the track menu's artist. */
 export default function Duplicates({ onQuery }: Partial<Pick<LibraryViewProps, "onQuery">> = {}) {
-  const [groups, setGroups] = useState<DuplicateGroup[] | null>(null);
-  const [moved, setMoved] = useState<MovedTracks | null>(movedCache);
   const [scanning, setScanning] = useState(false);
+  const [scanNotice, setScanNotice] = useState<{ id: number; status: "continuing" | "unavailable" } | null>(null);
   const animateRef = useListMotion<HTMLDivElement>();
-  // False once the view is left, so a running duplicate search stops being followed.
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => { alive.current = false; };
-  }, []);
-
-  // A failed read shows the lists as empty, as before.
-  const loadGroups = useCallback(() => api.listDuplicates().then(setGroups, () => setGroups(g => g ?? [])), []);
   // Each list shows as it arrives: the moved-track pass decodes fingerprints and can take seconds.
+  const readGroups = useCallback((signal: AbortSignal) => api.listDuplicates(signal).then(verifiedList), []);
+  const readMoved = useCallback(async (signal: AbortSignal) => {
+    const result = await api.listMovedTracks(signal);
+    verifiedList(result?.pairs);
+    verifiedCount({ count: result.missing_with_data });
+    verifiedCount({ count: result.ambiguous });
+    verifiedCount({ count: result.not_checked });
+    if (!signal.aborted) movedCache = result;
+    return result;
+  }, []);
+  const { data: groups, state: groupsState, reload: loadGroups } = useVerifiedRead(readGroups);
+  const { data: moved, state: movedState, reload: loadMoved } = useVerifiedRead(readMoved, { initial: movedCache });
   const load = useCallback(() => {
     void loadGroups();
-    void api.listMovedTracks().then(answer => { movedCache = answer; setMoved(answer); }, () => {});
-  }, [loadGroups]);
+    void loadMoved();
+  }, [loadGroups, loadMoved]);
+  const scanFollow = useRef<AbortController | null>(null);
+  useEffect(() => () => scanFollow.current?.abort(), []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  async function runScan() {
+  async function followScan(jobId?: number) {
+    if (scanFollow.current) return;
+    const follow = new AbortController();
+    scanFollow.current = follow;
     setScanning(true);
-    toast.info("Έλεγχος για διπλότυπα…");
+    setScanNotice(null);
     try {
-      const job = await api.startDuplicateScan();
-      let st: Job | null = job;
-      for (let i = 0; i < 120 && alive.current && st && st.status !== "done" && st.status !== "error"; i++) {
-        await new Promise((r) => setTimeout(r, 500));
-        if (!alive.current) break;
-        st = await api.scanStatus(job.id);
+      let job: Job | null = null;
+      if (jobId === undefined) {
+        toast.info("Έλεγχος για διπλότυπα…");
+        job = await api.startDuplicateScan();
+        if (!Number.isSafeInteger(job?.id) || job.id <= 0) throw new Error("Η κατάσταση του ελέγχου είναι άγνωστη.");
+        jobId = job.id;
       }
-      if (!alive.current) return;
-      if (st?.status === "error") toast.error(translateJobError(st?.error, "Ο έλεγχος διπλοτύπων απέτυχε"), TASK_RESULT_TOAST);
-      else toast.success(st?.message ? translateJobMessage(st.message) : "Ο έλεγχος διπλοτύπων ολοκληρώθηκε", TASK_RESULT_TOAST);
-      load();
+      const readStatus = (id: number, signal: AbortSignal) => readWithTimeout(s => api.scanStatus(id, s), signal);
+      const result = await pollDuplicateScan(jobId, job, readStatus, follow.signal);
+      if (follow.signal.aborted || result.status === "cancelled") return;
+      if (result.status === "done") {
+        toast.success(result.job.message ? translateJobMessage(result.job.message) : "Ο έλεγχος διπλοτύπων ολοκληρώθηκε", TASK_RESULT_TOAST);
+        load();
+      } else if (result.status === "error") {
+        toast.error(translateJobError(result.job.error, "Ο έλεγχος διπλοτύπων απέτυχε"), TASK_RESULT_TOAST);
+      } else if (result.status === "continuing" || result.status === "unavailable") {
+        setScanNotice({ id: jobId, status: result.status });
+      }
     } catch (e) {
-      // A refused start (another job runs) or a lost status read: say why, and the button is free again.
-      if (alive.current) toast.error((e as Error).message);
+      if (!follow.signal.aborted) toast.error((e as Error).message);
     } finally {
-      if (alive.current) setScanning(false);
+      if (!follow.signal.aborted) setScanning(false);
+      scanFollow.current = null;
     }
   }
 
@@ -290,10 +306,10 @@ export default function Duplicates({ onQuery }: Partial<Pick<LibraryViewProps, "
       <ViewHead
         className="mx-auto w-full max-w-[67rem]"
         title="Έλεγχος διπλοτύπων"
-        count={groups ? `${groups.length.toLocaleString("el-GR")} ομάδες` : undefined}
+        count={groups ? `${groups.length.toLocaleString("el-GR")} ομάδες${groupsState === "failed" ? " · προηγούμενη μέτρηση" : ""}` : undefined}
         subtitle="Τα αρχεία δεν διαγράφονται ούτε μετακινούνται. Διάλεξε master copy και σημείωσε την ομάδα ως λυμένη — το CrateMind καταγράφει μόνο την απόφαση. Με «Αφαίρεση…» φεύγει από τη συλλογή η εγγραφή ενός αντιγράφου που δεν θέλεις, ποτέ το αρχείο του."
         actions={
-          <Button onClick={runScan} disabled={scanning} variant="soft" size="sm">
+          <Button onClick={() => void followScan()} disabled={scanning || scanNotice !== null} variant="soft" size="sm">
             {scanning ? <Loader2 className="animate-spin" /> : <Crosshair />}
             {scanning ? "Εντοπισμός…" : "Εντοπισμός"}
           </Button>
@@ -301,12 +317,38 @@ export default function Duplicates({ onQuery }: Partial<Pick<LibraryViewProps, "
       />
       {/* pb-24: nothing ends under the Library's floating buttons. */}
       <div className="min-h-0 flex-1 overflow-auto px-6 py-5 pb-24 scroll-fade-y">
-        {moved && <MovedTracksSection moved={moved} reload={load} />}
+        {scanNotice && (
+          <div className="mx-auto mb-4 max-w-5xl space-y-2 text-xs">
+            {scanNotice.status === "continuing" ? <p role="status">Ο έλεγχος διπλοτύπων συνεχίζεται.</p> : (
+              <ReadFailure message="Η κατάσταση του ελέγχου είναι άγνωστη."
+                onRetry={() => void followScan(scanNotice.id)} />
+            )}
+            <SettingsLink className="text-cm-cyan underline" to={jobStatusHref(scanNotice.id)}>Προβολή εργασίας</SettingsLink>
+            {scanNotice.status === "continuing" && (
+              <Button className="ml-2" variant="outline" size="sm" onClick={() => void followScan(scanNotice.id)}>
+                Έλεγχος κατάστασης
+              </Button>
+            )}
+          </div>
+        )}
+        {(groupsState === "failed" || movedState === "failed") && (
+          <div className="mx-auto mb-4 max-w-5xl">
+            <ReadFailure
+              message={groupsState === "failed" && movedState === "failed" ? "Δεν φορτώθηκαν τα διπλότυπα και τα μετακινημένα κομμάτια."
+                : groupsState === "failed" ? "Δεν φορτώθηκαν τα διπλότυπα." : "Δεν φορτώθηκαν τα μετακινημένα κομμάτια."}
+              stale={(groupsState === "failed" && !!groups?.length) || (movedState === "failed" && !!moved?.missing_with_data)}
+              onRetry={() => {
+                if (groupsState === "failed") void loadGroups();
+                if (movedState === "failed") void loadMoved();
+              }} />
+          </div>
+        )}
+        {moved && (movedState !== "failed" || moved.pairs.length > 0) && <MovedTracksSection moved={moved} reload={load} />}
         {groups === null ? (
-          <LoadingLine label="Φόρτωση διπλοτύπων…" />
+          groupsState === "loading" && <LoadingLine label="Φόρτωση διπλοτύπων…" />
         ) : groups.length === 0 ? (
           // An empty library says how to add music; with tracks in it, the search for duplicates has found none or has not run.
-          <EmptyLibraryGate>
+          groupsState === "ready" && <EmptyLibraryGate>
             <EmptyState icon={Boxes} title="Δεν υπάρχουν ομάδες διπλοτύπων">
               Πάτησε «Εντοπισμός» για να ψάξει το CrateMind διπλότυπα στη συλλογή σου.
             </EmptyState>

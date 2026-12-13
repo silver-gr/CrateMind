@@ -37,6 +37,8 @@ import { announceJobEnd } from "../lib/jobRun";
 import { wasStopped } from "../lib/analysisRun";
 import { jobMark, jobPercentText } from "../lib/jobMark";
 import { StatusMark } from "../components/ui/StatusMark";
+import { ReadFailure } from "../components/ui/ReadFailure";
+import { useVerifiedRead } from "../lib/useVerifiedRead";
 import { DjayBeatgridCard } from "../components/DjayBeatgridCard";
 import { TraktorKeyCard } from "../components/TraktorKeyCard";
 import { UpdateSettings } from "../components/UpdateSettings";
@@ -90,6 +92,7 @@ import {
   matchSettingsSections,
   pickSettingsTarget,
   resolveSettingsTarget,
+  settingsJobId,
   SETTINGS_SECTIONS,
   type SettingsSectionId,
 } from "../lib/settingsSections";
@@ -130,6 +133,36 @@ const LANDING_FLASH_MS = 1400;
 const SEARCH_LAND_MS = 250;
 const ABOUT_ACTION_CLASS = "gap-1 text-xs has-[>svg]:px-1";
 
+function JobStatusRow({ job, latest = false }: { job: Job; latest?: boolean }) {
+  const percent = jobPercentText(job);
+  const status = wasStopped(job) ? "Διακόπηκε" : jobStatusLabel(job.status);
+  return (
+    <SettingRow label={<>{latest ? "Τελευταία εργασία" : "Εργασία"}: <span className="text-cm-muted">{jobKindLabel(job.kind)}</span></>}>
+      <StatusMark {...jobMark(job)} srText="" label={percent ? `${status} · ${percent}` : status}
+        className="text-2xs font-medium tabular-nums" />
+    </SettingRow>
+  );
+}
+
+function LinkedJobStatus({ id }: { id: number }) {
+  const read = useCallback(async (signal: AbortSignal) => {
+    const job = await api.scanStatus(id, signal);
+    if (job?.id !== id) throw new Error("Η κατάσταση της εργασίας είναι άγνωστη.");
+    return job;
+  }, [id]);
+  const { data: job, state, reload } = useVerifiedRead(read, { key: String(id) });
+  useEffect(() => {
+    if (state !== "ready" || (job?.status !== "running" && job?.status !== "pending")) return;
+    const timer = setTimeout(() => void reload(), 1000);
+    return () => clearTimeout(timer);
+  }, [job, state, reload]);
+  return <>
+    {state === "failed" && <div className="px-4 py-1.5"><ReadFailure message="Η κατάσταση της εργασίας είναι άγνωστη."
+      stale={job !== null} onRetry={() => void reload()} /></div>}
+    {job ? <JobStatusRow job={job} /> : state === "loading" &&
+      <p role="status" className="px-4 py-1.5 text-xs text-cm-muted">Σύνδεση με την εργασία…</p>}
+  </>;
+}
 
 export default function Settings() {
   const capabilities = useCapabilities();
@@ -333,6 +366,7 @@ export default function Settings() {
   // behind; openSettings(id) and `/settings?section=` ask for one. An older section id (`scan`, `names`, `llm`, …) is
   // now a group: the window opens its section and lands on it. ──
   const target = resolveSettingsTarget(requested);
+  const linkedJobId = settingsJobId(requested);
   const section = SETTINGS_SECTIONS.find(item => item.id === target.section) ?? SETTINGS_SECTIONS[0];
   const [landing, setLanding] = useState(0);
   function selectSection(id: string) {
@@ -430,9 +464,6 @@ export default function Settings() {
   const connectionNote = connection === "retrying"
     ? "Η σύνδεση διακόπηκε. Γίνεται νέα προσπάθεια· η εργασία μπορεί να συνεχίζεται."
     : "Σύνδεση με την τρέχουσα εργασία…";
-  const stopped = job != null && wasStopped(job);
-  const jobPercent = job == null ? null : jobPercentText(job);
-  const jobState = job == null ? "" : stopped ? "Διακόπηκε" : jobStatusLabel(job.status);
   const showRootRanges = capabilities.analysis && !therapy;
 
   function renderSection() {
@@ -953,16 +984,11 @@ export default function Settings() {
                   <IntelRow className="py-1" label="Συλλογή" value={hRoots ? String(roots.length) : "—"} tone={hRoots ? "chartreuse" : "amber"} />
                 </div>
               </div>
-              {connection !== "connected" && <p role="status" className="px-4 py-1.5 text-xs text-cm-amber">{connectionNote}</p>}
-              {job ? (
-                <SettingRow label={<>Τελευταία εργασία: <span className="text-cm-muted">{jobKindLabel(job.kind)}</span></>}>
-                  {/* The word stays; a running job also shows its share, in the ring and as a number. */}
-                  <StatusMark {...jobMark(job)} srText="" label={jobPercent ? `${jobState} · ${jobPercent}` : jobState}
-                    className="text-2xs font-medium tabular-nums" />
-                </SettingRow>
-              ) : (
-                connection === "connected" && <p className="px-4 py-1.5 text-xs text-cm-muted">Δεν υπάρχει πρόσφατη εργασία.</p>
-              )}
+              {linkedJobId !== undefined ? <LinkedJobStatus id={linkedJobId} /> : <>
+                {connection !== "connected" && <p role="status" className="px-4 py-1.5 text-xs text-cm-amber">{connectionNote}</p>}
+                {job ? <JobStatusRow job={job} latest /> : connection === "connected" &&
+                  <p className="px-4 py-1.5 text-xs text-cm-muted">Δεν υπάρχει πρόσφατη εργασία.</p>}
+              </>}
             </SettingsCard>
             {(dbPath || outputDir || backupDir) && (
               <SettingsCard title="Διαδρομές">

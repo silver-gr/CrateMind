@@ -1,8 +1,39 @@
 import { expect, test } from 'bun:test';
-import { pollJob } from '../src/lib/jobPolling';
+import { pollDuplicateScan, pollJob } from '../src/lib/jobPolling';
 import type { Job } from '../src/lib/types';
 
 const job = (status: Job['status']): Job => ({ id: 1, kind: 'scan', status, total: 0, processed: 0, message: null, error: null, created_at: '', updated_at: '' });
+
+test('the duplicate check still running after 120 reads is handed off with its exact job id', async () => {
+  const ids: number[] = [];
+  const signal = new AbortController().signal;
+  expect(await pollDuplicateScan(1, job('pending'), async id => { ids.push(id); return job('running'); }, signal,
+    { wait: async ms => { expect(ms).toBe(500); } })).toEqual({ status: 'continuing' });
+  expect(ids).toEqual(Array(120).fill(1));
+  expect(await pollDuplicateScan(1, null, async () => job('done'), signal, { wait: async () => {} }))
+    .toEqual({ status: 'done', job: job('done') });
+});
+
+test('duplicate status failure, missing answer, and a recorded error never report success', async () => {
+  const signal = new AbortController().signal;
+  const options = { polls: 1, wait: async () => {} };
+  expect(await pollDuplicateScan(1, job('running'), async () => { throw new Error('offline'); }, signal, options))
+    .toEqual({ status: 'unavailable' });
+  expect(await pollDuplicateScan(1, job('running'), async () => null, signal, options)).toEqual({ status: 'unavailable' });
+  expect(await pollDuplicateScan(1, job('running'), async () => ({ ...job('done'), id: 2 }), signal, options))
+    .toEqual({ status: 'unavailable' });
+  expect(await pollDuplicateScan(1, job('running'), async () => job('error'), signal, options))
+    .toEqual({ status: 'error', job: job('error') });
+});
+
+test('leaving the duplicates view discards a late done result', async () => {
+  const controller = new AbortController();
+  const result = await pollDuplicateScan(1, job('pending'), async () => {
+    controller.abort();
+    return job('done');
+  }, controller.signal, { wait: async () => {} });
+  expect(result).toEqual({ status: 'cancelled' });
+});
 
 test('polling remains attached past 600 active responses and completes only at terminal status', async () => {
   let reads = 0;

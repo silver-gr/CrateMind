@@ -12,6 +12,8 @@ import type { SetsState } from "../components/SetSelect";
 import { BulkTagBar } from "../components/BulkTagBar";
 import { SmartChip } from "../components/ui/SmartChip";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ReadFailure } from "../components/ui/ReadFailure";
+import { readWithTimeout } from "../lib/readWithTimeout";
 import { GlassPanel } from "../components/ui/GlassPanel";
 import { ResizeHandle } from "../components/ui/ResizeHandle";
 import { Kbd } from "../components/ui/KeyboardHint";
@@ -200,7 +202,8 @@ export default function Library() {
   const selectionRequest = useRef(0);
   const [loading, setLoading] = useState(() => blankList(appliedQuery) === null);
   const [queryPending, startQuery] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const [listFailed, setListFailed] = useState(false);
+  const [verifiedQuery, setVerifiedQuery] = useState<string | null>(() => blankList(appliedQuery) ? appliedQuery : null);
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" } | null>(() => {
     try {
       const stored = preferenceStorage.getItem("cratemind:library-sort");
@@ -322,22 +325,41 @@ export default function Library() {
   const splitShown = splitPref && wide && room !== null;
   const tagShown = splitShown && splitPart === "tag";
 
-  const listRequest = useRef(0);
+  const listRequest = useRef<AbortController | null>(null);
+  const listMounted = useRef(false);
+  const appliedRef = useRef(appliedQuery);
+  appliedRef.current = appliedQuery;
+  useEffect(() => {
+    listMounted.current = true;
+    return () => {
+      listMounted.current = false;
+      listRequest.current?.abort();
+    };
+  }, []);
   const load = useCallback(async (q: string, background = false) => {
-    const request = ++listRequest.current;
+    if (!listMounted.current || q !== appliedRef.current) return;
+    listRequest.current?.abort();
+    const request = new AbortController();
+    listRequest.current = request;
     if (!background) setLoading(true);
-    setError(null);
+    setListFailed(false);
     try {
       const ticket = q === "" ? beginBlankFetch() : 0;
       // At most LIBRARY_LIST_CAP rows; a bigger library is counted, so the page can say how many it is not showing.
-      const fetched = await loadCapped(q, api.listTracks, api.trackCount);
-      // The blank list is cached even when this page has left; a failed refresh keeps the rows and shows the error line.
+      const fetched = await loadCapped(q,
+        (query, limit) => readWithTimeout(signal => api.listTracks(query, limit, 0, undefined, signal), request.signal),
+        query => readWithTimeout(signal => api.trackCount(query, undefined, signal), request.signal),
+      );
+      if (request.signal.aborted || q !== appliedRef.current) return;
       const rows = q === "" ? storeBlankList(fetched.rows, ticket, fetched.total) : fetched.rows;
-      if (request === listRequest.current) { setTracks(rows); setTotal(fetched.total); return rows; }
-    } catch (e) {
-      if (request === listRequest.current) setError((e as Error).message);
+      setTracks(rows);
+      setTotal(fetched.total);
+      setVerifiedQuery(q);
+      return rows;
+    } catch {
+      if (!request.signal.aborted && q === appliedRef.current) setListFailed(true);
     } finally {
-      if (request === listRequest.current) setLoading(false);
+      if (!request.signal.aborted && q === appliedRef.current) setLoading(false);
     }
   }, []);
 
@@ -347,7 +369,12 @@ export default function Library() {
     setSelectedIds(new Set());
     const cached = blankList(appliedQuery);
     // The cached blank list is a large render: in the same transition, so the old rows stay dimmed until it is drawn.
-    if (cached) startQuery(() => { setTracks(cached.rows); setTotal(cached.total === undefined ? cached.rows.length : cached.total); setLoading(false); });
+    if (cached) startQuery(() => {
+      setTracks(cached.rows);
+      setTotal(cached.total === undefined ? cached.rows.length : cached.total);
+      setVerifiedQuery(appliedQuery);
+      setLoading(false);
+    });
     load(appliedQuery, cached !== null);
   }, [appliedQuery, load]);
 
@@ -359,8 +386,6 @@ export default function Library() {
     // Mount only: a query change starts the table at the top, as before.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const appliedRef = useRef(appliedQuery);
-  appliedRef.current = appliedQuery;
   useLayoutEffect(() => () => {
     const top = tableRef.current?.scrollTop();
     if (appliedRef.current === "" && top !== undefined) rememberBlankScroll(top);
@@ -1293,9 +1318,10 @@ export default function Library() {
      row before). While a search runs the last count stays (dimmed like the rows it counts); «Φόρτωση…» only on a cold load. */
   const countNote = (
     <span data-track-count className="ml-2 flex min-w-0 items-center gap-1.5 font-normal">
-      <span role="status" aria-label="Σύνολο tracks" aria-busy={loading}
+      <span role="status" aria-label="Σύνολο κομματιών" aria-busy={loading}
         className={cn("truncate whitespace-nowrap text-2xs text-cm-muted", STALE_FADE, loading && STALE_DIM)}>
-        {loading && tracks.length === 0 ? "Φόρτωση…" : <>{cut
+        {tracks.length === 0 && (verifiedQuery !== appliedQuery || listFailed)
+          ? (loading || !listFailed ? "Φόρτωση…" : "άγνωστο") : <>{cut
           ? <span className="tabular-nums text-cm-amber">{countLabel(tracks.length, total)}</span>
           : <><NumberCount value={tracks.length} /> κομμάτια · {totalDurationLabel(totalSeconds)}</>}</>}
       </span>
@@ -1328,8 +1354,11 @@ export default function Library() {
       <div ref={partRef} data-library-part className={cn("flex min-w-0 shrink-0 flex-col", wide && "min-h-0 flex-1", splitShown && "@container/library")}>
         {/* Search, filters, actions and bulk edit float over the list. The count and «Ομαδοποίηση» are in its head. */}
         <div data-library-notices className="bg-cm-bg-2/40 px-3 py-2 empty:hidden [&>*:first-child]:mt-0">
-          {error && <div className="mt-2 text-xs text-cm-rose">{error}</div>}
-          {cut && <p role="note" data-list-cut className="mt-2 text-xs leading-5 text-cm-muted">{cutNotice(tracks.length, total, appliedQuery)}</p>}
+          {!inView && listFailed && <ReadFailure message="Η συλλογή δεν φορτώθηκε." stale={tracks.length > 0}
+            onRetry={() => void load(appliedQuery)} />}
+          {!inView && !listFailed && total === null && !loading && <ReadFailure message="Το σύνολο των κομματιών είναι άγνωστο."
+            onRetry={() => void load(appliedQuery)} />}
+          {!inView && cut && !listFailed && <p role="note" data-list-cut className="mt-2 text-xs leading-5 text-cm-muted">{cutNotice(tracks.length, total, appliedQuery)}</p>}
           {splitPref && !splitShown && pageWidth > 0 && <p role="note" data-split-no-room className="mt-2 text-xs leading-5 text-cm-muted">{splitLabels.noRoom}</p>}
         </div>
         {/* The stacked table leaves room for the four fixed parts and one full view button. */}
@@ -1380,6 +1409,7 @@ export default function Library() {
             matchKey={deckKey}
             tracks={view}
             loading={loading || queryPending}
+            showEmpty={!listFailed && verifiedQuery === appliedQuery}
             onClearSearch={appliedQuery.trim() ? () => runQuery("") : undefined}
             selectedId={selected?.track.id}
             onSelect={selectFromUser}

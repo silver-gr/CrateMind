@@ -44,8 +44,9 @@ describe("a job's mark", () => {
   });
   test("Settings «Τελευταία εργασία» draws it with the state word as its label and no second name", () => {
     const page = read("../src/pages/Settings.tsx");
-    expect(page).toContain('<StatusMark {...jobMark(job)} srText="" label={jobPercent ? `${jobState} · ${jobPercent}` : jobState}');
-    expect(page).toContain('const jobState = job == null ? "" : stopped ? "Διακόπηκε" : jobStatusLabel(job.status);');
+    expect(page).toContain('<StatusMark {...jobMark(job)} srText="" label={percent ? `${status} · ${percent}` : status}');
+    expect(page).toContain('const status = wasStopped(job) ? "Διακόπηκε" : jobStatusLabel(job.status);');
+    expect(page).toContain("<JobStatusRow job={job} latest />");
     expect(page).not.toContain("jobTone");
   });
 });

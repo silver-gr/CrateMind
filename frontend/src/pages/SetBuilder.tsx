@@ -7,6 +7,11 @@ import { exportForRekordbox } from "../lib/rekordboxExport";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { Button } from "../components/ui/button";
+import { EmptyState } from "../components/ui/EmptyState";
+import { LoadingLine } from "../components/ui/LoadingLine";
+import { ReadFailure } from "../components/ui/ReadFailure";
+import { useVerifiedRead } from "../lib/useVerifiedRead";
+import { verifiedList } from "../lib/readWithTimeout";
 import SpecularButton from "../components/ui/SpecularButton";
 import RecommendationCard from "../components/RecommendationCard";
 import EnergyDirectionControl from "../components/EnergyDirectionControl";
@@ -49,7 +54,7 @@ import { ActionContextMenu } from "../components/ui/context-menu";
 import { detailTrack, useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
 import { KEY_WHEEL_SOURCE_LABELS, type KeyWheelSource } from "../lib/keyWheelSource";
 import { recommendationSourceIsCurrent, recommendationSourceKey, recommendationSourceRequest, resolveRecommendationSource, type RecommendationSource } from "../lib/recommendationSource";
-import { Maximize2, Minimize2, Waypoints } from "../lib/icons";
+import { ListMusic, Maximize2, Minimize2, Waypoints } from "../lib/icons";
 import { getPref, setPref, usePref } from "../lib/prefs";
 import { usePlayer, type DeckId } from "../lib/player";
 import { setBuilderModal } from "../lib/transitions/editorState";
@@ -73,12 +78,15 @@ import type {
 
 
 const NO_ROWS: SetTrackRow[] = [];
+const NO_SETS: DJSet[] = [];
 
 export default function SetBuilder() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { addToSet, duplicateDialog } = useSetTrackAddition();
-  const [sets, setSets] = useState<DJSet[]>([]);
+  const readSets = useCallback((signal: AbortSignal) => api.listSets(signal).then(verifiedList), []);
+  const { data: verifiedSets, state: setsState, reload: loadSets, replace: setSets } = useVerifiedRead(readSets);
+  const sets = verifiedSets ?? NO_SETS;
   const [setId, setSetId] = useState<number | null>(null);
   // The open set's rows and their edits, shared with the Library's set column (lib/useSetEditor.ts).
   const editor = useSetEditor(setId);
@@ -209,14 +217,6 @@ export default function SetBuilder() {
     return () => { cancelled = true; };
   }, [playingTrackId, knownPlayingTrack]);
 
-  const loadSets = useCallback(async () => {
-    setSets(await api.listSets());
-  }, []);
-
-  useEffect(() => {
-    loadSets();
-  }, [loadSets]);
-
   // Deep-link: honor ?id= from the URL (the Library «Sets» tab links /sets?id=N),
   // and re-resolve whenever the param or the loaded set list changes. Without ?id=
   // the set that was open last opens again (the owner, 2026-12-05; `Prefs.setsLastId`),
@@ -282,6 +282,7 @@ export default function SetBuilder() {
       if (activeSetId.current === id) setRows([]);
       const remaining = sets.filter(set => set.id !== id);
       setSets(remaining);
+      void loadSets();
       const newest = remaining.reduce<DJSet | null>((a, b) => (a && a.id > b.id ? a : b), null);
       setParams(newest ? { id: String(newest.id) } : {});
       toast.success(`Διαγράφηκε το set «${title}»`);
@@ -296,8 +297,9 @@ export default function SetBuilder() {
   async function afterManageSets(deleted: number[]) {
     const openGone = activeSetId.current !== null && deleted.includes(activeSetId.current);
     if (openGone) setRows([]);
-    const remaining = await api.listSets().catch(() => sets.filter(set => !deleted.includes(set.id)));
-    setSets(remaining);
+    const knownRemaining = sets.filter(set => !deleted.includes(set.id));
+    setSets(knownRemaining);
+    const remaining = await loadSets() ?? knownRemaining;
     if (!openGone) return;
     const newest = remaining.reduce<DJSet | null>((a, b) => (a && a.id > b.id ? a : b), null);
     setParams(newest ? { id: String(newest.id) } : {});
@@ -470,7 +472,7 @@ export default function SetBuilder() {
     onSetCreated: () => {
       // Without ?id= the page follows the newest set; pin the open one so the new set does not take over.
       if (!params.get("id") && setId !== null) setParams({ id: String(setId) }, { replace: true });
-      loadSets().catch(() => {});
+      void loadSets();
     },
     onChanged: () => { if (setId !== null && loadedSetId === setId) loadSet(setId).catch(() => {}); },
   });
@@ -513,7 +515,12 @@ export default function SetBuilder() {
 
         {/* timeline */}
         <div className="relative flex min-w-0 flex-1 flex-col">
-          <SetColumn editor={editor} trackMenu={trackMenu} browseBind={setBrowse.bind} scrollRef={timelineRef}
+          {setsState === "failed" && (
+            <div className="p-4">
+              <ReadFailure message="Τα sets δεν φορτώθηκαν." stale={sets.length > 0} onRetry={() => void loadSets()} />
+            </div>
+          )}
+          {setId !== null ? <SetColumn editor={editor} trackMenu={trackMenu} browseBind={setBrowse.bind} scrollRef={timelineRef}
             playingTrackId={playingTrackId} clockPlan={clockPlan} clockDrift={clockDrift}
             selectedTrackId={selection?.source === "set" ? selectedTrack?.id : null}
             onSelect={trackId => setSelection({ trackId, source: "set", setId })}
@@ -522,10 +529,16 @@ export default function SetBuilder() {
                 addToSet={addToSet} onSetCreated={() => {
                   // Without ?id= the page follows the newest set; pin the open one so the new set does not take over.
                   if (!params.get("id") && setId !== null) setParams({ id: String(setId) }, { replace: true });
-                  loadSets().catch(() => {});
+                  void loadSets();
                 }}
                 onOpenSet={id => navigate(`/sets?id=${id}`)} />
-            )} />
+            )} /> : setsState === "loading" || sets.length > 0 ? (
+            <div className="p-4"><LoadingLine label="Φόρτωση sets…" /></div>
+          ) : setsState === "ready" ? (
+            <div className="flex flex-1 items-center justify-center p-6">
+              <EmptyState icon={ListMusic} title="Δεν υπάρχουν DJ sets" className="w-full max-w-md" />
+            </div>
+          ) : null}
           {/* No footer bar: the mix button and, under it, focus mode float at the timeline's bottom right. */}
           <div className="pointer-events-none absolute bottom-3 right-4 z-30 flex flex-col items-center gap-2">
             {mixButton}
@@ -561,7 +574,7 @@ export default function SetBuilder() {
               <Select value={setId !== null ? String(setId) : ""}
                 onValueChange={value => selectSet(Number(value))}>
                 <SelectTrigger aria-label="Επιλογή set" className="h-9 min-w-0 flex-1 text-sm font-semibold text-cm-text [&>span]:truncate">
-                  <SelectValue placeholder="Χωρίς sets" />
+                  <SelectValue placeholder={setsState === "failed" ? "Μη διαθέσιμα" : setsState === "loading" ? "Φόρτωση sets…" : "Χωρίς sets"} />
                 </SelectTrigger>
                 <SelectContent>
                   {sets.map(set => <SelectItem key={set.id} value={String(set.id)}>{set.title}</SelectItem>)}
@@ -645,8 +658,8 @@ export default function SetBuilder() {
     {trackMenuDialogs}
     <DeleteSetDialog target={deleting} busy={deleteBusy} onCancel={() => setDeleting(null)} onConfirm={() => { void confirmDelete(); }} />
     <SetReorderDialog target={reordering} onClose={() => setReordering(null)}
-      onSaved={created => { setReordering(null); loadSets().then(() => selectSet(created.id)).catch(() => {}); }} />
-    <RenameSetDialog target={renaming} onCancel={() => setRenaming(null)} onRenamed={() => { setRenaming(null); loadSets().catch(() => {}); }} />
+      onSaved={created => { setReordering(null); void loadSets().then(() => selectSet(created.id)); }} />
+    <RenameSetDialog target={renaming} onCancel={() => setRenaming(null)} onRenamed={() => { setRenaming(null); void loadSets(); }} />
     {libraryProfile === "dj" && (
       <AutoSetDialog open={autoSet} onOpenChange={setAutoSet} starts={autoSetStarts()}
         onCreated={created => { void loadSets().then(() => selectSet(created.id)); }} />
@@ -655,7 +668,7 @@ export default function SetBuilder() {
       onImported={result => {
         setImporting(false);
         if (result.target === "set") {
-          void loadSets().then(() => selectSet(result.id)).catch(() => toast.error("Δεν φορτώθηκε η λίστα των sets."));
+          void loadSets().then(() => selectSet(result.id));
         } else if (result.query) {
           navigate(`/library?tab=crates&q=${encodeURIComponent(result.query)}`);
         }

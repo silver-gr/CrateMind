@@ -91,6 +91,7 @@ describe("energyMapAxes", () => {
 
 describe("EnergyMaps source contract", () => {
   const page = source("pages/EnergyMaps.tsx");
+  const counts = source("lib/energyMapCounts.ts");
 
   test("the reveal runs once on mount: no key", () => {
     expect(page).toMatch(/useReveal\(containerRef\);/);
@@ -103,15 +104,15 @@ describe("EnergyMaps source contract", () => {
   });
 
   test("therapy keeps its ten-step counts; the DJ histograms count the bands", () => {
-    expect(page).toContain("Array.from({ length: 10 }, (_, i) => `energy:${i + 1}`)");
-    expect(page).toContain("Array.from({ length: 10 }, (_, i) => `valence:${i + 1}`)");
-    expect(page).toContain('bandQuery("energy", i + 1)');
-    expect(page).toContain('bandQuery("darkness", i + 1)');
+    expect(counts).toContain("Array.from({ length: 10 }, (_, i) => `energy:${i + 1}`)");
+    expect(counts).toContain("Array.from({ length: 10 }, (_, i) => `valence:${i + 1}`)");
+    expect(counts).toContain('bandQuery("energy", i + 1)');
+    expect(counts).toContain('bandQuery("darkness", i + 1)');
   });
 
   test("therapy skips the role: count calls and keeps the 25 grid calls on cellQuery", () => {
-    expect(page).toMatch(/therapy\s*\?\s*Promise\.resolve\(\[\]\)\s*:\s*Promise\.all\(\s*ROLES\.map/);
-    expect(page).toMatch(/axes\.rows\.bands\.map\([\s\S]*?axes\.cols\.bands\.map\([\s\S]*?axes\.cellQuery\(/);
+    expect(counts).toMatch(/therapy\s*\?\s*Promise\.resolve\(\{\}\)\s*:\s*Promise\.all/);
+    expect(counts).toMatch(/axes\.rows\.bands\.map\([\s\S]*?axes\.cols\.bands\.map\([\s\S]*?axes\.cellQuery\(/);
   });
 
   test("the therapy copy names the Library and the scan in Greek", () => {
@@ -137,9 +138,9 @@ describe("EnergyMaps source contract", () => {
     expect(page).toContain("export default function EnergyMaps({ query, onQuery }: LibraryViewProps)");
     expect(page).not.toContain("PageHeader");
     expect(page).not.toContain("useNavigate");
-    expect(page).toContain("api.trackCount(q, scope)");
+    expect(page).toContain("api.trackCount(q, scope, signal)");
     expect(page).toContain("onQuery(narrowQuery(query, q))");
-    expect(page).toContain("if (id !== latest.current) return;");
+    expect(source("lib/useVerifiedRead.ts")).toContain("if (request.signal.aborted) return null;");
     expect(page).toContain("QUERY_SETTLE_MS");
     expect(page).toContain("Κανένα κομμάτι σε αυτή την αναζήτηση");
     // The view's width decides its layout, never the window's; the last panel ends clear of the floating buttons.

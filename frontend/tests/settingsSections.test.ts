@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs';
 import {
   matchSettingsAnchor,
   matchSettingsSections,
+  jobStatusHref,
   normalizeSearch,
   pickSettingsTarget,
   resolveSettingsTarget,
+  settingsJobId,
   SETTINGS_ANCHORS,
   SETTINGS_SECTIONS,
 } from '../src/lib/settingsSections';
@@ -15,6 +17,14 @@ import { OLD_FIELDS_SETTINGS_HREF } from '../src/lib/tasteConversions';
 
 const ids = (query: string) => matchSettingsSections(SETTINGS_SECTIONS, query).map(section => section.id);
 const sectionOf = (href: string) => resolveSettingsTarget(new URLSearchParams(href.split('?')[1]).get('section'));
+
+test('a job link lands on the status card and keeps the selected job id', () => {
+  expect(sectionOf(jobStatusHref(23))).toEqual(sectionOf('/settings?section=status'));
+  expect(sectionOf(jobStatusHref(23)).anchor).toBe('status');
+  expect(settingsJobId(new URLSearchParams(jobStatusHref(23).split('?')[1]).get('section'))).toBe(23);
+  expect(settingsJobId('status')).toBeUndefined();
+  expect(settingsJobId('status:23oops')).toBeUndefined();
+});
 
 describe('settings sections', () => {
   test('section ids are unique, every group names a section, and no group id shadows a section id', () => {
