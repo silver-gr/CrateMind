@@ -1,7 +1,7 @@
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { resolveActiveSet } from "../lib/activeSet";
 import { setOpenTrack } from "../lib/openTrack";
-import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
+import { memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -82,7 +82,7 @@ import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
 import SetSplitColumn from "../components/library/SetSplitColumn";
 import { SplitMixControls } from "../components/library/SplitMixControls";
 import LibrarySplitColumn from "../components/library/LibrarySplitColumn";
-import TaggingQueue from "./TaggingQueue";
+import TaggingQueuePage from "./TaggingQueue";
 import { SPLIT_PARTS, splitRoom } from "../lib/librarySplit";
 import { useSessionPlays } from "../lib/useSessionPlays";
 import { useAuditionAt } from "../lib/auditionAt";
@@ -145,6 +145,10 @@ const GROUP_ICON: Record<GroupKey, typeof List> = {
   none: List, status: CircleDot, energy: BarChart3, role: Waypoints, substyle: Tags, bpm: Gauge, key: KeyRound,
   genre: Music2, year: Calendar, folder: Folder, crates: Archive,
 };
+
+// The «Αξιολόγηση» part takes only `embedded` and `shown`, so a Library render (a view switch, a keystroke) skips it.
+// Unmemoised it rendered again inside every view switch's transition and made the switch lag beside it (2026-12-14).
+const TaggingQueue = memo(TaggingQueuePage);
 
 export default function Library() {
   const { addToSet, addManyToSet, duplicateDialog } = useSetTrackAddition();

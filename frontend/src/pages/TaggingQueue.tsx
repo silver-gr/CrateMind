@@ -10,7 +10,7 @@ import { apiMessage, notifyFacetsChanged, tagDisplayName, useFacets } from "../l
 import { toast } from "sonner";
 import { Input } from "../components/ui/input";
 import type { ComponentType, ReactNode } from "react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { formatKey, keyColor, type KeyFormat, shownKey } from "../lib/camelot";
@@ -110,6 +110,8 @@ const FILTER_ICONS: Record<string, ComponentType<{ className?: string }>> = {
 /** «Χαρακτηρισμένα x / y» is shown for queues that shrink as tracks get their values. */
 const PROGRESS_QUEUE = /^(untagged|-[a-z][a-z0-9_]*:\*)$/;
 const ALL_FOLDERS = "__all__";
+// One formatter for every folder count: `toLocaleString("el-GR")` builds a new one per call.
+const FOLDER_COUNT = new Intl.NumberFormat("el-GR");
 
 /** Fisher–Yates on a copy — display order only, the loaded tracks are never mutated. */
 function shuffled<T>(xs: T[]): T[] {
@@ -336,6 +338,11 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
       setFolder(current => (current && !usable.some(f => f.path === current) ? "" : current));
     }).catch(() => {});
   }, []);
+  // Built once per folder list, never per render: with a few thousand folders the list cost every render of the page
+  // tens of milliseconds, and beside «Αρχεία» every Library render (a view switch) paid it (2026-12-14).
+  const folderItems = useMemo(() => folders.map(f => (
+    <SelectItem key={f.path} value={f.path}>{f.path} ({FOLDER_COUNT.format(f.count)})</SelectItem>
+  )), [folders]);
 
   const current = tracks[idx];
   const currentBpm = effectiveBpm(current);
@@ -660,9 +667,7 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
       </SelectTrigger>
       <SelectContent>
         <SelectItem value={ALL_FOLDERS}>Όλοι οι φάκελοι</SelectItem>
-        {folders.map(f => (
-          <SelectItem key={f.path} value={f.path}>{f.path} ({f.count.toLocaleString("el-GR")})</SelectItem>
-        ))}
+        {folderItems}
       </SelectContent>
     </Select>
   );
