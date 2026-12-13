@@ -78,7 +78,9 @@ export interface Prefs {
   tempoRangeByRoot: Record<string, DjRangeKey>; // per music folder (listed root string) BPM window, DJ profile only
   libraryFacetPanel: { open: boolean; collapsed: string[]; tab: LibraryPanelTab }; // Library side panel: shown, the folded «Φίλτρα» sections, and its tab
   libraryGroupBy: GroupKey; // Library «Ομαδοποίηση»: the track list split into collapsible sections
-  updateCheck: boolean; // desktop app, Settings › «Ενημερώσεις» › «Αυτόματες ενημερώσεις»: the shell reads it (storage.rs load_update_switch)
+  // Desktop updater switches, read by the native shell from the saved preferences.
+  updateCheck: boolean;
+  updateDownload: boolean;
   ratingHints: boolean; // «Προτάσεις από τον ήχο»: an empty DJ rating meter shows the band its nearest rated tracks suggest (dashed); it writes nothing
   fileGenreChip: boolean; // the inspector's track card also shows the genre written in the file's tags (off: only CrateMind's sub-genre matters)
   testTools: boolean; // Settings › «Σύστημα» › «Εργαλεία δοκιμών»: shows the hardware checks (the headphone output check, CueProbeSection)
@@ -188,6 +190,7 @@ export const DEFAULT_PREFS: Prefs = {
   libraryFacetPanel: { open: false, collapsed: [], tab: "filters" },
   libraryGroupBy: "none",
   updateCheck: true,
+  updateDownload: true,
   ratingHints: true, // on by default: it only draws a dashed outline and writes nothing (a press is the DJ's own rating)
   fileGenreChip: false,
   testTools: false,

@@ -1,15 +1,13 @@
-// Settings › «Σύστημα» › «Ενημερώσεις», desktop app only (Windows and the Mac): the app's own updater
-// (lib/appUpdate.ts, the shell's update_flow.rs): the switch «Αυτόματες ενημερώσεις», the state, «Έλεγχος τώρα» and
-// «Εγκατάσταση τώρα». On the Mac the help adds that an install needing the administrator's password waits for
-// «Εγκατάσταση τώρα», and a copy run from the DMG says to move it to the Applications folder.
+// Settings › «Σύστημα» › «Ενημερώσεις», desktop app only.
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
-  UPDATE_AUTO_HELP, UPDATE_AUTO_LABEL, UPDATE_MAC_PASSWORD_HELP, INSTALL_NOW, checkNow, installNow, mayCheckNow, updateAnnouncement,
+  UPDATE_AUTO_HELP, UPDATE_AUTO_LABEL, UPDATE_DOWNLOAD_HELP, UPDATE_DOWNLOAD_LABEL, UPDATE_MAC_PASSWORD_HELP,
+  DOWNLOAD_AND_INSTALL, checkNow, upgrade, mayCheckNow, updateAnnouncement,
   updateRow, useAppUpdate, type UpdateState,
 } from "../lib/appUpdate";
 import { isDesktopRuntime } from "../lib/desktopRuntime";
-import { Info, RefreshCw } from "../lib/icons";
+import { Download, Info, RefreshCw } from "../lib/icons";
 import { anchorDomId } from "../lib/settingsSections";
 import { isMacPlatform } from "../lib/settingsWindow";
 import { usePref } from "../lib/prefs";
@@ -26,15 +24,16 @@ export function UpdateSettings() {
   return null;
 }
 
-/** The help under the switch: the Mac's adds the password line. */
-export function updateAutoHelp(mac: boolean): string {
-  return mac ? `${UPDATE_AUTO_HELP} ${UPDATE_MAC_PASSWORD_HELP}` : UPDATE_AUTO_HELP;
+/** The help under the switch: the Mac adds a password note. */
+export function updateDownloadHelp(mac: boolean): string {
+  return mac ? `${UPDATE_DOWNLOAD_HELP} ${UPDATE_MAC_PASSWORD_HELP}` : UPDATE_DOWNLOAD_HELP;
 }
 
 /** Every write is the shell's: the page only asks. `mac` and `state` default to the platform and the shell's state
  *  (tests pass their own). */
 export function AppUpdateSettings({ mac = isMacPlatform(), state: given }: { mac?: boolean; state?: UpdateState | null } = {}) {
-  const [on, setOn] = usePref("updateCheck");
+  const [autoCheck, setAutoCheck] = usePref("updateCheck");
+  const [autoDownload, setAutoDownload] = usePref("updateDownload");
   const live = useAppUpdate();
   const state = given === undefined ? live : given;
   const [pressed, setPressed] = useState(false);
@@ -46,13 +45,12 @@ export function AppUpdateSettings({ mac = isMacPlatform(), state: given }: { mac
   }, []);
   const row = updateRow(state, pressed);
   // The live region says the phase, never each step of a download; the visible words carry the percent.
-  const announce = state?.phase === "downloading" ? updateAnnouncement(state) : row.label;
+  const announce = updateAnnouncement(state) || row.label;
   const check = () => {
     setPressed(true);
     window.setTimeout(() => setPressed(false), MIN_CHECK_MS);
     checkNow().catch((error: unknown) => toast.error((error as Error).message));
   };
-  const available = state !== null && state.phase !== "unavailable";
   // Why this app cannot update itself is a note, in a box with the info mark, on the heading's line at its right (the
   // owner, 2026-12-08); there is then no state row.
   const unavailable = state?.phase === "unavailable";
@@ -69,7 +67,8 @@ export function AppUpdateSettings({ mac = isMacPlatform(), state: given }: { mac
   );
   return (
     <SettingsCard id={anchorDomId("updates")} title="Ενημερώσεις" action={note || undefined}>
-      <SettingToggle label={UPDATE_AUTO_LABEL} help={updateAutoHelp(mac)} checked={on} onCheckedChange={setOn} />
+      <SettingToggle label={UPDATE_AUTO_LABEL} help={UPDATE_AUTO_HELP} checked={autoCheck} onCheckedChange={setAutoCheck} />
+      <SettingToggle label={UPDATE_DOWNLOAD_LABEL} help={updateDownloadHelp(mac)} checked={autoDownload} onCheckedChange={setAutoDownload} />
       {!unavailable && (
         <SettingRow
           mark={row.mark ? <StatusMark size={16} status={row.mark} progress={row.progress} srText="" /> : undefined}
@@ -79,12 +78,15 @@ export function AppUpdateSettings({ mac = isMacPlatform(), state: given }: { mac
           </>}
           help={row.help ?? undefined}
         >
-          {row.install && (
-            <Button size="sm" onClick={() => { void installNow(); }}>
-              <RefreshCw aria-hidden="true" className="size-4" />{INSTALL_NOW}
+          {row.action && (
+            <Button size="sm" onClick={() => { void upgrade(); }}>
+              {row.action === DOWNLOAD_AND_INSTALL
+                ? <Download aria-hidden className="size-4" />
+                : <RefreshCw aria-hidden className="size-4" />}
+              {row.action}
             </Button>
           )}
-          {available && <Button variant="outline" size="sm" disabled={pressed || !mayCheckNow(state, now)} onClick={check}>Έλεγχος τώρα</Button>}
+          {state?.phase === "idle" && <Button variant="outline" size="sm" disabled={pressed || !mayCheckNow(state, now)} onClick={check}>Έλεγχος τώρα</Button>}
         </SettingRow>
       )}
     </SettingsCard>
