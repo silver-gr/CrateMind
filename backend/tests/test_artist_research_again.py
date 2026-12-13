@@ -313,14 +313,21 @@ def test_three_calls_at_a_time_finish_out_of_order_with_truthful_progress(db, mo
     worker_thread = threading.Thread(
         target=lambda: out.update(artist_intelligence.enrich_artist_profiles(db, job=job, again=True)))
     worker_thread.start()
-    deadline = time.monotonic() + 5
-    while running[0] < 3 and time.monotonic() < deadline:
-        time.sleep(0.01)
-    from sqlmodel import Session
-    with Session(db.get_bind()) as other:
-        message = other.get(Job, job_id).message
     # The page reads «Έρευνα είδους: <names> (<next>/<total>)» with next == processed + 1.
-    assert message == "Έρευνα είδους: Window 0 · Window 1 · Window 2 (1/5)"
+    expected = "Έρευνα είδους: Window 0 · Window 1 · Window 2 (1/5)"
+    from sqlmodel import Session
+    # The worker writes the message just after it hands out the third call, so poll until it lands: every gate is
+    # still closed, so nothing can finish meanwhile (CI caught the read landing between the two on 2026-12-13).
+    deadline = time.monotonic() + 5
+    message = None
+    while time.monotonic() < deadline:
+        if running[0] >= 3:
+            with Session(db.get_bind()) as other:
+                message = other.get(Job, job_id).message
+            if message == expected:
+                break
+        time.sleep(0.01)
+    assert message == expected
     # The third call answers first, then the rest in reverse.
     for i in [2, 1, 0, 4, 3]:
         time.sleep(0.15)
