@@ -458,7 +458,7 @@ test("moving waits for hello, and blocked, refused, canceled and silent opens fa
 test("the bootstrap branch skips the main page installs, migrations, player, and flush", () => {
   const read = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
   const main = read("main.tsx");
-  expect(main).toMatch(/const visualsWindow = new URLSearchParams\(location.search\).has\("visuals-window"\);\s*if \(!visualsWindow\) \{\s*installMidiBridge\(\);\s*installDeckEventLog\(\);\s*installScrollFades\(\);\s*installScrollGlow\(\);\s*installDialogActivation\(document\);\s*\}/);
+  expect(main).toMatch(/const visualsWindow = new URLSearchParams\(location.search\).has\("visuals-window"\);\s*if \(!visualsWindow\) \{\s*installMidiBridge\(createFlx4Decoder\(\)\);[^\n]*\s*installDeckEventLog\(\);\s*installScrollFades\(\);\s*installScrollGlow\(\);\s*installDialogActivation\(document\);\s*\}/);
   const branch = main.slice(main.indexOf("await loadPreferences();"), main.indexOf("moveOldDefaultBackground(preferenceStorage);"));
   expect(branch).toMatch(/if \(visualsWindow\)[\s\S]*import\("\.\/visualsWindow\/boot"\)[\s\S]*return;/);
   for (const mainOnly of ["initTour();", "<PlayerProvider>", "<App />", "preferenceStorage.flush().catch", "interceptExternalLinks("]) {

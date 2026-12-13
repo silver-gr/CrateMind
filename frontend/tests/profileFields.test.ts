@@ -43,7 +43,8 @@ describe("what the track inspector sends on a save", () => {
     expect(editor).toContain("await api.updateProfile(detail.track.id, body);");
     expect(editor).not.toContain("patch ?? draft)");
     // the baseline moves only with the track, never with the latest props
-    expect(editor).toMatch(/setDraft\(detail\.profile \?\? \{\}\);\s+setBase\(detail\.profile \?\? \{\}\);\s+\}, \[detail\.track\.id\]\);/);
+    // A track change starts from the track's profile with its unsaved edits laid over it (design audit F01, lib/profileDrafts.ts).
+    expect(editor).toMatch(/const start = restoreProfileDraft\(draftKey, detail\.profile\);\s+setDraft\(start\.draft\);\s+setBase\(start\.base\);/);
   });
 });
 

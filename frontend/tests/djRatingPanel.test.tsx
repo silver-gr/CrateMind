@@ -177,7 +177,8 @@ describe("source contracts", () => {
     expect(editor).toMatch(/\{therapy \? \([\s\S]*?Αξιολόγηση track[\s\S]*?\) : \(\s*<>\s*<DjRatingPanel /);
     expect(editor).toContain('{therapy && secondaryAxes.length > 0 && (');
     expect(editor).toContain('<InspectorSection title="Λεπτομέρειες αξιολόγησης"');
-    expect(editor).toContain("{therapy && (footerTarget ? createPortal(saveAction, footerTarget)");
+    expect(editor).toContain("{therapy && (footerTarget ? createPortal(saveBlock, footerTarget)");
+    expect(editor).toMatch(/const saveBlock = \([\s\S]*?\{saveAction\}/);
     expect(editor).not.toContain("Προφίλ μετάβασης");
     // The sub-genre and the measured facts stand in the track card, before its buttons, in the DJ profile only.
     expect(editor).toContain("<DjTrackFacts detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />");

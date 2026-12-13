@@ -512,7 +512,7 @@ export function installMidiBridge(extra?: ControllerDecoder): () => void {
     return !t || t.trackId === null ? "empty" : t.trackBpm != null ? "bpm" : "none";
   };
   // A DDJ-FLX4 ON/OFF or FX SELECT that finds no deck says so (only while the rack can act at all).
-  const noFxDeck = () => { if (getFxRack().available) toast(FLX4_BEAT_FX_TOAST, { id: "flx4-beat-fx" }); };
+  const noFxDeck = () => { if (getFxRack().available) toast.info(FLX4_BEAT_FX_TOAST, { id: "flx4-beat-fx" }); };
 
   // Whether a controller has been heard since the last disconnect (a connected status, or a message: after a page
   // reload messages can come before any status). The shell reports "not connected" every 2 s while none is plugged in.
