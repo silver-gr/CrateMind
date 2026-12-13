@@ -97,6 +97,8 @@ Each level is about 0.03 lighter than the one under it; a card is never darker t
 | `cm-blue` | `oklch(0.73 0.13 252)` | `oklch(0.50 0.19 262)` | Testing. |
 | `cm-violet` | `oklch(0.74 0.14 300)` | `oklch(0.50 0.19 300)` | Depth, darkness. |
 | `cm-magenta` | `oklch(0.74 0.16 340)` | `oklch(0.50 0.19 345)` | Rare highlight. |
+| `accent-foreground` | `oklch(0.195 0.006 274)` | `oklch(0.992 0.002 274)` | Ink on the solid `accent` fill (`cm-violet`). |
+| `destructive-foreground` | `oklch(0.195 0.006 274)` | `oklch(0.992 0.002 274)` | Ink on the solid `destructive` fill (`cm-rose`). |
 
 Every accent is AA as text on every surface of its theme (lowest: rose on `cm-panel-2` dark, 5.6). The tinted chip recipe (accent text on the same accent at 12%, 25% border) measures 4.6 or more in both themes (Solar Void: 5.1 on a panel, 4.7 on the page). A status never relies on colour alone: it shows its Greek word.
 

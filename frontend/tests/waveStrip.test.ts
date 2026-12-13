@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { brightness, decodeStrip, hoverFraction, HUE_STEPS, pickSeconds, renderStripRGBA, SAT_STEPS, stripColour, stripTime, type WaveStrip } from "../src/lib/waveStrip";
+import { brightness, decodeStrip, hoverFraction, HUE_STEPS, pickSeconds, renderStripRGBA, SAT_STEPS, stepWavePoint, stripColour, stripTime, type WaveStrip } from "../src/lib/waveStrip";
 import { api } from "../src/lib/api";
 import { clearWaveStrips, forgetWaveStrips, knownWaveStrip, noteDetailWaveform, requestWaveStrips, showWaveStripCell, STRIP_BATCH, useWaveStrip } from "../src/lib/waveStripStore";
 import { RENDERED_STRIPS, renderedStripCount, stripPixels } from "../src/components/WaveStripCell";
@@ -14,6 +14,17 @@ function encode(pairs: [number, number][]): string {
 }
 const strip = (pairs: [number, number][], duration = 120): WaveStrip => decodeStrip({ duration, strip: encode(pairs) })!;
 const red = (7 & 7) | (0 << 3), green = 7 | (11 << 3);
+
+test("the keyboard point moves in five-second steps and stops at the pointer's playable endpoints", () => {
+  expect(stepWavePoint("ArrowRight", 0, 61)).toBe(5);
+  expect(stepWavePoint("ArrowUp", 57, 61)).toBe(59);
+  expect(stepWavePoint("ArrowLeft", 2, 61)).toBe(0);
+  expect(stepWavePoint("ArrowDown", 10, 61)).toBe(5);
+  expect(stepWavePoint("Home", 10, 61)).toBe(0);
+  expect(stepWavePoint("End", 0, 61)).toBe(pickSeconds({ duration: 61 }, 1));
+  expect(stepWavePoint("End", 0, 1)).toBe(0);
+  expect(stepWavePoint("Tab", 10, 61)).toBeNull();
+});
 
 describe("the strip format", () => {
   test("is the backend's: hue and saturation steps, the column count and the id limit", () => {
@@ -274,7 +285,7 @@ describe("the store", () => {
     expect(table).not.toContain('from "../lib/waveStripStore"');
     // Nor to the structures: each cell reads its own track's (useStructureSummary), so a batch re-renders only the cells.
     expect(table).not.toContain('from "../lib/trackStructureStore"');
-    expect(table).toContain('<WaveStripCell trackId={t.id} width={waveWidth} palette={wavePalette} theme={theme} duration={t.duration} onPick={onPlayAt && !t.missing ? seconds => onPlayAt(t, seconds) : undefined} />');
+    expect(table).toMatch(/<WaveStripCell trackId=\{t.id\}[^\n]+duration=\{t.duration\}\s+tabIndex=\{isTabRow \? 0 : -1\} onPick=\{onPlayAt && !t.missing \? seconds => onPlayAt\(t, seconds\) : undefined\} \/>/);
     expect(typeof useWaveStrip).toBe("function");
   });
 

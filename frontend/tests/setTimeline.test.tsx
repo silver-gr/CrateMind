@@ -211,8 +211,9 @@ test("the energy meter rates only with onRateEnergy, and then carries the no-dra
   const plain = render();
   expect(plain).not.toContain("data-no-track-drag");
   expect(plain).not.toMatch(/aria-label="Ενέργεια: [^"]+" aria-pressed/);
-  // Three meters a row since 2026-12-01: energy, darkness and melody, each behind its icon (two unrated rows here).
-  expect(plain.match(/role="meter"[^>]*aria-valuetext="χωρίς τιμή"/g)).toHaveLength(6);
+  // Both rows explicitly say that energy, darkness and melody are unrated.
+  expect(plain.match(/>χωρίς τιμή<\/span>/g)).toHaveLength(6);
+  expect(plain).not.toContain('role="meter"');
 });
 
 test("the energy meter: a band press gives the band's write in the DJ profile, therapy keeps ten steps", () => {

@@ -38,11 +38,17 @@ describe("Segmented reads the pointer's x over the whole meter", () => {
 
   test("the press is read by the row, so the space above and below the dots counts; without onChange it is display only", () => {
     const live = renderToStaticMarkup(createElement(Segmented, { value: 4, onChange: () => {}, className: "h-3", ariaLabel: "Ενέργεια" }));
-    expect(live).toMatch(/^<div role="meter"[^>]*class="[^"]*h-3/);
+    expect(live).toMatch(/^<div role="group" aria-label="Ενέργεια"[^>]*class="[^"]*h-3/);
     expect(live.match(/<button/g)).toHaveLength(10); // keyboard users still reach each value
+    expect(live).toContain('aria-label="Ενέργεια 4" aria-pressed="true"');
     const still = renderToStaticMarkup(createElement(Segmented, { value: 4, ariaLabel: "Ενέργεια" }));
+    expect(still).toMatch(/^<div role="meter" aria-valuenow="4" aria-valuemin="0" aria-valuemax="10"/);
     expect(still).not.toContain("<button");
     expect(still).not.toContain("cursor-pointer");
+    const empty = renderToStaticMarkup(createElement(Segmented, { value: null, ariaLabel: "Ενέργεια" }));
+    expect(empty).toContain(">χωρίς τιμή</");
+    expect(empty).not.toContain("aria-valuenow");
+    expect(renderToStaticMarkup(createElement(Segmented, { value: 0 }))).toContain('aria-valuenow="0"');
     // The row's handler is the pointer path; a dot's own click only answers the keyboard (detail 0).
     const code = source("components/ui/Segmented.tsx");
     expect(code).toContain("segmentedValueAt(event.clientX - rect.left, rect.width, max)");

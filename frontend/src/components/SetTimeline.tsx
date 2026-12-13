@@ -356,7 +356,7 @@ export default function SetTimeline({
                   ))}
                 </button>
                 </Tip>
-                <span className="grid h-5 w-5 place-items-center rounded-md bg-cm-cyan/10 font-mono text-2xs tabular-nums text-cm-cyan/80">
+                <span className="grid h-5 w-5 place-items-center rounded-md bg-cm-cyan/10 font-mono text-2xs tabular-nums text-cm-text">
                   {i + 1}
                 </span>
                 {time && (

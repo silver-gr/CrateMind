@@ -1,10 +1,10 @@
 import { effectiveBpm, bpmDescription } from "../lib/tempo";
 import { splitRemix } from "../lib/remixTitle";
 import { bpmColor } from "../lib/bpmColor";
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { OverlayScrollbar } from "./ui/OverlayScrollbar";
-import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
+import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
 import { WaveStripCell } from "./WaveStripCell";
 import { wavePaletteId } from "../lib/wavePalette";
 import { useTheme } from "../lib/theme";
@@ -166,10 +166,10 @@ const CELL_CLASS = "min-w-0 truncate px-3 text-center";
 const COMPACT_HEAD_CLASS = "px-1 micro-caption text-cm-faint";
 const COMPACT_CELL_CLASS = "min-w-0 truncate px-1";
 const HEADER_HEIGHT = 36;
-/** What a search is about to replace stays on screen while it runs, and dims only when the answer takes
- *  longer than 200 ms (the delay belongs to the dimmed state, so the new rows show at once). */
+/** A delayed fade signals that a search is replacing the displayed result. Keep the small row text readable. */
 export const STALE_FADE = "transition-opacity duration-(--cm-dur-fast) ease-out";
-export const STALE_DIM = "opacity-60 delay-200";
+export const STALE_DIM = "opacity-95 delay-200";
+const ROW_FOCUS = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cm-cyan";
 const GRID_BORDER_L = "border-l border-cm-contrast/8";
 /** The hairline after «Track» (the full table only): it parts the track from its values whatever columns are shown. */
 const GRID_BORDER_R = "border-r border-cm-contrast/8";
@@ -238,6 +238,26 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
     return at;
   }, [rows]);
 
+  // Keep the tab stop on the same row through sorting, folding and virtualization.
+  const [focusedKey, setFocusedKey] = useState<number | string | null>(null);
+  const pendingFocus = useRef<number | null>(null);
+  const keyboardRow = useMemo(() => {
+    if (typeof focusedKey === "string") {
+      const index = rows?.findIndex(row => row.kind === "header" && row.groupId === focusedKey);
+      if (index != null && index >= 0) return index;
+    } else {
+      const index = tracks.findIndex(track => track.id === (focusedKey ?? selectedId));
+      if (index >= 0) return rowOfTrack?.[index] ?? index;
+    }
+    return 0;
+  }, [focusedKey, rows, rowOfTrack, selectedId, tracks]);
+  const rangeExtractor = useCallback((range: Range) => {
+    const indices = defaultRangeExtractor(range);
+    if (keyboardRow >= range.count || indices.includes(keyboardRow)) return indices;
+    if (keyboardRow < indices[0]) return [keyboardRow, ...indices];
+    return [...indices, keyboardRow];
+  }, [keyboardRow]);
+
   const virtualizer = useVirtualizer({
     paddingEnd: endRoom,
     // J / K keep the row they move to above that room too.
@@ -248,7 +268,33 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
     overscan: 14,
     scrollPaddingStart: headerOffset,
     scrollMargin: headerOffset,
+    rangeExtractor,
   });
+  const virtualRows = virtualizer.getVirtualItems();
+  useLayoutEffect(() => {
+    if (pendingFocus.current == null) return;
+    const target = parentRef.current?.querySelector<HTMLElement>(
+      `[data-track-key-row][aria-rowindex="${pendingFocus.current + 2}"]`,
+    );
+    if (!target) return;
+    pendingFocus.current = null;
+    target.focus({ preventScroll: true });
+  }, [keyboardRow, virtualRows]);
+
+  function navigateRow(event: ReactKeyboardEvent<HTMLDivElement>, from: number) {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const index = event.key === "ArrowDown" ? Math.min(from + 1, rowCount - 1)
+      : event.key === "ArrowUp" ? Math.max(0, from - 1)
+        : event.key === "Home" ? 0
+          : event.key === "End" ? rowCount - 1 : null;
+    if (index == null) return;
+    event.preventDefault();
+    if (index === from) return;
+    const row = rows?.[index];
+    pendingFocus.current = index;
+    setFocusedKey(row?.kind === "header" ? row.groupId : tracks[row?.index ?? index].id);
+    virtualizer.scrollToIndex(index, { align: "auto" });
+  }
   // A new row height reaches the rows already measured.
   useEffect(() => { virtualizer.measure(); }, [rowHeight, virtualizer]);
   // «Κυματομορφή»: each cell asks for its own track's strip and structure (lib/waveStripStore.ts, lib/trackStructureStore.ts);
@@ -339,7 +385,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   // no fade mask); above the compact table's scroller, which then carries the scroll fade (no horizontal scroll to follow there).
   const header = (
     <div role="rowgroup" data-table-head style={{ minWidth: compact ? undefined : fullWidth }} className={cn("group/head h-9 min-w-0", compact ? "" : "sticky top-0 z-20 border-b border-cm-contrast/10 bg-cm-glass-strong backdrop-blur-xl")}>
-      <div role="row" className={cn("grid h-full items-center", compact && "pl-2")} style={{ gridTemplateColumns }}>
+      <div role="row" aria-rowindex={1} className={cn("grid h-full items-center", compact && "pl-2")} style={{ gridTemplateColumns }}>
         {compact
           ? compactHeaders.map((h, i) => {
               const isDivider = h === "BPM" || h === "Key";
@@ -438,7 +484,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   );
 
   return (
-    <div role="table" aria-rowcount={rowCount} className={cn("relative flex h-full min-w-0 flex-col overflow-hidden", compact ? "w-full max-w-full" : "rounded-t-2xl [&:has([data-table-head]:hover)_[data-head-tool]]:opacity-100")}>
+    <div role="table" aria-rowcount={rowCount + 1} className={cn("relative flex h-full min-w-0 flex-col overflow-hidden", compact ? "w-full max-w-full" : "rounded-t-2xl [&:has([data-table-head]:hover)_[data-head-tool]]:opacity-100")}>
       {!compact && (
         <div data-head-tools className="absolute right-3.5 top-1.5 z-30 flex items-center gap-2">
           {/* The column controls first, the page's tools at the row's end (since 2026-12-11): the grouping's «all open / all
@@ -498,19 +544,34 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
           </div>
         ) : (
           <div role="rowgroup" className={cn(STALE_FADE, loading && STALE_DIM)} style={{ height: virtualizer.getTotalSize(), width: "100%", minWidth: compact ? undefined : fullWidth, position: "relative" }}>
-            {virtualizer.getVirtualItems().map((vi) => {
+            {virtualRows.map((vi) => {
               const row = rows?.[vi.index];
+              const isTabRow = vi.index === keyboardRow;
               if (row?.kind === "header") {
                 return (
                   <div
                     role="row"
+                    aria-rowindex={vi.index + 2}
+                    data-track-key-row
+                    tabIndex={isTabRow ? 0 : -1}
                     key={`group:${row.groupId}`}
+                    aria-description="Βέλη πάνω και κάτω για πλοήγηση. Enter για άνοιγμα ή σύμπτυξη της ομάδας."
+                    onFocus={() => setFocusedKey(row.groupId)}
+                    onKeyDown={event => {
+                      if (event.target !== event.currentTarget || event.defaultPrevented || event.nativeEvent.isComposing) return;
+                      navigateRow(event, vi.index);
+                      if (event.key === "Enter" && !event.repeat && !event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+                        event.preventDefault();
+                        onToggleGroup?.(row.groupId);
+                      }
+                    }}
                     style={{ position: "absolute", top: 0, left: 0, width: "100%", height: vi.size, transform: `translateY(${vi.start - headerOffset}px)` }}
-                    className="flex items-center border-b border-cm-contrast/10 bg-cm-contrast/[0.04]"
+                    className={cn("flex items-center border-b border-cm-contrast/10 bg-cm-contrast/[0.04]", ROW_FOCUS)}
                   >
-                    <div role="cell" className="sticky left-0 flex h-full min-w-0 items-center px-2">
+                    <div role="cell" aria-colspan={compact ? compactCols.length : FULL_COLS.length} className="sticky left-0 flex h-full min-w-0 items-center px-2">
                       <button
                         type="button"
+                        tabIndex={-1}
                         aria-expanded={!row.collapsed}
                         aria-label={`${row.label}, ${row.count} κομμάτια`}
                         onClick={(event) => {
@@ -535,6 +596,18 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
               const soundCloudTrack = t as SoundCloudListTrack;
               const selected = t.id === selectedId;
               const checked = selectedIds?.has(t.id) ?? false;
+              const missing = t.missing && <span className="shrink-0 text-2xs text-cm-text">(λείπει)</span>;
+              const canSelectRange = Boolean(onSelectionChange && !compact);
+              function selectRow(event: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) {
+                const mac = isMacPlatform();
+                if (!onSelectionChange || compact) { onSelect(t.id); return; }
+                if (mac && event.ctrlKey) return;
+                const next = clickSelect(tracks.map(track => track.id), selectedIds ?? new Set(), selectionAnchor.current, index,
+                  { shift: event.shiftKey, toggle: mac ? event.metaKey : event.ctrlKey }, selectedId ?? null);
+                selectionAnchor.current = next.anchor;
+                if (next.selected.size > 0 || (selectedIds?.size ?? 0) > 0) onSelectionChange(next.selected);
+                if (next.open) onSelect(t.id);
+              }
               // A compact row's BPM and Key make way for its play and add buttons while it is hovered or selected.
               const underActions = selected ? "opacity-0" : "transition-opacity duration-150 group-hover/row:opacity-0";
               const keyGroupEnd = !rows && isKeyGroupEnd(t, tracks[index + 1], sortKey);
@@ -544,21 +617,25 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
               return (
                 <div
                   role="row"
+                  aria-rowindex={vi.index + 2}
+                  data-track-key-row
+                  tabIndex={isTabRow ? 0 : -1}
                   key={t.id}
                   data-track-index={index}
                   data-key-group-end={keyGroupEnd || undefined}
                   data-bpm-group-end={bpmGroupEnd || undefined}
-                  // A file list's clicks (lib/selection.ts): plain opens the row and drops the selection, Cmd (Ctrl off the
-                  // Mac) adds or removes it, Shift takes the range. No tick box. A Control-click on the Mac is the menu's.
-                  onClick={event => {
-                    const mac = isMacPlatform();
-                    if (!onSelectionChange || compact) { onSelect(t.id); return; }
-                    if (mac && event.ctrlKey) return;
-                    const next = clickSelect(tracks.map(row => row.id), selectedIds ?? new Set(), selectionAnchor.current, index,
-                      { shift: event.shiftKey, toggle: mac ? event.metaKey : event.ctrlKey }, selectedId ?? null);
-                    selectionAnchor.current = next.anchor;
-                    if (next.selected.size > 0 || (selectedIds?.size ?? 0) > 0) onSelectionChange(next.selected);
-                    if (next.open) onSelect(t.id);
+                  aria-description={canSelectRange
+                    ? `Βέλη πάνω και κάτω για πλοήγηση. Enter για άνοιγμα, Shift+Enter για εύρος, ${isMacPlatform() ? "Cmd" : "Ctrl"}+Enter για προσθήκη ή αφαίρεση από την επιλογή.`
+                    : "Βέλη πάνω και κάτω για πλοήγηση. Enter για άνοιγμα."}
+                  onFocus={() => setFocusedKey(t.id)}
+                  onClick={selectRow}
+                  onKeyDown={event => {
+                    if (event.target !== event.currentTarget || event.defaultPrevented || event.nativeEvent.isComposing) return;
+                    navigateRow(event, vi.index);
+                    if (event.key === "Enter" && !event.repeat && !event.altKey) {
+                      event.preventDefault();
+                      selectRow(event);
+                    }
                   }}
                   // A Shift + click would also select the page's text from the last click to this one.
                   onMouseDown={event => { if (event.shiftKey && onSelectionChange) event.preventDefault(); }}
@@ -577,7 +654,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                     gridTemplateColumns,
                   }}
                   className={cn(
-                    "group/row grid cursor-pointer items-center border-b text-sm transition-colors duration-150",
+                    "group/row grid cursor-pointer items-center border-b text-sm transition-colors duration-150", ROW_FOCUS,
                     compact && "pl-2", // the candidates panel's text lines up with its search field
                     keyGroupEnd || bpmGroupEnd
                       ? "border-cm-cyan/30 dark:border-cm-cyan/35"
@@ -593,7 +670,6 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           : index % 2
                             ? "bg-cm-contrast/[0.025] hover:bg-cm-contrast/5"
                             : "hover:bg-cm-contrast/5",
-                    t.missing && "opacity-40",
                     flashId === t.id && "cm-row-flash",
                   )}
                 >
@@ -604,8 +680,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                     switch (id) {
                       case "track": return compact ? (
                         <div key={id} role="cell" className={cn(COMPACT_CELL_CLASS, "min-w-0")}>
-                          <div className="truncate text-cm-text">{t.title || t.file_name}</div>
-                          <div className="truncate text-2xs text-cm-faint">{t.artist || "—"}</div>
+                          <div className="flex items-baseline gap-2 text-cm-text"><span className="truncate">{t.title || t.file_name}</span>{missing}</div>
+                          <div className="truncate text-2xs text-cm-muted">{t.artist || "—"}</div>
                         </div>
                       ) : (
                         <div key={id} role="cell" className={cn("flex min-w-0 items-center gap-2.5 px-3", GRID_BORDER_R)}>
@@ -615,27 +691,30 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           <div data-row-cover className="relative size-8 shrink-0" style={coverPx === 32 ? undefined : { width: coverPx, height: coverPx }}>
                             <Artwork seed={t.id} trackId={t.id} revision={t.modified_time} delayMs={150} className="h-full w-full" glyph={false} />
                             {onPlay && (
-                              <button onClick={event => { event.stopPropagation(); onPlay(t); }} aria-label="Ακρόαση track" data-playback-toggle
+                              <button tabIndex={isTabRow ? 0 : -1} onClick={event => { event.stopPropagation(); onPlay(t); }} aria-label="Ακρόαση track" data-playback-toggle
                                 className="absolute inset-0 flex cursor-pointer items-center justify-center rounded-lg bg-black/55 text-white opacity-0 outline-none transition-opacity duration-150 group-hover/row:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-cm-cyan [@media(hover:none)]:opacity-100">
                                 <Play className="ml-0.5 size-3.5 fill-current" />
                               </button>
                             )}
                           </div>
                           {(() => {
-                            // A trailing «(… Remix)» moves after the artist, faint (the owner, 2026-12-12); the full
+                            // A trailing «(… Remix)» moves after the artist (the owner, 2026-12-12); the full
                             // title stays in the cell's native title.
                             const remix = t.title ? splitRemix(t.title, t.artist) : null;
                             return (
                               <div className="min-w-0" title={remix ? `${t.title}${t.artist ? ` · ${t.artist}` : ""}` : undefined}>
-                                <div className="truncate text-cm-text">
-                                  {playedIds?.has(t.id) && (
-                                    <span role="img" title="Παίχτηκε σε αυτή τη συνεδρία" aria-label="Παίχτηκε σε αυτή τη συνεδρία"
-                                      className="mr-1.5 inline-block size-1.5 rounded-full bg-cm-amber/70 align-middle" />
-                                  )}
-                                  {remix?.title ?? (t.title || t.file_name)}{t.missing && <span className="ml-2 text-2xs text-cm-rose">(λείπει)</span>}
+                                <div className="flex items-baseline gap-2 text-cm-text">
+                                  <span className="truncate">
+                                    {playedIds?.has(t.id) && (
+                                      <span role="img" title="Παίχτηκε σε αυτή τη συνεδρία" aria-label="Παίχτηκε σε αυτή τη συνεδρία"
+                                        className="mr-1.5 inline-block size-1.5 rounded-full bg-cm-amber/70 align-middle" />
+                                    )}
+                                    {remix?.title ?? (t.title || t.file_name)}
+                                  </span>
+                                  {missing}
                                 </div>
-                                <div className="truncate text-2xs text-cm-faint">
-                                  {t.artist || "—"}{remix && <span data-remix-tag className="opacity-60"> {remix.tag}</span>}
+                                <div className="truncate text-2xs text-cm-muted">
+                                  {t.artist || "—"}{remix && <span data-remix-tag> {remix.tag}</span>}
                                 </div>
                               </div>
                             );
@@ -655,7 +734,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                         <div key={id} role="cell" data-row-actions className={cn("absolute inset-y-0 right-0 flex w-[100px] items-center justify-center gap-3 transition-opacity duration-150 focus-within:pointer-events-auto focus-within:opacity-100",
                           selected ? "opacity-100" : "pointer-events-none opacity-0 group-hover/row:pointer-events-auto group-hover/row:opacity-100")}>
                           {onPlay && (
-                            <button onClick={event => { event.stopPropagation(); onPlay(t); }} aria-label="Ακρόαση track" data-playback-toggle
+                            <button tabIndex={isTabRow ? 0 : -1} onClick={event => { event.stopPropagation(); onPlay(t); }} aria-label="Ακρόαση track" data-playback-toggle
                               className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-cm-contrast/8 text-cm-cyan transition-[background-color,scale] duration-150 hover:bg-cm-cyan/20 motion-safe:active:scale-[0.95]">
                               <Play className="ml-0.5 h-3 w-3" />
                             </button>
@@ -698,7 +777,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       );
                       case "wave": return (
                         <div key={id} role="cell" data-wave-cell className="flex h-full min-w-0 items-center px-3">
-                          <WaveStripCell trackId={t.id} width={waveWidth} palette={wavePalette} theme={theme} duration={t.duration} onPick={onPlayAt && !t.missing ? seconds => onPlayAt(t, seconds) : undefined} />
+                          <WaveStripCell trackId={t.id} width={waveWidth} palette={wavePalette} theme={theme} duration={t.duration}
+                            tabIndex={isTabRow ? 0 : -1} onPick={onPlayAt && !t.missing ? seconds => onPlayAt(t, seconds) : undefined} />
                         </div>
                       );
                       case "role": {

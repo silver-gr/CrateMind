@@ -38,7 +38,14 @@ export function Segmented({
   ariaLabel?: string;
   title?: string;
 }) {
-  const filled = value == null ? 0 : Math.max(0, Math.min(max, Math.round(value)));
+  const unrated = value == null || !Number.isFinite(value);
+  const label = ariaLabel ?? "Αξιολόγηση";
+  const filled = unrated ? 0 : Math.max(0, Math.min(max, Math.round(value)));
+  if (unrated && !onChange) {
+    return <span className={cn("min-w-0 truncate text-2xs text-cm-muted", className)} title={title ?? `${label}: χωρίς τιμή`}>
+      <span className="sr-only">{label}: </span>χωρίς τιμή
+    </span>;
+  }
 
   function fillColor(i: number): string {
     const t = max > 1 ? i / (max - 1) : 0;
@@ -58,6 +65,8 @@ export function Segmented({
         key={i}
         type="button"
         aria-label={`${ariaLabel ?? "τιμή"} ${i + 1}`}
+        aria-pressed={!unrated && filled === i + 1}
+        data-local-space
         // A pointer click is read by the row from its x; a keyboard press (detail 0) sets this dot's value.
         onClick={event => { if (event.detail === 0) onChange(i + 1); }}
         className={cn(base, "cursor-pointer hover:brightness-125")}
@@ -69,7 +78,9 @@ export function Segmented({
   });
 
   return (
-    <div role="meter" aria-valuenow={filled} aria-valuemax={max} aria-label={ariaLabel} title={title}
+    <div {...(onChange
+      ? { role: "group", "aria-label": label, "aria-description": unrated ? "Χωρίς τιμή" : undefined }
+      : { role: "meter", "aria-valuenow": filled, "aria-valuemin": 0, "aria-valuemax": max, "aria-label": label })} title={title}
       onClick={onChange ? event => {
         if (event.detail === 0) return;
         const rect = event.currentTarget.getBoundingClientRect();
