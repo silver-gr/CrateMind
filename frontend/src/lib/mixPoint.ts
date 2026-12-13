@@ -57,11 +57,13 @@ const END_MARGIN_S = 0.05;
 const OFF_BAR_BEATS = 0.5;
 const EPS = 1e-6;
 
-export type DropKind = "drop" | "bass" | "phrase";
+export type DropKind = "drop" | "bass" | "return" | "phrase";
 export type DropPoint = { time: number; kind: DropKind };
-export const DROP_TEXT: Record<DropKind, string> = { drop: DROP_LABEL, bass: "Πρώτο μπάσο", phrase: "Πρώτη φράση" };
+export const DROP_TEXT: Record<DropKind, string> = {
+  drop: DROP_LABEL, bass: "Πρώτο μπάσο", return: "Επιστροφή μπάσου", phrase: "Πρώτη φράση",
+};
 /** The article each name takes in a sentence («το Drop», «η Πρώτη φράση»). */
-const DROP_ARTICLE: Record<DropKind, string> = { drop: "το", bass: "το", phrase: "η" };
+const DROP_ARTICLE: Record<DropKind, string> = { drop: "το", bass: "το", return: "η", phrase: "η" };
 
 const sure = (s: MixDeck["structure"]) => s != null && s.quality >= STRUCTURE_SURE;
 
@@ -247,6 +249,44 @@ export function cueForDrop(out: MixDeck, inc: MixDeck, fold: SyncFold, aim?: Mix
     }
   }
   return "no-target";
+}
+
+/** Later measured bass returns, with the selected lead-in on the incoming grid and a reachable structural exit. */
+export function bassReturnCues(out: MixDeck, inc: MixDeck, fold: SyncFold, aim?: MixAim | null, first: MixExit = "outro", preDropBars = DEFAULT_CUE_RULES.preDropBars): CuePlacement[] | MixPointWhy {
+  const ready = prepare(out, inc, first);
+  if (typeof ready === "string") return ready;
+  const { og, ig, incoming: { sections }, targets, now } = ready;
+  const kinds = sectionKinds(sections);
+  const firstBass = kinds.indexOf("main");
+  const drops = realDrops(sections);
+  const ownLead = 4 * preDropBars;
+  const inside = (time: number) => Number.isFinite(time) && time >= 0 && time < inc.duration;
+  const entries = sections.flatMap(({ start_s }, i) => {
+    // Fills and inner changes stay within a section. A contiguous main section is also still the same bass run.
+    if (i <= firstBass || kinds[i] !== "main" || kinds[i - 1] === "main" || !inside(start_s)) return [];
+    const time = entryTime(ig, start_s);
+    if (!inside(time)) return [];
+    const before = timeAtBeat(ig, beatPosition(ig, time) - ownLead);
+    const cue = Math.max(0, before);
+    if (!(before >= -EPS) || !inside(cue)) return [];
+    const drop: DropPoint = { time, kind: drops[i] ? "drop" : "return" };
+    return [{ cue, drop }];
+  });
+  if (!entries.length) return [];
+
+  const held = heldMixAim(aim, inc.position);
+  const refLead = ownLead * fold;
+  const exits = targets.flatMap(target => {
+    if (target.kind === "phrase" || !(target.time >= 0 && target.time < out.duration)) return [];
+    const press = beatPosition(og, target.time) - refLead;
+    if (!(press - now >= PREP_BEATS - EPS)) return [];
+    const pressAt = timeAtBeat(og, press);
+    return Number.isFinite(pressAt) && pressAt >= 0 ? [{ target, pressAt }] : [];
+  });
+  const exit = (held && exits.find(({ target }) => sameTarget(target, held.target))) ?? exits[0];
+  if (!exit) return "no-target";
+  return entries.sort((a, b) => a.drop.time - b.drop.time)
+    .map(entry => ({ ...entry, ...exit, placed: true, leadBars: preDropBars * fold }));
 }
 
 export type Countdown = { lead: string; count: string; unit: string; tone: "plain" | "soon" | "now" };

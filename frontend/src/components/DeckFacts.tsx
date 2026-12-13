@@ -229,6 +229,8 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
         // While the mix-point chip shows, the loop controls and then the part's name give it room first; once the countdown
         // loses its «Ξεκίνα σε», the deck's own bar count goes too, so two bare bar counts never stand side by side.
         mixHelper && "@max-[760px]/facts:[&:has([data-mix-point])_[data-facts-loop]]:hidden @max-[650px]/facts:[&:has([data-mix-point])_[data-facts-part-name]]:hidden @max-[570px]/facts:[&:has([data-mix-point-count])_[data-facts-next-part]]:hidden",
+        // A selectable return needs room for its chevron even with a long exit name and three-digit countdown.
+        mixHelper && "@max-[650px]/facts:[&:has([data-bass-returns])]:gap-1 @max-[570px]/facts:[&:has([data-bass-returns])_[data-facts-next-part]]:hidden",
         // «Ενέργειες στο τέλος του μέρους»: the waiting chip takes the same room first.
         preTriggerOn && "@max-[760px]/facts:[&:has([data-pre-trigger])_[data-facts-loop]]:hidden @max-[650px]/facts:[&:has([data-pre-trigger])_[data-facts-part-name]]:hidden")}>
         {/* Once the title has dropped out, this takes its room, so the numbers stay beside the playhead. */}

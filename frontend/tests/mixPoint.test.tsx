@@ -8,14 +8,14 @@ mock.module("../src/lib/audio/masterTap.worker.ts?worker&url", () => ({ default:
 (globalThis as { __MAXIMIZER__?: boolean }).__MAXIMIZER__ = true;
 mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new ArrayBuffer(8), createMaximizer: () => { throw new Error("not stubbed"); } }));
 const { DeckFacts } = await import("../src/components/DeckFacts");
-const { MixPointView, pressCue, pressMixTarget } = await import("../src/components/MixPointChip");
+const { MixPointView, pressBassReturn, pressCue, pressMixTarget } = await import("../src/components/MixPointChip");
 const { MixExitsSetting } = await import("../src/components/MixExitsSetting");
 import { api } from "../src/lib/api";
 import { buildBeatGrid, beatPosition, type BeatGrid } from "../src/lib/beatGrid";
 import { planSync, registerSyncSource } from "../src/lib/deckSync";
 import { NEUTRAL_FX } from "../src/lib/mixer";
 import { registerDeckTransport, setTransportOwner, type DeckTransport } from "../src/lib/mix/deckTransport";
-import { countdown, cueForDrop, incomingDrop, mixExitOf, mixPlan, mixPointWhyText, outgoingTargets, planTitle, type MixDeck, type MixPlan } from "../src/lib/mixPoint";
+import { bassReturnCues, countdown, cueForDrop, incomingDrop, mixExitOf, mixPlan, mixPointWhyText, outgoingTargets, planTitle, type MixDeck, type MixPlan } from "../src/lib/mixPoint";
 import { DEFAULT_PREFS, setPref } from "../src/lib/prefs";
 import { forgetStructures, peekTrackStructure } from "../src/lib/trackStructureStore";
 import { getDeckClocks, publishDeckClock } from "../src/lib/deckFacts";
@@ -416,7 +416,7 @@ const transport = (id: number, grid: BeatGrid, position: number, playing: boolea
 const undo: (() => void)[] = [];
 afterEach(() => {
   undo.splice(0).forEach(fn => fn());
-  forgetStructures([901, 902, 903, 904, 905, 906]);
+  forgetStructures([901, 902, 903, 904, 905, 906, 907, 908, 909, 910]);
   publishDeckClock("A", null); publishDeckClock("B", null);
   setPref("mixPointHelper", DEFAULT_PREFS.mixPointHelper);
   setPref("mixExits", DEFAULT_PREFS.mixExits);
@@ -574,6 +574,59 @@ describe("the facts row", () => {
     expect(click(152, "phrase")).toBe(false);
     expect(seeks).toEqual([]);
   });
+  test("choosing a Groove seeks only the paused deck, holds its return across exit steps and leaves the next automatic Drop intact", async () => {
+    let pos = 0;
+    const seeks: number[] = [];
+    const forbidden = () => { throw Error("automatic playback or playing deck seek"); };
+    const saved = [{ id: 33, position_ms: 1000 }];
+    await liveDecks({ trackId: 907, duration: 160 * OUT_BAR, position: () => 10 * OUT_BAR, seekTo: forbidden, play: forbidden }, {
+      trackId: 908, duration: 160 * OUT_BAR, grid: outGrid, position: () => pos, play: forbidden,
+      cues: saved as DeckTransport["cues"], seekTo: t => { seeks.push(t); pos = t; },
+    }, midStructure, midStructure);
+    const show = () => facts("B", track(908), pos, outGrid, 160 * OUT_BAR);
+    const choices = bassReturnCues(midOut(10), midOut(0), 1, null, "break", 8);
+    if (typeof choices === "string") throw Error(choices);
+    const chosen = choices.find(c => c.drop.kind === "return")!;
+    expect(show()).not.toContain("data-bass-returns");
+    expect(pressBassReturn("B", 908, 907, chosen)).toBe(false);
+    setPref("mixPointHelper", true);
+    expect(show()).toContain("Επιστροφές μπάσου, Deck B");
+    expect(pressBassReturn("B", 908, 907, chosen)).toBe(true);
+    expect(seeks).toEqual([82 * OUT_BAR]);
+    expect(show()).toContain("η Επιστροφή μπάσου του πέφτει");
+    expect(pressMixTarget(chosen.target, "B", 908, 907, outGrid, 160 * OUT_BAR, midStructure, midStructure)).toBe(true);
+    expect(show()).toContain("η Επιστροφή μπάσου του πέφτει");
+    expect(show()).toContain("16 bars μέσα στο Drop");
+    expect(seeks).toHaveLength(1);
+    expect(pressCue("B", 908, 907, outGrid, 160 * OUT_BAR, midStructure, midStructure)).toBe(true);
+    expect(seeks[1]).toBeCloseTo(104 * OUT_BAR);
+    expect(saved).toEqual([{ id: 33, position_ms: 1000 }]);
+  });
+  test("a stale return cannot silently select another cue, track or exit", async () => {
+    let playingBar = 10;
+    const seeks: number[] = [];
+    await liveDecks({ trackId: 909, position: () => playingBar * OUT_BAR, duration: 160 * OUT_BAR }, {
+      trackId: 910, grid: outGrid, duration: 160 * OUT_BAR, seekTo: t => seeks.push(t),
+    }, midStructure, midStructure);
+    setPref("mixPointHelper", true);
+    const choices = bassReturnCues(midOut(10), midOut(0), 1, null, "break", 8);
+    if (typeof choices === "string") throw Error(choices);
+    const pick = () => pressBassReturn("B", 910, 909, choices[0]);
+    expect(pressBassReturn("B", 910, 905, choices[0])).toBe(false);
+    expect(pressBassReturn("B", 908, 909, choices[0])).toBe(false);
+    setTransportOwner("B", "mix");
+    expect(pick()).toBe(false);
+    setTransportOwner("B", null);
+    setPref("cuePreDrop", "4");
+    expect(pick()).toBe(false);
+    setPref("cuePreDrop", "8");
+    playingBar = 39;
+    expect(pick()).toBe(false);
+    playingBar = 10;
+    forgetStructures([910]);
+    expect(pick()).toBe(false);
+    expect(seeks).toEqual([]);
+  });
   test("on, with no deck playing: nothing", () => {
     setPref("mixPointHelper", true);
     undo.push(registerDeckTransport("A", () => transport(901, outGrid, 50 * OUT_BAR, false, 112 * OUT_BAR)));
@@ -587,7 +640,8 @@ describe("the preferred exit setting", () => {
     expect(DEFAULT_PREFS.mixExits).toBe("break");
     const off = renderToString(<MixExitsSetting />);
     expect(off).toContain('aria-label="Έξοδος του deck που παίζει"');
-    expect(off).toContain("Ένα κλικ στον στόχο του chip περνά στην επόμενη έξοδο.");
+    expect(off).toContain("Πάτησε το όνομα της εξόδου για να περάσεις στην επόμενη.");
+    expect(off).toContain("βέλος δίπλα στο «Cue για drop»");
     expect(off.match(/ disabled=""/g)).toHaveLength(4);
     expect(off).toMatch(/aria-pressed="true"[^>]*>Break<\/button>/);
     setPref("mixPointHelper", true);

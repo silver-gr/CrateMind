@@ -1,15 +1,16 @@
 // «Βοηθός σημείου μίξης» on the facts row: count down to the press that lands the incoming entry on the playing deck's exit.
-import { useReducer, type MouseEvent } from "react";
+import { useReducer, type MouseEvent, type ReactNode } from "react";
 import type { BeatGrid } from "../lib/beatGrid";
 import { cn } from "../lib/cn";
 import { useDeckClock } from "../lib/deckFacts";
 import { planSync, syncSourceOf } from "../lib/deckSync";
 import { deckTransportOf, transportOwnerOf } from "../lib/mix/deckTransport";
-import { countdown, cueForDrop, heldMixAim, mixExitOf, mixPlan, mixPointWhyText, planTitle, TARGET_TEXT, type Countdown, type MixAim, type MixDeck, type MixTarget } from "../lib/mixPoint";
+import { bassReturnCues, countdown, cueForDrop, heldMixAim, mixExitOf, mixPlan, mixPointWhyText, planTitle, TARGET_TEXT, type Countdown, type CuePlacement, type MixAim, type MixDeck, type MixTarget } from "../lib/mixPoint";
 import { getPref, usePref } from "../lib/prefs";
-import { cueRulesFrom, type TrackStructure } from "../lib/trackStructure";
+import { cueRulesFrom, sectionKinds, type TrackStructure } from "../lib/trackStructure";
 import type { DeckId } from "../lib/player";
-import { useTrackStructureState } from "../lib/trackStructureStore";
+import { peekTrackStructure, useTrackStructureState } from "../lib/trackStructureStore";
+import { BassReturnMenu } from "./BassReturnMenu";
 import { Tip } from "./ui/tooltip";
 
 const TONE: Record<Countdown["tone"], string> = { plain: "text-cm-text", soon: "text-cm-amber", now: "text-cm-cyan" };
@@ -21,47 +22,48 @@ export type CueState = { title: string; onCue: (() => void) | null };
 type TargetState = { label: string; onStep: (() => void) | null };
 
 /** The chip itself, from what the data side worked out (rendered by tests as it is). */
-export function MixPointView({ deck, state, cue, target }: { deck: DeckId; state: MixPointState; cue: CueState; target?: TargetState }) {
+export function MixPointView({ deck, state, cue, target, returns }: { deck: DeckId; state: MixPointState; cue: CueState; target?: TargetState; returns?: ReactNode }) {
   const press = (e: MouseEvent) => { if (!e.ctrlKey) cue.onCue?.(); };
   return (
-    <span data-mix-point role="group" aria-label={`Σημείο μίξης, Deck ${deck}`} className="flex shrink-0 items-center gap-2">
-      {"count" in state ? (
-        <Tip side="bottom" text={state.title}>
-          <span data-mix-point-count={state.count.tone} className="flex shrink-0 items-baseline gap-1 tabular-nums">
-            <span className="text-xs font-medium text-cm-muted @max-[570px]/facts:hidden">{state.count.lead}</span>
-            <span className={cn("font-mono text-xl font-bold leading-none", TONE[state.count.tone])}>{state.count.count}</span>
-            {state.count.unit && <span className="text-xs font-medium text-cm-muted">{state.count.unit}</span>}
-          </span>
-        </Tip>
-      ) : (
-        <Tip side="bottom" text={state.why}>
-          <span data-mix-point-why tabIndex={0} className="shrink-0 text-xs font-medium text-cm-faint focus-visible:outline-2 focus-visible:outline-cm-cyan">
-            <span className="@max-[570px]/facts:hidden">Ξεκίνα σε </span>—
-          </span>
-        </Tip>
-      )}
-      {target && (
-        <Tip side="bottom" text={`${target.label} · ${target.onStep ? "Επόμενη έξοδος" : "Δεν υπάρχει επόμενη έξοδος"}`}>
-          <button type="button" data-mix-point-target aria-disabled={!target.onStep}
-            onClick={e => { if (!e.ctrlKey) target.onStep?.(); }}
-            className="max-w-[7rem] truncate text-2xs font-medium text-cm-muted hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan aria-disabled:cursor-default aria-disabled:hover:text-cm-muted @max-[570px]/facts:max-w-[4rem]">
-            {target.label}
-          </button>
-        </Tip>
-      )}
-      {cue.onCue ? (
-        <Tip side="bottom" text={cue.title}>
-          <button type="button" data-mix-point-cue onClick={press} aria-label={`${cue.title}, Deck ${deck}`}
-            className="shrink-0 cursor-pointer rounded-[4px] border border-cm-line/20 px-1.5 text-2xs font-semibold leading-5 text-cm-muted transition-colors hover:border-cm-line/40 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan dark:border-white/10 dark:hover:border-white/25 @max-[500px]/facts:hidden">
+    <span data-mix-point role="group" aria-label={`Σημείο μίξης, Deck ${deck}`} className="flex min-w-0 items-center gap-2 @max-[460px]/facts:gap-1">
+      <span className="flex min-w-0 items-center gap-2 @max-[460px]/facts:flex-col @max-[460px]/facts:gap-0">
+        {"count" in state ? (
+          <Tip side="bottom" text={state.title}>
+            <span data-mix-point-count={state.count.tone} className="flex shrink-0 items-baseline gap-1 tabular-nums">
+              <span className="text-xs font-medium text-cm-muted @max-[840px]/facts:hidden">{state.count.lead}</span>
+              <span className={cn("font-mono text-xl font-bold leading-none @max-[460px]/facts:text-sm @max-[460px]/facts:leading-4", TONE[state.count.tone])}>{state.count.count}</span>
+              {state.count.unit && <span className="text-xs font-medium text-cm-muted @max-[460px]/facts:text-2xs @max-[460px]/facts:leading-4">{state.count.unit}</span>}
+            </span>
+          </Tip>
+        ) : (
+          <Tip side="bottom" text={state.why}>
+            <span data-mix-point-why tabIndex={0} className="shrink-0 text-xs font-medium text-cm-faint focus-visible:outline-2 focus-visible:outline-cm-cyan">
+              <span className="@max-[570px]/facts:hidden">Ξεκίνα σε </span>—
+            </span>
+          </Tip>
+        )}
+        {target && (
+          <Tip side="bottom" text={`${target.label} · ${target.onStep ? "Επόμενη έξοδος" : "Δεν υπάρχει επόμενη έξοδος"}`}>
+            <button type="button" data-mix-point-target aria-disabled={!target.onStep}
+              onClick={e => { if (!e.ctrlKey) target.onStep?.(); }}
+              className="max-w-[7rem] truncate text-2xs font-medium text-cm-muted hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan aria-disabled:cursor-default aria-disabled:hover:text-cm-muted @max-[700px]/facts:max-w-[4rem] @max-[460px]/facts:max-w-full @max-[460px]/facts:leading-[14px]">
+              {target.label}
+            </button>
+          </Tip>
+        )}
+      </span>
+      <span className="flex shrink-0 items-center">
+        <Tip side="bottom" text={cue.title} off={!cue.onCue}>
+          <button type="button" data-mix-point-cue onClick={press} disabled={!cue.onCue} title={cue.onCue ? undefined : cue.title}
+            aria-label={`${cue.title}, Deck ${deck}`}
+            className={cn("shrink-0 rounded-[4px] border border-cm-line/20 px-1.5 text-2xs font-semibold leading-5 text-cm-muted transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan dark:border-white/10 @max-[500px]/facts:hidden",
+              cue.onCue ? "cursor-pointer hover:border-cm-line/40 hover:text-cm-text" : "cursor-not-allowed opacity-60 disabled:pointer-events-auto",
+              returns && "rounded-r-none")}>
             Cue για drop
           </button>
         </Tip>
-      ) : (
-        <button type="button" data-mix-point-cue disabled title={cue.title}
-          className="shrink-0 cursor-not-allowed rounded-[4px] border border-cm-line/10 px-1.5 text-2xs font-semibold leading-5 text-cm-faint opacity-60 disabled:pointer-events-auto dark:border-white/5 @max-[500px]/facts:hidden">
-          Cue για drop
-        </button>
-      )}
+        {returns}
+      </span>
     </span>
   );
 }
@@ -69,7 +71,7 @@ export function MixPointView({ deck, state, cue, target }: { deck: DeckId; state
 const other = (deck: DeckId): DeckId => (deck === "A" ? "B" : "A");
 
 /** Each deck's chosen entry and exit, scoped to the two tracks. */
-const aims: Partial<Record<DeckId, MixAim & { trackId: number; outTrackId: number }>> = {};
+const aims: Partial<Record<DeckId, MixAim & { trackId: number; outTrackId: number; manual?: true }>> = {};
 function aimOf(deck: DeckId, trackId: number, outTrackId: number): MixAim | null {
   const aim = aims[deck];
   return aim && aim.trackId === trackId && aim.outTrackId === outTrackId ? aim : null;
@@ -83,8 +85,11 @@ function playingWhy(t: { onEngine: boolean; engine: { loop: unknown } | null }):
 
 type Structure = TrackStructure | null | undefined;
 
-/** Recheck the two tracks, transports and Sync fold when either control is pressed. */
-function readMixDecks(deck: DeckId, trackId: number, outTrackId: number, grid: BeatGrid | null, duration: number, inStructure: Structure, outStructure: Structure) {
+type DeckSnapshot = [grid: BeatGrid | null, duration: number, inStructure: Structure, outStructure: Structure];
+type DeckArgs = [deck: DeckId, trackId: number, outTrackId: number, ...DeckSnapshot];
+
+/** Recheck the two tracks, transports and Sync fold on a press. Re-read everything for a popover choice. */
+function readMixDecks(deck: DeckId, trackId: number, outTrackId: number, ...snapshot: [] | DeckSnapshot) {
   const outId = other(deck);
   const now = deckTransportOf(deck), playing = deckTransportOf(outId);
   if (!now || now.playing || !now.ready || !now.onEngine || now.trackId !== trackId) return null;
@@ -93,12 +98,31 @@ function readMixDecks(deck: DeckId, trackId: number, outTrackId: number, grid: B
   const own = syncSourceOf(deck), ref = syncSourceOf(outId);
   const sync = own && ref ? planSync(own, ref) : null;
   if (!sync?.ok) return null;
+  const [grid, duration, inStructure, outStructure] = snapshot.length ? snapshot
+    : [now.grid, now.duration, peekTrackStructure(trackId), peekTrackStructure(outTrackId)];
   const outDeck: MixDeck = { grid: playing.grid, bpm: playing.bpm, position: playing.position(), duration: playing.duration, structure: outStructure };
   const inDeck: MixDeck = { grid, bpm: now.bpm, position: now.position(), duration, structure: inStructure };
   return { now, outDeck, inDeck, fold: sync.fold };
 }
 
-export function pressCue(...args: Parameters<typeof readMixDecks>): boolean {
+/** An explicit return stays selected through the countdown. Never substitute another row or exit at click time. */
+export function pressBassReturn(deck: DeckId, trackId: number, outTrackId: number, choice: CuePlacement): boolean {
+  if (!getPref("mixPointHelper")) return false;
+  const live = readMixDecks(deck, trackId, outTrackId);
+  if (!live) return false;
+  const { now, outDeck, inDeck, fold } = live;
+  const bars = cueRulesFrom({ cuePreDrop: getPref("cuePreDrop") }).preDropBars;
+  const options = bassReturnCues(outDeck, inDeck, fold, aimOf(deck, trackId, outTrackId), mixExitOf(getPref("mixExits")), bars);
+  if (typeof options === "string") return false;
+  const row = options.find(r => r.drop.time === choice.drop.time && r.cue === choice.cue
+    && r.target.kind === choice.target.kind && r.target.time === choice.target.time);
+  if (!row) return false;
+  aims[deck] = { cue: row.cue, drop: row.drop, target: row.target, placed: true, trackId, outTrackId, manual: true };
+  now.seekTo(row.cue);
+  return true;
+}
+
+export function pressCue(...args: DeckArgs): boolean {
   const [deck, trackId, outTrackId] = args;
   const live = readMixDecks(...args);
   if (!live) return false;
@@ -113,7 +137,7 @@ export function pressCue(...args: Parameters<typeof readMixDecks>): boolean {
   return true;
 }
 
-export function pressMixTarget(from: MixTarget, ...args: Parameters<typeof readMixDecks>): boolean {
+export function pressMixTarget(from: MixTarget, ...args: DeckArgs): boolean {
   const [deck, trackId, outTrackId] = args;
   const live = readMixDecks(...args);
   if (!live) return false;
@@ -121,7 +145,7 @@ export function pressMixTarget(from: MixTarget, ...args: Parameters<typeof readM
   const aim = heldMixAim(aimOf(deck, trackId, outTrackId), inDeck.position);
   const next = mixPlan(outDeck, inDeck, fold, aim, mixExitOf(getPref("mixExits")), from);
   if (typeof next === "string") return false;
-  aims[deck] = { cue: aim?.cue ?? inDeck.position, target: next.target, drop: next.drop, placed: aim?.placed, trackId, outTrackId };
+  aims[deck] = { cue: aim?.cue ?? inDeck.position, target: next.target, drop: next.drop, placed: aim?.placed, trackId, outTrackId, manual: aim ? aims[deck]?.manual : undefined };
   return true;
 }
 
@@ -165,7 +189,8 @@ export function MixPointChip({ deck, trackId, time, duration, grid }: { deck: De
     label: TARGET_TEXT[target.kind],
     onStep: typeof next === "object" ? () => { if (pressMixTarget(target, ...args)) redraw(); } : null,
   };
-  const placement = cueForDrop(outDeck, inDeck, sync.fold, aim, first, cueRulesFrom({ cuePreDrop }).preDropBars);
+  const bars = cueRulesFrom({ cuePreDrop }).preDropBars;
+  const placement = cueForDrop(outDeck, inDeck, sync.fold, aim, first, bars);
   const cue: CueState = typeof placement === "string"
     ? { title: why(placement), onCue: null }
     : {
@@ -174,5 +199,20 @@ export function MixPointChip({ deck, trackId, time, duration, grid }: { deck: De
         : "Cue για drop · πάνω στο σημείο εισόδου",
       onCue: () => { if (pressCue(...args)) redraw(); },
     };
-  return <MixPointView deck={deck} state={state} cue={cue} target={targetState} />;
+  const kinds = inStructure && sectionKinds(inStructure.sections);
+  const firstMain = kinds?.indexOf("main") ?? -1;
+  const hasReturns = firstMain >= 0 && kinds?.some((kind, i) => i > firstMain && kind === "main" && kinds[i - 1] !== "main");
+  const returns = hasReturns && (typeof plan !== "string" || plan === "past-drop" || plan === "no-target") ? (
+      <BassReturnMenu key={`${trackId}:${outTrackId}`} deck={deck} bars={bars} selected={aim?.placed && aims[deck]?.manual ? aim.drop.time : undefined}
+        choices={() => {
+          const options = bassReturnCues(outDeck, inDeck, sync.fold, aim, first, bars);
+          return typeof options === "string" ? why(options) : options;
+        }}
+        onPick={choice => {
+          const placed = pressBassReturn(deck, trackId, outTrackId, choice);
+          redraw();
+          return placed;
+        }} />
+    ) : null;
+  return <MixPointView deck={deck} state={state} cue={cue} target={targetState} returns={returns} />;
 }
