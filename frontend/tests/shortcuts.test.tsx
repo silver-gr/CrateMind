@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ShortcutsDialogContent } from "../src/components/ShortcutsDialog";
 import { Dialog } from "../src/components/ui/dialog";
+import { isTypingTarget } from "../src/lib/keyboardGuard";
 import { libraryViews } from "../src/lib/libraryViews";
 import { PREP_KEYS, prepKeyAction, type PrepAction } from "../src/lib/prepQueue";
 import { shortcutSections, type ShortcutsContext } from "../src/lib/shortcuts";
@@ -212,4 +213,31 @@ test("the Library, split and focused control shortcuts still match their handler
   expect(sets).toContain('event.key === "F2"');
   expect(sets).toContain('event.key !== " " && event.key !== "Enter"');
   expect(sets).toContain('onSelect({ shift: false, toggle: event.key === " " })');
+});
+
+test("the Library K handler leaves modified or cancelled key events and scroll position alone", () => {
+  const library = source("pages/Library.tsx").split("// J/K navigation")[1];
+  const code = new Bun.Transpiler({ loader: "ts" }).transformSync(
+    library.slice(library.indexOf("function onKey("), library.indexOf('window.addEventListener("keydown", onKey)')),
+  );
+  const selection: number[] = [];
+  const scroll: number[] = [];
+  const handler = new Function("scope", `
+    const { isTypingTarget, select, scrollToIndex } = scope;
+    const inView = false, tagShown = false, grouped = null;
+    const view = [{ id: 21 }, { id: 42 }], selected = { track: view[1] };
+    const setTab = () => {}, tableRef = { current: { scrollToIndex } };
+    ${code}
+    return onKey;
+  `)({ isTypingTarget, select: (id: number) => selection.push(id), scrollToIndex: (i: number) => scroll.push(i) });
+  for (const key of ["k", "κ"]) {
+    for (const flag of ["metaKey", "ctrlKey", "altKey", "shiftKey", "isComposing", "defaultPrevented"]) {
+      handler({ key, code: "KeyK", target: null, [flag]: true });
+      expect(selection).toEqual([]);
+      expect(scroll).toEqual([]);
+    }
+  }
+  handler({ key: "k", code: "KeyK", target: null });
+  expect(selection).toEqual([21]);
+  expect(scroll).toEqual([0]);
 });

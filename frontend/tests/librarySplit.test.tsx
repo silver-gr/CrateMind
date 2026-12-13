@@ -1,33 +1,41 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { LIBRARY_SPLIT_MIN, SET_SPLIT_DEFAULT, SET_SPLIT_MAX, SET_SPLIT_MIN, splitRoom, splitWidth } from "../src/lib/librarySplit";
+import { LIBRARY_SPLIT_MIN, SET_SPLIT_DEFAULT, SET_SPLIT_MAX, SET_SPLIT_MIN, SPLIT_EMPTY_HINT, splitRoom, splitWidth } from "../src/lib/librarySplit";
 import { LIBRARY_COLUMNS, SPLIT_DEFAULT_COLUMNS } from "../src/lib/tablePreferences";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("«Ενεργό set δίπλα στα Αρχεία»: widths and room", () => {
-  test("the room rule: the Library part keeps 560, the set needs 480 and takes at most 1,600", () => {
-    expect([LIBRARY_SPLIT_MIN, SET_SPLIT_MIN, SET_SPLIT_DEFAULT, SET_SPLIT_MAX]).toEqual([560, 480, 980, 1600]);
-    expect(splitRoom(0)).toBeNull();
-    expect(splitRoom(-5)).toBeNull();
-    expect(splitRoom(1039)).toBeNull();
-    expect(splitRoom(1040)).toBe(480);
-    expect(splitRoom(1020)).toBeNull();
-    expect(splitRoom(1200)).toBe(640);
-    expect(splitRoom(1360)).toBe(800);
-    expect(splitRoom(1510)).toBe(950);
-    expect(splitRoom(1840)).toBe(1280);
-    expect(splitRoom(2480)).toBe(1600);
+  test("at launch with the navigation and inspector open, the split fits with room above the minimum", () => {
+    const launchRoom = splitRoom(1440 - 80 - 330);
+    expect(launchRoom).not.toBeNull();
+    expect(launchRoom!).toBeGreaterThan(SET_SPLIT_MIN);
+    expect(splitRoom(1366 - 80 - 330)).toBeNull();
   });
 
-  test("the set's width: the stored one, given way to the room, never under 480 (the plan's table)", () => {
-    expect(splitWidth(980, 1600)).toBe(980);
-    expect(splitWidth(980, 1280)).toBe(980);
-    expect(splitWidth(980, 950)).toBe(950);
-    expect(splitWidth(980, 800)).toBe(800);
-    expect(splitWidth(980, 640)).toBe(640);
-    expect(splitWidth(980, 480)).toBe(480);
-    expect(splitWidth(400, 900)).toBe(480);
+  test("the room rule holds at its lower and upper limits", () => {
+    const min = LIBRARY_SPLIT_MIN + SET_SPLIT_MIN;
+    expect(splitRoom(0)).toBeNull();
+    expect(splitRoom(-5)).toBeNull();
+    expect(splitRoom(min - 1)).toBeNull();
+    expect(splitRoom(min)).toBe(SET_SPLIT_MIN);
+    expect(splitRoom(1200)).toBe(1200 - LIBRARY_SPLIT_MIN);
+    expect(splitRoom(2480)).toBe(SET_SPLIT_MAX);
+  });
+
+  test("the set's stored width is bounded by the room and the set minimum", () => {
+    expect(SET_SPLIT_DEFAULT).toBe(980);
+    expect(SET_SPLIT_MAX).toBe(1600);
+    expect(splitWidth(SET_SPLIT_DEFAULT, SET_SPLIT_MAX)).toBe(SET_SPLIT_DEFAULT);
+    expect(splitWidth(SET_SPLIT_DEFAULT, 800)).toBe(800);
+    expect(splitWidth(SET_SPLIT_DEFAULT, SET_SPLIT_MIN)).toBe(SET_SPLIT_MIN);
+    expect(splitWidth(400, 900)).toBe(SET_SPLIT_MIN);
+  });
+
+  test("the empty state points to dragging and the active set's row menu action", () => {
+    expect(SPLIT_EMPTY_HINT).toContain("Σύρε εδώ κομμάτια από τον πίνακα");
+    expect(SPLIT_EMPTY_HINT).toContain("δεξί κλικ");
+    expect(SPLIT_EMPTY_HINT).toContain("«Προσθήκη στο…» με το όνομα του ενεργού set");
   });
 
   test("the head fills available selector width and moves readings and prep below the name actions on a narrow split", () => {

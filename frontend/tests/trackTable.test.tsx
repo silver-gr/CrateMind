@@ -228,15 +228,13 @@ test("the filled status pill: a capital first letter, BANGER in capitals, 13 px 
 
 test("the status column shows a filled pill with the status's icon, and rows are 52 px", () => {
   const source = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
-  expect(source).toContain("<StatusBadge status={t.personal_status} solid />");
+  expect(source).toContain("<StatusBadge status={t.personal_status} profile={libraryProfile} solid />");
   expect(source).toContain("const rowHeight = compact ? 40 : tableRowHeight(rowSizeOf(rowPref), fontSize);");   // 52 px at the normal sizes (tests/tableSize.test.tsx)
-  const badge = readFileSync(new URL("../src/components/ui/StatusBadge.tsx", import.meta.url), "utf8");
   for (const [status, tone] of Object.entries({ testing: "blue", approved: "cyan", weapon: "chartreuse", retired: "muted", avoid: "rose" })) {
-    expect(render({ compact: false, visibility: { status: true }, tracks: [{ ...fixture, personal_status: status }] })).toMatch(
-      new RegExp(`data-status-pill="${status}"[^>]*class="[^"]*bg-cm-${tone}\\b`),
-    );
+    const table = render({ compact: false, visibility: { status: true }, tracks: [{ ...fixture, personal_status: status }] });
+    expect(table).toMatch(new RegExp(`data-status-pill="${status}"[^>]*class="[^"]*bg-cm-${tone}\\b`));
+    expect(table).toMatch(/data-status-pill="[^"]+"[^>]*><svg[^>]+aria-hidden="true"/);
   }
-  expect(badge).toContain("const Icon = STATUS_LOOK[status as keyof typeof STATUS_LOOK]?.icon;");
 });
 
 test("the sub-genre cell: an outline pill with the glyph before the name, both in the sub-genre's colour", () => {
@@ -263,7 +261,7 @@ test("the role cell is Set Builder's outlined chip with its icon, right after th
   const sets = readFileSync(new URL("../src/components/SetTimeline.tsx", import.meta.url), "utf8");
   expect(sets).toContain("{capFirst(ROLE_LABEL[code])}</SmartChip>");
   // Set Builder's status is the Library table's filled pill.
-  expect(sets).toContain("<StatusBadge status={row.profile?.personal_status} solid />");
+  expect(sets).toContain("<StatusBadge status={row.profile?.personal_status} profile={libraryProfile} solid />");
 });
 
 test("«Κυματομορφή»: a row with a stored strip draws it in its own cell, shown by default and gone when hidden", async () => {

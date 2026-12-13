@@ -68,6 +68,34 @@ describe("breakFact", () => {
   });
 });
 
+describe("malformed structure measurements", () => {
+  test.each([
+    ["old synthetic sections", [{ start: 0, end: 64, bass: true }, { start: 64, end: 128, bass: false }, { start: 128, end: 192, bass: true }]],
+    ["missing sections", undefined],
+    ["empty sections", []],
+    ["null entry", [null, ...plain]],
+    ["missing beats outside a break", [{ start_s: 0, bass: false, level: 0.2 }, ...plain.slice(1)]],
+    ["zero beats", [sec(0, 0, true), ...plain.slice(1)]],
+    ["negative beats", [sec(0, -4, true), ...plain.slice(1)]],
+    ["nonfinite beats", [sec(0, Infinity, true), ...plain.slice(1)]],
+    ["negative start", [sec(-1, 64, true), ...plain.slice(1)]],
+    ["nonfinite start", [sec(NaN, 64, true), ...plain.slice(1)]],
+  ] as const)("%s makes both facts unknown", (_name, sections) => {
+    const invalid = { ...sure, sections } as unknown as TrackStructure;
+    const mix = mixReadiness(inputs({ structure: invalid }));
+    const longest = breakFact(true, invalid);
+    expect(mix).toEqual({ state: "unknown", reason: "failed" });
+    expect(longest).toEqual({ state: "unknown", reason: "failed" });
+    expect(measuredRailRows(mix, longest).map(row => row.value)).toEqual(["άγνωστο", "άγνωστο"]);
+  });
+
+  test("an older measured structure without build-up metadata still works", () => {
+    const old = { ...sure, version: 3 };
+    expect(mixReadiness(inputs({ structure: old }))).toEqual({ state: "ready" });
+    expect(breakFact(true, old)).toEqual({ state: "bars", bars: 12, start_s: 132 });
+  });
+});
+
 describe("mixReadiness", () => {
   test("ready: a confident own grid with a sure bar line and a sure structure", () => {
     expect(mixReadiness(inputs())).toEqual({ state: "ready" });

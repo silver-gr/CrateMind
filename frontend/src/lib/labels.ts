@@ -17,7 +17,6 @@ const THERAPY_STATUS_LABELS: Record<string, string> = {
   unknown: "Αταξινόμητο",
   testing: "Υπό δοκιμή",
   approved: "Εγκεκριμένο",
-  weapon: "Εγκεκριμένο",
   retired: "Αποσυρμένο",
   avoid: "Αποφυγή",
 };
@@ -143,10 +142,16 @@ const JOB_KIND_LABELS: Record<string, string> = {
   djay_import: "Import beatgrid djay",
 };
 
-export function statusLabel(status?: string | null, profile: LibraryProfile = getPref("libraryProfile")): string {
+export function statusLabel(
+  status?: string | null, profile: LibraryProfile = getPref("libraryProfile"), form: "full" | "short" = "full",
+): string {
   if (!status) return "";
-  if (profile === "therapy" && THERAPY_STATUS_LABELS[status]) return THERAPY_STATUS_LABELS[status];
-  return STATUS_LABELS[status] ?? valueLabel(status);
+  const key = editorStatus(status, profile);
+  if (form === "short") {
+    if (key === "weapon") return "BANGER";
+    if (profile === "therapy" && key === "approved") return "Έγκριση";
+  }
+  return (profile === "therapy" ? THERAPY_STATUS_LABELS[key] : STATUS_LABELS[key]) ?? valueLabel(key);
 }
 
 export function fieldLabel(field: string, profile: LibraryProfile = getPref("libraryProfile")): string {
