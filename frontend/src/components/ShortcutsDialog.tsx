@@ -13,6 +13,7 @@ import { onShortcutsRequest } from "../lib/shortcutsWindow";
 import { optionKeyName } from "../lib/tagKeys";
 import { visualsOpen } from "../lib/visuals";
 import { cn } from "../lib/cn";
+import { captureDialogOpener } from "../lib/dialogFocus";
 import { Crosshair, Disc3, Globe, Keyboard, type AppIcon } from "../lib/icons";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { Kbd } from "./ui/KeyboardHint";
@@ -146,10 +147,9 @@ export default function ShortcutsDialog() {
 
   useEffect(() => {
     let frame = 0;
-    function show(fromPrep = false) {
+    function show(fromPrep = false, returnFocus = captureDialogOpener()) {
       if (open || (!fromPrep && anotherSurfaceIsOpen())) return false;
-      const active = document.activeElement;
-      opener.current = active instanceof HTMLElement ? active : null;
+      opener.current = returnFocus;
       setOpen(true);
       return true;
     }
@@ -166,8 +166,9 @@ export default function ShortcutsDialog() {
     }
     const unsubscribe = onShortcutsRequest(() => {
       // A command palette selection can hand off to this dialog after its own close has reached the DOM.
+      const returnFocus = captureDialogOpener();
       window.cancelAnimationFrame(frame);
-      frame = window.requestAnimationFrame(() => show());
+      frame = window.requestAnimationFrame(() => show(false, returnFocus));
     });
     window.addEventListener("keydown", onKey);
     return () => {
@@ -178,18 +179,13 @@ export default function ShortcutsDialog() {
   }, [open]);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={setOpen} returnFocus={opener.current}>
       {open && (
         <DialogContent data-instant aria-describedby={undefined}
           className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl lg:max-w-5xl"
           onOpenAutoFocus={event => {
             event.preventDefault();
             document.querySelector<HTMLElement>("[data-shortcuts-body]")?.focus({ preventScroll: true });
-          }}
-          onCloseAutoFocus={event => {
-            event.preventDefault();
-            opener.current?.focus({ preventScroll: true });
-            opener.current = null;
           }}
           onInteractOutside={event => {
             if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]")) event.preventDefault();

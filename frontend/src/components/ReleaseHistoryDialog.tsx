@@ -9,11 +9,8 @@ export default function ReleaseHistoryDialog() {
   const [open, setOpen] = useState(false);
   const [version, setVersion] = useState<string>();
   const content = useRef<HTMLDivElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
   useEffect(() => { noteWindowOpen("release-history", open); return () => noteWindowOpen("release-history", false); }, [open]);
   useEffect(() => onReleaseHistoryRequest(requested => {
-    const active = document.activeElement;
-    opener.current = active instanceof HTMLElement ? active : null;
     setVersion(requested);
     setOpen(true);
   }), []);
@@ -34,7 +31,6 @@ export default function ReleaseHistoryDialog() {
           event.preventDefault();
           content.current?.querySelector<HTMLElement>("[data-release-history-body]")?.focus({ preventScroll: true });
         }}
-        onCloseAutoFocus={event => { event.preventDefault(); opener.current?.focus({ preventScroll: true }); }}
         onInteractOutside={event => {
           if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]")) event.preventDefault();
         }}

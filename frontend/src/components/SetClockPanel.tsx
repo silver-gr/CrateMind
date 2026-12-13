@@ -1,7 +1,7 @@
 // Set Builder › «Ρολόι βραδιάς»: the set's start time, the slot's end and the overlap of each mix (lib/setClock.ts).
 // The plan is a per-device preference per set (`Prefs.setClocks`), written when a field is left or Enter is pressed; the
 // rows' times are drawn by SetTimeline.
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { cn } from "../lib/cn";
 import { Clock } from "../lib/icons";
 import type { SetClockPlan } from "../lib/prefs";
@@ -30,6 +30,7 @@ function TimeField({ label, value, placeholder, onCommit, disabled, optional }: 
    *  is no time. */
   label: string; value: string; placeholder: string; onCommit: (text: string) => string | null; disabled?: boolean; optional?: boolean;
 }) {
+  const id = useId();
   const [text, setText] = useState(value);
   const [bad, setBad] = useState(false);
   useEffect(() => { setText(value); setBad(false); }, [value]);
@@ -40,14 +41,15 @@ function TimeField({ label, value, placeholder, onCommit, disabled, optional }: 
     if (shown !== null) setText(shown);
   };
   return (
-    <label className="block min-w-0">
-      <span className="micro-caption text-cm-faint">{label}{optional && <span className="font-normal"> · προαιρετικό</span>}</span>
-      <Input value={text} placeholder={placeholder} inputMode="numeric" disabled={disabled} aria-invalid={bad || undefined}
+    <div className="min-w-0">
+      <label htmlFor={id} className="micro-caption text-cm-faint">{label}{optional && <span className="font-normal"> · προαιρετικό</span>}</label>
+      <Input id={id} value={text} placeholder={placeholder} inputMode="numeric" disabled={disabled} aria-invalid={bad || undefined}
+        aria-describedby={bad ? `${id}-error` : undefined}
         className="mt-1 h-8 font-mono tabular-nums" onClear={() => commit("")}
         onChange={event => setText(event.target.value)} onBlur={() => commit(text)}
         onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); commit(text); } }} />
-      {bad && <span role="alert" className="mt-1 block text-2xs text-cm-rose">{BAD_TIME}</span>}
-    </label>
+      {bad && <span id={`${id}-error`} role="alert" className="mt-1 block text-2xs text-cm-rose">{BAD_TIME}</span>}
+    </div>
   );
 }
 

@@ -7,11 +7,26 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 import { cn } from "@/lib/cn"
 import { clearSearchOnEscape } from "@/lib/escapeClears"
 import { Button } from "@/components/ui/button"
+import { captureDialogOpener, rememberDialogOpener, restoreDialogOpener } from "@/lib/dialogFocus"
+
+const DialogOpener = React.createContext<React.RefObject<HTMLElement | null> | null>(null)
 
 function Dialog({
+  returnFocus,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+}: React.ComponentProps<typeof DialogPrimitive.Root> & { returnFocus?: HTMLElement | null }) {
+  const opener = React.useRef<HTMLElement | null>(null)
+  const wasOpen = React.useRef(false)
+  const open = props.open ?? props.defaultOpen
+  React.useLayoutEffect(() => {
+    if (open && !wasOpen.current) opener.current = returnFocus === undefined ? captureDialogOpener() : returnFocus
+    wasOpen.current = Boolean(open)
+  }, [open, returnFocus])
+  return (
+    <DialogOpener.Provider value={opener}>
+      <DialogPrimitive.Root data-slot="dialog" {...props} />
+    </DialogOpener.Provider>
+  )
 }
 
 function DialogTrigger({
@@ -51,6 +66,35 @@ function DialogOverlay({
 export const DIALOG_CLOSE_CLASS =
   "absolute top-3 right-3 grid size-8 place-items-center rounded-lg text-cm-muted transition-[background-color,color] duration-150 hover:bg-cm-contrast/8 hover:text-cm-text focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
 
+/** Shared focus lifecycle for the standard dialog, the custom windows, and sheets. */
+function DialogSurface({ onOpenAutoFocus, onCloseAutoFocus, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+  const captured = React.useContext(DialogOpener)
+  const opener = React.useRef<HTMLElement | null>(null)
+  const parent = React.useRef<HTMLElement | null>(null)
+  return (
+    <DialogPrimitive.Content {...props}
+      onOpenAutoFocus={event => {
+        const content = event.target as HTMLElement
+        const back = captured?.current ?? captureDialogOpener(content.ownerDocument)
+        opener.current = back && !content.contains(back) ? back : null
+        parent.current = opener.current?.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]') ?? null
+        rememberDialogOpener(content, opener.current)
+        onOpenAutoFocus?.(event)
+      }}
+      onCloseAutoFocus={event => {
+        onCloseAutoFocus?.(event)
+        const back = opener.current ?? captured?.current ?? null
+        const fallback = parent.current
+        opener.current = null
+        parent.current = null
+        if (event.defaultPrevented || !back) return
+        event.preventDefault()
+        if (!restoreDialogOpener(back)) restoreDialogOpener(fallback)
+      }}
+    />
+  )
+}
+
 function DialogContent({
   className,
   overlayClassName,
@@ -67,7 +111,7 @@ function DialogContent({
       <DialogOverlay className={overlayClassName} />
       {/* Rounded to whole pixels: the blur makes the window a layer of its own, and WebKit draws a layer shifted by half a
           pixel with soft text. */}
-      <DialogPrimitive.Content
+      <DialogSurface
         data-slot="dialog-content"
         className={cn(
           "fixed top-[round(50%,1px)] left-[round(50%,1px)] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[round(-50%,1px)] translate-y-[round(-50%,1px)] gap-4 rounded-2xl border surface-menu p-6 ease-out outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-98 data-[state=closed]:duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-96 data-[state=open]:slide-in-from-bottom-1 data-[state=open]:duration-240 sm:max-w-lg",
@@ -86,7 +130,7 @@ function DialogContent({
             <span className="sr-only">Κλείσιμο</span>
           </DialogPrimitive.Close>
         )}
-      </DialogPrimitive.Content>
+      </DialogSurface>
     </DialogPortal>
   )
 }
@@ -163,6 +207,7 @@ export {
   DialogHeader,
   DialogOverlay,
   DialogPortal,
+  DialogSurface,
   DialogTitle,
   DialogTrigger,
 }

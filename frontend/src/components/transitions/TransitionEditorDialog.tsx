@@ -253,10 +253,9 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
       setSaving(false);
     }
   };
-  const requestClose = () => {
+  const requestClose = (at = document.activeElement) => {
     if (!dirty) { onClose(); return; }
     if (confirmClose) return; // the card is already open: keep the control it will hand the focus back to
-    const at = document.activeElement;
     returnFocus.current = at instanceof HTMLElement && contentRef.current?.contains(at) ? at : null;
     setConfirmClose(true);
   };
@@ -381,7 +380,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
               <Button size="sm" disabled={!dirty || saving} onClick={() => { void save(); }} className="min-w-28 active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-40 disabled:saturate-0">
                 <Save aria-hidden="true" />{saving ? EDITOR_COPY.saving : MIX_COPY.save}
               </Button>
-              <Button ref={closeRef} size="icon" variant="ghost" aria-label={MIX_COPY.close} title={MIX_COPY.close} onClick={requestClose}>
+              <Button ref={closeRef} size="icon" variant="ghost" aria-label={MIX_COPY.close} title={MIX_COPY.close} onClick={event => requestClose(event.currentTarget)}>
                 <X aria-hidden="true" />
               </Button>
             </div>

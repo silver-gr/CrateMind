@@ -214,10 +214,11 @@ export function PlaylistImportDialog({ defaultTarget, onClose, onImported }: Pro
                   : "Κρατά κάθε κομμάτι μία φορά, με τη σειρά της συλλογής."}
               </p>
             </fieldset>
-            <label className="block space-y-2 text-sm font-medium">Όνομα {target}
-              <Input required maxLength={255} value={name} disabled={creating} placeholder={target === "set" ? "Όνομα νέου set" : "Όνομα νέου crate"}
+            <div className="block space-y-2 text-sm font-medium">
+              <label htmlFor={`${id}-name`}>{target === "set" ? "Τίτλος set" : "Όνομα crate"}</label>
+              <Input id={`${id}-name`} required maxLength={255} value={name} disabled={creating} placeholder={target === "set" ? "Όνομα νέου set" : "Όνομα νέου crate"}
                 onChange={event => setName(event.target.value)} />
-            </label>
+            </div>
             {busy && <p role="status" className="flex items-center gap-2 text-sm text-cm-muted"><Loader2 className="size-4 animate-spin" aria-hidden="true" />
               {phase === "reading" ? "Ανάγνωση αρχείου…" : phase === "previewing" ? "Αντιστοίχιση κομματιών…" : "Δημιουργία λίστας…"}
             </p>}

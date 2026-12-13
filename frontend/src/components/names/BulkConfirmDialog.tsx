@@ -8,7 +8,7 @@ import { Loader2, Trash2 } from "../../lib/icons";
  *  A removal adds what goes with the tracks (`lines` under `linesTitle`), an amber `warning` and a closing `note`, and
  *  is `danger`: a rose frame, a trash mark on the title and the destructive button (the owner, 2026-12-04). While the
  *  action runs, the button keeps its width and shows a spinner in place of its words. */
-export function BulkConfirmDialog({ confirm, busy, danger = false, onCancel, onConfirm, onCloseAutoFocus }: {
+export function BulkConfirmDialog({ confirm, busy, danger = false, onCancel, onConfirm, onCloseAutoFocus, returnFocus }: {
   /** null keeps the dialog closed. */
   confirm: {
     title: string; text: string; button: string;
@@ -20,10 +20,11 @@ export function BulkConfirmDialog({ confirm, busy, danger = false, onCancel, onC
   onCancel: () => void;
   onConfirm: () => void;
   onCloseAutoFocus?: (event: Event) => void;
+  returnFocus?: HTMLElement | null;
 }) {
   const cancel = useRef<HTMLButtonElement>(null);
   return (
-    <Dialog open={confirm !== null} onOpenChange={open => { if (!open && !busy) onCancel(); }}>
+    <Dialog open={confirm !== null} returnFocus={returnFocus} onOpenChange={open => { if (!open && !busy) onCancel(); }}>
       <DialogContent showCloseButton={false} data-danger={danger || undefined} className={danger ? "border-cm-rose/40" : undefined} onCloseAutoFocus={onCloseAutoFocus} onOpenAutoFocus={event => {
         event.preventDefault();
         cancel.current?.focus();

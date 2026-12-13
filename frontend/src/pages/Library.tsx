@@ -1,7 +1,7 @@
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { resolveActiveSet } from "../lib/activeSet";
 import { setOpenTrack } from "../lib/openTrack";
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -222,6 +222,7 @@ export default function Library() {
   const chooseActiveSet = useCallback((id: number) => setPref("setsLastId", id), []);
   const [nameDialog, setNameDialog] = useState<{ kind: "set" } | { kind: "crate"; query: string } | null>(null);
   const [nameInput, setNameInput] = useState("");
+  const nameInputId = useId();
   const [savingName, setSavingName] = useState(false);
   const [soundCloudSummary, setSoundCloudSummary] = useState<SoundCloudSummary | null>(null);
   const [soundCloudReviewOpen, setSoundCloudReviewOpen] = useState(false);
@@ -1591,10 +1592,10 @@ export default function Library() {
         <DialogContent aria-describedby={undefined}>
           <DialogHeader><DialogTitle>{nameDialog?.kind === "crate" ? "Αποθήκευση ως crate" : "Νέο set"}</DialogTitle></DialogHeader>
           <form onSubmit={saveNamedAction} className="space-y-4">
-            <label className="block space-y-2">
-              {nameDialog?.kind === "crate" ? "Όνομα crate" : "Τίτλος set"}
-              <Input autoFocus required value={nameInput} disabled={savingName} onChange={event => setNameInput(event.target.value)} />
-            </label>
+            <div className="block space-y-2">
+              <label htmlFor={nameInputId}>{nameDialog?.kind === "crate" ? "Όνομα crate" : "Τίτλος set"}</label>
+              <Input id={nameInputId} required value={nameInput} disabled={savingName} onChange={event => setNameInput(event.target.value)} />
+            </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" disabled={savingName} onClick={() => setNameDialog(null)}>Ακύρωση</Button>
               <Button type="submit" disabled={savingName || !nameInput.trim()}>{savingName ? "Αποθήκευση…" : "Αποθήκευση"}</Button>

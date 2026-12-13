@@ -67,14 +67,21 @@ export function SettingRow({
   mark?: ReactNode;
 }) {
   const padding = useRowPadding();
+  const id = useId();
+  const described = Boolean(help && children);
+  const group = {
+    role: described ? "group" : undefined,
+    "aria-labelledby": described ? id : undefined,
+    "aria-describedby": described ? `${id}-help` : undefined,
+  };
   if (mark) {
     return (
-      <div data-setting-row className={cn("flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1.5 px-4", padding, className)}>
+      <div data-setting-row {...group} className={cn("flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1.5 px-4", padding, className)}>
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <span className="flex shrink-0 items-center">{mark}</span>
           <div className="min-w-0">
-            <div className="text-ui leading-5 font-medium text-cm-text">{label}</div>
-            {help && <div className={HELP}>{help}</div>}
+            <div id={group["aria-labelledby"]} className="text-ui leading-5 font-medium text-cm-text">{label}</div>
+            {help && <div id={group["aria-describedby"]} className={HELP}>{help}</div>}
           </div>
         </div>
         {children && <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">{children}</div>}
@@ -82,12 +89,12 @@ export function SettingRow({
     );
   }
   return (
-    <div data-setting-row className={cn("min-w-0 px-4", padding, className)}>
+    <div data-setting-row {...group} className={cn("min-w-0 px-4", padding, className)}>
       <div className="flex min-h-8 flex-wrap items-center gap-x-6 gap-y-1.5">
-        <div className="min-w-0 text-ui leading-5 font-medium text-cm-text">{label}</div>
+        <div id={group["aria-labelledby"]} className="min-w-0 text-ui leading-5 font-medium text-cm-text">{label}</div>
         {children && <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">{children}</div>}
       </div>
-      {help && <div className={cn("mt-0.5", HELP)}>{help}</div>}
+      {help && <div id={group["aria-describedby"]} className={cn("mt-0.5", HELP)}>{help}</div>}
     </div>
   );
 }
@@ -117,6 +124,7 @@ export function SettingToggle({
   centered?: boolean;
 }) {
   const id = useId();
+  const helpId = help ? `${id}-help` : undefined;
   const padding = useRowPadding();
   return (
     <div data-setting-row className={cn("flex min-w-0 gap-2.5 px-4", centered ? "items-center" : "items-start", padding, className)}>
@@ -128,12 +136,13 @@ export function SettingToggle({
         disabled={disabled}
         onCheckedChange={onCheckedChange}
         aria-label={ariaLabel ?? (typeof label === "string" ? label : undefined)}
+        aria-describedby={helpId}
       />
       <div className="min-w-0">
         <label htmlFor={id} className={cn("text-ui leading-5 font-medium text-cm-text", disabled ? "cursor-default" : "cursor-pointer")}>
           {label}
         </label>
-        {help && <div className={cn("mt-0.5", HELP)}>{help}</div>}
+        {help && <div id={helpId} className={cn("mt-0.5", HELP)}>{help}</div>}
       </div>
     </div>
   );

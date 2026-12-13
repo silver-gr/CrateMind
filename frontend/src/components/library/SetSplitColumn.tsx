@@ -11,6 +11,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { LoadingLine } from "../ui/LoadingLine";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
+import { captureDialogOpener } from "../../lib/dialogFocus";
 import { announceExport } from "../../lib/exportDone";
 import { exportForRekordbox } from "../../lib/rekordboxExport";
 import { apiMessage } from "../../lib/facets";
@@ -92,7 +93,7 @@ function SetSplitColumn({
   const setSelector = useRef<HTMLButtonElement>(null);
   const splitHead = useRef<HTMLDivElement>(null);
   const [gigPrep, setGigPrep] = useState(false);
-  const [autoSet, setAutoSet] = useState<PlanStart[] | null>(null);
+  const [autoSet, setAutoSet] = useState<{ starts: PlanStart[]; opener: HTMLElement | null } | null>(null);
   const [startingAutoSet, setStartingAutoSet] = useState(false);
   const [reordering, setReordering] = useState<Pick<DJSet, "id" | "title"> | null>(null);
   useEffect(() => {
@@ -199,10 +200,11 @@ function SetSplitColumn({
 
   async function openAutoSet() {
     if (startingAutoSet) return;
+    const opener = captureDialogOpener();
     setStartingAutoSet(true);
     try {
       const starts = await autoSetStarts();
-      if (splitHead.current) setAutoSet(starts);
+      if (splitHead.current) setAutoSet({ starts, opener });
     } finally {
       setStartingAutoSet(false);
     }
@@ -326,7 +328,7 @@ function SetSplitColumn({
         }} />
       {libraryProfile === "dj" && <>
         <AutoSetDialog open={autoSet !== null} onOpenChange={open => { if (!open) setAutoSet(null); }}
-          starts={autoSet ?? []} onCreated={activateCreatedSet} />
+          starts={autoSet?.starts ?? []} returnFocus={autoSet?.opener} onCreated={activateCreatedSet} />
         <SetReorderDialog target={reordering} onClose={() => setReordering(null)}
           onSaved={created => { setReordering(null); activateCreatedSet(created); }} />
       </>}

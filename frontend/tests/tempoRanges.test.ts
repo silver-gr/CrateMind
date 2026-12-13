@@ -161,8 +161,8 @@ describe("«Ανάλυση BPM» dialog", () => {
 
   test("Enter or Space on a crate card's action buttons runs the button, not the card", () => {
     const crates = source("components/library/LibraryCrates.tsx");
-    const handler = crates.slice(crates.indexOf("onKeyDown={(e) => {"), crates.indexOf("onOpen();", crates.indexOf("onKeyDown={(e) => {")));
-    expect(handler).toContain("if (e.target !== e.currentTarget) return;");
-    expect(handler.indexOf("e.target !== e.currentTarget")).toBeLessThan(handler.indexOf("e.preventDefault()"));
+    const card = crates.slice(crates.indexOf("function CrateCard("));
+    expect(card).not.toContain("onKeyDown=");
+    expect(card).toMatch(/<button[^>]*onClick=\{onOpen\}[^>]*>[\s\S]*?<\/button>[\s\S]*?<button[^>]*onClick=\{onAnalyze\}/);
   });
 });

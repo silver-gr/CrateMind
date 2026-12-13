@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { useListMotion } from "../../lib/useListMotion";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
@@ -72,6 +72,7 @@ export default function LibraryCrates({
   const [importing, setImporting] = useState(false);
 
   // Edit dialog
+  const editId = useId();
   const [editTarget, setEditTarget] = useState<SavedSearch | null>(null);
   const [editName, setEditName] = useState("");
   const [editQuery, setEditQuery] = useState("");
@@ -91,7 +92,7 @@ export default function LibraryCrates({
       const data = await api.listSearches();
       setSearches(sortSearches(data));
     } catch {
-      toast.error("Αποτυχία φόρτωσης crates");
+      toast.error("Δεν φορτώθηκαν οι αποθηκευμένες αναζητήσεις");
     } finally {
       setLoading(false);
     }
@@ -112,7 +113,7 @@ export default function LibraryCrates({
       setSearches((prev) => sortSearches(prev.map((x) => (x.id === s.id ? updated : x))));
       onChanged?.();
     } catch {
-      toast.error("Αποτυχία αλλαγής pin");
+      toast.error("Δεν άλλαξε το καρφίτσωμα");
     }
   }
 
@@ -122,7 +123,7 @@ export default function LibraryCrates({
       setSearches((prev) => prev.filter((x) => x.id !== s.id));
       if (mainCrateId === s.id) setMainCrateId(null);
       onChanged?.();
-      toast.success(`Crate "${s.name}" διαγράφηκε`);
+      toast.success(`Διαγράφηκε η αναζήτηση «${s.name}»`);
     } catch {
       toast.error("Αποτυχία διαγραφής");
     }
@@ -144,7 +145,7 @@ export default function LibraryCrates({
       setSearches((prev) => sortSearches(prev.map((x) => (x.id === editTarget.id ? updated : x))));
       setEditTarget(null);
       onChanged?.();
-      toast.success("Crate αποθηκεύτηκε");
+      toast.success("Η αναζήτηση αποθηκεύτηκε");
     } catch {
       toast.error("Αποτυχία αποθήκευσης");
     }
@@ -169,13 +170,13 @@ export default function LibraryCrates({
   const unpinned = searches.filter((s) => !s.pinned);
 
   return (
-    <section id="library-crates" aria-label="Crates" className="relative flex min-h-0 min-w-0 flex-col">
+    <section id="library-crates" aria-label="Αποθηκευμένες αναζητήσεις" className="relative flex min-h-0 min-w-0 flex-col">
       <div data-tour="library-crates" className="panel-head-edge flex shrink-0 items-center justify-between border-b-0 px-3 py-1.5">
         {/* The list under this head starts under a cap that is round at both ends (as «Καλλιτέχνες» and «Φίλτρα»). */}
         <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-full h-4 rounded-t-2xl border-x border-t border-cm-border" />
         <h2 className="flex items-center gap-1.5 text-sm font-semibold">
           <Boxes aria-hidden="true" className="size-4 shrink-0 text-cm-muted" />
-          Crates
+          Αναζητήσεις
         </h2>
         <Button type="button" size="xs" variant="ghost" className="text-cm-muted hover:text-cm-text"
           aria-label="Εισαγωγή M3U8 ή M3U ως set ή crate" onClick={() => setImporting(true)}>
@@ -188,7 +189,7 @@ export default function LibraryCrates({
             <Loader2 className="h-6 w-6 animate-spin text-cm-faint" />
           </div>
         ) : searches.length === 0 ? (
-          <EmptyState icon={Archive} title="Δεν υπάρχουν crates">
+          <EmptyState icon={Archive} title="Δεν υπάρχουν αποθηκευμένες αναζητήσεις">
             Αποθήκευσε μια αναζήτηση ή εισήγαγε μια λίστα M3U8 ή M3U.
           </EmptyState>
         ) : (
@@ -295,21 +296,29 @@ export default function LibraryCrates({
       >
         <DialogContent className="glass border-cm-contrast/10">
           <DialogHeader>
-            <DialogTitle className="text-cm-text">Επεξεργασία crate</DialogTitle>
+            <DialogTitle className="text-cm-text">Επεξεργασία αναζήτησης</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2">
-            <Input
-              placeholder="Όνομα…"
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-              className="text-cm-text placeholder:text-cm-faint"
-            />
-            <Input
-              placeholder="Query…"
-              value={editQuery}
-              onChange={(e) => setEditQuery(e.target.value)}
-              className="text-cm-text placeholder:text-cm-faint"
-            />
+            <div className="space-y-1">
+              <label htmlFor={`${editId}-name`} className="block micro-caption text-cm-faint">Όνομα</label>
+              <Input
+                id={`${editId}-name`}
+                placeholder="Όνομα…"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="text-cm-text placeholder:text-cm-faint"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor={`${editId}-query`} className="block micro-caption text-cm-faint">Αναζήτηση</label>
+              <Input
+                id={`${editId}-query`}
+                placeholder="Αναζήτηση…"
+                value={editQuery}
+                onChange={(e) => setEditQuery(e.target.value)}
+                className="text-cm-text placeholder:text-cm-faint"
+              />
+            </div>
             {editQuery.trim() && (
               <div className="flex flex-wrap gap-1.5">
                 {parseQueryChips(editQuery, facets).map((c, i) => (
@@ -372,21 +381,16 @@ function CrateCard({ s, onOpen, onPin, mainCrateId, onToggleMain, onEdit, onAnal
       interactive
       spotlight
       data-crate-id={s.id}
-      className="flex flex-col gap-2.5 p-3"
-      onClick={onOpen}
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return; // the action buttons handle their own keys
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-      aria-label={`Crate ${s.name} — ${s.count.toLocaleString("el-GR")} κομμάτια`}
+      className="flex cursor-default flex-col gap-2.5 p-3"
     >
-      {/* Title row */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
+      <button
+        type="button"
+        onClick={onOpen}
+        data-menu-opener
+        aria-label={`Άνοιγμα αναζήτησης «${s.name}», ${s.count.toLocaleString("el-GR")} κομμάτια`}
+        className="flex cursor-pointer items-start justify-between gap-2 rounded-md text-left focus-visible:outline-2 focus-visible:outline-cm-cyan/60"
+      >
+        <span className="flex min-w-0 items-center gap-1.5">
           {s.pinned && (
             <Pin
               className="h-3.5 w-3.5 shrink-0 text-cm-amber"
@@ -394,18 +398,14 @@ function CrateCard({ s, onOpen, onPin, mainCrateId, onToggleMain, onEdit, onAnal
             />
           )}
           <span className="truncate font-medium text-cm-text">{s.name}</span>
-        </div>
+        </span>
         <span className="shrink-0 rounded-full border border-cm-contrast/10 bg-cm-contrast/5 px-2 py-0.5 font-mono text-xs tabular-nums text-cm-muted">
           {s.count.toLocaleString("el-GR")}
         </span>
-      </div>
+      </button>
 
-      {/* Query chips — click won't bubble to card */}
       {chips.length > 0 && (
-        <div
-          className="flex flex-wrap gap-1"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="flex flex-wrap gap-1">
           {chips.slice(0, 5).map((c, i) => (
             <SmartChip key={i} tone={c.tone} className="text-2xs">
               {c.label}
@@ -420,11 +420,8 @@ function CrateCard({ s, onOpen, onPin, mainCrateId, onToggleMain, onEdit, onAnal
       )}
 
       {/* Action strip */}
-      <div
-        className="mt-auto flex items-center gap-2 border-t border-cm-contrast/8 pt-2.5"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <Tip text={s.pinned ? "Αφαίρεση pin" : "Καρφίτσωμα"}>
+      <div className="mt-auto flex items-center gap-2 border-t border-cm-contrast/8 pt-2.5">
+        <Tip text={s.pinned ? "Ξεκαρφίτσωμα" : "Καρφίτσωμα"}>
         <button
           type="button"
           onClick={onPin}

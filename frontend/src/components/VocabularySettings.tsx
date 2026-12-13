@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
+import { captureDialogOpener } from "../lib/dialogFocus";
 import { apiMessage, notifyFacetsChanged, useFacets } from "../lib/facets";
 import { errorStatus } from "../lib/labels";
 import { usePref } from "../lib/prefs";
@@ -49,10 +50,11 @@ export function VocabularySettings() {
   const [busy, setBusy] = useState(false);
   const [newLabel, setNewLabel] = useState("");
   const [newMulti, setNewMulti] = useState(true);
-  const [confirm, setConfirm] = useState<{ message: string; run: () => Promise<unknown> } | null>(null);
+  const [confirm, setConfirm] = useState<{ message: string; run: () => Promise<unknown>; opener?: HTMLElement | null } | null>(null);
 
   /** Run one vocabulary write; a 409 that needs confirmation opens the dialog with the server's message. */
-  async function write(action: () => Promise<unknown>, forced?: () => Promise<unknown>) {
+  async function write(action: () => Promise<unknown>, forced?: () => Promise<unknown>, button?: HTMLElement | null) {
+    const opener = forced ? button ?? captureDialogOpener() : undefined;
     setBusy(true);
     try {
       await action();
@@ -60,7 +62,7 @@ export function VocabularySettings() {
       return true;
     } catch (error) {
       const message = apiMessage(error);
-      if (forced && needsForce(error)) setConfirm({ message, run: forced });
+      if (forced && needsForce(error)) setConfirm({ message, run: forced, opener });
       else toast.error(message);
       return false;
     } finally {
@@ -141,7 +143,7 @@ export function VocabularySettings() {
         <Button type="submit" size="sm" className="shrink-0" disabled={busy || !newLabel.trim()}>Νέο λεξιλόγιο</Button>
       </form>
 
-      <Dialog open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }}>
+      <Dialog open={confirm !== null} returnFocus={confirm?.opener} onOpenChange={open => { if (!open) setConfirm(null); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Επιβεβαίωση διαγραφής</DialogTitle>
@@ -178,13 +180,14 @@ function FacetCard({
 }: {
   facet: Facet;
   busy: boolean;
-  write: (action: () => Promise<unknown>, forced?: () => Promise<unknown>) => Promise<boolean>;
+  write: (action: () => Promise<unknown>, forced?: () => Promise<unknown>, button?: HTMLElement | null) => Promise<boolean>;
   /** Opens the delete dialog with these words; its held button runs the action. */
   ask: (message: string, run: () => Promise<unknown>) => void;
 }) {
   const [label, setLabel] = useState(facet.label);
   const [newValue, setNewValue] = useState("");
   const [renaming, setRenaming] = useState<{ id: number; text: string } | null>(null);
+  const valueDeleteButtons = useRef(new Map<number, HTMLButtonElement>());
 
   useEffect(() => setLabel(facet.label), [facet.label]);
 
@@ -282,6 +285,10 @@ function FacetCard({
             </Tip>
             {/* Held for a second: a value's delete has no undo. A value some tracks hold still asks in the dialog. */}
             <HoldButton
+              ref={button => {
+                if (button) valueDeleteButtons.current.set(value.id, button);
+                else valueDeleteButtons.current.delete(value.id);
+              }}
               variant="outline"
               size="icon-xs"
               disabled={busy}
@@ -289,7 +296,9 @@ function FacetCard({
               armedText="Πάτησε ξανά για διαγραφή της τιμής"
               aria-label={`Διαγραφή τιμής: ${value.value}`}
               className={DELETE_OUTLINE}
-              onConfirm={() => void write(() => api.deleteFacetValue(value.id), () => api.deleteFacetValue(value.id, true))}
+              onConfirm={() => void write(
+                () => api.deleteFacetValue(value.id), () => api.deleteFacetValue(value.id, true), valueDeleteButtons.current.get(value.id),
+              )}
             ><Trash2 /></HoldButton>
           </li>
         ))}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type R
 import { useLocation, useNavigationType } from "react-router-dom";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useReducedMotionConfig } from "motion/react";
-import { Dialog, DialogOverlay, DialogPortal, DIALOG_CLOSE_CLASS } from "./ui/dialog";
+import { Dialog, DialogOverlay, DialogPortal, DialogSurface, DIALOG_CLOSE_CLASS } from "./ui/dialog";
 import { AnimatedNumber } from "./ui/AnimatedNumber";
 import { BrandMark } from "./layout/Sidebar";
 import { api } from "../lib/api";
@@ -366,7 +366,7 @@ export default function AboutDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogPortal>
         <DialogOverlay className="cm-about-backdrop" />
-        <DialogPrimitive.Content
+        <DialogSurface
           data-slot="dialog-content"
           ref={contentRef}
           // Focus lands on the window itself, not on a control: opened from the native menu, no button shows a ring.
@@ -379,7 +379,7 @@ export default function AboutDialog() {
             <span className="sr-only">Κλείσιμο</span>
           </DialogPrimitive.Close>
           <AboutBody />
-        </DialogPrimitive.Content>
+        </DialogSurface>
       </DialogPortal>
     </Dialog>
   );

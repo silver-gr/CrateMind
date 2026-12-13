@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Navigate, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router-dom";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { Dialog, DialogOverlay, DialogPortal } from "./ui/dialog";
+import { Dialog, DialogOverlay, DialogPortal, DialogSurface } from "./ui/dialog";
 import { isDesktopRuntime } from "../lib/desktopRuntime";
 import { resolveSettingsTarget } from "../lib/settingsSections";
 import {
@@ -44,7 +44,6 @@ export default function SettingsDialog() {
   useEffect(() => { noteWindowOpen("settings", open); return () => noteWindowOpen("settings", false); }, [open]);
   const [requested, setRequested] = useState<string | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const returnFocus = useRef<HTMLElement | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -96,24 +95,15 @@ export default function SettingsDialog() {
           <DialogOverlay />
           {/* The box spans the window under the top bar and lets clicks through to the backdrop (which closes the window);
               only the panel inside takes the pointer. Radix sets pointer-events itself, hence the inline style. */}
-          <DialogPrimitive.Content
+          <DialogSurface
             ref={contentRef}
             aria-describedby={undefined}
             style={{ pointerEvents: "none" }}
             onOpenAutoFocus={event => {
               // The search first: Cmd+, then typing finds a setting. Before the body has loaded, the window itself.
               event.preventDefault();
-              const active = document.activeElement;
-              returnFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
               const content = contentRef.current;
               (content?.querySelector<HTMLInputElement>(SEARCH_SELECTOR) ?? content)?.focus();
-            }}
-            onCloseAutoFocus={event => {
-              // No trigger (Radix would focus none): back to where the focus was when the window opened, if it is still there.
-              event.preventDefault();
-              const back = returnFocus.current;
-              returnFocus.current = null;
-              if (back?.isConnected) back.focus({ preventScroll: true });
             }}
             onInteractOutside={event => {
               // A toast over the window (a scan's or a backup's result) is closed or acted on, never a click outside.
@@ -143,7 +133,7 @@ export default function SettingsDialog() {
               <FocusSearchOnLoad contentRef={contentRef} />
               <SettingsWindow />
             </Suspense>
-          </DialogPrimitive.Content>
+          </DialogSurface>
         </DialogPortal>
       </Dialog>
     </SettingsTargetContext.Provider>

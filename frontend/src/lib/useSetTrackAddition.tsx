@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Button } from "../components/ui/button";
 import { api } from "./api";
+import { captureDialogOpener } from "./dialogFocus";
 
 type RepeatsChoice = "cancel" | "skip" | "all";
 
@@ -13,9 +14,9 @@ export function useSetTrackAddition() {
   const answer = useRef<((confirmed: boolean) => void) | null>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const repeatsCancelButton = useRef<HTMLButtonElement>(null);
-  const [duplicate, setDuplicate] = useState<{ track: string; set: string } | null>(null);
+  const [duplicate, setDuplicate] = useState<{ track: string; set: string; opener: HTMLElement | null } | null>(null);
   const repeatsAnswer = useRef<((choice: RepeatsChoice) => void) | null>(null);
-  const [repeats, setRepeats] = useState<{ count: number; total: number; set: string } | null>(null);
+  const [repeats, setRepeats] = useState<{ count: number; total: number; set: string; opener: HTMLElement | null } | null>(null);
 
   useEffect(() => {
     mounted.current = true;
@@ -45,6 +46,7 @@ export function useSetTrackAddition() {
   /** Several tracks in order (a selection): one question for all repeats. Resolves to how many were added, or null. */
   async function addManyToSet(setId: number, trackIds: number[]): Promise<number | null> {
     if (busy.current) return null;
+    const opener = captureDialogOpener();
     busy.current = true;
     let added = 0;
     let progress: string | number | undefined;
@@ -57,7 +59,7 @@ export function useSetTrackAddition() {
       if (count > 0) {
         const choice = await new Promise<RepeatsChoice>(resolve => {
           repeatsAnswer.current = resolve;
-          setRepeats({ count, total: trackIds.length, set: current.set.title });
+          setRepeats({ count, total: trackIds.length, set: current.set.title, opener });
         });
         if (choice === "cancel" || !mounted.current) return null;
         if (choice === "skip") ids = trackIds.filter(id => !present.has(id));
@@ -78,7 +80,7 @@ export function useSetTrackAddition() {
     }
   }
 
-  async function addToSet(setId: number, trackId: number): Promise<boolean> {
+  async function addToSet(setId: number, trackId: number, opener = captureDialogOpener()): Promise<boolean> {
     if (busy.current) return false;
     busy.current = true;
     try {
@@ -89,7 +91,7 @@ export function useSetTrackAddition() {
       if (existing) {
         const confirmed = await new Promise<boolean>(resolve => {
           answer.current = resolve;
-          setDuplicate({ track: existing.track.title || existing.track.file_name, set: current.set.title });
+          setDuplicate({ track: existing.track.title || existing.track.file_name, set: current.set.title, opener });
         });
         if (!confirmed || !mounted.current) return false;
       }
@@ -104,7 +106,7 @@ export function useSetTrackAddition() {
   }
 
   const duplicateDialog = (<>
-    <Dialog open={duplicate !== null} onOpenChange={open => { if (!open) respond(false); }}>
+    <Dialog open={duplicate !== null} returnFocus={duplicate?.opener} onOpenChange={open => { if (!open) respond(false); }}>
       <DialogContent showCloseButton={false} onOpenAutoFocus={event => {
         event.preventDefault();
         cancelButton.current?.focus();
@@ -121,7 +123,7 @@ export function useSetTrackAddition() {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-    <Dialog open={repeats !== null} onOpenChange={open => { if (!open) respondRepeats("cancel"); }}>
+    <Dialog open={repeats !== null} returnFocus={repeats?.opener} onOpenChange={open => { if (!open) respondRepeats("cancel"); }}>
       <DialogContent showCloseButton={false} onOpenAutoFocus={event => {
         event.preventDefault();
         repeatsCancelButton.current?.focus();

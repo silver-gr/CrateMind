@@ -10,7 +10,7 @@ import { OscOutSettings } from "../components/OscOutSettings";
 import BackgroundPicker from "../components/backgrounds/BackgroundPicker";
 import { FactsPartSetting, WaveformStructureSettings } from "../components/WaveformStructureSettings";
 import { MilkdropSettings } from "../components/MilkdropSettings";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { viewHref } from "../lib/libraryViews";
 import { Dialog as DialogPrimitive, Tabs as TabsPrimitive } from "radix-ui";
@@ -342,6 +342,7 @@ export default function Settings() {
 
   // Search: sections that do not match dim (they stay reachable); Enter opens the first match, on its matching group.
   const [query, setQuery] = useState("");
+  const searchId = useId();
   const matched = useMemo(() => matchSettingsSections(SETTINGS_SECTIONS, query), [query]);
   const searching = query.trim() !== "";
   const dimmed = useMemo(
@@ -727,9 +728,9 @@ export default function Settings() {
                   ))
                 ) : (
                   <p className="px-4 py-1.5 text-xs text-cm-muted">
-                    {capabilities.native_dialogs ? "Πρόσθεσε ή αντιστοίχισε έναν φάκελο μουσικής παραπάνω." : <>Δεν έχουν οριστεί library roots. Βάλε{" "}
+                    {capabilities.native_dialogs ? "Πρόσθεσε ή αντιστοίχισε έναν φάκελο μουσικής παραπάνω." : <>Δεν έχουν οριστεί φάκελοι μουσικής. Όρισε τη μεταβλητή{" "}
                       <code className="rounded bg-cm-contrast/5 px-1 font-mono">CRATEMIND_LIBRARY_ROOTS</code> στο{" "}
-                      <code className="rounded bg-cm-contrast/5 px-1 font-mono">backend/.env</code> και κάνε restart το backend.</>}
+                      <code className="rounded bg-cm-contrast/5 px-1 font-mono">backend/.env</code> και επανεκκίνησε τον διακομιστή.</>}
                   </p>
                 )}
                 {roots.length > 0 && showRootRanges && (
@@ -1040,10 +1041,11 @@ export default function Settings() {
             {searching && matched.length === 0
               ? <p aria-hidden className="min-w-0 truncate text-xs text-cm-amber">Καμία ρύθμιση για «{query.trim()}».</p>
               : null}
-            <label className="cm-settings-search relative ml-auto flex w-52 max-w-[45%] shrink-0 items-center">
-              <span className="sr-only">Αναζήτηση ρυθμίσεων</span>
+            <div className="cm-settings-search relative ml-auto flex w-52 max-w-[45%] shrink-0 items-center">
+              <label htmlFor={searchId} className="sr-only">Αναζήτηση ρυθμίσεων</label>
               <Search aria-hidden className="pointer-events-none absolute left-2.5 z-10 size-3.5 text-cm-faint" />
               <Input
+                id={searchId}
                 type="search"
                 value={query}
                 onChange={event => setQuery(event.target.value)}
@@ -1054,7 +1056,7 @@ export default function Settings() {
                 placeholder="Αναζήτηση"
                 className="h-7 pl-8 text-xs"
               />
-            </label>
+            </div>
             <span role="status" className="sr-only">
               {searching ? (matched.length === 0 ? `Καμία ρύθμιση για «${query.trim()}».` : `${matched.length} ενότητες ταιριάζουν.`) : ""}
             </span>

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
+import { captureDialogOpener } from "../lib/dialogFocus";
 import { FACETS_CHANGED, apiMessage, notifyFacetsChanged } from "../lib/facets";
 import { Loader2 } from "../lib/icons";
 import { TASK_RESULT_TOAST } from "../lib/labels";
@@ -49,8 +50,8 @@ const DJ = { profile: "dj" } as const;
 export type ConversionResults = Partial<Record<TasteConversionKind, { title: string; backup: string }>>;
 
 type Pending =
-  | { type: "run"; kind: TasteConversionKind; expected: number; text: ConfirmText }
-  | { type: "undo"; kind: TasteConversionKind; batchId: number; expected: number; text: ConfirmText };
+  | { type: "run"; kind: TasteConversionKind; expected: number; text: ConfirmText; opener: HTMLElement | null }
+  | { type: "undo"; kind: TasteConversionKind; batchId: number; expected: number; text: ConfirmText; opener: HTMLElement | null };
 
 function announce(result: Parameters<typeof conversionPatches>[0]): void {
   const patches = conversionPatches(result);
@@ -87,6 +88,7 @@ export function OldFieldConversions() {
   }, [refresh]);
 
   async function startRun(conversion: TasteConversion) {
+    const opener = captureDialogOpener();
     setBusy(`run:${conversion.kind}`);
     try {
       const dry = await api.runTasteConversion(conversion.kind, { ...DJ, dry_run: true });
@@ -95,7 +97,7 @@ export function OldFieldConversions() {
         await refresh();
       } else {
         setPending({
-          type: "run", kind: conversion.kind, expected: dry.count,
+          type: "run", kind: conversion.kind, expected: dry.count, opener,
           text: runConfirm(conversion.kind, dry.count, dry.parts, vocabularyName(conversion)),
         });
       }
@@ -108,6 +110,7 @@ export function OldFieldConversions() {
   }
 
   async function startUndo(batch: TasteConversionBatch) {
+    const opener = captureDialogOpener();
     setBusy(`undo:${batch.id}`);
     try {
       const dry = await api.undoTasteConversion(batch.id, { ...DJ, dry_run: true });
@@ -117,7 +120,7 @@ export function OldFieldConversions() {
       } else {
         const vocabulary = vocabularyName(overview?.conversions.find(item => item.kind === batch.kind));
         setPending({
-          type: "undo", kind: batch.kind, batchId: batch.id, expected: dry.count,
+          type: "undo", kind: batch.kind, batchId: batch.id, expected: dry.count, opener,
           text: undoConfirm(batch.kind, dry.count, dry.kept, vocabulary),
         });
       }
@@ -183,6 +186,7 @@ export function OldFieldConversions() {
         />
         <BulkConfirmDialog
           confirm={pending?.text ?? null}
+          returnFocus={pending?.opener}
           busy={writing}
           onCancel={() => setPending(null)}
           onConfirm={() => void confirm()}

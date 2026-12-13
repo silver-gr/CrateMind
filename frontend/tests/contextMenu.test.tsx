@@ -116,8 +116,9 @@ describe("one click, one action", () => {
   test("the entry keeps itself as `this`, as a direct call gave it", () => {
     const source = Bun.file(new URL("../src/components/ui/context-menu.tsx", import.meta.url));
     return source.text().then(text => {
-      expect(text).not.toMatch(/once\((entry|radio)\.onSelect\)/);
-      expect(text.match(/once\(\(\) => (entry|radio)\.onSelect\(\)\)/g)).toHaveLength(3);
+      expect(text).not.toMatch(/select\((entry|radio)\.onSelect\)/);
+      expect(text.match(/select\(\(\) => (entry|radio)\.onSelect\(\)\)/g)).toHaveLength(3);
+      expect(text).toContain("once(() => withDialogOpener(opener?.() ?? null, action))");
       // Every select of a rendered entry goes through the guard.
       expect(text).not.toMatch(/onSelect=\{\(\) => (entry|radio)\.onSelect\(\)\}/);
     });

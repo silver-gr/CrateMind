@@ -3,10 +3,10 @@ import { X as XIcon } from "../../lib/icons"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/cn"
-import { DIALOG_CLOSE_CLASS } from "./dialog"
+import { Dialog, DialogSurface, DIALOG_CLOSE_CLASS } from "./dialog"
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+function Sheet({ ...props }: React.ComponentProps<typeof Dialog>) {
+  return <Dialog data-slot="sheet" {...props} />
 }
 
 function SheetTrigger({
@@ -56,7 +56,7 @@ function SheetContent({
   return (
     <SheetPortal>
       <SheetOverlay />
-      <SheetPrimitive.Content
+      <DialogSurface
         data-slot="sheet-content"
         data-side={side}
         className={cn(
@@ -80,7 +80,7 @@ function SheetContent({
             <span className="sr-only">Κλείσιμο</span>
           </SheetPrimitive.Close>
         )}
-      </SheetPrimitive.Content>
+      </DialogSurface>
     </SheetPortal>
   )
 }

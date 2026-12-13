@@ -13,6 +13,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { LoadingLine } from "../components/ui/LoadingLine";
 import { DialogDescription, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { api } from "../lib/api";
+import { restoreDialogOpener } from "../lib/dialogFocus";
 import { buildBeatGrid, snapToBar, timeAfterBars, useBeatGridDtoState, type BeatGrid } from "../lib/beatGrid";
 import {
   batchConfirm, batchDoneText, batchFailedText, batchNothingText, batchUndoFailedText, batchUndoText, getLastCueBatch, liveBatchIo,
@@ -173,6 +174,8 @@ export default function Prep({ source, focusDialog, onClose, offerUndo, undoNoti
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const batchOpener = useRef<HTMLButtonElement>(null);
+
   async function startBatch() {
     if (!loaded || batch || trackKeeping) return;
     const abort = new AbortController();
@@ -255,7 +258,7 @@ export default function Prep({ source, focusDialog, onClose, offerUndo, undoNoti
             </div>
           </DialogHeader>
           {loaded && loaded.tracks.length > 0 && (
-            <Button type="button" onMouseDown={keepFocus} size="sm" variant="outline" disabled={batch !== null || trackKeeping} onClick={() => void startBatch()}>Κράτα τα cues όλης της λίστας…</Button>
+            <Button ref={batchOpener} type="button" onMouseDown={keepFocus} size="sm" variant="outline" disabled={batch !== null || trackKeeping} onClick={() => void startBatch()}>Κράτα τα cues όλης της λίστας…</Button>
           )}
         </div>
         <p className="max-w-3xl text-xs leading-5 text-pretty text-cm-muted">Ένα κομμάτι τη φορά. Έλεγξε την αρχή του bar και κράτα τα προτεινόμενα cues, με ένα πλήκτρο το καθένα.</p>
@@ -267,7 +270,7 @@ export default function Prep({ source, focusDialog, onClose, offerUndo, undoNoti
         onStop={() => abortRef.current?.abort()} onUndo={() => void undoLast()} />
       <BulkConfirmDialog confirm={batch?.phase === "confirm" ? batchConfirm(batch.plan, batch.cut, lastBatch != null) : null} busy={false}
         onCancel={() => setBatch(b => (b?.phase === "confirm" ? null : b))} onConfirm={() => void writeBatch()}
-        onCloseAutoFocus={event => { event.preventDefault(); focusDialog(); }} />
+        onCloseAutoFocus={event => { event.preventDefault(); if (!restoreDialogOpener(batchOpener.current)) focusDialog(); }} />
       {!list || list.key !== key ? <LoadingLine label="Φόρτωση λίστας…" />
         : "error" in list ? <p role="alert" className="px-6 py-5 text-sm text-cm-rose">{list.error ? `Η λίστα δεν φορτώθηκε: ${list.error}` : "Η λίστα δεν φορτώθηκε."}</p>
         : list.tracks.length === 0 ? (

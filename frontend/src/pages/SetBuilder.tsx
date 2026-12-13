@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useId, useState, useRef } from "react";
 import { motion } from "motion/react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -89,6 +89,7 @@ export default function SetBuilder() {
   // "new" opens the new-set dialog (the transition editor is the set column's own, `editor.editorPair`).
   const [dialog, setDialog] = useState<{ kind: "new" } | null>(null);
   const [titleInput, setTitleInput] = useState("");
+  const titleInputId = useId();
   const [savingDialog, setSavingDialog] = useState(false);
   const [deleting, setDeleting] = useState<{ id: number; title: string; trackCount: number } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -666,7 +667,10 @@ export default function SetBuilder() {
       <DialogContent>
         <DialogHeader><DialogTitle>Νέο set</DialogTitle></DialogHeader>
         <form onSubmit={saveDialog} className="space-y-4">
-          <label className="block space-y-2">Τίτλος set<Input autoFocus required value={titleInput} onChange={e => setTitleInput(e.target.value)} /></label>
+          <div className="block space-y-2">
+            <label htmlFor={titleInputId}>Τίτλος set</label>
+            <Input id={titleInputId} required value={titleInput} onChange={e => setTitleInput(e.target.value)} />
+          </div>
           <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={savingDialog} onClick={() => setDialog(null)}>Ακύρωση</Button><Button type="submit" disabled={savingDialog}>{savingDialog ? "Αποθήκευση…" : "Αποθήκευση"}</Button></div>
         </form>
       </DialogContent>

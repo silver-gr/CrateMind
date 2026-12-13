@@ -7,8 +7,19 @@ import type { MenuEntry } from "@/lib/menus/entries"
 import { CONTENT_CLASS, ITEM_CLASS, MARKED_CLASS, MARKED_END_CLASS, renderEntries, type MenuParts } from "./context-menu"
 
 /* The «…» buttons' menus: the right-click menu's twin (same surface, items, fade and entries), opened by a click. */
-const DropdownMenu = DropdownMenuPrimitive.Root
-const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
+const DropdownOpener = React.createContext<React.RefObject<HTMLButtonElement | null> | null>(null)
+
+function DropdownMenu(props: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+  const trigger = React.useRef<HTMLButtonElement>(null)
+  return <DropdownOpener.Provider value={trigger}><DropdownMenuPrimitive.Root {...props} /></DropdownOpener.Provider>
+}
+
+function DropdownMenuTrigger({ ref, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
+  const local = React.useRef<HTMLButtonElement>(null)
+  const trigger = React.useContext(DropdownOpener) ?? local
+  React.useImperativeHandle(ref, () => trigger.current!, [trigger])
+  return <DropdownMenuPrimitive.Trigger {...props} ref={trigger} />
+}
 
 function DropdownMenuContent({ className, sideOffset = 4, collisionPadding = 8, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   return (
@@ -66,7 +77,8 @@ const PARTS: MenuParts = {
 
 /** Renders `MenuEntry[]` in a «…» menu: the same entries as the right-click menu of the same thing. */
 function DropdownMenuEntries({ entries }: { entries: MenuEntry[] }) {
-  return <>{renderEntries(entries, PARTS)}</>
+  const trigger = React.useContext(DropdownOpener)
+  return <>{renderEntries(entries, PARTS, () => trigger?.current ?? null)}</>
 }
 
 export { DropdownMenu, DropdownMenuContent, DropdownMenuEntries, DropdownMenuTrigger }
