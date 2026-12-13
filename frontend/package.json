@@ -1,7 +1,7 @@
 {
   "name": "cratemind-frontend",
   "private": true,
-  "version": "1.0.0-rc.5",
+  "version": "1.0.0",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {

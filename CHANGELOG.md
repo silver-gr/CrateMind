@@ -6,17 +6,19 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ---
 
-## [1.0.0-rc.5] - 2026-12-13 — A new home in «Αρχεία», playlist import, mid-track mixing and visuals on a second screen
+## [1.0.0] - 2026-12-13 — CrateMind 1.0: a new home in «Αρχεία», playlist import, mid-track mixing, visuals on a second screen, and the fixes from a design audit
 
-CrateMind now opens in «Αρχεία». Keep the track list in sight while you rate music or build a set, import a playlist from another DJ app, or turn on Automix from the track already playing. The decks show changes within a groove and suggest the next break and drop as you play. «Οπτικά» can fill a second screen while you mix on the first.
+The first stable CrateMind. It opens in «Αρχεία». Keep the track list in sight while you rate music or build a set, import a playlist from another DJ app, or turn on Automix from the track already playing. The decks show changes within a groove and suggest the next break and drop as you play. «Οπτικά» can fill a second screen while you mix on the first. A design audit before the release found a note that could be lost and pages that showed a failed read as an empty collection; both are fixed, along with keyboard, focus and contrast problems. What changed since 0.10.0 before this release is in the candidates below (rc.0 to rc.4).
 
-> **Updating from rc.4**
+> **Updating**
 >
-> - **Install rc.5 by hand.** Installed apps skip GitHub pre-releases. Download the Mac DMG or Windows installer from this release.
-> - **The desktop app backs up your collection** before adding the table that keeps the tracks in imported crates. Your audio files stay untouched. You can bring older transfer bundles into rc.5. Update the receiving device first, as rc.4 and earlier cannot import a bundle made by rc.5.
+> - **On Windows** the app offers 1.0.0 by itself, from 0.10.0 or from any candidate.
+> - **On the Mac** the app offers it from rc.2 on. From 0.10.0 or older, download the DMG once; later versions then arrive by themselves.
+> - **The desktop app backs up your collection** before adding the table that keeps the tracks in imported crates. Your audio files stay untouched. Update the receiving device first when you move a collection between two computers: rc.4 and earlier cannot import a bundle made by 1.0.0.
 > - **Run «Ανάλυση · μόνο νέα» once** to add the new sound changes to tracks you already analysed. The first run may take a while on a large collection.
 > - **For categories in MilkDrop**, download any preset packs you already have once more in «Ρυθμίσεις» › «Εμφάνιση» › «MilkDrop». The download keeps your existing presets.
-> - **Still to try** on the release downloads are a first run on a fresh Mac account, the new split controls and preset browser on both platforms, and AAC recording, MilkDrop, the Maximizer and the update prompts with a loaded deck or an active recording on Windows. The new mix points and transitions still need listening tests and a run on the Mixtrack. The alignment of exported grids in Rekordbox remains unconfirmed.
+> - **Screen:** the minimum supported resolution is 1920 × 1080, or a MacBook's own screen at its default scaling. CrateMind is tested in windows of 1440 × 900 and larger.
+> - **Not yet tried:** the Pioneer DJ DDJ-FLX4 on the hardware; a first run on a fresh Mac account; on Windows, AAC recording, MilkDrop, the Maximizer and the update prompt with a loaded deck or an active recording; listening tests and a Mixtrack run for the new mix points and transitions; the alignment of exported grids in Rekordbox.
 
 ### Added
 
@@ -32,6 +34,8 @@ CrateMind now opens in «Αρχεία». Keep the track list in sight while you 
 
 ### Changed
 
+- **Easier to read and to use from the keyboard.** Remix names, artists and missing-file reasons stay legible on every row; set numbers and the text on solid buttons meet contrast in both themes. The track table announces its rows and groups to screen readers and reaches range selection and audition from the keyboard. Rating choices and the Energy grid are named groups.
+- **Dialogs give the focus back** to the button that opened them, and every field has a Greek label tied to it, including the crate editor's search (its English «Query…» is gone).
 - **«Αρχεία» replaces the dashboard at startup.** The vertical bar beside the table holds the views, «Κατάσταση» for collection counts and items needing attention, and «Συνέχεια» for recent tracks. Search and scan are round buttons at the bottom right. The left panel brings crates and sets together in «Crates & sets».
 - **Rate or build a set beside the list.** «Αξιολόγηση» opens the rating queue in the same space as «Sets». Switch between them or toggle the last one with `⌘\` on Mac or `Ctrl+\` on Windows. The set header puts creation, ordering, preparation and export beside the set picker. «Γρήγορη προετοιμασία» opens over the page.
 - **Mix controls stay with the list.** In «Αρχεία», a floating bar shows what is playing, what comes next and the countdown for a set mix or Automix. It follows the open side column and stays in the main view when both columns are closed.
@@ -44,6 +48,13 @@ CrateMind now opens in «Αρχεία». Keep the track list in sight while you 
 
 ### Fixed
 
+- **A note typed and not saved stays when you pick another track.** In the «Μουσικοθεραπεία» profile, unsaved fields are kept for each track until you save or press «Απόρριψη» beside «Μη αποθηκευμένες αλλαγές». Nothing is saved without you.
+- **A failed read is never shown as an empty collection.** The Energy map, «Διπλότυπα», «Sets», «Αρχεία» and «Πηγές» say when a list or count could not be read, keep what they showed before and offer «Δοκίμασε ξανά».
+- **A recording that stops by itself is announced over «Οπτικά».** Every other message stays hidden while the visuals are open.
+- **The set beside the list fits the window CrateMind opens in** (1440 × 900 with the side panel open), and its empty hint names the real ways to add tracks.
+- **Ctrl/Cmd+K only opens the command palette.** The Library's K and J ignore keys held with a modifier.
+- **Song structure that cannot be read shows «άγνωστο»** instead of «≈ NaN bars».
+- **The approved pill fits its column.** In «Μουσικοθεραπεία» it reads «Έγκριση», with «Εγκεκριμένο» in its tooltip and for screen readers.
 - **Changing music folders no longer cuts a recording short.** CrateMind explains why a folder change or «Μεταφορά πλήρους συλλογής» must wait during a recording, video export, set or music copy, or MilkDrop download. The decks keep playing.
 - **A paused Deck A keeps its place when the second deck opens.** Without a controller, Sync, loop, key lock and pitch now work without reloading the track. A playing Deck A stays on its current player until you reload it after stopping.
 - **«Αναπαραγωγή ως μίξη» is visible again** beside «Αρχεία» when no mix is running.

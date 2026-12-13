@@ -39,7 +39,7 @@ CrateMind keeps copies of its own data, not of your music: for your audio files 
 
 ## Installation
 
-Download the app from the [releases page on GitHub](https://github.com/silver-gr/CrateMind/releases), under «Assets» of the latest release (the first in the list).
+Download the app from the [latest release's page on GitHub](https://github.com/silver-gr/CrateMind/releases/latest), under «Assets».
 
 ### Mac
 
@@ -55,6 +55,11 @@ Download the app from the [releases page on GitHub](https://github.com/silver-gr
 - The installer has no digital signature, so SmartScreen will warn you: choose «Περισσότερες πληροφορίες» (More info) and then «Εκτέλεση οπωσδήποτε» (Run anyway).
 
 There is no Linux version.
+
+### Screen
+
+- Minimum supported resolution: 1920 × 1080, or a MacBook's own screen at its default scaling. CrateMind is tested in a window of 1440 × 900 or larger; a smaller window opens, but not everything fits (the set beside the list, for example).
+- On Windows, display scaling takes room away: a 1920 × 1080 screen at 125% or 150% gives a window smaller than 1440 × 900.
 
 ### Updates
 

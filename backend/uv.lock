@@ -311,7 +311,7 @@ wheels = [
 
 [[package]]
 name = "cratemind-backend"
-version = "1.0.0rc5"
+version = "1.0.0"
 source = { editable = "." }
 default-groups = ["analysis", "dev"]
 dependencies = [
