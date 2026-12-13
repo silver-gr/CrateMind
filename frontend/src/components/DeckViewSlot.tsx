@@ -193,7 +193,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
       )}
       {mode === "full" && (
         // «Διαφανές πάνελ κυματομορφών» only ever affects this screen, which exists only in full mode, where its toggle is visible.
-        <div data-deck-screen className={cn("relative shrink-0 overflow-hidden rounded-2xl", translucent ? "bg-[var(--cm-wave-bg-translucent)]" : "bg-[var(--cm-wave-bg)]")}>
+        <div data-deck-screen data-screen-solid={translucent ? undefined : ""} className={cn("relative shrink-0 overflow-hidden rounded-2xl", translucent ? "bg-[var(--cm-wave-bg-translucent)]" : "bg-[var(--cm-wave-bg)]")}>
           {lane("A")}
           {lane("B")}
           {/* Top edge and both top corners: the side panels' frame hairline (the owner, 2026-12-04), so the three boxes under

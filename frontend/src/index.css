@@ -514,14 +514,22 @@ html, body, #root { height: 100%; }
    let the desktop through keep 0.6 over the title bar too (AIRY_BACKGROUNDS, `data-airy`: Line Spiral and Prismatic
    Burst · Prism, the owner's best-integrated pair). */
 :root { --cm-see-through-keep: 0.6; --cm-see-through-top: 0.12; --cm-see-through-views: 0.04; }
+/* The share of the background the solid places keep (the page, the top deck panel, the mixer, the lanes' screen): the
+   owner's of 2026-12-13, "make the whole app see-through, starting very low for all things that are solid". 1 is the
+   old whole background. The cut image (lib/seeThroughShapes.ts, or its fallback below) is intersected with every older
+   mask layer at this strength, so those layers' own strengths are divided by it first and come out as before; only the
+   layers that were whole come out at this share. Keep it at or above the highest of them (0.6). */
+:root { --cm-see-through-solid: 0.92; }
 :root[data-see-through] body { background: transparent; }
 :root[data-see-through] {
   --cm-views-corner-center-y: max(0px, calc(var(--radius-2xl) - var(--cm-views-crop-top, 0px)));
   --cm-views-corner-h: min(var(--cm-views-corner-center-y), var(--cm-views-h, 0px));
 }
 :root[data-see-through] .cm-background {
-  --cm-see-through-title: linear-gradient(rgb(0 0 0 / var(--cm-see-through-top)), rgb(0 0 0 / var(--cm-see-through-top)));
-  --cm-see-through-part: linear-gradient(rgb(0 0 0 / var(--cm-see-through-keep)), rgb(0 0 0 / var(--cm-see-through-keep)));
+  /* Every part strength below is divided by the solid share, since the cut multiplies it back (see above). */
+  --cm-solid-cut: linear-gradient(rgb(0 0 0 / var(--cm-see-through-solid)), rgb(0 0 0 / var(--cm-see-through-solid)));
+  --cm-see-through-title: linear-gradient(rgb(0 0 0 / calc(var(--cm-see-through-top) / var(--cm-see-through-solid))), rgb(0 0 0 / calc(var(--cm-see-through-top) / var(--cm-see-through-solid))));
+  --cm-see-through-part: linear-gradient(rgb(0 0 0 / calc(var(--cm-see-through-keep) / var(--cm-see-through-solid))), rgb(0 0 0 / calc(var(--cm-see-through-keep) / var(--cm-see-through-solid))));
   --cm-solid-x: calc(var(--cm-solid-left, 0px) + var(--cm-page-left-inline, 0px));
   --cm-solid-w: calc(var(--cm-solid-width, 100vw) - var(--cm-page-left-inline, 0px));
   --cm-solid-size: var(--cm-solid-w) calc(var(--cm-solid-bottom, 100vh) - var(--cm-titlebar-height));
@@ -556,8 +564,8 @@ html, body, #root { height: 100%; }
      (--cm-deck-edge-l / -r, 1 or 0) the bit takes the title bar's strength, so no darker notch stands under it (the
      owner, 2026-12-04); beside a column it keeps the columns' strength. They are cut above the part layer (down to
      nothing) and filled again with a bit of that strength. */
-  --cm-wedge-l: calc(var(--cm-see-through-keep) + (var(--cm-see-through-top) - var(--cm-see-through-keep)) * var(--cm-deck-edge-l, 0));
-  --cm-wedge-r: calc(var(--cm-see-through-keep) + (var(--cm-see-through-top) - var(--cm-see-through-keep)) * var(--cm-deck-edge-r, 0));
+  --cm-wedge-l: calc((var(--cm-see-through-keep) + (var(--cm-see-through-top) - var(--cm-see-through-keep)) * var(--cm-deck-edge-l, 0)) / var(--cm-see-through-solid));
+  --cm-wedge-r: calc((var(--cm-see-through-keep) + (var(--cm-see-through-top) - var(--cm-see-through-keep)) * var(--cm-deck-edge-r, 0)) / var(--cm-see-through-solid));
   --cm-wedge-tl: radial-gradient(circle at 100% 100%, transparent calc(var(--radius-2xl) - 0.5px), rgb(0 0 0 / var(--cm-wedge-l)) var(--radius-2xl));
   --cm-wedge-tr: radial-gradient(circle at 0 100%, transparent calc(var(--radius-2xl) - 0.5px), rgb(0 0 0 / var(--cm-wedge-r)) var(--radius-2xl));
   --cm-solid-ink: linear-gradient(#000, #000);
@@ -570,17 +578,17 @@ html, body, #root { height: 100%; }
   --cm-views-place: var(--cm-views-x, 0px) var(--cm-views-y, 0px);
   --cm-views-corner-size: var(--radius-2xl) var(--cm-views-corner-h);
   --cm-views-corner-place: calc(var(--cm-views-x, 0px) + var(--cm-views-w, 0px)) var(--cm-views-y, 0px);
-  --cm-views-ink: rgb(0 0 0 / var(--cm-see-through-views));
+  --cm-views-ink: rgb(0 0 0 / calc(var(--cm-see-through-views) / var(--cm-see-through-solid)));
   --cm-views-strip: linear-gradient(var(--cm-views-ink), var(--cm-views-ink));
   --cm-views-wedge: radial-gradient(circle at 100% var(--cm-views-corner-center-y), transparent calc(var(--radius-2xl) - 0.5px), var(--cm-views-ink) var(--radius-2xl));
   --cm-views-wedge-cut: radial-gradient(circle at 100% var(--cm-views-corner-center-y), transparent calc(var(--radius-2xl) - 0.5px), #000 var(--radius-2xl));
   /* Above every layer below stand two generated images (lib/seeThroughShapes.ts, since 2026-12-12): `--cm-shapes-cut`,
      opaque but for its shapes, is intersected with all of them, and `--cm-shapes-fill` adds each shape at its own
-     strength. Without them the fallbacks change nothing (a transparent fill, an opaque cut). */
+     strength. Without them the fallbacks change nothing but the solid share (a transparent fill, a cut at that share). */
   /* Top to bottom: the title bar; the screen's two top bits, filled, then cut; everything under the title bar; the
      screen's two bottom bits and the facts row's four; the dock's two bits, filled; the mixer's box
      and its two bits; the deck panel's box; the page. The Library's four layers go above all of these. */
-  --cm-mask-images: var(--cm-shapes-fill, linear-gradient(transparent, transparent)), var(--cm-shapes-cut, linear-gradient(#000, #000)),
+  --cm-mask-images: var(--cm-shapes-fill, linear-gradient(transparent, transparent)), var(--cm-shapes-cut, var(--cm-solid-cut)),
     var(--cm-views-strip), var(--cm-views-wedge), var(--cm-solid-ink), var(--cm-views-wedge-cut),
     var(--cm-see-through-title),
     var(--cm-wedge-tl), var(--cm-wedge-tr), var(--cm-corner-tl), var(--cm-corner-tr),
@@ -717,8 +725,12 @@ html, body, #root { height: 100%; }
   --cm-overlay-menu: oklch(0.275 0.009 274 / 0.8);
   --cm-overlay-solid: oklch(0.275 0.009 274 / 0.82);
   --cm-overlay-dense: oklch(0.275 0.009 274 / 0.9);
+  /* The lanes' screen paints its own ground, so the background is cut out under it (lib/seeThroughShapes.ts, the
+     `data-screen-solid` screen) and its fill keeps the solid share. «Διαφανές πάνελ κυματομορφών» keeps its own fill. */
+  --cm-wave-bg: oklch(0.14 0.006 274 / var(--cm-see-through-solid));
 }
 :root[data-see-through]:is([data-theme="light"], .light) {
+  --cm-wave-bg: oklch(1 0 0 / var(--cm-see-through-solid));
   --cm-glass: oklch(0.992 0.002 274 / 0.6);
   --cm-glass-strong: oklch(1 0 0 / 0.62);
   --cm-well: oklch(0.945 0.005 274 / 0.55);

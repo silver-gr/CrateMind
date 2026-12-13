@@ -20,6 +20,10 @@ describe("shape paths", () => {
     expect(wedge("tr")).toBe("M100 200H114V214A14 14 0 0 0 100 200Z");
     expect(wedge("bl")).toBe("M100 214V200A14 14 0 0 0 114 214Z");
     expect(wedge("br")).toBe("M114 214H100A14 14 0 0 0 114 200Z");
+    // A box rounded at all four corners (the lanes' screen), its radius never more than half a side.
+    expect(shapePath({ kind: "round", box: box(10, 20, 110, 80), r: 14, alpha: 0 }))
+      .toBe("M24 20H96A14 14 0 0 1 110 34V66A14 14 0 0 1 96 80H24A14 14 0 0 1 10 66V34A14 14 0 0 1 24 20Z");
+    expect(shapePath({ kind: "round", box: box(0, 0, 100, 10), r: 14, alpha: 0 })).toContain("A5 5 0 0 1");
   });
 
   test("the two images: an opaque cut with even-odd holes, and a fill at each shape's own strength", () => {
@@ -34,6 +38,19 @@ describe("shape paths", () => {
     // Stretched, never letterboxed, and opaque past every edge: no see-through line along the window's edge.
     expect(svg(layers.cut)).toBe('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" preserveAspectRatio="none"><path fill-rule="evenodd" d="M-16 -16H816V616H-16ZM0 10H100V62H0ZM86 100H100V114A14 14 0 0 0 86 100Z"/></svg>');
     expect(svg(layers.fill)).toContain('<path fill-opacity="0.04" d="M0 10H100V62H0Z"/><path fill-opacity="0.6" d="M86 100H100V114A14 14 0 0 0 86 100Z"/>');
+  });
+
+  test("the cut keeps the solid share everywhere but in the shapes, and a shape at 0 is only a hole", () => {
+    const svg = (url: string) => decodeURIComponent(url.slice('url("data:image/svg+xml,'.length, -2));
+    const shapes = [
+      { kind: "rect" as const, box: box(0, 10, 100, 62), alpha: 0.04 },
+      { kind: "round" as const, box: box(10, 100, 110, 160), r: 14, alpha: 0 },
+    ];
+    const layers = shapeLayers(800, 600, shapes, 0.92)!;
+    expect(svg(layers.cut)).toContain('<path fill-rule="evenodd" fill-opacity="0.92" d="M-16 -16H816V616H-16ZM0 10H100V62H0ZM24 100H96A14');
+    expect(svg(layers.fill)).toBe('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" preserveAspectRatio="none"><path fill-opacity="0.04" d="M0 10H100V62H0Z"/></svg>');
+    // At the whole share the cut is exactly the old one.
+    expect(svg(shapeLayers(800, 600, shapes, 1)!.cut)).toContain('<path fill-rule="evenodd" d="M-16');
   });
 });
 
@@ -85,6 +102,12 @@ describe("chromeShapes", () => {
     expect(chromeShapes(facts({ dock })).dockRightBare).toBe(false);
   });
 
+  test("a solid lanes' screen is cut out of the background inside its rounded corners", () => {
+    const screen = box(80, 60, 2000, 320);
+    expect(chromeShapes(facts({ screen })).shapes).toEqual([{ kind: "round", box: screen, r: 14, alpha: 0 }]);
+    expect(chromeShapes(facts({ screen: null })).shapes).toEqual([]);
+  });
+
   test("the dock's top left bit continues the strip only when the strip stands right over a filled bit", () => {
     const base = { strip: box(0, 474, 44, 1038), dock: box(0, 1038, 1700, 1300), dockWedge: true };
     expect(chromeShapes(facts(base))).toEqual({ shapes: [{ kind: "wedge", corner: "tl", x: 0, y: 1038, r: 14, alpha: 0.04 }], stripOverDock: true, dockRightBare: false });
@@ -96,7 +119,7 @@ describe("chromeShapes", () => {
 
 test("the mask takes the two images above its own layers, and nothing changes without them", () => {
   const css = read("../src/index.css");
-  expect(css).toContain("--cm-mask-images: var(--cm-shapes-fill, linear-gradient(transparent, transparent)), var(--cm-shapes-cut, linear-gradient(#000, #000)),");
+  expect(css).toContain("--cm-mask-images: var(--cm-shapes-fill, linear-gradient(transparent, transparent)), var(--cm-shapes-cut, var(--cm-solid-cut)),");
   expect(css).toContain("--cm-mask-sizes: 100% 100%, 100% 100%,");
   expect(css).toContain("--cm-mask-places: 0 0, 0 0,");
   expect(css).toContain("-webkit-mask-composite: source-over, source-in,");
@@ -104,7 +127,10 @@ test("the mask takes the two images above its own layers, and nothing changes wi
   // As many composite operators as images, in both spellings.
   const count = (value: string) => value.split(",").length;
   const list = (name: string) => css.slice(css.indexOf(`  ${name}:`), css.indexOf(";", css.indexOf(`  ${name}:`)));
-  const images = count(list("--cm-mask-images").replace(/linear-gradient\([^)]*\)/g, "g").replace(/var\([^()]*\)/g, "v"));
+  // Nested var() (the cut's fallback) folds from the inside out.
+  let flat = list("--cm-mask-images").replace(/linear-gradient\([^)]*\)/g, "g");
+  while (/var\([^()]*\)/.test(flat)) flat = flat.replace(/var\([^()]*\)/g, "v");
+  const images = count(flat);
   expect(count(list("-webkit-mask-composite"))).toBe(images);
   expect(count(list("mask-composite"))).toBe(images);
   expect(css).toContain(":root[data-see-through] :is([data-phrase-box], [data-next-up-box]) { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }");
@@ -125,4 +151,21 @@ test("the mask takes the two images above its own layers, and nothing changes wi
   // The module only writes while the window is see-through.
   const module = read("../src/lib/seeThroughShapes.ts");
   expect(module).toContain('if (!root.hasAttribute("data-see-through")) { clear(); return; }');
+});
+
+test("the solid places keep the solid share and every part strength comes out as before (the owner, 2026-12-13)", () => {
+  const css = read("../src/index.css");
+  expect(css).toContain(":root { --cm-see-through-solid: 0.92; }");
+  // The cut multiplies every older layer by the share, so each part strength is divided by it first.
+  expect(css).toContain("--cm-solid-cut: linear-gradient(rgb(0 0 0 / var(--cm-see-through-solid)), rgb(0 0 0 / var(--cm-see-through-solid)));");
+  expect(css).toContain("rgb(0 0 0 / calc(var(--cm-see-through-top) / var(--cm-see-through-solid)))");
+  expect(css).toContain("rgb(0 0 0 / calc(var(--cm-see-through-keep) / var(--cm-see-through-solid)))");
+  expect(css).toContain("--cm-wedge-l: calc((var(--cm-see-through-keep) + (var(--cm-see-through-top) - var(--cm-see-through-keep)) * var(--cm-deck-edge-l, 0)) / var(--cm-see-through-solid));");
+  // The lanes' screen paints its own ground at the share, over a hole in the background; the clear screen keeps its own fill.
+  expect(css).toContain("--cm-wave-bg: oklch(0.14 0.006 274 / var(--cm-see-through-solid));");
+  expect(css).toContain("--cm-wave-bg: oklch(1 0 0 / var(--cm-see-through-solid));");
+  expect(read("../src/components/DeckViewSlot.tsx")).toContain('<div data-deck-screen data-screen-solid={translucent ? undefined : ""}');
+  const watcher = read("../src/lib/seeThroughShapes.ts");
+  expect(watcher).toContain('document.querySelector("[data-deck-screen][data-screen-solid]")');
+  expect(watcher).toContain('attributeFilter: ["data-screen-solid"]');
 });

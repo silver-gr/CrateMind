@@ -10,7 +10,9 @@ export interface Box { left: number; top: number; right: number; bottom: number 
 export type Shape =
   | { kind: "rect"; box: Box; alpha: number }
   /** The square bit outside one rounded corner of a box: `x`, `y` are the square's top left, `corner` the box's corner. */
-  | { kind: "wedge"; corner: "tl" | "tr" | "bl" | "br"; x: number; y: number; r: number; alpha: number };
+  | { kind: "wedge"; corner: "tl" | "tr" | "bl" | "br"; x: number; y: number; r: number; alpha: number }
+  /** A box with four rounded corners, the bits outside them left to the layers below. */
+  | { kind: "round"; box: Box; r: number; alpha: number };
 
 const n = (value: number) => String(Math.round(value * 100) / 100);
 
@@ -19,6 +21,13 @@ export function shapePath(shape: Shape): string {
   if (shape.kind === "rect") {
     const { left, top, right, bottom } = shape.box;
     return `M${n(left)} ${n(top)}H${n(right)}V${n(bottom)}H${n(left)}Z`;
+  }
+  if (shape.kind === "round") {
+    const { left, top, right, bottom } = shape.box;
+    const r = Math.min(shape.r, (right - left) / 2, (bottom - top) / 2);
+    const arc = `A${n(r)} ${n(r)} 0 0 1`;
+    return `M${n(left + r)} ${n(top)}H${n(right - r)}${arc} ${n(right)} ${n(top + r)}V${n(bottom - r)}${arc} ${n(right - r)} ${n(bottom)}`
+      + `H${n(left + r)}${arc} ${n(left)} ${n(bottom - r)}V${n(top + r)}${arc} ${n(left + r)} ${n(top)}Z`;
   }
   const { x, y, r } = shape;
   const arc = `A${n(r)} ${n(r)} 0 0 0`;
@@ -32,26 +41,28 @@ export function shapePath(shape: Shape): string {
 
 const EDGE = 16;
 
-const usable = (shape: Shape) => (shape.kind === "rect"
-  ? shape.box.right > shape.box.left && shape.box.bottom > shape.box.top
-  : shape.r > 0);
+const usable = (shape: Shape) => (shape.kind === "wedge"
+  ? shape.r > 0
+  : shape.box.right > shape.box.left && shape.box.bottom > shape.box.top);
 
 const svgUrl = (width: number, height: number, body: string) =>
   `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${n(width)}" height="${n(height)}" viewBox="0 0 ${n(width)} ${n(height)}" preserveAspectRatio="none">${body}</svg>`)}")`;
 
 /**
- * The two mask images for a window of this size: `cut` is opaque everywhere but in the shapes (an even-odd path),
- * `fill` paints each shape at its own alpha. Null without a shape or a size, so the mask keeps its fallbacks.
+ * The two mask images for a window of this size: `cut` keeps the solid share (`--cm-see-through-solid`, 1 = opaque)
+ * everywhere but in the shapes (an even-odd path), `fill` paints each shape at its own alpha. Null without a shape or
+ * a size, so the mask keeps its fallbacks.
  */
-export function shapeLayers(width: number, height: number, shapes: readonly Shape[]): { fill: string; cut: string } | null {
+export function shapeLayers(width: number, height: number, shapes: readonly Shape[], solid = 1): { fill: string; cut: string } | null {
   const list = shapes.filter(usable);
   if (list.length === 0 || width <= 0 || height <= 0) return null;
   const holes = list.map(shapePath).join("");
+  const share = solid < 1 ? ` fill-opacity="${n(Math.max(0, solid))}"` : "";
   return {
     // The opaque part runs past every edge and the image is stretched, never letterboxed: a layer a fraction of a
     // pixel off the measured size must not get a see-through line along its edge (seen in the Mac app, 2026-12-12).
-    cut: svgUrl(width, height, `<path fill-rule="evenodd" d="M-${EDGE} -${EDGE}H${n(width + EDGE)}V${n(height + EDGE)}H-${EDGE}Z${holes}"/>`),
-    fill: svgUrl(width, height, list.map(shape => `<path fill-opacity="${n(shape.alpha)}" d="${shapePath(shape)}"/>`).join("")),
+    cut: svgUrl(width, height, `<path fill-rule="evenodd"${share} d="M-${EDGE} -${EDGE}H${n(width + EDGE)}V${n(height + EDGE)}H-${EDGE}Z${holes}"/>`),
+    fill: svgUrl(width, height, list.filter(shape => shape.alpha > 0).map(shape => `<path fill-opacity="${n(shape.alpha)}" d="${shapePath(shape)}"/>`).join("")),
   };
 }
 
@@ -76,6 +87,8 @@ export interface ShapeFacts {
   dock: Box | null;
   dockWedge: boolean;
   dockWedgeRight: boolean;
+  /** The lanes' screen when it paints its own ground (`[data-deck-screen][data-screen-solid]`), rounded at `radius`. */
+  screen?: Box | null;
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) <= 2;
@@ -114,6 +127,9 @@ export function chromeShapes(f: ShapeFacts): { shapes: Shape[]; stripOverDock: b
   if (stripOverDock && f.dock) shapes.push({ kind: "wedge", corner: "tl", x: f.dock.left, y: f.dock.top, r: f.radius, alpha: f.ultra });
   const dockRightBare = Boolean(f.dock && f.dockWedgeRight);
   if (dockRightBare && f.dock) shapes.push({ kind: "wedge", corner: "tr", x: f.dock.right - f.radius, y: f.dock.top, r: f.radius, alpha: f.keep });
+  // The lanes' screen paints its own ground at the solid share (index.css `--cm-wave-bg`), so no background lies under
+  // it: over the background its fill alone would let almost nothing through (the owner, 2026-12-13).
+  if (f.screen) shapes.push({ kind: "round", box: f.screen, r: f.radius, alpha: 0 });
   return { shapes, stripOverDock, dockRightBare };
 }
 
@@ -159,7 +175,8 @@ export function watchSeeThroughShapes(page: HTMLElement | null, dock: HTMLElemen
     const strip = main.querySelector("[data-library-views]");
     // The watched boxes change with the page shown; re-observing an unchanged set would fire this again for ever.
     const split = main.querySelector("[data-library-split]:not([hidden])");
-    const next = [main, dock, panel, column, strip, split].filter((el): el is Element => el !== null);
+    const screen = document.querySelector("[data-deck-screen][data-screen-solid]");
+    const next = [main, dock, panel, column, strip, split, screen].filter((el): el is Element => el !== null);
     if (next.length !== watched.length || next.some((el, i) => el !== watched[i])) {
       sizes.disconnect();
       watched = next;
@@ -190,10 +207,12 @@ export function watchSeeThroughShapes(page: HTMLElement | null, dock: HTMLElemen
       dock: box(dock),
       dockWedge: num(style.getPropertyValue("--cm-dock-wedge-l"), 0) > 0,
       dockWedgeRight: num(style.getPropertyValue("--cm-dock-wedge-r"), 0) > 0,
+      screen: box(screen),
     });
     // The mask is the background layer's, so the images take its size.
     const frame = layer?.getBoundingClientRect();
-    const layers = shapeLayers(frame?.width || window.innerWidth, frame?.height || window.innerHeight, shapes);
+    const solid = Math.min(1, num(style.getPropertyValue("--cm-see-through-solid"), 1));
+    const layers = shapeLayers(frame?.width || window.innerWidth, frame?.height || window.innerHeight, shapes, solid);
     if (!layers) { clear(); return; }
     if (stripOverDock) root.dataset.stripOverDock = ""; else delete root.dataset.stripOverDock;
     if (dockRightBare) root.dataset.dockRightBare = ""; else delete root.dataset.dockRightBare;
@@ -203,11 +222,13 @@ export function watchSeeThroughShapes(page: HTMLElement | null, dock: HTMLElemen
     root.style.setProperty(CUT, layers.cut);
   }
   note();
-  // The see-through turning on, the Library's strip coming and going, the deck panel moving above or below the page.
+  // The see-through turning on, the Library's strip coming and going, the deck panel moving above or below the page,
+  // and «Διαφανές πάνελ κυματομορφών» turning the lanes' screen clear or solid (no size changes then).
   const marks = new MutationObserver(() => note());
   marks.observe(root, { attributes: true, attributeFilter: ["data-see-through", "style"] });
   marks.observe(page, { attributes: true, attributeFilter: ["data-library-views-shape"] });
   if (page.parentElement) marks.observe(page.parentElement, { childList: true });
+  marks.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["data-screen-solid"] });
   window.addEventListener("resize", note);
   return () => {
     sizes.disconnect();
