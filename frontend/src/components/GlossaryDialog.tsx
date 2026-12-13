@@ -9,11 +9,8 @@ export default function GlossaryDialog() {
   const [open, setOpen] = useState(false);
   const [request, setRequest] = useState<GlossaryRequest>({});
   const [query, setQuery] = useState("");
-  const opener = useRef<HTMLElement | null>(null);
   useEffect(() => { noteWindowOpen("glossary", open); return () => noteWindowOpen("glossary", false); }, [open]);
   useEffect(() => onGlossaryRequest(termId => {
-    const active = document.activeElement;
-    opener.current = active instanceof HTMLElement ? active : null;
     setQuery("");
     setRequest({ termId });
     setOpen(true);
@@ -31,7 +28,6 @@ export default function GlossaryDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent aria-describedby={undefined}
-        onCloseAutoFocus={event => { event.preventDefault(); opener.current?.focus({ preventScroll: true }); }}
         onInteractOutside={event => {
           if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]")) event.preventDefault();
         }}

@@ -1,11 +1,12 @@
 import { topOpenSurface } from "./keyboardGuard";
+import { captureDialogOpener } from "./dialogFocus";
 import type { PrepSource } from "./prepQueue";
 
 const PREP_EVENT = "cm:prep";
 
 type PrepRequest = { source: PrepSource; returnFocus: HTMLElement | null };
 
-export function openPrep(source: PrepSource, returnFocus: HTMLElement | null = null): void {
+export function openPrep(source: PrepSource, returnFocus = captureDialogOpener()): void {
   window.dispatchEvent(new CustomEvent<PrepRequest>(PREP_EVENT, { detail: { source, returnFocus } }));
 }
 

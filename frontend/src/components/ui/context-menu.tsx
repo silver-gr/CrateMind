@@ -4,6 +4,7 @@ import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/cn"
 import { shownEntries, type MenuEntry, type MenuSource } from "@/lib/menus/entries"
+import { captureDialogOpener, withDialogOpener } from "@/lib/dialogFocus"
 import { leaveToNativeMenu } from "@/lib/nativeContextMenu"
 
 /* Same surface as Select, Popover and SetActions: surface-menu, rounded-xl, xs items, menu-item hover/focus states.
@@ -174,7 +175,8 @@ export function once(action: () => void, now = performance.now()): void {
 }
 
 /** Renders `MenuEntry[]` with a surface's parts; a run of radio entries becomes one radio group. */
-function renderEntries(entries: MenuEntry[], P: MenuParts): React.ReactNode[] {
+function renderEntries(entries: MenuEntry[], P: MenuParts, opener?: () => HTMLElement | null): React.ReactNode[] {
+  const select = (action: () => void) => once(() => withDialogOpener(opener?.() ?? null, action))
   // One icon column for the whole list once any row has an icon or a mark, so every label starts at the same x.
   const inset = entries.some(e => ((e.type === "item" || e.type === "sub") && e.icon) || e.type === "check" || e.type === "radio")
   const out: React.ReactNode[] = []
@@ -191,7 +193,7 @@ function renderEntries(entries: MenuEntry[], P: MenuParts): React.ReactNode[] {
       case "item": {
         const Icon = entry.icon
         out.push(
-          <P.Item key={key} disabled={entry.disabled} danger={entry.danger} inset={inset && !Icon} onSelect={() => once(() => entry.onSelect())}>
+          <P.Item key={key} disabled={entry.disabled} danger={entry.danger} inset={inset && !Icon} onSelect={() => select(() => entry.onSelect())}>
             {Icon && <Icon aria-hidden="true" />}
             <Label text={entry.label} />
             {entry.disabled && entry.reason ? <ContextMenuReason>{entry.reason}</ContextMenuReason>
@@ -203,7 +205,7 @@ function renderEntries(entries: MenuEntry[], P: MenuParts): React.ReactNode[] {
       case "check": {
         const Icon = entry.icon
         out.push(
-          <P.CheckboxItem key={key} checked={entry.checked} markEnd={!!Icon} disabled={entry.disabled} onSelect={() => once(() => entry.onSelect())}>
+          <P.CheckboxItem key={key} checked={entry.checked} markEnd={!!Icon} disabled={entry.disabled} onSelect={() => select(() => entry.onSelect())}>
             {Icon && <Icon aria-hidden="true" />}
             <Label text={entry.label} />
             {entry.disabled && entry.reason && <ContextMenuReason>{entry.reason}</ContextMenuReason>}
@@ -221,7 +223,7 @@ function renderEntries(entries: MenuEntry[], P: MenuParts): React.ReactNode[] {
         out.push(
           <P.RadioGroup key={key} value={checked < 0 ? "" : String(checked)}>
             {group.map((radio, j) => (
-              <P.RadioItem key={j} value={String(j)} markEnd={markEnd} disabled={radio.disabled} onSelect={() => once(() => radio.onSelect())}>
+              <P.RadioItem key={j} value={String(j)} markEnd={markEnd} disabled={radio.disabled} onSelect={() => select(() => radio.onSelect())}>
                 {radio.icon ? <radio.icon aria-hidden="true" /> : markEnd ? <span aria-hidden="true" className="size-3.5 shrink-0" /> : null}
                 <Label text={radio.label} />
                 {radio.shortcut && <ContextMenuShortcut>{radio.shortcut}</ContextMenuShortcut>}
@@ -242,7 +244,7 @@ function renderEntries(entries: MenuEntry[], P: MenuParts): React.ReactNode[] {
               {entry.disabled && entry.reason && <ContextMenuReason className="pl-2">{entry.reason}</ContextMenuReason>}
             </P.SubTrigger>
             <P.SubContent className={entry.fit ? "[&>[role=menuitemcheckbox]]:py-1" : "max-h-72"}>
-              {renderEntries(entry.entries, P)}
+              {renderEntries(entry.entries, P, opener)}
             </P.SubContent>
           </P.Sub>,
         )
@@ -266,8 +268,8 @@ const CONTEXT_MENU_PARTS: MenuParts = {
 }
 
 /** Renders `MenuEntry[]` in a right-click menu. */
-function MenuEntries({ entries }: { entries: MenuEntry[] }) {
-  return <>{renderEntries(entries, CONTEXT_MENU_PARTS)}</>
+function MenuEntries({ entries, opener }: { entries: MenuEntry[]; opener?: () => HTMLElement | null }) {
+  return <>{renderEntries(entries, CONTEXT_MENU_PARTS, opener)}</>
 }
 
 /**
@@ -289,6 +291,7 @@ function ActionContextMenu<T>({ rowSelector, pick, menu, onCloseAutoFocus, child
   const pressed = React.useRef<{ value: T; row: HTMLElement } | null>(null)
   const last = React.useRef<MenuEntry[]>([])
   const marked = React.useRef<HTMLElement | null>(null)
+  const opener = React.useRef<HTMLElement | null>(null)
   const byPointer = React.useRef(true)
 
   if (!menu) return children
@@ -306,6 +309,11 @@ function ActionContextMenu<T>({ rowSelector, pick, menu, onCloseAutoFocus, child
 
   function choose(choice: { value: T; row: HTMLElement }) {
     unmark()
+    const active = captureDialogOpener()
+    opener.current = active && choice.row.contains(active) ? active
+      : choice.row.matches("[tabindex], button, a[href]") ? choice.row
+      : choice.row.querySelector<HTMLElement>("[data-menu-opener], [data-playback-toggle]")
+        ?? choice.row.querySelector<HTMLElement>("button:not(:disabled), a[href], [tabindex]") ?? active
     if (rowSelector) {
       choice.row.setAttribute("data-menu-target", "")
       marked.current = choice.row
@@ -358,16 +366,16 @@ function ActionContextMenu<T>({ rowSelector, pick, menu, onCloseAutoFocus, child
         // A pointer-opened menu must not send focus back to the search box (it would swallow J/K and Space).
         if (byPointer.current) event.preventDefault()
       }}>
-        <OpenEntries menu={menu} target={target} last={last} />
+        <OpenEntries menu={menu} target={target} last={last} opener={() => opener.current} />
       </ContextMenuContent>
     </ContextMenu>
   )
 }
 
 /** Rendered only inside the open (or fading) menu, so a closed menu never rebuilds its entries. */
-function OpenEntries<T>({ menu, target, last }: { menu: MenuSource<T>; target: { value: T } | null; last: React.RefObject<MenuEntry[]> }) {
+function OpenEntries<T>({ menu, target, last, opener }: { menu: MenuSource<T>; target: { value: T } | null; last: React.RefObject<MenuEntry[]>; opener: () => HTMLElement | null }) {
   last.current = shownEntries(menu, target, last.current)
-  return <MenuEntries entries={last.current} />
+  return <MenuEntries entries={last.current} opener={opener} />
 }
 
 export {

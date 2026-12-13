@@ -192,10 +192,11 @@ interface Props {
   /** The tracks a plan may start or end on (the selection, the decks, the open set's last). */
   starts: readonly PlanStart[];
   onCreated: (set: DJSet) => void;
+  returnFocus?: HTMLElement | null;
 }
 
 /** «Αυτόματο set…»: plan a whole set from a start track, read why each track is there, save it as a NEW set. */
-export default function AutoSetDialog({ open, onOpenChange, starts, onCreated }: Props) {
+export default function AutoSetDialog({ open, onOpenChange, starts, onCreated, returnFocus }: Props) {
   const [form, setForm] = useState<PlanForm>(DEFAULT_PLAN_FORM);
   const [plan, setPlan] = useState<SetPlan | null>(null);
   const [title, setTitle] = useState("");
@@ -251,7 +252,7 @@ export default function AutoSetDialog({ open, onOpenChange, starts, onCreated }:
   }
 
   return (
-    <Dialog open={open} onOpenChange={next => { if (!busy) onOpenChange(next); }}>
+    <Dialog open={open} returnFocus={returnFocus} onOpenChange={next => { if (!busy) onOpenChange(next); }}>
       <DialogContent className="flex max-h-[88vh] flex-col sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Spline aria-hidden="true" className="size-5 text-cm-cyan" />Αυτόματο set</DialogTitle>

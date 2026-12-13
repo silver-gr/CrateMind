@@ -1,6 +1,6 @@
 import { effectiveBpm } from "../lib/tempo";
 import { bpmColor } from "../lib/bpmColor";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useReveal } from "../lib/useReveal";
 import { api } from "../lib/api";
@@ -31,6 +31,7 @@ import { Workflow, Search, X, ArrowRight, Waypoints, Disc3 } from "../lib/icons"
  * loads or ejects a deck. Auditions still play on Deck B.
  */
 export default function FlowFinderPanel({ seed }: { seed: Track | null }) {
+  const destinationId = useId();
   const { addToSet, duplicateDialog } = useSetTrackAddition();
   const { slots, load } = usePlayer();
 
@@ -169,7 +170,7 @@ export default function FlowFinderPanel({ seed }: { seed: Track | null }) {
         <GlassPanel strong className="relative z-30 p-5" data-reveal>
           <div className="grid gap-4 @min-[40rem]:grid-cols-[1fr_auto_1fr]">
             <TrackPicker
-              label="Track A"
+              label="Κομμάτι A"
               hint="από πού ξεκινάς"
               tone="cyan"
               value={trackA}
@@ -179,7 +180,7 @@ export default function FlowFinderPanel({ seed }: { seed: Track | null }) {
                 <button
                   type="button"
                   onClick={() => setTrackA(deckA)}
-                  title={`Track A από το Deck A: ${deckA.title ?? deckA.file_name}`}
+                  title={`Κομμάτι από το Deck A: ${deckA.title ?? deckA.file_name}`}
                   className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs text-cm-muted transition-colors hover:bg-cm-contrast/8 hover:text-cm-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-cyan/60"
                 >
                   <Disc3 className="h-3 w-3" aria-hidden="true" />
@@ -209,16 +210,16 @@ export default function FlowFinderPanel({ seed }: { seed: Track | null }) {
               </SmartChip>
             ) : (
               <SmartChip tone="muted" className="text-2xs">
-                Επόμενο track
+                Επόμενο κομμάτι
               </SmartChip>
             )}
-            <span className="text-2xs text-cm-faint">Πρόσθεσε σε:</span>
+            <label htmlFor={destinationId} className="text-2xs text-cm-faint">Πρόσθεσε σε:</label>
             <Select value={targetSetId} onValueChange={setTargetSetId}>
-              <SelectTrigger className="h-7 w-auto min-w-[140px] cursor-pointer rounded-lg px-2 py-1 text-xs text-cm-text focus:ring-0 focus:ring-offset-0">
+              <SelectTrigger id={destinationId} className="h-7 w-auto min-w-[140px] cursor-pointer rounded-lg px-2 py-1 text-xs text-cm-text focus:ring-0 focus:ring-offset-0">
                 <SelectValue placeholder="— κανένα —" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">— κανένα (play) —</SelectItem>
+                <SelectItem value="none">Ακρόαση χωρίς προσθήκη</SelectItem>
                 {sets.map((s) => (
                   <SelectItem key={s.id} value={String(s.id)}>
                     {s.title}
@@ -242,7 +243,7 @@ export default function FlowFinderPanel({ seed }: { seed: Track | null }) {
           </SectionHeader>
 
           {!trackA ? (
-            <EmptyState icon={Waypoints} title="Διάλεξε Track A">
+            <EmptyState icon={Waypoints} title="Διάλεξε κομμάτι A">
               Ψάξε και επίλεξε από πού ξεκινάς. Πρόσθεσε προαιρετικά Στόχο B για γέφυρα (πρόταση που οδηγεί A → B).
             </EmptyState>
           ) : loading ? (
@@ -391,7 +392,7 @@ function TrackPicker({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onFocus={() => res.length > 0 && setOpen(true)}
-          placeholder="Αναζήτηση artist / title…"
+          placeholder="Καλλιτέχνης ή τίτλος…"
           aria-label={`Αναζήτηση ${label}`}
           className="pl-8 text-cm-text placeholder:text-cm-faint"
         />

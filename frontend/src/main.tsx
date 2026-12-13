@@ -18,6 +18,7 @@ import { setCrossfaderCurve, setStartPitchRange } from "./lib/mixer";
 import { setPurePlay } from "./lib/audio/stretchDeck";
 import { installScrollFades } from "./lib/scrollFades";
 import { installScrollGlow } from "./lib/scrollGlow";
+import { installDialogActivation } from "./lib/dialogFocus";
 import "./lib/pwa"; // SW registration + early beforeinstallprompt capture
 // Local fonts (bundled, no network): IBM Plex Sans for the interface, Literata for titles, JetBrains Mono for search
 // tokens and deck readouts (the variable build, so 600 is a real weight), Geist for the Latin wordmark only (no Greek).
@@ -42,6 +43,7 @@ installMidiBridge(createFlx4Decoder()); // the Mixtrack Platinum FX, and the DDJ
 installDeckEventLog();
 installScrollFades();
 installScrollGlow();
+installDialogActivation(document);
 }
 
 async function bootstrap() {

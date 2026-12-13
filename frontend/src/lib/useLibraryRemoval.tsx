@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { BulkConfirmDialog } from "../components/names/BulkConfirmDialog";
 import { api } from "./api";
 import { isDesktopRuntime, nativeAction } from "./desktopRuntime";
+import { captureDialogOpener } from "./dialogFocus";
 import { apiMessage, notifyFacetsChanged } from "./facets";
 import { TASK_RESULT_TOAST } from "./labels";
 import {
@@ -45,7 +46,7 @@ export function useLibraryRemoval(onRemoved?: (result: LibraryRemovalResult) => 
   const { slots } = usePlayer();
   const [counting, setCounting] = useState(false);
   const [writing, setWriting] = useState(false);
-  const [pending, setPending] = useState<{ subject: RemovalSubject; expected: number; digest: string; text: RemovalConfirm } | null>(null);
+  const [pending, setPending] = useState<{ subject: RemovalSubject; expected: number; digest: string; text: RemovalConfirm; opener: HTMLElement | null } | null>(null);
   const live = useRef({ slots, onRemoved });
   live.current = { slots, onRemoved };
 
@@ -56,11 +57,12 @@ export function useLibraryRemoval(onRemoved?: (result: LibraryRemovalResult) => 
   }, []);
 
   const request = useCallback(async (subject: RemovalSubject) => {
+    const opener = captureDialogOpener();
     setCounting(true);
     try {
       const dry = await api.removeFromLibrary(body(subject, { dry_run: true }));
       if (dry.count === 0) toast.info(NOTHING_TO_REMOVE);
-      else setPending({ subject, expected: dry.count, digest: dry.digest, text: removalConfirm(subject, dry) });
+      else setPending({ subject, expected: dry.count, digest: dry.digest, text: removalConfirm(subject, dry), opener });
     } catch (reason) {
       toast.error(apiMessage(reason));
     } finally {
@@ -106,6 +108,7 @@ export function useLibraryRemoval(onRemoved?: (result: LibraryRemovalResult) => 
   const dialog = (
     <BulkConfirmDialog
       confirm={pending?.text ?? null}
+      returnFocus={pending?.opener}
       busy={writing}
       danger
       onCancel={() => setPending(null)}

@@ -1067,16 +1067,18 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
                   </GlassPanel>
             {current && (
               <GlassPanel className="p-4">
-                <div className="mb-2 micro-label text-cm-faint">Σημειώσεις</div>
+                <label htmlFor="tagging-notes" className="mb-2 block micro-label text-cm-faint">Σημειώσεις</label>
                 <Textarea
+                  id="tagging-notes"
+                  aria-describedby="tagging-notes-help"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   onBlur={saveNotes}
-                  placeholder="Ιδέες για μεταβάσεις, διάθεση, που ταιριάζει στο set…"
+                  placeholder="Ιδέες για μεταβάσεις, διάθεση, πού ταιριάζει στο set…"
                   className="min-h-24 resize-none text-cm-text placeholder:text-cm-faint"
                 />
-                <p className="mt-2 text-2xs leading-relaxed text-cm-faint">
-                  Αποθηκεύεται όταν φύγει το focus. Τα πλήκτρα βαθμολογίας δεν ενεργοποιούνται όσο γράφεις.
+                <p id="tagging-notes-help" className="mt-2 text-2xs leading-relaxed text-cm-faint">
+                  Οι σημειώσεις αποθηκεύονται όταν βγεις από το πεδίο. Τα πλήκτρα βαθμολογίας δεν ενεργοποιούνται όσο γράφεις.
                 </p>
               </GlassPanel>
             )}

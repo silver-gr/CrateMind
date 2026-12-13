@@ -14,7 +14,7 @@ interface Props {
   currentSetId: number | null;
   disabled?: boolean;
   /** `useSetTrackAddition`'s addToSet, so the duplicate question applies. */
-  addToSet: (setId: number, trackId: number) => Promise<boolean>;
+  addToSet: (setId: number, trackId: number, opener?: HTMLElement | null) => Promise<boolean>;
   /** A set was created from the menu: refresh the set list. */
   onSetCreated: () => void;
   onOpenSet: (setId: number) => void;
@@ -29,6 +29,7 @@ export default function AddToOtherSetMenu({ track, sets, currentSetId, disabled,
   const [busy, setBusy] = useState(false);
   /** «Πίσω» unmounts the focused button: focus goes back to «Νέο set…». */
   const backFocus = useRef(false);
+  const opener = useRef<HTMLButtonElement>(null);
   const others = orderSetTargets(sets, currentSetId);
   const shown = orderSetTargets(sets, currentSetId, filter);
   const trackName = track.title || track.file_name;
@@ -47,7 +48,7 @@ export default function AddToOtherSetMenu({ track, sets, currentSetId, disabled,
 
   async function addTo(target: DJSet) {
     openChange(false);
-    if (await addToSet(target.id, track.id)) added(target);
+    if (await addToSet(target.id, track.id, opener.current)) added(target);
   }
 
   async function createAndAdd(event: React.FormEvent) {
@@ -59,7 +60,7 @@ export default function AddToOtherSetMenu({ track, sets, currentSetId, disabled,
       const created = await api.createSet(title);
       openChange(false);
       onSetCreated();
-      if (await addToSet(created.id, track.id)) added(created);
+      if (await addToSet(created.id, track.id, opener.current)) added(created);
     } catch {
       toast.error("Δεν ήταν δυνατή η δημιουργία του set");
     } finally {
@@ -70,7 +71,7 @@ export default function AddToOtherSetMenu({ track, sets, currentSetId, disabled,
   return (
     <Popover open={open} onOpenChange={openChange}>
       <PopoverTrigger asChild>
-        <button type="button" disabled={disabled}
+        <button ref={opener} type="button" disabled={disabled}
           aria-label={`Προσθήκη σε άλλο set: ${trackName}`} title="Προσθήκη σε άλλο set"
           className="flex w-4 shrink-0 cursor-pointer justify-center text-cm-faint transition hover:text-cm-cyan disabled:cursor-default disabled:opacity-30">
           <ArrowUpRight className="h-3.5 w-3.5" />

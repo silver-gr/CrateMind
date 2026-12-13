@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { correctionInput } from "../../lib/names";
@@ -16,6 +16,7 @@ export function NameCorrection({ artist, title, busy, onSave, onCancel, artistLa
 }) {
   const [a, setA] = useState(artist);
   const [t, setT] = useState(title);
+  const fieldId = useId();
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => first.current?.focus(), []);
   const value = correctionInput(a, t);
@@ -35,14 +36,14 @@ export function NameCorrection({ artist, title, busy, onSave, onCancel, artistLa
         }
       }}
     >
-      <label className="grid gap-1 text-2xs text-cm-muted">
-        {artistLabel}
-        <Input ref={first} value={a} onChange={e => setA(e.target.value)} maxLength={500} className="h-8" />
-      </label>
-      <label className="grid gap-1 text-2xs text-cm-muted">
-        Τίτλος
-        <Input value={t} onChange={e => setT(e.target.value)} maxLength={500} className="h-8" />
-      </label>
+      <div className="grid gap-1 text-2xs text-cm-muted">
+        <label htmlFor={`${fieldId}-artist`}>{artistLabel}</label>
+        <Input id={`${fieldId}-artist`} ref={first} value={a} onChange={e => setA(e.target.value)} maxLength={500} className="h-8" />
+      </div>
+      <div className="grid gap-1 text-2xs text-cm-muted">
+        <label htmlFor={`${fieldId}-title`}>Τίτλος</label>
+        <Input id={`${fieldId}-title`} value={t} onChange={e => setT(e.target.value)} maxLength={500} className="h-8" />
+      </div>
       <div className="flex gap-1.5">
         <Button type="submit" size="sm" variant="soft" disabled={!value || busy}>
           {busy ? <Loader2 className="animate-spin" /> : <Save />}

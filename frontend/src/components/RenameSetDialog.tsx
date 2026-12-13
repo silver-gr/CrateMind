@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { apiMessage } from "../lib/facets";
@@ -17,6 +17,7 @@ interface Props {
 /** «Μετονομασία set»: a name field that starts with the current name. */
 export default function RenameSetDialog({ target, onCancel, onRenamed }: Props) {
   const [title, setTitle] = useState("");
+  const titleId = useId();
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (target) setTitle(target.title); }, [target]);
   const trimmed = title.trim();
@@ -42,10 +43,11 @@ export default function RenameSetDialog({ target, onCancel, onRenamed }: Props) 
       <DialogContent>
         <DialogHeader><DialogTitle>Μετονομασία set</DialogTitle></DialogHeader>
         <form onSubmit={save} className="space-y-4">
-          <label className="block space-y-2">Νέο όνομα
-            <Input autoFocus required value={title} onChange={event => setTitle(event.target.value)}
+          <div className="block space-y-2">
+            <label htmlFor={titleId}>Νέο όνομα</label>
+            <Input id={titleId} required value={title} onChange={event => setTitle(event.target.value)}
               onFocus={event => event.currentTarget.select()} />
-          </label>
+          </div>
           <DialogFooter>
             <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Ακύρωση</Button>
             <Button type="submit" disabled={busy || !trimmed}>{busy ? "Αποθήκευση…" : "Μετονομασία"}</Button>

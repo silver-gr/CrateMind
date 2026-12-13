@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { api } from "../lib/api";
 import { BULK_UNDO_MS, bulkAppliedText, undoBulkEdit } from "../lib/bulkUndo";
 import { bulkFieldEntries, bulkPatchParts, bulkValueText, type BulkField, type BulkFieldKey } from "../lib/bulkFields";
+import { captureDialogOpener } from "../lib/dialogFocus";
 import { apiMessage, notifyFacetsChanged, useFacets } from "../lib/facets";
 import { Check, Plus, X } from "../lib/icons";
 import { axisLabel, type Axis } from "../lib/labels";
@@ -80,7 +81,7 @@ export function BulkTagBar({
   const [profile, setProfile] = useState<Partial<Profile>>({});
   const [allCount, setAllCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<{ request: BatchEditRequest; text: string } | null>(null);
+  const [preview, setPreview] = useState<{ request: BatchEditRequest; text: string; opener: HTMLElement | null } | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
 
   // «Αναίρεση» is pressed seconds after the edit: it reloads through the page's callback of that moment.
@@ -134,6 +135,7 @@ export function BulkTagBar({
   const changes = pending.size + Object.keys(profile).length;
 
   async function preparePreview() {
+    const opener = captureDialogOpener();
     const request = buildBatchRequest({
       scope: effectiveScope, selectedIds, query, mode, tagIds: [...pending], profile, dryRun: true,
     });
@@ -144,7 +146,7 @@ export function BulkTagBar({
       const axisChanges = djFields
         ? bulkPatchParts(djFields, profile)
         : axes.filter(axis => profile[axis] != null).map(axis => [axisLabel(axis), bulkAxisText(axis, profile[axis] as number, dj)] as const);
-      setPreview({ request, text: `${changeSummary(mode, values, axisChanges)} ${confirmText(result)}` });
+      setPreview({ request, text: `${changeSummary(mode, values, axisChanges)} ${confirmText(result)}`, opener });
     } catch (error) {
       toast.error(apiMessage(error));
     } finally {
@@ -299,7 +301,7 @@ export function BulkTagBar({
 
       </>}
 
-      <Dialog open={preview !== null} onOpenChange={open => { if (!open && !busy) setPreview(null); }}>
+      <Dialog open={preview !== null} returnFocus={preview?.opener} onOpenChange={open => { if (!open && !busy) setPreview(null); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Επιβεβαίωση μαζικής αλλαγής</DialogTitle>

@@ -159,7 +159,7 @@ describe("the set column", () => {
     expect(column).toMatch(/autoSet: libraryProfile === "dj" \?/);
     expect(column).toMatch(/improveOrder: libraryProfile === "dj" \? \{\s*disabled: !loaded \|\| editor\.savingOrder \|\| editor\.rows\.length < 4/);
     expect(column).toMatch(/offer\("selection"[\s\S]*?offer\("deck-a"[\s\S]*?offer\("deck-b"[\s\S]*?offer\("last"/);
-    expect(column).toContain("starts={autoSet ?? []} onCreated={activateCreatedSet}");
+    expect(column).toMatch(/<AutoSetDialog[\s\S]*?starts=\{autoSet\?\.starts \?\? \[\]\}[\s\S]*?onCreated=\{activateCreatedSet\}/);
     expect(column).toContain("onSaved={created => { setReordering(null); activateCreatedSet(created); }}");
     expect(column).toMatch(/function activateCreatedSet\(created: DJSet\) \{\s*onSetsChanged\(\);\s*onActiveSetChange\(created\.id\);/);
   });

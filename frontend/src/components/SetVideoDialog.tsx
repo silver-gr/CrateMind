@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLocation, useNavigationType } from "react-router-dom";
 import { Dialog as DialogPrimitive } from "radix-ui";
@@ -59,6 +59,7 @@ function markOf(video: RecordingVideoStatus): StatusMarkStatus {
 }
 
 export function SetVideoView(props: SetVideoViewProps) {
+  const titleId = useId();
   const { files, file, tracklist, video } = props;
   const current = files?.find(entry => entry.file === file) ?? null;
   const problems = props.text.trim() ? chapterProblems(props.text, current?.seconds ?? null) : [];
@@ -131,10 +132,10 @@ export function SetVideoView(props: SetVideoViewProps) {
 
               <section aria-labelledby="set-video-mp4" className="space-y-3">
                 <h3 id="set-video-mp4" className="micro-label">Βίντεο (MP4, 2560 × 1440)</h3>
-                <label className="block space-y-1">
-                  <span className="micro-caption text-cm-faint">Τίτλος στην εικόνα</span>
-                  <Input value={props.title} onChange={event => props.onTitle(event.target.value)} disabled={busy || props.still === "own"} maxLength={120} />
-                </label>
+                <div className="block space-y-1">
+                  <label htmlFor={titleId} className="micro-caption text-cm-faint">Τίτλος στην εικόνα</label>
+                  <Input id={titleId} value={props.title} onChange={event => props.onTitle(event.target.value)} disabled={busy || props.still === "own"} maxLength={120} />
+                </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <ChoiceSwitch
                     ariaLabel="Εικόνα του βίντεο"

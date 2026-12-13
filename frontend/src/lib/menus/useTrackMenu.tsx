@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { AnalyzeBpmDialog } from "../../components/AnalyzeBpmDialog";
@@ -100,6 +100,7 @@ export function useTrackMenu(options: TrackMenuOptions): {
   const [analyzeOpen, setAnalyzeOpen] = useState(false);
   const [naming, setNaming] = useState<Track[] | null>(null);
   const [name, setName] = useState("");
+  const nameId = useId();
   const [creating, setCreating] = useState(false);
   const live = useRef({ options, playRouted, load, navigate, addToSet, addManyToSet });
   live.current = { options, playRouted, load, navigate, addToSet, addManyToSet };
@@ -228,10 +229,10 @@ export function useTrackMenu(options: TrackMenuOptions): {
         <DialogContent aria-describedby={undefined}>
           <DialogHeader><DialogTitle>Νέο set</DialogTitle></DialogHeader>
           <form onSubmit={createAndAdd} className="space-y-4">
-            <label className="block space-y-2">
-              Τίτλος set
-              <Input autoFocus required value={name} disabled={creating} onChange={event => setName(event.target.value)} />
-            </label>
+            <div className="block space-y-2">
+              <label htmlFor={nameId}>Τίτλος set</label>
+              <Input id={nameId} required value={name} disabled={creating} onChange={event => setName(event.target.value)} />
+            </div>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" disabled={creating} onClick={() => setNaming(null)}>Ακύρωση</Button>
               <Button type="submit" disabled={creating || !name.trim()}>{creating ? "Δημιουργία…" : "Δημιουργία"}</Button>

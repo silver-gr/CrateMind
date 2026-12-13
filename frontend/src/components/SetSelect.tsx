@@ -1,5 +1,6 @@
-import type { Ref } from "react";
+import { useImperativeHandle, useRef, type Ref } from "react";
 import { ListMusic, ListPlus } from "../lib/icons";
+import { withDialogOpener } from "../lib/dialogFocus";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "./ui/select";
 
 export type SetsState = "loading" | "ready" | "failed";
@@ -44,13 +45,15 @@ export default function SetSelect({ sets, value, onChange, onNew, ariaLabel, tri
   /** What the trigger says with no set: «Χωρίς sets», or the Library's «Φόρτωση…» / «Τα sets δεν φορτώθηκαν» until its list is read. */
   placeholder?: string;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(triggerRef, () => trigger.current!, []);
   return (
     <Select value={value !== null ? String(value) : ""} disabled={!onNew && sets.length === 0}
       onValueChange={next => {
-        if (next === NEW_SET_VALUE) onNew?.();
+        if (next === NEW_SET_VALUE) { if (onNew) withDialogOpener(trigger.current, onNew); }
         else onChange(Number(next));
       }}>
-      <SelectTrigger ref={triggerRef} aria-label={ariaLabel} className={triggerClassName}>
+      <SelectTrigger ref={trigger} aria-label={ariaLabel} className={triggerClassName}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

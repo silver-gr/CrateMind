@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { api } from "../../lib/api";
 import { cn } from "../../lib/cn";
+import { captureDialogOpener } from "../../lib/dialogFocus";
 import {
   acceptBody, acknowledgeBody, answerDate, bulkConfirm, clampOffset, doneText, focusIndexAfter, groupsTotal, namesErrorText, offLine,
   REVIEW_PAGE_SIZE, trackLine, type BulkAction,
@@ -51,8 +52,9 @@ export function ReviewList({ section, reloadKey, onChanged }: {
   const [busyRow, setBusyRow] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [whyOpen, setWhyOpen] = useState<number | null>(null);
-  const [bulk, setBulk] = useState<{ action: BulkAction; count: number } | null>(null);
+  const [bulk, setBulk] = useState<{ action: BulkAction; count: number; opener: HTMLElement | null } | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const bulkCompleted = useRef(false);
   const listRef = useRef<HTMLUListElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusAfterLoad = useRef<number | null>(null);
@@ -116,13 +118,15 @@ export function ReviewList({ section, reloadKey, onChanged }: {
   }
 
   async function startBulk(action: BulkAction) {
+    const opener = captureDialogOpener();
+    bulkCompleted.current = false;
     setBulkBusy(true);
     try {
       const counted = action === "accept"
         ? await api.acceptNames(acceptBody(group, true))
         : await api.acknowledgeNames(acknowledgeBody(action, group, true));
       if (counted.count === 0) toast.info("Δεν υπάρχει κομμάτι για αυτή την ενέργεια");
-      else setBulk({ action, count: counted.count });
+      else setBulk({ action, count: counted.count, opener });
     } catch (e) {
       toast.error(namesErrorText(e));
     } finally {
@@ -138,6 +142,7 @@ export function ReviewList({ section, reloadKey, onChanged }: {
         ? await api.acceptNames(acceptBody(group, false))
         : await api.acknowledgeNames(acknowledgeBody(bulk.action, group, false));
       toast.success(doneText(bulk.action, done.count));
+      bulkCompleted.current = true;
       setBulk(null);
       focusAfterLoad.current = 0;
       load();
@@ -167,9 +172,14 @@ export function ReviewList({ section, reloadKey, onChanged }: {
     <section aria-labelledby={`names-${section}-heading`}>
       <BulkConfirmDialog
         confirm={bulk ? bulkConfirm(bulk.action, bulk.count, groupLabel) : null}
+        returnFocus={bulk?.opener}
         busy={bulkBusy}
         onCancel={() => setBulk(null)}
         onConfirm={() => void confirmBulk()}
+        onCloseAutoFocus={event => {
+          // A successful write moves focus to the refreshed list.
+          if (bulkCompleted.current) event.preventDefault();
+        }}
       />
       <h2 id={`names-${section}-heading`} ref={headingRef} tabIndex={-1} className="sr-only">{HEADING[section]}</h2>
       <p className="mb-3 max-w-3xl text-xs leading-relaxed text-pretty text-cm-muted">{INTRO[section]}</p>
