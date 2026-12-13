@@ -206,7 +206,12 @@ impl Feed for WindowsFeed {
 
 /// Starts the updater. Outside a Velopack install (dev runs, CI), or where `update_flow::gate` refuses (not a release
 /// build, or a QA run without a test hook), it only publishes Unavailable.
-pub fn start(data: &Path, switch: impl Fn() -> bool + Send + 'static, publish: impl Fn(&UpdateState) + Send + 'static) {
+pub fn start(
+    data: &Path,
+    switch: impl Fn() -> bool + Send + 'static,
+    download_switch: impl Fn() -> bool + Send + 'static,
+    publish: impl Fn(&UpdateState) + Send + 'static,
+) {
     let hook = test_dir().is_some();
     HOOK.store(hook, SeqCst);
     let installed = locator::auto_locate_app_manifest(LocationContext::FromCurrentExe).is_ok();
@@ -215,8 +220,6 @@ pub fn start(data: &Path, switch: impl Fn() -> bool + Send + 'static, publish: i
         return publish(&state);
     }
     let previous = update_flow::init_log(data);
-    let (wake, woken) = mpsc::channel();
-    update_flow::install_wake(wake);
     std::thread::spawn(move || {
         // A package downloaded in an earlier session: ready at once, no checks.
         if let Some((locator, package, version)) = pending() {
@@ -233,8 +236,18 @@ pub fn start(data: &Path, switch: impl Fn() -> bool + Send + 'static, publish: i
                 return publish(&state);
             }
         };
+        let (wake, woken) = mpsc::channel();
+        update_flow::install_wake(wake);
         let mut feed = WindowsFeed { manager, info: None, worker: Arc::new(AtomicBool::new(false)) };
-        update_flow::Loop { feed: &mut feed, clock: &update_flow::SystemClock, wake: &woken, switch: &switch, publish: &publish, hook }.run();
+        update_flow::Loop {
+            feed: &mut feed,
+            clock: &update_flow::SystemClock,
+            wake: &woken,
+            switch: &switch,
+            download_switch: &download_switch,
+            publish: &publish,
+            hook,
+        }.run();
     });
 }
 
