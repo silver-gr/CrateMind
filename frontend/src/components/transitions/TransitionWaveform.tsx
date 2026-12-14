@@ -700,9 +700,6 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     }
 
     if (P.curves) drawCurves(ctx, P.curves, x0, x1);
-    const W = el.width;
-    drawMarks(ctx, P.out, outMap, g, W, ly.out.top * dpr, (ly.out.bottom - ly.out.top) * dpr, "bottom", "label");
-    drawMarks(ctx, P.in, inMap, g, W, ly.in.top * dpr, (ly.in.bottom - ly.in.top) * dpr, "top", "label");
 
     // The window's edges: 1 px from the outgoing lane's top to the incoming lane's bottom; the hovered (or dragged) edge brightens.
     const active = drag.current?.mode ?? hover.current;
@@ -713,6 +710,10 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       ctx.fillRect(Math.round(x * dpr) - (edgeW >> 1), ly.out.top * dpr, edgeW, (ly.in.bottom - ly.out.top) * dpr);
     }
     ctx.globalAlpha = 1;
+    // The amber marks' labels over the curves and the window's edges, under the points.
+    const W = el.width;
+    drawMarks(ctx, P.out, outMap, g, W, ly.out.top * dpr, (ly.out.bottom - ly.out.top) * dpr, "bottom", "label");
+    drawMarks(ctx, P.in, inMap, g, W, ly.in.top * dpr, (ly.in.bottom - ly.in.top) * dpr, "top", "label");
     drawRail(ctx, ws, x0, x1, winEnd - winStart);
     drawHandles(ctx, { x0, x1, bands: bandsNow() });
 
