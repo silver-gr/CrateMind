@@ -11,7 +11,7 @@ import { ANALYSIS_FINISHED, BPM_UPDATED, type BpmUpdatedDetail } from "../../lib
 import { PROFILE_UPDATED, type ProfileUpdatedDetail } from "../../lib/profileUpdates";
 import { ListMusic } from "../../lib/icons";
 import type { DJSet, SetAnalysis, SetTrackRow, Track } from "../../lib/types";
-import type { SetsState } from "../SetSelect";
+import type { SetsState } from "../../lib/activeSet";
 import SetInfoCards from "../SetInfoCards";
 import SetKeyWheelCard from "../SetKeyWheelCard";
 import { GlassPanel } from "../ui/GlassPanel";

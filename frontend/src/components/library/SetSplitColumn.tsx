@@ -1,24 +1,25 @@
 // «Ενεργό set δίπλα στα Αρχεία»: the active set beside the Library's table (pages/Library.tsx), as «Χτίσιμο set» draws
 // its rows (components/SetColumn.tsx, lib/useSetEditor.ts), inside LibrarySplitColumn. A track dropped on it from
 // the table or «Ιστορικό» is appended. Plan: .omc/plans/2026-12-10-library-set-split.md §2.8.
-import { memo, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import SetColumn from "../SetColumn";
-import SetSelect, { setsPlaceholder, type SetsState } from "../SetSelect";
+import type { SetsState } from "../../lib/activeSet";
 import AddToOtherSetMenu from "../AddToOtherSetMenu";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "../ui/EmptyState";
 import { LoadingLine } from "../ui/LoadingLine";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
-import { captureDialogOpener } from "../../lib/dialogFocus";
+import { withDialogOpener } from "../../lib/dialogFocus";
 import { announceExport } from "../../lib/exportDone";
 import { exportForRekordbox } from "../../lib/rekordboxExport";
 import { apiMessage } from "../../lib/facets";
 import { GIG_MENU } from "../../lib/gigPrep";
 import { deleteSetAndCleanUp, duplicateSetById } from "../../lib/setActions";
-import { SET_EXPORTS, splitSetMenuEntries, type SetExportFormat } from "../../lib/menus/setMenu";
+import { SET_EXPORTS, splitSetMenuEntries, splitSetTools, type SetExportFormat } from "../../lib/menus/setMenu";
 import { SplitMixControls } from "./SplitMixControls";
+import SetPicker from "./SetPicker";
 import SetSplitActions from "./SetSplitActions";
 import { SetRenameField, type SetRenameHandle } from "../ManageSetsList";
 import GigPrepDialog from "../GigPrepDialog";
@@ -37,7 +38,7 @@ import { planFor } from "../../lib/setClock";
 import { useSetClockDrift } from "../../lib/useSetClockDrift";
 import { cn } from "../../lib/cn";
 import { ListMusic } from "../../lib/icons";
-import { tidy, type MenuSource } from "../../lib/menus/entries";
+import type { MenuSource } from "../../lib/menus/entries";
 import type { TrackMenuSubject } from "../../lib/menus/useTrackMenu";
 import { SPLIT_EMPTY_HINT } from "../../lib/librarySplit";
 import type { DJSet, SetTrackRow, Track } from "../../lib/types";
@@ -46,7 +47,7 @@ const NO_ROWS: SetTrackRow[] = [];
 
 function SetSplitColumn({
   room, sets, setsState, activeSetId, onActiveSetChange, onRetrySets, onSetsChanged, trackMenu, selectedTrackId,
-  onOpenTrack, addToSet, onDropTrack, onCreateSet,
+  onOpenTrack, addToSet, onDropTrack, onSetUpsert,
 }: {
   /** The most the column may take; null while the split has no room, and the column is then hidden (still mounted). */
   room: number | null;
@@ -54,7 +55,7 @@ function SetSplitColumn({
   setsState: SetsState;
   activeSetId: number | null;
   onActiveSetChange: (id: number) => void;
-  onCreateSet: () => void;
+  onSetUpsert: (set: DJSet) => void;
   onRetrySets: () => void;
   onSetsChanged: (deleted?: number[]) => void;
   trackMenu: MenuSource<TrackMenuSubject>;
@@ -76,26 +77,30 @@ function SetSplitColumn({
   const [renameOverride, setRenameOverride] = useState<{ set: DJSet; previousTitle: string } | null>(null);
   const activeSet = renameOverride && listedSet?.id === renameOverride.set.id && listedSet.title === renameOverride.previousTitle
     ? renameOverride.set : listedSet;
-  const selectorSets = activeSet && activeSet !== listedSet ? sets.map(set => set.id === activeSet.id ? activeSet : set) : sets;
   const title = activeSet?.title ?? "";
   const { button: mixButton } = useSetMixButton(editor, title);
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState<{ id: number; title: string; trackCount: number } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const deleted = useRef(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [renaming, setRenaming] = useState<Pick<DJSet, "id" | "title"> | null>(null);
   const renameField = useRef<SetRenameHandle>(null);
-  const renameButton = useRef<HTMLButtonElement>(null);
   const renameAfterMenu = useRef<typeof renaming>(null);
+  const restoreRenameFocus = useRef(false);
+  const autoSetButton = useRef<HTMLButtonElement>(null);
+  const reorderButton = useRef<HTMLButtonElement>(null);
   const gigPrepButton = useRef<HTMLButtonElement>(null);
-  const quickPrepButton = useRef<HTMLButtonElement>(null);
-  const deleteButton = useRef<HTMLButtonElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
   const setSelector = useRef<HTMLButtonElement>(null);
   const splitHead = useRef<HTMLDivElement>(null);
+  const returnFocusTool = useRef<RefObject<HTMLButtonElement | null> | null>(null);
   const [gigPrep, setGigPrep] = useState(false);
   const [autoSet, setAutoSet] = useState<{ starts: PlanStart[]; opener: HTMLElement | null } | null>(null);
   const [startingAutoSet, setStartingAutoSet] = useState(false);
   const [reordering, setReordering] = useState<Pick<DJSet, "id" | "title"> | null>(null);
+  useEffect(() => {
+    if (room === null) setPickerOpen(false);
+  }, [room]);
   useEffect(() => {
     if (renaming && (room === null || renaming.id !== activeSetId)) setRenaming(null);
   }, [activeSetId, renaming, room]);
@@ -146,15 +151,22 @@ function SetSplitColumn({
 
   // The confirmation names the track count: the loaded rows hold it.
   function requestDelete(id: number, savedTitle: string) {
-    deleted.current = false;
     setDeleting({ id, title: savedTitle, trackCount: editor.rows.length });
   }
 
-  function restoreActionFocus(button: HTMLButtonElement | null) {
-    const selector = setSelector.current;
-    const target = button && !button.disabled ? button : selector && !selector.disabled ? selector : splitHead.current;
-    target?.focus({ preventScroll: true });
-  }
+  const restoreActionFocus = useCallback((button: HTMLButtonElement | null = null) => {
+    for (const target of [button, menuTrigger.current, setSelector.current, splitHead.current]) {
+      if (!target) continue;
+      target.focus({ preventScroll: true });
+      if (document.activeElement === target) return;
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (renaming || !restoreRenameFocus.current) return;
+    restoreRenameFocus.current = false;
+    restoreActionFocus();
+  }, [renaming, restoreActionFocus]);
 
   async function confirmDelete() {
     if (!deleting) return;
@@ -162,7 +174,6 @@ function SetSplitColumn({
     setDeleteBusy(true);
     try {
       await deleteSetAndCleanUp(id);
-      deleted.current = true;
       setDeleting(null);
       onSetsChanged([id]);
       toast.success(`Διαγράφηκε το set «${deletedTitle}»`);
@@ -200,7 +211,7 @@ function SetSplitColumn({
 
   async function openAutoSet() {
     if (startingAutoSet) return;
-    const opener = captureDialogOpener();
+    const opener = splitHead.current;
     setStartingAutoSet(true);
     try {
       const starts = await autoSetStarts();
@@ -215,20 +226,25 @@ function SetSplitColumn({
     onActiveSetChange(created.id);
   }
 
+  function closeReorder() {
+    returnFocusTool.current = reorderButton;
+    setReordering(null);
+  }
+
   const actions: Parameters<typeof splitSetMenuEntries>[0] = {
-    create: onCreateSet,
     busy: !loaded || editor.savingOrder || exporting,
     autoSet: libraryProfile === "dj" ? { disabled: startingAutoSet, run: () => void openAutoSet() } : undefined,
     improveOrder: libraryProfile === "dj" ? {
       disabled: !loaded || editor.savingOrder || editor.rows.length < 4,
-      run: () => { if (activeSetId !== null) setReordering({ id: activeSetId, title }); },
+      run: () => {
+        if (activeSetId !== null) withDialogOpener(splitHead.current, () => setReordering({ id: activeSetId, title }));
+      },
     } : undefined,
     gigPrep: { disabled: !loaded, run: () => setGigPrep(true) },
-    prep: libraryProfile === "dj" && activeSetId !== null ? () => void import("../../lib/prepWindow").then(({ openPrep }) => openPrep({ kind: "set", setId: activeSetId }, quickPrepButton.current)) : undefined,
+    prep: libraryProfile === "dj" && activeSetId !== null ? () => void import("../../lib/prepWindow").then(({ openPrep }) => openPrep({ kind: "set", setId: activeSetId }, menuTrigger.current)) : undefined,
     exportAs: fmt => void handleExport(fmt),
     exportRekordbox: all => { if (activeSetId !== null) void exportForRekordbox(all ? { all_sets: true } : { set_ids: [activeSetId] }); },
     duplicate: () => void withSavedTitle(duplicate),
-    inlineRename: true,
     rename: () => { if (activeSet) setRenaming(current => current ?? activeSet); },
     remove: () => void withSavedTitle(requestDelete),
   };
@@ -274,9 +290,9 @@ function SetSplitColumn({
       className={cn("@container/set-rows relative flex min-h-0 flex-1 flex-col",
         over && "bg-cm-cyan/5 ring-2 ring-inset ring-cm-cyan/50")}>
       {room !== null && (
-        <ActionContextMenu menu={{ entries: target => target === headTarget ? tidy(splitSetMenuEntries({
+        <ActionContextMenu menu={{ entries: target => target === headTarget ? splitSetMenuEntries({
           ...actions, rename: () => { renameAfterMenu.current = activeSet ?? null; },
-        })) : [] }} pick={() => headTarget}
+        }) : [] }} pick={() => headTarget}
           onCloseAutoFocus={event => {
             // Let the menu release its focus scope before the inline field takes focus.
             const target = renameAfterMenu.current;
@@ -287,14 +303,20 @@ function SetSplitColumn({
             }
           }}>
           <div ref={splitHead} data-split-head tabIndex={-1}
-            className="cm-page-header panel-head-edge flex shrink-0 flex-col gap-y-1.5 rounded-t-2xl bg-cm-bg px-4 pt-3.5 pb-4">
-            <SetSplitActions entries={splitSetMenuEntries(actions)} buttonRefs={{
-              Μετονομασία: renameButton, [GIG_MENU]: gigPrepButton,
-              "Γρήγορη προετοιμασία…": quickPrepButton, "Διαγραφή set…": deleteButton,
+            onFocus={event => {
+              // The shared DJ dialogs return to the head. Pick the tool after the dialog closes, at the pane's current width.
+              if (event.target !== event.currentTarget || !returnFocusTool.current) return;
+              const button = returnFocusTool.current.current;
+              returnFocusTool.current = null;
+              restoreActionFocus(button);
             }}
+            className="cm-page-header panel-head-edge flex shrink-0 flex-col gap-y-1.5 rounded-t-2xl bg-cm-bg px-4 pt-3.5 pb-4">
+            <SetSplitActions tools={splitSetTools(actions)} menu={splitSetMenuEntries(actions)} toggles={null}
+              toolRefs={{ "Αυτόματο set…": autoSetButton, "Βελτίωση σειράς…": reorderButton, [GIG_MENU]: gigPrepButton }}
+              menuTriggerRef={menuTrigger}
               selector={renaming && renaming.id === activeSetId ? (
                 <SetRenameField ref={renameField} set={renaming} onClose={restoreFocus => {
-                  if (restoreFocus) renameButton.current?.focus({ preventScroll: true });
+                  restoreRenameFocus.current = restoreFocus;
                   setRenaming(current => current === renaming ? null : current);
                 }} onRenamed={set => {
                   const listed = currentListedSet.current;
@@ -302,11 +324,11 @@ function SetSplitColumn({
                   onSetsChanged();
                 }} />
               ) : (
-                <SetSelect sets={selectorSets} triggerRef={setSelector} value={activeSetId} onChange={onActiveSetChange} onNew={onCreateSet} ariaLabel="Ενεργό set"
-                  placeholder={setsPlaceholder(setsState)}
-                  triggerClassName="h-8 w-full min-w-0 text-sm font-semibold text-cm-text [&>span]:block! [&>span]:min-w-0 [&>span]:truncate data-[size=default]:h-8" />
+                <SetPicker sets={sets} setsState={setsState} activeSetId={activeSetId} title={title}
+                  open={pickerOpen} onOpenChange={setPickerOpen} triggerRef={setSelector} onChanged={onSetsChanged}
+                  onPick={set => { onSetUpsert(set); onActiveSetChange(set.id); }} onCreated={onSetUpsert} />
               )}
-              stats={loaded && editor.analysis && <SetStatsLine analysis={editor.analysis} rows={editor.rows} />} />
+              stats={loaded && editor.analysis && <SetStatsLine analysis={editor.analysis} rows={editor.rows} className="min-w-0 h-5 overflow-hidden" />} />
             {editor.savingOrder && <span role="status" className="text-2xs text-cm-faint">Αποθήκευση…</span>}
           </div>
         </ActionContextMenu>
@@ -319,7 +341,7 @@ function SetSplitColumn({
       <DeleteSetDialog target={deleting} busy={deleteBusy} onCancel={() => setDeleting(null)} onConfirm={() => { void confirmDelete(); }}
         onCloseAutoFocus={event => {
           event.preventDefault();
-          restoreActionFocus(deleted.current ? null : deleteButton.current);
+          restoreActionFocus();
         }} />
       <GigPrepDialog setId={activeSetId} open={gigPrep} onOpenChange={setGigPrep}
         onCloseAutoFocus={event => {
@@ -327,10 +349,14 @@ function SetSplitColumn({
           restoreActionFocus(gigPrepButton.current);
         }} />
       {libraryProfile === "dj" && <>
-        <AutoSetDialog open={autoSet !== null} onOpenChange={open => { if (!open) setAutoSet(null); }}
+        <AutoSetDialog open={autoSet !== null} onOpenChange={open => {
+          if (open) return;
+          returnFocusTool.current = autoSetButton;
+          setAutoSet(null);
+        }}
           starts={autoSet?.starts ?? []} returnFocus={autoSet?.opener} onCreated={activateCreatedSet} />
-        <SetReorderDialog target={reordering} onClose={() => setReordering(null)}
-          onSaved={created => { setReordering(null); activateCreatedSet(created); }} />
+        <SetReorderDialog target={reordering} onClose={closeReorder}
+          onSaved={created => { closeReorder(); activateCreatedSet(created); }} />
       </>}
     </div>
   );

@@ -9,6 +9,12 @@ export type SetSort = { key: SetSortKey; desc: boolean } | null;
 
 export const SET_SORT_LABELS: Record<SetSortKey, string> = { date: "Ημερομηνία", duration: "Διάρκεια" };
 
+export const DEFAULT_PICKER_SORT = { key: "date", desc: true } as const;
+
+export function nextPickerSort(sort: SetSort, key: SetSortKey): NonNullable<SetSort> {
+  return { key, desc: sort?.key === key ? !sort.desc : true };
+}
+
 export function nextSetSort(sort: SetSort, key: SetSortKey): SetSort {
   if (sort?.key !== key) return { key, desc: true };
   return sort.desc ? { key, desc: false } : null;

@@ -6,6 +6,13 @@ import { getPref } from "./prefs";
 
 export type ActiveSet = { id: number; title: string };
 
+export type SetsState = "loading" | "ready" | "failed";
+
+/** What the set select says with no set to show, by the state of the list. */
+export function setsPlaceholder(state: SetsState): string {
+  return state === "loading" ? "Φόρτωση…" : state === "failed" ? "Τα sets δεν φορτώθηκαν" : "Χωρίς sets";
+}
+
 /** The set whose id is `stored`; else the newest (highest id); else null when there are no sets. */
 export function resolveActiveSet<T extends { id: number }>(sets: readonly T[], stored: number | null): T | null {
   if (sets.length === 0) return null;

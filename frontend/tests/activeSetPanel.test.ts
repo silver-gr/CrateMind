@@ -18,18 +18,18 @@ test("the panel reloads its set on every change that moves its rows, analysis or
   expect(column).not.toContain("logSetPlay");
 });
 
-test("the tab starts with cards, while the split owns the select, stats, action buttons and set dialogs", () => {
+test("the tab starts with cards, while the split owns the picker, stats, action buttons and set dialogs", () => {
   for (const part of ["<LoadingLine", "Δοκίμασε ξανά", "<SetInfoCards", "<SetKeyWheelCard", "showStatTiles={false}"]) {
     expect(panel).toContain(part);
   }
   expect(panel).not.toContain("data-active-set-title");
-  for (const part of ["<SetSelect", "<SetStatsLine", "<SetSplitActions", "<SetRenameField", "<GigPrepDialog", "<DeleteSetDialog"]) {
+  for (const part of ["<SetPicker", "<SetStatsLine", "<SetSplitActions", "<SetRenameField", "<GigPrepDialog", "<DeleteSetDialog"]) {
     expect(panel).not.toContain(part);
     expect(column).toContain(part);
   }
   expect(column).not.toMatch(/<SetActions|ManageSetsDialog|RenameSetDialog|markPlayed|Διαχείριση sets/);
-  expect(column).toContain("create: onCreateSet");
-  expect(column).toMatch(/<SetSelect[^>]*onNew=\{onCreateSet\}/);
+  expect(column).not.toContain("onCreateSet");
+  expect(column).toMatch(/<SetPicker[\s\S]*?onCreated=\{onSetUpsert\}/);
   for (const part of ["<SetActions onNew={newSet}", "<ManageSetsDialog", "<RenameSetDialog"]) expect(builder).toContain(part);
   expect(column).toContain("const loaded = activeSetId !== null && editor.loadedSetId === activeSetId;");
   expect(column).toMatch(/async function withSavedTitle[^\n]*\n\s*if \(activeSetId === null \|\| !loaded\) return;/);

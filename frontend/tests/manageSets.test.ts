@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { deleteSetsMessage, deleteSetsOneByOne, deleteSetsSummary, emptySetIds, nextSetSort, selectSetRow, submitSetRename, visibleSets } from "../src/lib/manageSets";
+import {
+  DEFAULT_PICKER_SORT, deleteSetsMessage, deleteSetsOneByOne, deleteSetsSummary, emptySetIds, nextPickerSort, nextSetSort,
+  selectSetRow, submitSetRename, visibleSets,
+} from "../src/lib/manageSets";
 import type { SetSummary } from "../src/lib/types";
 
 const set = (id: number, title: string, track_count: number, created_at: string, over: Partial<SetSummary> = {}): SetSummary =>
@@ -37,6 +40,20 @@ describe("visibleSets", () => {
     expect(ascending).toEqual({ key: "duration", desc: false });
     expect(nextSetSort(ascending, "duration")).toBeNull();
     expect(nextSetSort(ascending, "date")).toEqual({ key: "date", desc: true });
+  });
+
+  test("the picker starts newest first and only toggles between directions", () => {
+    expect(DEFAULT_PICKER_SORT).toEqual({ key: "date", desc: true });
+    expect(ids(visibleSets(SETS, "", DEFAULT_PICKER_SORT))).toEqual([4, 3, 2, 1]);
+    const oldestFirst = nextPickerSort(DEFAULT_PICKER_SORT, "date");
+    expect(ids(visibleSets(SETS, "", oldestFirst))).toEqual([1, 2, 3, 4]);
+    expect(nextPickerSort(oldestFirst, "date")).toEqual(DEFAULT_PICKER_SORT);
+    const longestFirst = nextPickerSort(oldestFirst, "duration");
+    expect(ids(visibleSets(SETS, "", longestFirst))).toEqual([4, 1, 3, 2]);
+    const shortestFirst = nextPickerSort(longestFirst, "duration");
+    expect(ids(visibleSets(SETS, "", shortestFirst))).toEqual([3, 2, 1, 4]);
+    expect(nextPickerSort(shortestFirst, "duration")).toEqual(longestFirst);
+    expect(nextPickerSort(shortestFirst, "date")).toEqual(DEFAULT_PICKER_SORT);
   });
 
   test("filters by name, ignoring case", () => {

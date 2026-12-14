@@ -79,7 +79,7 @@ test("controlled dialogs, custom window surfaces, and sheets share opener restor
 test("menu and pending duplicate actions keep their originating controls", () => {
   expect(source("components/ui/dropdown-menu.tsx")).toContain("renderEntries(entries, PARTS, () => trigger?.current ?? null)");
   expect(source("components/ui/context-menu.tsx")).toContain('"[data-menu-opener], [data-playback-toggle]"');
-  expect(source("components/SetSelect.tsx")).toContain("withDialogOpener(trigger.current, onNew)");
+  expect(source("components/library/SetSplitColumn.tsx")).toContain("withDialogOpener(splitHead.current");
   const duplicate = source("lib/useSetTrackAddition.tsx");
   expect(duplicate).toMatch(/const opener = captureDialogOpener\(\);[\s\S]*?await api\.getSet[\s\S]*?setRepeats\(\{[^}]*opener/);
   expect(duplicate).toContain("returnFocus={duplicate?.opener}");

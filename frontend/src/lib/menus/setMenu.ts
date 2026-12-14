@@ -1,4 +1,4 @@
-import { ArrowUpDown, CheckCircle2, Checklist, Copy, Download, ListCheck, ListPlus, Pencil, Play, Spline, Trash2, X, type AppIcon } from "../icons";
+import { ArrowUpDown, CheckCircle2, Checklist, Copy, Download, ListCheck, Pencil, Play, Spline, Trash2, X, type AppIcon } from "../icons";
 import { GIG_MENU } from "../gigPrep";
 import { MIX_COPY } from "../transitions/copy";
 import { REKORDBOX_ALL_SETS, REKORDBOX_LABEL } from "../rekordboxExport";
@@ -14,7 +14,7 @@ export const SET_EXPORTS = [
 export type SetExportFormat = typeof SET_EXPORTS[number]["fmt"];
 
 /**
- * One set's menu, bound to that set by the caller. The Library's set column also uses these entries for its icon buttons.
+ * One set's menu, bound to that set by the caller. The Library's set column also uses these entries for its head tools.
  */
 export interface SetMenuActions {
   /** Export, copy and delete wait: no set loaded yet, or a change is saving. */
@@ -69,24 +69,35 @@ export function setMenuEntries(a: SetMenuActions): MenuEntry[] {
   ]);
 }
 
-/** The split header inserts the set readings between the adjacent dividers. */
-export function splitSetMenuEntries(a: SetMenuActions & { create(): void; autoSet?: { disabled: boolean; run(): void } }): MenuEntry[] {
-  const entries = setMenuEntries(a);
+type SplitSetMenuActions = SetMenuActions & { autoSet?: { disabled: boolean; run(): void } };
+
+/** The set head's overflow and right-click menus use the same entries. */
+export function splitSetMenuEntries(a: SplitSetMenuActions): MenuEntry[] {
+  const entries = setMenuEntries({ ...a, inlineRename: true });
   const action = (icon: AppIcon) => entries.find(entry => "icon" in entry && entry.icon === icon);
-  const ordered: (MenuEntry | undefined)[] = [
-    { type: "item", icon: ListPlus, label: "Νέο set", onSelect: a.create },
+  return tidy([
     action(Pencil),
     action(Copy),
-    (a.autoSet || a.improveOrder) ? SEPARATOR : undefined,
+    SEPARATOR,
     a.autoSet && { type: "item", icon: Spline, label: "Αυτόματο set…", disabled: a.autoSet.disabled, onSelect: a.autoSet.run },
     action(ArrowUpDown),
-    SEPARATOR,
     SEPARATOR,
     action(Checklist),
     action(ListCheck),
     action(Download),
     SEPARATOR,
     action(Trash2),
-  ];
-  return ordered.filter(entry => entry !== undefined);
+  ]);
+}
+
+export type SplitSetTool = { entry: MenuEntry; from: "48rem" | "60rem" };
+
+export function splitSetTools(a: SplitSetMenuActions): SplitSetTool[] {
+  const gigAndExportFrom = a.autoSet || a.improveOrder || a.prep ? "60rem" : "48rem";
+  return splitSetMenuEntries(a).flatMap<SplitSetTool>(entry => {
+    if (entry.type !== "item" && entry.type !== "sub") return [];
+    if (entry.icon === Spline || entry.icon === ArrowUpDown) return [{ entry, from: "48rem" }];
+    if (entry.icon === Checklist || entry.icon === Download) return [{ entry, from: gigAndExportFrom }];
+    return [];
+  });
 }

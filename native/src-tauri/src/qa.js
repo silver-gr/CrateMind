@@ -191,7 +191,10 @@
         return {visible_artist_ids:[71002,71003],legacy_hidden:true,single_genres:true,sources_collapsed:true,comparison_hidden:true,confirmed:sealed.review.state,confirmation_clicked:clicked,numeric_profile_preserved:true};
       }finally{await navigate('/library')}
     });
-    // The Library's split head opens the naming dialog from its «Νέο set» button.
+    // The Library names a new set inline in the split head's picker.
+    const setPickerTrigger=()=>document.querySelector('[data-split-head] [data-set-picker-trigger]');
+    const setPickerContent=()=>document.querySelector('[data-set-picker-content]');
+    const libraryNewSetForm=()=>setPickerContent()?.querySelector('form[data-set-picker-new]');
     const openLibraryNewSet=async()=>{
       // Fresh fixtures start with the split off. Close the side panels to leave room for both columns.
       const split=()=>document.querySelector('button[data-library-part-toggle="set"]');
@@ -199,54 +202,56 @@
       // The navigation bar shares a side with a page panel and must stay as the fixture left it.
       for(const side of ['left','right'])document.querySelector('button[data-panel-toggle="'+side+'"][aria-pressed="true"]:not([aria-label="Μπάρα πλοήγησης"])')?.click();
       if(split().getAttribute('aria-pressed')!=='true')split().click();
-      const trigger=()=>document.querySelector('[data-split-head] button[aria-label="Νέο set"]');
-      try{await wait(()=>trigger(),5000)}catch{throw Error('Library New set button did not render')}
-      trigger().click();
+      try{await wait(()=>setPickerTrigger(),5000)}catch{throw Error('Library set picker did not render')}
+      if(setPickerTrigger().getAttribute('aria-expanded')!=='true')setPickerTrigger().click();
+      const newSet=()=>setPickerContent()?.querySelector('button[data-set-picker-new]');
+      await wait(()=>newSet(),2000);
+      newSet().click();
+      await wait(()=>libraryNewSetForm(),2000);
+      return libraryNewSetForm();
     };
     await probe('library_new_set_dialog',async()=>{
       await navigate('/library');
-      const response=await fetch('/api/sets');if(!response.ok)throw await failure('Sets before Library dialog',response);
+      const response=await fetch('/api/sets');if(!response.ok)throw await failure('Sets before Library New set',response);
       const before=await response.json();
-      await openLibraryNewSet();
-      await wait(()=>document.querySelector('[role="dialog"] input[required]'),2000);
-      const dialog=document.querySelector('[role="dialog"]');
-      if(!dialog.textContent.includes('Νέο set'))throw Error('Library did not open the New set dialog');
-      await wait(()=>document.activeElement===dialog.querySelector('input[required]'),1000);
-      if(!dialog.querySelector('button[type="submit"]')?.disabled)throw Error('Blank Library set title can be submitted');
-      const cancel=Array.from(dialog.querySelectorAll('button')).find(node=>node.textContent.trim()==='Ακύρωση');
-      if(!cancel)throw Error('Library New set dialog has no cancel action');
-      cancel.click();await wait(()=>!document.querySelector('[role="dialog"]'),2000);
+      const form=await openLibraryNewSet();
+      const input=form.querySelector('input[aria-label="Τίτλος νέου set"]');
+      await wait(()=>document.activeElement===input,1000);
+      if(!form.querySelector('button[type="submit"]')?.disabled)throw Error('Blank Library set title can be submitted');
+      input.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+      await wait(()=>!libraryNewSetForm()&&setPickerContent()&&setPickerTrigger()?.getAttribute('aria-expanded')==='true',2000);
       const afterResponse=await fetch('/api/sets');if(!afterResponse.ok)throw await failure('Sets after Library cancel',afterResponse);
-      if(JSON.stringify(before)!==JSON.stringify(await afterResponse.json()))throw Error('Cancelled Library dialog changed fixture sets');
-      return {dialog_opened:true,title_focused:true,blank_disabled:true,cancelled:true,sets_unchanged:true};
+      if(JSON.stringify(before)!==JSON.stringify(await afterResponse.json()))throw Error('Cancelled Library New set changed fixture sets');
+      return {inline_opened:true,title_focused:true,blank_disabled:true,cancelled:true,picker_still_open:true,sets_unchanged:true};
     });
     await probe('library_create_fixture_set',async()=>{
       // This compiled probe is available only under the Rust fixture-marker gate.
       // It never runs against personal app data and writes only a named QA set.
-      if(!report.checks.library_new_set_dialog.ok)throw Error('Library dialog prerequisite failed');
+      if(!report.checks.library_new_set_dialog.ok)throw Error('Library picker prerequisite failed');
       const beforeResponse=await fetch('/api/sets');if(!beforeResponse.ok)throw await failure('Sets before fixture creation',beforeResponse);
       const before=await beforeResponse.json();
       const title='Native QA set '+Date.now();
-      await openLibraryNewSet();
-      await wait(()=>document.querySelector('[role="dialog"] input[required]'),2000);
-      const dialog=document.querySelector('[role="dialog"]');
-      const input=dialog.querySelector('input[required]');
+      const activeTitle=()=>setPickerTrigger()?.textContent.trim();
+      await wait(()=>before.some(set=>set.title===activeTitle()),2000);
+      const previousTitle=activeTitle();
+      const form=await openLibraryNewSet();
+      const input=form.querySelector('input[aria-label="Τίτλος νέου set"]');
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,title);
       input.dispatchEvent(new Event('input',{bubbles:true}));
       await delay(0);
-      dialog.querySelector('button[type="submit"]').click();
-      await wait(()=>!document.querySelector('[role="dialog"]'),3000);
+      form.querySelector('button[type="submit"]').click();
+      await wait(()=>!libraryNewSetForm()&&Array.from(setPickerContent()?.querySelectorAll('[data-set-row-pick] [title]')||[])
+        .some(node=>node.getAttribute('title')===title),3000);
       const afterResponse=await fetch('/api/sets');if(!afterResponse.ok)throw await failure('Sets after fixture creation',afterResponse);
       const after=await afterResponse.json();const created=after.filter(item=>item.title===title);
       if(after.length!==before.length+1||created.length!==1)throw Error('Library did not create exactly one named fixture set');
-      const selected=document.querySelector('[data-split-head] [role="combobox"]')?.textContent.includes(title);
-      if(!selected)throw Error('Library did not select the newly created fixture set');
-      return {set_id:created[0].id,title,created_once:true,selected:true};
+      if(activeTitle()!==previousTitle)throw Error('Library changed the active set during fixture creation');
+      return {set_id:created[0].id,title,created_once:true,selected:false};
     });
     await probe('new_set_menu_dialog',async()=>{
       await navigate('/sets');
       // The button stands in the head of the right panel, which the shell draws outside <main>.
-      const trigger=()=>document.querySelector('button[aria-label="Ενέργειες set"]');
+      const trigger=()=>document.querySelector('[data-rail-head] [data-tour="set-menu"]');
       const item=()=>Array.from(document.querySelectorAll('[role="menuitem"]')).find(node=>node.textContent.trim()==='Νέο set');
       try{await wait(()=>trigger(),5000)}catch{throw Error('Set actions button did not render')}
       const response=await fetch('/api/sets');if(!response.ok)throw await failure('Sets before menu probe',response);

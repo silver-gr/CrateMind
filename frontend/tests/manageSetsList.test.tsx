@@ -41,9 +41,9 @@ test("the dialog places the same sort switch first inside the scrolling list", (
   expect(dialog).not.toContain("onCreateSet");
   const list = read("components/ManageSetsList.tsx");
   expect(list).toMatch(/<ArrowUpDown aria-hidden="true"[^>]*\/>\s*<ChoiceSwitch[\s\S]*ariaLabel="Ταξινόμηση"/);
-  expect(list).toMatch(/\{!dialog && \(\s*<div className="panel-head-edge[\s\S]*\{sortSwitch\}\s*<\/div>/);
+  expect(list).toMatch(/\{mode === "panel" && \(\s*<div className="panel-head-edge[\s\S]*\{sortSwitch\}\s*<\/div>/);
   expect(list).not.toContain("panelHeadingAction");
-  expect(list).toMatch(/overflow-y-auto[^\n]*>\s*\{dialog && <div[^>]*>\{sortSwitch\}<\/div>\}/);
+  expect(list).toMatch(/overflow-y-auto[^>]*>\s*\{dialogLayout && <div[^>]*>\{sortSwitch\}<\/div>\}/);
   expect(list).toContain('<span aria-hidden="true">{sort.desc ? " ↓" : " ↑"}</span>');
 
   const panes = read("components/library/LibraryCratesSets.tsx");
@@ -51,6 +51,17 @@ test("the dialog places the same sort switch first inside the scrolling list", (
   expect(panes).toContain("<ManageSetsList active={active} openSetId={activeSetId} onSelectSet={onSelectSet} onCreateSet={onCreateSet}");
   expect(panes).not.toMatch(/panelHeadingAction|ManageSetsDialog|παράθυρο/);
   expect(panes).toContain('className="min-h-0 flex-1 cm-no-scrollbar overflow-y-auto overscroll-y-contain"');
+});
+
+test("the popover renders fixed search, descending date and creation above the loading list", () => {
+  const html = renderToStaticMarkup(
+    <ManageSetsList mode="popover" openSetId={8} onPickSet={noop} onCreated={noop} onChanged={noop} />,
+  );
+  expect(html).toContain('data-manage-sets="popover"');
+  expect(html).toMatch(/<input[^>]*type="search"[^>]*aria-label="Φίλτρο sets"[^>]*placeholder="Αναζήτηση set…"[\s\S]*data-slot="choice-switch"/);
+  expect(html).toMatch(/aria-pressed="true"[^>]*>Ημερομηνία<span aria-hidden="true"> ↓<\/span>[\s\S]*aria-pressed="false"[^>]*>Διάρκεια/);
+  expect(html).toMatch(/data-set-picker-new[\s\S]*Νέο set[\s\S]*overflow-y-auto[^>]*min-h-40[\s\S]*Φόρτωση sets…/);
+  expect(html).not.toMatch(/data-set-fabs|data-set-selection-bar|data-list-top/);
 });
 
 const row = (sortKey?: "date" | "duration", data = set) => renderToStaticMarkup(

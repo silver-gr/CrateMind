@@ -16,7 +16,8 @@ test.each([
   const start = code.indexOf(handler === "request" ? "const request = useCallback(async" : `async function ${handler}(`);
   expect(start).toBeGreaterThanOrEqual(0);
   const action = code.slice(start, code.indexOf("\n  }", start));
-  expect(action).toMatch(new RegExp(`captureDialogOpener\\(\\)[\\s\\S]*?await [\\s\\S]*?${save}\\(\\{[\\s\\S]*?\\bopener\\b`));
+  const capture = handler === "openAutoSet" ? "const opener = splitHead\\.current" : "captureDialogOpener\\(\\)";
+  expect(action).toMatch(new RegExp(`${capture}[\\s\\S]*?await [\\s\\S]*?${save}\\(\\{[\\s\\S]*?\\bopener\\b`));
   expect(code).toContain(`returnFocus={${state}?.opener}`);
 });
 

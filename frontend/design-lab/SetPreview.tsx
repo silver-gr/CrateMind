@@ -1,17 +1,21 @@
 import { useState } from "react";
-import SetSelect from "@/components/SetSelect";
 import SetStatsLine from "@/components/SetStatsLine";
 import TrackTable from "@/components/TrackTable";
 import SetSplitActions from "@/components/library/SetSplitActions";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ListMusic } from "@/lib/icons";
 import { Input } from "@/components/ui/input";
-import { splitSetMenuEntries } from "@/lib/menus/setMenu";
+import { splitSetMenuEntries, splitSetTools } from "@/lib/menus/setMenu";
+import type { MenuEntry } from "@/lib/menus/entries";
 import type { SetAnalysis, Track } from "@/lib/types";
 import { tracks } from "./fixtures";
+import LabSetSelect from "./LabSetSelect";
 
 type PreviewSet = { id: number; title: string; tracks: Track[] };
 const unavailable = () => {};
+const fixtureEntry = (entry: MenuEntry): MenuEntry =>
+  entry.type === "sub" || (entry.type === "item" && (entry.danger || entry.onSelect === unavailable))
+    ? { ...entry, disabled: true } : entry;
 
 export function SetPreview({ onPlay, currentId }: { onPlay: (track: Track) => void; currentId: number }) {
   const [sets, setSets] = useState<PreviewSet[]>([
@@ -44,24 +48,25 @@ export function SetPreview({ onPlay, currentId }: { onPlay: (track: Track) => vo
     if (title) setSets(previous => previous.map(set => set.id === activeId ? { ...set, title } : set));
     setDraft(null);
   }
-  const entries = splitSetMenuEntries({
-    create: () => add(), duplicate: () => add(true), rename: () => setDraft(active.title), inlineRename: true,
+  const actions = {
+    duplicate: () => add(true), rename: () => setDraft(active.title),
     autoSet: { disabled: true, run: unavailable }, improveOrder: { disabled: true, run: unavailable },
     gigPrep: { disabled: true, run: unavailable }, prep: unavailable,
     exportAs: unavailable, exportRekordbox: unavailable, remove: unavailable,
-  }).map(entry => entry.type === "sub" || (entry.type === "item" && (entry.danger || entry.onSelect === unavailable))
-    ? { ...entry, disabled: true } : entry);
+  };
 
   return <div data-set-preview className="@container/set-rows flex min-h-0 flex-1 flex-col">
     <div className="cm-page-header panel-head-edge flex shrink-0 flex-col gap-y-1 rounded-t-2xl bg-cm-bg px-3 py-3">
-      <SetSplitActions entries={entries} stats={<SetStatsLine analysis={analysis} rows={rows} />}
+      <SetSplitActions menu={splitSetMenuEntries(actions).map(fixtureEntry)}
+        tools={splitSetTools(actions).map(tool => ({ ...tool, entry: fixtureEntry(tool.entry) }))}
+        stats={<SetStatsLine analysis={analysis} rows={rows} className="min-w-0 h-5 overflow-hidden" />}
         selector={draft !== null ? <Input autoFocus aria-label="Όνομα set" value={draft}
           onChange={event => setDraft(event.target.value)} onBlur={rename}
           onFocus={event => event.currentTarget.select()}
           onKeyDown={event => {
             if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
             if (event.key === "Escape") { event.preventDefault(); setDraft(null); }
-          }} /> : <SetSelect sets={sets} value={activeId} onChange={setActiveId} onNew={() => add()}
+          }} /> : <LabSetSelect sets={sets} value={activeId} onChange={setActiveId} onNew={() => add()}
           ariaLabel="Ενεργό set" triggerClassName="h-8 w-full min-w-0 text-sm font-semibold text-cm-text data-[size=default]:h-8" />} />
     </div>
     <div className="min-h-0 flex-1 overflow-hidden">

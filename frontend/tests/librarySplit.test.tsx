@@ -1,7 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { resolveActiveSet, type SetsState } from "../src/lib/activeSet";
 import { LIBRARY_SPLIT_MIN, SET_SPLIT_DEFAULT, SET_SPLIT_MAX, SET_SPLIT_MIN, SPLIT_EMPTY_HINT, splitRoom, splitWidth } from "../src/lib/librarySplit";
 import { LIBRARY_COLUMNS, SPLIT_DEFAULT_COLUMNS } from "../src/lib/tablePreferences";
+import type { DJSet } from "../src/lib/types";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -38,20 +40,21 @@ describe("«Ενεργό set δίπλα στα Αρχεία»: widths and room",
     expect(SPLIT_EMPTY_HINT).toContain("«Προσθήκη στο…» με το όνομα του ενεργού set");
   });
 
-  test("the head fills available selector width and moves readings and prep below the name actions on a narrow split", () => {
+  test("the picker fills the first row and readings, captioned tools and overflow share the second", () => {
     const column = read("../src/components/library/SetSplitColumn.tsx");
     const actions = read("../src/components/library/SetSplitActions.tsx");
+    const picker = read("../src/components/library/SetPicker.tsx");
     const head = column.slice(column.indexOf("data-split-head"), column.indexOf("</ActionContextMenu>"));
     expect(column).toContain("@container/set-rows");
-    expect(actions).toContain("flex flex-col gap-y-1 @min-[44rem]/set-rows:flex-row");
+    expect(actions).toContain("flex flex-col gap-y-1");
     expect(actions).toContain("min-w-40 flex-1");
-    expect(actions).toMatch(/\{selector\}[\s\S]*?entries\.slice\(0, beforeStats\)[\s\S]*?\{stats\}[\s\S]*?entries\.slice\(beforeStats \+ 2\)/);
+    expect(actions).toMatch(/\{selector\}[\s\S]*?\{toggles\}[\s\S]*?\{stats\}[\s\S]*?tools\.map[\s\S]*?aria-label=\{MENU_LABEL\}/);
     // More room round the head (the owner, 2026-12-12: "make the header more comfortable"), as the rating part's.
     for (const style of ["cm-page-header", "panel-head-edge", "bg-cm-bg", "px-4 pt-3.5 pb-4"]) expect(head).toContain(style);
     expect(column).toContain("[&_.scroll-fade-y]:[scrollbar-width:none] [&_.scroll-fade-y::-webkit-scrollbar]:hidden");
-    expect(head).toContain("w-full min-w-0");
-    expect(head).toContain("[&>span]:truncate");
-    expect(head).toMatch(/<SetSelect[\s\S]*?stats=\{loaded && editor\.analysis && <SetStatsLine analysis=\{editor\.analysis\} rows=\{editor\.rows\}/);
+    expect(picker).toContain("w-full min-w-40 flex-1");
+    expect(picker).toContain('className="min-w-0 truncate"');
+    expect(head).toMatch(/<SetPicker[\s\S]*?stats=\{loaded && editor\.analysis && <SetStatsLine analysis=\{editor\.analysis\} rows=\{editor\.rows\} className="min-w-0 h-5 overflow-hidden"/);
     expect(head).toContain('{editor.savingOrder && <span role="status" className="text-2xs text-cm-faint">Αποθήκευση…</span>}');
     expect(head).not.toContain("splitSummary");
   });
@@ -150,22 +153,23 @@ describe("the set column", () => {
     expect(browse).toContain("room !== null && loaded");
     expect(browse).not.toContain("addToSet");
     expect(column).toContain('useTrackDrop(track => void onDropTrack(track), { ignoreSource: "set" })');
-    expect(column).toContain("data-[size=default]:h-8");
+    expect(read("../src/components/library/SetPicker.tsx")).toMatch(/<Button[^>]*size="sm"/);
     expect(column).not.toContain("border-l");
     expect(column).not.toContain("<ResizeHandle");
     expect(column).toMatch(/\{room !== null && \(\s*<ActionContextMenu[\s\S]*?<div ref=\{splitHead\} data-split-head/);
     expect(column).not.toContain("Άνοιγμα στο Χτίσιμο set");
   });
-  test("the pencil swaps in the inline field, Escape returns focus to the pencil, and a save refreshes sets", () => {
+  test("rename swaps in the inline field, Escape restores focus to the head controls, and a save refreshes sets", () => {
     const buttons = read("../src/components/library/SetSplitActions.tsx");
     const field = read("../src/components/ManageSetsList.tsx").split("export function ManageSetRow")[0];
-    expect(column).toContain("Μετονομασία: renameButton");
-    expect(buttons).toContain("buttonRef={buttonRefs?.[entry.label]}");
+    expect(buttons).toContain("pendingRename.current = entry.onSelect");
+    expect(buttons).toContain("buttonRef={toolRefs?.[entry.label]}");
     expect(buttons).toMatch(/ref=\{buttonRef\}[\s\S]*?onClick=\{\(\) => \{ glyph\.play\(\); entry\.onSelect\(\); \}\}/);
     expect(column).toContain("rename: () => { if (activeSet) setRenaming(current => current ?? activeSet); }");
-    expect(column).toMatch(/selector=\{renaming && renaming\.id === activeSetId \? \(\s*<SetRenameField ref=\{renameField\} set=\{renaming\}[\s\S]*?\) : \(\s*<SetSelect/);
+    expect(column).toMatch(/selector=\{renaming && renaming\.id === activeSetId \? \(\s*<SetRenameField ref=\{renameField\} set=\{renaming\}[\s\S]*?\) : \(\s*<SetPicker/);
     expect(field).toMatch(/event.key === "Escape"[^\n]*\n\s*event.preventDefault\(\);\s*void finish\(null, true\)/);
-    expect(column).toMatch(/onClose=\{restoreFocus => \{\s*if \(restoreFocus\) renameButton.current\?\.focus\(\{ preventScroll: true \}\);\s*setRenaming\(current => current === renaming \? null : current\);/);
+    expect(column).toMatch(/onClose=\{restoreFocus => \{\s*restoreRenameFocus\.current = restoreFocus;\s*setRenaming\(current => current === renaming \? null : current\);/);
+    expect(column).toMatch(/if \(renaming \|\| !restoreRenameFocus\.current\) return;\s*restoreRenameFocus\.current = false;\s*restoreActionFocus\(\);/);
     expect(column).toMatch(/onRenamed=\{set => \{\s*const listed = currentListedSet.current;\s*if \(listed\?\.id === set.id\) setRenameOverride\(\{ set, previousTitle: listed.title \}\);\s*onSetsChanged\(\);/);
     expect(column).not.toContain("RenameSetDialog");
   });
@@ -174,16 +178,16 @@ describe("the set column", () => {
     expect(column).toMatch(/improveOrder: libraryProfile === "dj" \? \{\s*disabled: !loaded \|\| editor\.savingOrder \|\| editor\.rows\.length < 4/);
     expect(column).toMatch(/offer\("selection"[\s\S]*?offer\("deck-a"[\s\S]*?offer\("deck-b"[\s\S]*?offer\("last"/);
     expect(column).toMatch(/<AutoSetDialog[\s\S]*?starts=\{autoSet\?\.starts \?\? \[\]\}[\s\S]*?onCreated=\{activateCreatedSet\}/);
-    expect(column).toContain("onSaved={created => { setReordering(null); activateCreatedSet(created); }}");
+    expect(column).toContain("onSaved={created => { closeReorder(); activateCreatedSet(created); }}");
     expect(column).toMatch(/function activateCreatedSet\(created: DJSet\) \{\s*onSetsChanged\(\);\s*onActiveSetChange\(created\.id\);/);
   });
   test("the context menu uses the buttons' actions and releases focus before opening inline rename", () => {
     expect(column).toContain('const headTarget = loaded ? activeSetId : "empty";');
-    expect(column).toMatch(/<ActionContextMenu menu=\{\{ entries: target => target === headTarget \? tidy\(splitSetMenuEntries\(\{\s*\.\.\.actions, rename: \(\) => \{ renameAfterMenu\.current = activeSet \?\? null; \},\s*\}\)\) : \[\] \}\} pick=\{\(\) => headTarget\}/);
+    expect(column).toMatch(/<ActionContextMenu menu=\{\{ entries: target => target === headTarget \? splitSetMenuEntries\(\{\s*\.\.\.actions, rename: \(\) => \{ renameAfterMenu\.current = activeSet \?\? null; \},\s*\}\) : \[\] \}\} pick=\{\(\) => headTarget\}/);
     expect(column).toMatch(/onCloseAutoFocus=\{event => \{[\s\S]*?event\.preventDefault\(\);\s*setRenaming\(current => current \?\? target\);/);
-    expect(column).toContain("<SetSplitActions entries={splitSetMenuEntries(actions)} buttonRefs={{");
+    expect(column).toContain("<SetSplitActions tools={splitSetTools(actions)} menu={splitSetMenuEntries(actions)} toggles={null}");
     expect(column).toContain("[GIG_MENU]: gigPrepButton");
-    expect(column).toContain('"Διαγραφή set…": deleteButton');
+    expect(column).toContain("menuTriggerRef={menuTrigger}");
   });
   test("copy and delete wait for the same inline rename and use its saved title", () => {
     expect(column).toMatch(/const savedTitle = renameField.current \? await renameField.current.save\(\) : title;\s*if \(savedTitle !== null [^\n]+ await action\(activeSetId, savedTitle\);/);
@@ -192,15 +196,105 @@ describe("the set column", () => {
     expect(column).toContain("await duplicateSetById(id, savedTitle)");
     expect(column).toContain("setDeleting({ id, title: savedTitle, trackCount: editor.rows.length })");
   });
-  test("dialog dismissal restores its action and successful deletion focuses the remaining selector", () => {
+  test("dialog dismissal tries the tool, overflow, picker and head in order", () => {
     expect(column).toContain("triggerRef={setSelector}");
-    expect(column).toMatch(/await deleteSetAndCleanUp\(id\);\s*deleted.current = true;\s*setDeleting\(null\);\s*onSetsChanged\(\[id\]\);/);
-    expect(column).toMatch(/<DeleteSetDialog[\s\S]*?onCloseAutoFocus=\{event => \{\s*event.preventDefault\(\);\s*restoreActionFocus\(deleted.current \? null : deleteButton.current\);/);
+    expect(column).toMatch(/await deleteSetAndCleanUp\(id\);\s*setDeleting\(null\);\s*onSetsChanged\(\[id\]\);/);
+    expect(column).toMatch(/<DeleteSetDialog[\s\S]*?onCloseAutoFocus=\{event => \{\s*event.preventDefault\(\);\s*restoreActionFocus\(\);/);
     expect(column).toMatch(/<GigPrepDialog[\s\S]*?onCloseAutoFocus=\{event => \{\s*event.preventDefault\(\);\s*restoreActionFocus\(gigPrepButton.current\);/);
-    expect(column).toContain("selector && !selector.disabled ? selector : splitHead.current");
+    expect(column).toContain("for (const target of [button, menuTrigger.current, setSelector.current, splitHead.current])");
+    expect(column).toMatch(/target\.focus\(\{ preventScroll: true \}\);\s*if \(document\.activeElement === target\) return;/);
+    expect(column).toContain("const opener = splitHead.current");
+    expect(column).toContain("withDialogOpener(splitHead.current");
+    expect(column).toMatch(/event\.target !== event\.currentTarget \|\| !returnFocusTool\.current[\s\S]*?restoreActionFocus\(button\);/);
+    expect(column).toMatch(/returnFocusTool\.current = autoSetButton;\s*setAutoSet\(null\);/);
+    expect(column).toMatch(/returnFocusTool\.current = reorderButton;\s*setReordering\(null\);/);
     for (const dialog of ["GigPrepDialog", "DeleteSetDialog"]) {
       expect(read(`../src/components/${dialog}.tsx`)).toMatch(/<DialogContent[^>]*onCloseAutoFocus=\{onCloseAutoFocus\}/);
     }
+  });
+
+  test("a pick upserts then activates, and inline creation only upserts", () => {
+    expect(column).toContain("onPick={set => { onSetUpsert(set); onActiveSetChange(set.id); }} onCreated={onSetUpsert}");
+    const library = read("../src/pages/Library.tsx");
+    expect(library).toContain("onActiveSetChange={chooseActiveSet} onSetUpsert={upsertSet}");
+    expect(library).not.toMatch(/<SetSplitColumn[^>]*onCreateSet=/);
+  });
+});
+
+describe("the Library's set catalog", () => {
+  const active = { id: 2, title: "Ενεργό" };
+  const created = { id: 3, title: "Νέο" };
+  const library = read("../src/pages/Library.tsx");
+  // Execute the page's actual callbacks with fixture state and reads, without mounting the Library and its deck.
+  const catalogCode = new Bun.Transpiler({ loader: "ts" }).transformSync(
+    library.slice(library.indexOf("const applySets = useCallback"), library.indexOf("// Deleted sets leave")),
+  );
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+
+  function catalog(listSets: () => Promise<DJSet[]>) {
+    let rows = [active];
+    let lastId: number | null = active.id;
+    let state: SetsState = "ready";
+    const setPref = mock((_key: string, value: number | null) => { lastId = value; });
+    const error = mock();
+    const factory = new Function(
+      "api", "toast", "useCallback", "useRef", "setSets", "setSetsState", "resolveActiveSet", "getPref", "setPref",
+      catalogCode + "\nreturn { refreshSets, upsertSet };",
+    );
+    const callbacks: { refreshSets(): void; upsertSet(set: DJSet): void } = factory(
+      { listSets }, { error }, (callback: unknown) => callback, (current: unknown) => ({ current }),
+      (update: DJSet[] | ((rows: DJSet[]) => DJSet[])) => { rows = typeof update === "function" ? update(rows) : update; },
+      (update: SetsState | ((state: SetsState) => SetsState)) => { state = typeof update === "function" ? update(state) : update; },
+      resolveActiveSet, () => lastId, setPref,
+    );
+    return { ...callbacks, rows: () => rows, state: () => state, activeId: () => resolveActiveSet(rows, lastId)?.id, setPref, error };
+  }
+
+  test("a delayed older catalog read cannot overwrite a picker upsert or change the active set", async () => {
+    let finishOldRead!: (rows: DJSet[]) => void;
+    const older = new Promise<DJSet[]>(resolve => { finishOldRead = resolve; });
+    const listSets = mock(() => Promise.resolve([active, created])).mockImplementationOnce(() => older);
+    const fixture = catalog(listSets);
+    fixture.refreshSets();
+    fixture.upsertSet(created);
+    expect(fixture.rows()).toEqual([created, active]);
+    expect(listSets).toHaveBeenCalledTimes(2);
+    await tick();
+    finishOldRead([{ id: 1, title: "Παλιό" }]);
+    await tick();
+    expect(fixture.rows()).toEqual([active, created]);
+    expect(fixture.activeId()).toBe(active.id);
+    expect(fixture.setPref).not.toHaveBeenCalled();
+  });
+
+  test("an upsert between read resolution and application drops the older catalog", async () => {
+    let finishOldRead!: (rows: DJSet[]) => void;
+    const older = new Promise<DJSet[]>(resolve => { finishOldRead = resolve; });
+    const listSets = mock(async (): Promise<DJSet[]> => { throw new Error("offline"); }).mockImplementationOnce(() => older);
+    const fixture = catalog(listSets);
+    fixture.refreshSets();
+    finishOldRead([{ id: 1, title: "Παλιό" }]);
+    await older;
+    fixture.upsertSet(created);
+    await tick();
+    expect(fixture.rows()).toEqual([created, active]);
+    expect(fixture.activeId()).toBe(active.id);
+    expect(fixture.setPref).not.toHaveBeenCalled();
+  });
+
+  test("a failed refresh keeps inserted and replaced rows and preserves the active id", async () => {
+    const fixture = catalog(() => Promise.reject(new Error("offline")));
+    const renamed = { ...active, title: "Μετονομασία" };
+    fixture.upsertSet(created);
+    await tick();
+    expect(fixture.rows()).toEqual([created, active]);
+    fixture.upsertSet(renamed);
+    await tick();
+    expect(fixture.rows()).toEqual([created, renamed]);
+    expect(fixture.activeId()).toBe(active.id);
+    expect(fixture.state()).toBe("ready");
+    expect(fixture.error).toHaveBeenCalledTimes(2);
+    expect(fixture.setPref).not.toHaveBeenCalled();
   });
 });
 

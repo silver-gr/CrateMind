@@ -14,9 +14,9 @@ describe("one active set: the set open last in «Χτίσιμο set», else the 
     expect(resolveActiveSet([], null)).toBeNull();
   });
 
-  test("the module is two functions and keeps no state", () => {
+  test("the module exposes the active set helpers and placeholder and keeps no state", () => {
     const source = read("lib/activeSet.ts");
-    expect([...source.matchAll(/^export (?:async )?function (\w+)/gm)].map(m => m[1])).toEqual(["resolveActiveSet", "readActiveSet"]);
+    expect([...source.matchAll(/^export (?:async )?function (\w+)/gm)].map(m => m[1])).toEqual(["setsPlaceholder", "resolveActiveSet", "readActiveSet"]);
     expect(source).not.toMatch(/^let /m);
     expect(source).not.toContain("getActiveSet");
     expect(source).not.toContain("setActiveSet");

@@ -1,16 +1,17 @@
-import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type Ref } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { apiMessage } from "../lib/facets";
 import {
-  SET_SORT_LABELS, deleteSetsMessage, deleteSetsOneByOne, deleteSetsSummary, emptySetIds, nextSetSort, selectSetRow, setShownDate, submitSetRename, visibleSets,
+  DEFAULT_PICKER_SORT, SET_SORT_LABELS, deleteSetsMessage, deleteSetsOneByOne, deleteSetsSummary, emptySetIds, nextPickerSort, nextSetSort,
+  selectSetRow, setShownDate, submitSetRename, visibleSets,
   type SetSort, type SetSortKey,
 } from "../lib/manageSets";
 import { SET_CATALOG_CHANGED, SET_CHANGED } from "../lib/setChanges";
 import { TRACKS_REMOVED } from "../lib/libraryRemoval";
 import { formatSetDuration } from "../lib/setDuration";
-import { ArrowUpDown, ListMusic, Pencil, Plus, Search, Trash2, X } from "../lib/icons";
+import { ArrowUpDown, ListMusic, ListPlus, Pencil, Plus, Search, Trash2, X } from "../lib/icons";
 import { isMacPlatform } from "../lib/settingsWindow";
 import type { DJSet, SetSummary } from "../lib/types";
 import { FAB, FAB_PLAIN, FAB_SMALL, FAB_TONE } from "./library/LibraryActionFabs";
@@ -20,15 +21,19 @@ import { Button } from "./ui/button";
 import { ChoiceSwitch } from "./ui/ChoiceSwitch";
 import { Input } from "./ui/input";
 import { LoadingLine } from "./ui/LoadingLine";
+import { SearchField } from "./ui/SearchField";
 import { Tip } from "./ui/tooltip";
 import { useListMotion } from "../lib/useListMotion";
 
 interface Props {
   active?: boolean;
   dialog?: { open: boolean; onOpenChange(open: boolean): void };
+  mode?: "panel" | "dialog" | "popover";
   openSetId: number | null;
   onSelectSet?(id: number): void;
   onCreateSet?(): void;
+  onPickSet?(set: SetSummary): void;
+  onCreated?(set: DJSet): void;
   onChanged(deleted: number[]): void;
 }
 
@@ -149,7 +154,7 @@ export function ManageSetRow({ set, current, selected, sortKey, onRenamed, onSel
       ) : (
         <>
           <div role="gridcell">
-            <button ref={rowButton} type="button" aria-current={current || undefined} aria-labelledby={titleId}
+            <button ref={rowButton} type="button" data-set-row-pick aria-current={current || undefined} aria-labelledby={titleId}
               aria-describedby={`${titleId}-detail`}
               onMouseDown={event => { if (event.shiftKey) event.preventDefault(); }}
               onClick={event => {
@@ -249,13 +254,15 @@ export function SetSelectionBar({ count, emptyCount, pending, onSelectEmpty, onC
   );
 }
 
-/** The list and its actions, shared by the left panel and the management dialog. */
-export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, onCreateSet, onChanged }: Props) {
+/** The list and its actions, shared by the left panel, the management dialog and the picker. */
+export function ManageSetsList({ active = true, dialog, mode = dialog ? "dialog" : "panel", openSetId, onSelectSet, onCreateSet, onPickSet, onCreated, onChanged }: Props) {
+  const picker = mode === "popover";
+  const dialogLayout = mode === "dialog";
   const shownNow = dialog?.open ?? active;
   const [sets, setSets] = useState<SetSummary[] | null>(null);
   const [filter, setFilter] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [sort, setSort] = useState<SetSort>(null);
+  const [sort, setSort] = useState<SetSort>(picker ? DEFAULT_PICKER_SORT : null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -267,6 +274,14 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
   const searchBox = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const listScroll = useRef<HTMLDivElement>(null);
+  const scrolledToCurrent = useRef(false);
+  const focusSearchAfterDelete = useRef(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const savingNewSet = useRef(false);
+  const newSetInput = useRef<HTMLInputElement>(null);
+  const newSetButton = useRef<HTMLButtonElement>(null);
+  const restoreNewSetFocus = useRef(false);
   const [listRevision, setListRevision] = useState(0);
   const rows = useListMotion<HTMLUListElement>();
   const searchGlyph = useIconPlay();
@@ -314,6 +329,21 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
     };
   }, [shownNow, deleting]);
 
+  useLayoutEffect(() => {
+    if (!picker || sets === null || scrolledToCurrent.current) return;
+    scrolledToCurrent.current = true;
+    listScroll.current?.querySelector('[data-current="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [picker, sets]);
+
+  const creating = draft !== null;
+  useLayoutEffect(() => {
+    if (creating) newSetInput.current?.focus();
+    else if (restoreNewSetFocus.current) {
+      restoreNewSetFocus.current = false;
+      newSetButton.current?.focus({ preventScroll: true });
+    }
+  }, [creating]);
+
   const shown = visibleSets(sets ?? [], filter, sort);
   const empties = emptySetIds(shown);
   const unselectedEmpties = empties.filter(id => !selected.has(id));
@@ -321,11 +351,51 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
   const pending = refreshing || failed || deleting;
   const hasFilter = !!filter.trim();
 
-  function select(id: number, keys: { shift: boolean; toggle: boolean }) {
-    const next = selectSetRow(shown.map(set => set.id), selected, selectionAnchor.current, id, keys, openSetId, !!onSelectSet);
+  function select(set: SetSummary, keys: { shift: boolean; toggle: boolean }) {
+    const next = selectSetRow(shown.map(row => row.id), selected, selectionAnchor.current, set.id, keys, openSetId, !!(picker ? onPickSet : onSelectSet));
     selectionAnchor.current = next.anchor;
     setSelected(next.selected);
-    if (next.open) onSelectSet?.(id);
+    if (next.open) {
+      if (picker) onPickSet?.(set);
+      else onSelectSet?.(set.id);
+    }
+  }
+
+  function movePickerFocus(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    const search = searchInput.current;
+    const fromSearch = event.target === search;
+    const row = (event.target as Element).closest?.('[role="row"]')?.querySelector<HTMLButtonElement>("[data-set-row-pick]");
+    if ((!fromSearch && !row) || (fromSearch && event.key === "ArrowUp")) return;
+    const buttons = Array.from(listScroll.current?.querySelectorAll<HTMLButtonElement>("[data-set-row-pick]") ?? []);
+    const index = row ? buttons.indexOf(row) : -1;
+    const next = event.key === "ArrowDown" ? buttons[index + 1] : buttons[index - 1] ?? search;
+    event.preventDefault();
+    next?.focus();
+  }
+
+  function closeNewSet(restoreFocus: boolean) {
+    restoreNewSetFocus.current = restoreFocus;
+    setDraft(null);
+  }
+
+  async function saveNewSet(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = draft?.trim();
+    if (!title || savingNewSet.current) return;
+    savingNewSet.current = true;
+    setSaving(true);
+    try {
+      const created = await api.createSet(title);
+      toast.success(`Δημιουργήθηκε το set «${created.title}»`);
+      closeNewSet(true);
+      onCreated?.(created);
+    } catch (error) {
+      toast.error("Δεν ήταν δυνατή η δημιουργία του set", { description: apiMessage(error) });
+    } finally {
+      savingNewSet.current = false;
+      setSaving(false);
+    }
   }
 
   function closeSearch() {
@@ -354,14 +424,25 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
     if (pending || !chosen.length) return;
     setDeleting(true);
     const result = await deleteSetsOneByOne(chosen.map(({ id, title }) => ({ id, title })));
-    setConfirming(false);
     const summary = deleteSetsSummary(result);
     if (summary.ok) toast.success(summary.title);
     else toast.error(summary.title, { description: summary.description });
     // Keep failed deletions selected for a retry.
     setSelected(new Set(result.failed.map(set => set.id)));
-    if (result.deleted.length) onChanged(result.deleted.map(set => set.id));
+    if (result.deleted.length) {
+      const deleted = result.deleted.map(set => set.id);
+      if (picker) {
+        focusSearchAfterDelete.current = true;
+        setSets(current => current?.filter(set => !deleted.includes(set.id)) ?? null);
+      }
+      onChanged(deleted);
+    }
+    setConfirming(false);
     setDeleting(false);
+  }
+
+  function selectEmpty() {
+    setSelected(current => new Set([...current, ...unselectedEmpties]));
   }
 
   const sortSwitch = (
@@ -369,8 +450,13 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
       <ArrowUpDown aria-hidden="true" className="size-3.5 shrink-0 text-cm-muted" />
       <ChoiceSwitch size="xs" value={sort?.key ?? ""} onChange={key => {
         if (!key) return;
-        resetListMotion();
-        setSort(current => nextSetSort(current, key));
+        if (picker) {
+          resetListMotion();
+          setSort(current => nextPickerSort(current, key));
+        } else {
+          resetListMotion();
+          setSort(current => nextSetSort(current, key));
+        }
       }}
         ariaLabel="Ταξινόμηση" className="max-w-full flex-wrap"
         options={sortKeys.map(key => {
@@ -380,8 +466,8 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
             value: key,
             label,
             renderButton: props => (
-              <Tip text={picked && !sort.desc ? "Πάτα ξανά για κατάργηση ταξινόμησης" : "Πάτα ξανά για αντίστροφη σειρά"} off={!picked}>
-                <button {...props} className={cn(props.className, !dialog && "px-1 whitespace-nowrap")}>{label}</button>
+              <Tip text={!picker && picked && !sort.desc ? "Πάτα ξανά για κατάργηση ταξινόμησης" : "Πάτα ξανά για αντίστροφη σειρά"} off={!picked}>
+                <button {...props} className={cn(props.className, !dialogLayout && "px-1 whitespace-nowrap")}>{label}</button>
               </Tip>
             ),
           };
@@ -390,8 +476,45 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
   );
 
   const list = (
-    <div data-manage-sets={dialog ? "dialog" : "panel"} aria-busy={refreshing} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {!dialog && (
+    <div data-manage-sets={mode} aria-busy={refreshing} className="flex min-h-0 min-w-0 flex-1 flex-col"
+      onKeyDown={picker ? movePickerFocus : undefined}>
+      {picker && (
+        <div className="shrink-0 border-b border-cm-contrast/10 px-2 py-1.5">
+          <div className="flex items-center gap-1">
+            <SearchField ref={searchInput} size="sm" type="search" aria-label="Φίλτρο sets" placeholder="Αναζήτηση set…"
+              wrapperClassName="flex-1" value={filter} onChange={event => updateFilter(event.target.value)} onKeyDown={event => {
+                if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                event.preventDefault();
+                if (!event.repeat && shown[0]) select(shown[0], { shift: false, toggle: false });
+              }} />
+            {sortSwitch}
+          </div>
+          {draft === null ? (
+            <Button ref={newSetButton} data-set-picker-new type="button" size="sm" variant="ghost"
+              className="mt-1 w-full justify-start" onClick={() => setDraft("")}>
+              <ListPlus aria-hidden="true" className="size-4 text-cm-muted" />Νέο set
+            </Button>
+          ) : (
+            <form data-set-picker-new aria-busy={saving} className="mt-1 flex items-center gap-2"
+              onBlur={event => {
+                if (!draft.trim() && !event.currentTarget.contains(event.relatedTarget)) closeNewSet(false);
+              }}
+              onKeyDown={event => {
+                if (event.key !== "Escape" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                event.preventDefault();
+                event.stopPropagation();
+                if (!savingNewSet.current) closeNewSet(true);
+              }}
+              onSubmit={saveNewSet}>
+              <Input ref={newSetInput} aria-label="Τίτλος νέου set" placeholder="Τίτλος set" value={draft} readOnly={saving}
+                onChange={event => setDraft(event.target.value)} className="h-8 text-sm"
+                autoComplete="off" autoCorrect="off" spellCheck={false} />
+              <Button type="submit" variant="outline" size="xs" disabled={saving || !draft.trim()}>Αποθήκευση</Button>
+            </form>
+          )}
+        </div>
+      )}
+      {mode === "panel" && (
         <div className="panel-head-edge flex shrink-0 flex-wrap items-center justify-between gap-x-1 gap-y-0.5 border-b-0 py-1.5 pr-2 pl-3">
           {/* The list under this head starts under a cap that is round at both ends (as «Καλλιτέχνες» and «Φίλτρα»). */}
           <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-full h-4 rounded-t-2xl border-x border-t border-cm-border" />
@@ -403,25 +526,33 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
         </div>
       )}
       {/* Below the list's minimum, the outer rail scrolls so the FABs stay clear of the head and status bar. */}
-      <div className={cn("relative flex flex-1 flex-col", dialog ? "min-h-0" : "min-h-30")}>
-        <div ref={listScroll} className={cn("scroll-fade-y min-h-0 flex-1 cm-no-scrollbar overflow-y-auto px-1.5 pt-2", dialog && "overscroll-contain")}>
-          {dialog && <div className="mb-2 ml-1.5">{sortSwitch}</div>}
+      <div className={cn("relative flex flex-1 flex-col", mode === "panel" ? "min-h-30" : "min-h-0")}>
+        <div ref={listScroll} className={cn("scroll-fade-y flex-1 cm-no-scrollbar overflow-y-auto px-1.5 pt-2",
+          picker ? "min-h-40" : "min-h-0", mode !== "panel" && "overscroll-contain",
+          picker && !failed && sets !== null && !shown.length && "grid place-items-center")}>
+          {dialogLayout && <div className="mb-2 ml-1.5">{sortSwitch}</div>}
           {failed && (
             <Button type="button" size="xs" variant="outline" className="m-2" onClick={() => reload.current?.()}>Επανάληψη φόρτωσης</Button>
           )}
           {sets === null ? (!failed && <LoadingLine label="Φόρτωση sets…" className="py-6" />)
-            : !shown.length ? <p className="p-3 text-sm text-cm-faint">{sets.length ? "Κανένα set δεν ταιριάζει στο φίλτρο." : "Δεν υπάρχουν sets."}</p>
+            : !shown.length ? <p className={cn("p-3 text-sm text-cm-faint", picker && "text-center")}>{sets.length ? "Κανένα set δεν ταιριάζει στο φίλτρο." : "Δεν υπάρχουν sets."}</p>
               : (
                 <ul key={listRevision} ref={rows} role="grid" aria-label="Sets" aria-multiselectable="true"
                   className="divide-y divide-cm-contrast/8">
                   {shown.map(set => (
                     <ManageSetRow key={set.id} set={set} current={set.id === openSetId} selected={selected.has(set.id)} sortKey={sort?.key}
-                      onRenamed={renameComplete} onSelect={keys => select(set.id, keys)} />
+                      onRenamed={renameComplete} onSelect={keys => select(set, keys)} />
                   ))}
                 </ul>
               )}
+          {picker && !chosen.length && unselectedEmpties.length > 0 && (
+            <Button type="button" size="xs" variant="ghost" className="w-full justify-start text-cm-muted" disabled={pending}
+              onClick={() => { searchInput.current?.focus(); selectEmpty(); }}>
+              Επιλογή κενών ({unselectedEmpties.length})
+            </Button>
+          )}
         </div>
-        <div data-set-fabs className="pointer-events-none absolute inset-x-3 bottom-2 z-10 flex min-w-0 items-center justify-end gap-2">
+        {!picker && <div data-set-fabs className="pointer-events-none absolute inset-x-3 bottom-2 z-10 flex min-w-0 items-center justify-end gap-2">
           <div ref={searchBox} data-set-search={searchOpen ? "open" : "closed"}
             onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}
             onKeyDown={event => { if (event.key === "Escape" && searchOpen) { event.preventDefault(); closeSearch(); } }}
@@ -453,7 +584,7 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
               </Tip>
             )}
           </div>
-          {!dialog && onCreateSet && (
+          {!dialogLayout && onCreateSet && (
             <Tip text="Νέο set" side="top">
               <button type="button" aria-label="Νέο set" {...plusGlyph.hover} onClick={() => { plusGlyph.play(); onCreateSet(); }}
                 className={cn(FAB, FAB_PLAIN, FAB_TONE.chartreuse, FAB_SMALL, "w-8")}>
@@ -461,11 +592,13 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
               </button>
             </Tip>
           )}
-        </div>
+        </div>}
       </div>
-      <SetSelectionBar count={chosen.length} emptyCount={unselectedEmpties.length} pending={pending}
-        onSelectEmpty={() => setSelected(current => new Set([...current, ...unselectedEmpties]))}
-        onClear={() => setSelected(new Set())} onDelete={() => setConfirming(true)} />
+      {(!picker || chosen.length > 0) && (
+        <SetSelectionBar count={chosen.length} emptyCount={unselectedEmpties.length} pending={pending}
+          onSelectEmpty={selectEmpty}
+          onClear={() => { if (picker) searchInput.current?.focus(); setSelected(new Set()); }} onDelete={() => setConfirming(true)} />
+      )}
     </div>
   );
 
@@ -491,7 +624,13 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
         </Dialog>
       ) : list}
       <Dialog open={confirming} onOpenChange={next => { if (!next && !deleting) setConfirming(false); }}>
-        <DialogContent showCloseButton={false} onOpenAutoFocus={event => { event.preventDefault(); cancelButton.current?.focus(); }}>
+        <DialogContent showCloseButton={false} onOpenAutoFocus={event => { event.preventDefault(); cancelButton.current?.focus(); }}
+          onCloseAutoFocus={picker ? event => {
+            if (!focusSearchAfterDelete.current) return;
+            focusSearchAfterDelete.current = false;
+            event.preventDefault();
+            searchInput.current?.focus({ preventScroll: true });
+          } : undefined}>
           <DialogHeader>
             <DialogTitle>{chosen.length === 1 ? "Διαγραφή set" : `Διαγραφή ${chosen.length} sets`}</DialogTitle>
             <DialogDescription>{deleteSetsMessage(chosen.length)}</DialogDescription>

@@ -1,5 +1,5 @@
 import { preferenceStorage } from "../lib/preferenceStorage";
-import { resolveActiveSet } from "../lib/activeSet";
+import { resolveActiveSet, type SetsState } from "../lib/activeSet";
 import { setOpenTrack } from "../lib/openTrack";
 import { memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import { createPortal, flushSync } from "react-dom";
@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import TrackTable, { STALE_DIM, STALE_FADE, type TrackTableHandle } from "../components/TrackTable";
 import ProfileEditor, { SUBSTYLES } from "../components/ProfileEditor";
 import SoundCloudReviewDrawer from "../components/SoundCloudReviewDrawer";
-import type { SetsState } from "../components/SetSelect";
 import { BulkTagBar } from "../components/BulkTagBar";
 import { SmartChip } from "../components/ui/SmartChip";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -413,11 +412,23 @@ export default function Library() {
     return n === setsRead.current ? rows : null;
   }, []);
   const refreshSets = useCallback(() => {
-    readSets().then(rows => { if (rows) applySets(rows); }).catch(() => {
+    const request = readSets();
+    const revision = setsRead.current;
+    request.then(rows => {
+      if (rows && revision === setsRead.current) applySets(rows);
+    }).catch(() => {
+      if (revision !== setsRead.current) return;
       setSetsState(state => (state === "ready" ? state : "failed"));
       toast.error("Αποτυχία φόρτωσης sets");
     });
   }, [applySets, readSets]);
+  const upsertSet = useCallback((set: DJSet) => {
+    setsRead.current += 1;
+    setSets(current => current.some(row => row.id === set.id)
+      ? current.map(row => row.id === set.id ? set : row)
+      : [set, ...current]);
+    refreshSets();
+  }, [refreshSets]);
   // Deleted sets leave the list at once (no preference is written for them), then the list is read again.
   const onSetsChanged = useCallback((deleted?: number[]) => {
     if (deleted?.length) setSets(current => current.filter(set => !deleted.includes(set.id)));
@@ -1486,7 +1497,7 @@ export default function Library() {
           <SplitMixControls shown={tagShown} />
         </> : (
           <SetSplitColumn room={splitShown ? room : null} sets={sets} setsState={setsState} activeSetId={activeSetId}
-            onActiveSetChange={chooseActiveSet} onCreateSet={newSetForCrate} onRetrySets={refreshSets} onSetsChanged={onSetsChanged}
+            onActiveSetChange={chooseActiveSet} onSetUpsert={upsertSet} onRetrySets={refreshSets} onSetsChanged={onSetsChanged}
             trackMenu={trackMenu} selectedTrackId={selected?.track.id} onOpenTrack={selectFromUser}
             addToSet={stableAddToSet} onDropTrack={dropOnSet} />
         )}
