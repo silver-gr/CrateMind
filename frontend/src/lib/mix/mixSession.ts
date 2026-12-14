@@ -17,6 +17,15 @@ import { activeRunner, armTransition, type Armed, type ArmError, type RunnerDeps
 export type MixStatus = "idle" | "loading" | "playing" | "armed" | "transitioning" | "stopping";
 export interface QueueEntry { trackId: number; track: Track; transition: SetTransition | null }
 
+export type PlannedWindow = Pick<TransitionPlan,
+  "kind" | "outStartS" | "outEndS" | "inStartS" | "inEndS" | "bars" | "windowAudioS" | "rateIn"
+> & { provisional: boolean };
+
+export function windowOf(plan: TransitionPlan, provisional: boolean): PlannedWindow {
+  const { kind, outStartS, outEndS, inStartS, inEndS, bars, windowAudioS, rateIn } = plan;
+  return { kind, outStartS, outEndS, inStartS, inEndS, bars, windowAudioS, rateIn, provisional };
+}
+
 export interface MixSession {
   /** Bumped on every start; the conductor sets a session up once per id. */
   id: number;
@@ -33,6 +42,8 @@ export interface MixSession {
   ready: Record<DeckId, boolean>;
   /** Audio time of the next hand-over (planned while playing, the runner's T0 once armed). */
   transitionAt: number | null;
+  /** The conductor's latest plan, fixed to the runner's window once armed. */
+  window: PlannedWindow | null;
   transitionPreset: Preset | null;
   restore: { keylock: Record<DeckId, boolean>; range: Record<DeckId, number> } | null;
   error: string | null;
@@ -78,8 +89,8 @@ export type MixEvent =
   | { type: "ready"; deck: DeckId }
   /** `t0` / `outEnd`: audio times the planned window starts / the outgoing deck reaches the plan's end (null: not playing).
    *  `incoming` (absent: idle) gates the arm. */
-  | { type: "tick"; now: number; t0: number | null; outEnd: number | null; incoming?: IncomingState }
-  | { type: "armed"; t0: number }
+  | { type: "tick"; now: number; t0: number | null; outEnd: number | null; incoming?: IncomingState; window?: PlannedWindow | null }
+  | { type: "armed"; t0: number; window: PlannedWindow }
   | { type: "armFailed"; error: ArmError; incoming?: IncomingState }
   /** `started`: the window had begun when the runner aborted (it left the incoming deck playing). */
   | { type: "transitionDone"; result: RunnerResult; reason: string | null; started?: boolean }
@@ -101,13 +112,13 @@ const LAST_CHANCE_S = 2;
 
 const IDLE: MixSession = {
   id: 0, status: "idle", mode: "set", setId: null, setTitle: "", queue: [], index: 0, currentDeck: "A", expected: { A: null, B: null },
-  ready: { A: false, B: false }, transitionAt: null, transitionPreset: null, restore: null, error: null, attempt: 0, replans: 0,
+  ready: { A: false, B: false }, transitionAt: null, window: null, transitionPreset: null, restore: null, error: null, attempt: 0, replans: 0,
   forceCut: false, skipped: false, plain: false, endless: false,
 };
 
 export const otherDeck = (d: DeckId): DeckId => (d === "A" ? "B" : "A");
 const live = (s: MixSession) => s.status !== "idle" && s.status !== "stopping";
-const stopWith = (s: MixSession, error: string | null): MixSession => ({ ...s, status: "stopping", error });
+const stopWith = (s: MixSession, error: string | null): MixSession => ({ ...s, status: "stopping", window: null, error });
 
 function toQueue(tracks: Track[], transitions: SetTransition[]): QueueEntry[] {
   return tracks.map((track, i) => {
@@ -126,7 +137,20 @@ export const canSkip = (s: MixSession, now: number, outPlaying: boolean): boolea
   (s.status === "playing" || s.status === "armed") && outPlaying && !s.skipped && !!s.queue[s.index + 1]
   && s.ready[otherDeck(s.currentDeck)] && !inTransitionWindow(s, now);
 /** Fresh per-transition bookkeeping. */
-const freshPair = { transitionAt: null, replans: 0, forceCut: false, skipped: false } as const;
+const freshPair = { transitionAt: null, window: null, replans: 0, forceCut: false, skipped: false } as const;
+
+function sameWindow(a: PlannedWindow | null, b: PlannedWindow | null): boolean {
+  if (a == null || b == null) return a == null && b == null;
+  return a.kind === b.kind && a.outStartS === b.outStartS && a.outEndS === b.outEndS
+    && a.inStartS === b.inStartS && a.inEndS === b.inEndS && a.bars === b.bars
+    && a.windowAudioS === b.windowAudioS && a.rateIn === b.rateIn && a.provisional === b.provisional;
+}
+
+function withWindow(s: MixSession, t0: number | null, window = s.window): MixSession {
+  const same = sameWindow(s.window, window);
+  if (t0 === s.transitionAt && same) return s;
+  return { ...s, transitionAt: t0, window: same ? s.window : window };
+}
 
 /** Pure: the session after one event. Returns `s` itself when nothing changes. */
 export function nextStep(s: MixSession, e: MixEvent): MixSession {
@@ -157,7 +181,7 @@ export function nextStep(s: MixSession, e: MixEvent): MixSession {
       if (s.status === "armed") return s.transitionAt != null && e.now >= s.transitionAt ? { ...s, status: "transitioning" } : s;
       // Loading with the current deck playing: the readiness policy already runs (the next deck may be the slow one).
       if (s.status !== "playing" && !(s.status === "loading" && s.ready[s.currentDeck])) return s;
-      const base = e.t0 === s.transitionAt ? s : { ...s, transitionAt: e.t0 };
+      const base = withWindow(s, e.t0, e.window);
       if (!s.queue[s.index + 1] || e.t0 == null || e.outEnd == null) return base;
       const deadline = s.mode === "preview" ? -Infinity : Math.min(e.t0 - ARM_LEAD_S, e.outEnd - ARM_BEFORE_END_S);
       if (e.now < deadline) return base;
@@ -170,7 +194,7 @@ export function nextStep(s: MixSession, e: MixEvent): MixSession {
       return base.forceCut ? base : { ...base, forceCut: true };
     }
     case "armed":
-      return s.status === "armed" ? { ...s, transitionAt: e.t0 } : s;
+      return s.status === "armed" ? withWindow(s, e.t0, e.window) : s;
     case "armFailed": {
       if (s.status !== "armed") return s;
       if (e.incoming === "playing") return stopWith(s, MIX_MESSAGES.takeover);
@@ -234,7 +258,7 @@ export function nextStep(s: MixSession, e: MixEvent): MixSession {
         expected = { ...expected, [nextDeck]: next ? { trackId: next.trackId, token: TO_LOAD } : null };
         ready = { ...ready, [nextDeck]: false };
       }
-      return { ...s, queue, index: 0, expected, ready, transitionPreset: presetOf(next ? queue[0] : undefined) };
+      return { ...s, queue, index: 0, expected, ready, window: committed ? s.window : null, transitionPreset: presetOf(next ? queue[0] : undefined) };
     }
     case "setEndless":
       return live(s) && s.mode === "set" && s.setId === null && s.endless !== e.on ? { ...s, endless: e.on } : s;
@@ -243,10 +267,10 @@ export function nextStep(s: MixSession, e: MixEvent): MixSession {
     case "stop":
       return live(s) ? stopWith(s, null) : s;
     case "stopped":
-      return s.status === "stopping" ? { ...s, status: "idle", transitionAt: null } : s;
+      return s.status === "stopping" ? { ...s, status: "idle", transitionAt: null, window: null } : s;
     case "ended": {
       if (!live(s)) return s;
-      if (s.index >= s.queue.length - 1) return { ...s, status: "idle", transitionAt: null };
+      if (s.index >= s.queue.length - 1) return { ...s, status: "idle", transitionAt: null, window: null };
       return s.status === "playing" ? stopWith(s, MIX_MESSAGES.armFailed) : s;
     }
   }
@@ -483,12 +507,12 @@ export function runConductor(deps: ConductorDeps): Conductor {
   }
 
   /** The plan for the current pair; the incoming lane is provisional (outgoing grid, unbounded) until that deck is ready. */
-  function planFor(s: MixSession, outAnchor: number | null = null): { plan: TransitionPlan; out: DeckTransport } | null {
+  function planFor(s: MixSession, outAnchor: number | null = null): { plan: TransitionPlan; out: DeckTransport; inReady: boolean } | null {
     const entry = s.queue[s.index];
     const out = deps.transport(s.currentDeck);
     const inn = deps.transport(otherDeck(s.currentDeck));
     if (!entry || !s.queue[s.index + 1] || !out?.media) return null;
-    const inReady = s.ready[otherDeck(s.currentDeck)] && inn?.ready;
+    const inReady = s.ready[otherDeck(s.currentDeck)] && inn?.ready === true;
     const inLane: LaneInput = inReady && inn ? (s.plain ? { ...laneOf(inn), cues: [] } : laneOf(inn))
       : { trackId: 0, grid: out.grid, duration: Number.MAX_VALUE, cues: [], rate: 1, onEngine: out.onEngine };
     let params = s.plain ? PLAIN_PARAMS : entry.transition ?? DEFAULT_PARAMS;
@@ -506,7 +530,7 @@ export function runConductor(deps: ConductorDeps): Conductor {
     // Preview: the deck was seeked for one window; a structure that arrives after the seek must not move it behind the playhead.
     // A caller's anchor («Παράλειψη») wins over that pin.
     if (previewOutS != null && outAnchor == null && plan.kind === "mix" && plan.outStartS !== previewOutS) plan = planTransition(outLane, inLane, { ...params, out_anchor_s: previewOutS });
-    return { plan: s.forceCut ? asCut(plan) : plan, out };
+    return { plan: s.forceCut ? asCut(plan) : plan, out, inReady };
   }
 
   /** Audio time the outgoing deck reaches source position `src` (estimated for an element deck). */
@@ -519,7 +543,7 @@ export function runConductor(deps: ConductorDeps): Conductor {
     const p = planFor(s);
     const t0 = p ? timeAt(p.out, p.plan.kind === "mix" ? p.plan.outStartS : p.plan.outEndS, now) : null;
     const outEnd = p ? timeAt(p.out, p.plan.outEndS, now) : null;
-    dispatchMix({ type: "tick", now, t0, outEnd, incoming: incomingOf(s) });
+    dispatchMix({ type: "tick", now, t0, outEnd, incoming: incomingOf(s), window: p ? windowOf(p.plan, !p.inReady) : null });
     if (!s.forceCut && state.id === s.id && state.forceCut) { // late readiness turned the next hand-over into a cut
       deps.toast(MIX_COPY.lateCut);
       deps.announce(MIX_COPY.lateCut);
@@ -548,7 +572,7 @@ export function runConductor(deps: ConductorDeps): Conductor {
     runner = r;
     const grid = p.out.grid;
     const tail = PREVIEW_TAIL_BARS * (grid ? barSeconds(grid, p.plan.outEndS) : 2);
-    dispatchMix({ type: "armed", t0: r.t0 });
+    dispatchMix({ type: "armed", t0: r.t0, window: windowOf(p.plan, false) });
     void r.done.then(result => {
       if (disposed || runner !== r || state.id !== s.id) return;
       if (s.mode === "preview" && result !== "aborted") previewStopAt = r.t1 + tail;

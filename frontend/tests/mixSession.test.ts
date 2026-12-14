@@ -7,7 +7,7 @@ import type { MediaLike } from "../src/lib/media";
 import { setTransportOwner, type DeckTransport } from "../src/lib/mix/deckTransport";
 import {
   ADOPT, MIX_MESSAGES, TO_LOAD, dispatchMix, getMixSession, nextStep, runConductor, skipToTransition, startMixSession, stopMixSession,
-  type Conductor, type ConductorDeps, type MixSession,
+  type Conductor, type ConductorDeps, type MixSession, type PlannedWindow,
   STRUCTURE_WAIT_MS,
 } from "../src/lib/mix/mixSession";
 import { activeRunner } from "../src/lib/mix/transitionRunner";
@@ -28,6 +28,10 @@ const blend = (from: number, to: number, o: Partial<SetTransition> = {}): SetTra
 });
 const TR = [blend(1, 2), blend(2, 3)];
 const restore = { keylock: { A: false, B: false }, range: { A: 0.08, B: 0.16 } };
+const mixWindow: PlannedWindow = {
+  kind: "mix", outStartS: 182, outEndS: 198, inStartS: 0, inEndS: 16,
+  bars: 8, windowAudioS: 16, rateIn: 1, provisional: false,
+};
 
 function started(o: Partial<{ mode: "set" | "preview"; tracks: Track[] }> = {}): MixSession {
   const idle = getMixSession();
@@ -63,7 +67,7 @@ describe("reducer", () => {
       id: 1, status: "loading", mode: "set", setId: 7, setTitle: "Βράδυ",
       queue: T.map((track, i) => ({ trackId: track.id, track, transition: TR[i] ?? null })), index: 0, currentDeck: "A",
       expected: { A: { trackId: 1, token: ADOPT }, B: { trackId: 2, token: ADOPT } },
-      ready: { A: false, B: false }, transitionAt: null, transitionPreset: "auto", restore, error: null, attempt: 0,
+      ready: { A: false, B: false }, transitionAt: null, window: null, transitionPreset: "auto", restore, error: null, attempt: 0,
       replans: 0, forceCut: false, skipped: false, plain: false, endless: false,
     });
   });
@@ -108,13 +112,39 @@ describe("reducer", () => {
     expect(armed.attempt).toBe(before.attempt + 1);
     // a short window: outEnd − 8 comes first
     expect(nextStep(s, { type: "tick", now: 20.5, t0: 25, outEnd: 28.5 }).status).toBe("armed");
-    const withT0 = nextStep(armed, { type: "armed", t0: 22 });
+    const withT0 = nextStep(armed, { type: "armed", t0: 22, window: mixWindow });
     expect(nextStep(withT0, { type: "tick", now: 21.9, t0: 22, outEnd: 38 }).status).toBe("armed");
     expect(nextStep(withT0, { type: "tick", now: 22, t0: 22, outEnd: 38 }).status).toBe("transitioning");
   });
 
+  test("playing ticks compare windows by value, preserve an omitted window and clear an explicit null", () => {
+    const tick = { type: "tick", now: 10, t0: 22, outEnd: 38 } as const;
+    const before = playing();
+    const s = nextStep(before, { ...tick, window: mixWindow });
+    expect(s.window).toEqual(mixWindow);
+    expect(before.window).toBeNull();
+    expect(nextStep(s, { ...tick, window: { ...mixWindow } })).toBe(s);
+    expect(nextStep(s, tick)).toBe(s);
+    expect(nextStep(s, { ...tick, window: { ...mixWindow, provisional: true } }).window?.provisional).toBe(true);
+    expect(nextStep(s, { ...tick, window: null }).window).toBeNull();
+  });
+
+  test("armed and transitioning ticks keep the window committed with the runner's time", () => {
+    const planned = nextStep(playing(), { type: "tick", now: 18, t0: 22, outEnd: 38, window: mixWindow });
+    const window = { ...mixWindow, outStartS: 180, outEndS: 196 };
+    const armed = nextStep(planned, { type: "armed", t0: 20, window });
+    expect(armed).toMatchObject({ transitionAt: 20, window });
+    expect(nextStep(armed, { type: "armed", t0: 20, window: { ...window } })).toBe(armed);
+    const tick = { type: "tick", t0: 22, outEnd: 38, window: mixWindow } as const;
+    expect(nextStep(armed, { ...tick, now: 19 })).toBe(armed);
+    const transitioning = nextStep(armed, { ...tick, now: 20 });
+    expect(transitioning.status).toBe("transitioning");
+    expect(transitioning.window).toBe(armed.window);
+    expect(nextStep(transitioning, { ...tick, now: 20.25, window: null })).toBe(transitioning);
+  });
+
   test("transitionDone(completed) swaps roles, advances and expects the next track on the free deck", () => {
-    let s = nextStep(nextStep(playing(), { type: "tick", now: 18, t0: 22, outEnd: 38 }), { type: "armed", t0: 22 });
+    let s = nextStep(nextStep(playing(), { type: "tick", now: 18, t0: 22, outEnd: 38 }), { type: "armed", t0: 22, window: mixWindow });
     s = nextStep(nextStep(s, { type: "tick", now: 22, t0: 22, outEnd: 38 }), { type: "transitionDone", result: "completed", reason: null });
     expect(s.status).toBe("playing");
     expect(s.currentDeck).toBe("B");
@@ -123,9 +153,10 @@ describe("reducer", () => {
     expect(s.expected.B).toEqual({ trackId: 2, token: 3 });
     expect(s.ready.A).toBe(false);
     expect(s.transitionAt).toBeNull();
+    expect(s.window).toBeNull();
     // the last pair: nothing left to pre-load
     s = nextStep(nextStep(nextStep(s, { type: "slotChanged", deck: "A", token: 6, trackId: 3 }), { type: "ready", deck: "A" }), { type: "tick", now: 56, t0: 60, outEnd: 70 });
-    s = nextStep(nextStep(s, { type: "armed", t0: 60 }), { type: "transitionDone", result: "cut", reason: null });
+    s = nextStep(nextStep(s, { type: "armed", t0: 60, window: mixWindow }), { type: "transitionDone", result: "cut", reason: null });
     expect(s.currentDeck).toBe("A");
     expect(s.index).toBe(2);
     expect(s.expected.B).toBeNull();
@@ -163,7 +194,7 @@ describe("reducer", () => {
   });
 
   test("setChanged rebuilds the queue from the new order from the playing track; a removed playing track stops", () => {
-    const s = playing();
+    const s = nextStep(playing(), { type: "tick", now: 10, t0: 22, outEnd: 38, window: mixWindow });
     const order = [T[0], T[2], T[1]];
     const t = [blend(1, 3), blend(3, 2)];
     const re = nextStep(s, { type: "setChanged", tracks: order, transitions: t });
@@ -173,18 +204,21 @@ describe("reducer", () => {
     expect(re.queue[0].transition).toBe(t[0]);
     expect(re.expected.B).toEqual({ trackId: 3, token: TO_LOAD });
     expect(re.ready.B).toBe(false);
+    expect(re.window).toBeNull();
     // the playing track moved later: still found, queue from there
     const moved = nextStep(s, { type: "setChanged", tracks: [T[2], T[0], T[1]], transitions: [] });
     expect(moved.queue.map(q => q.trackId)).toEqual([1, 2]);
     expect(moved.expected.B).toEqual({ trackId: 2, token: 3 });
+    expect(moved.window).toBeNull();
     const gone = nextStep(s, { type: "setChanged", tracks: [T[1], T[2]], transitions: [] });
     expect(gone.status).toBe("stopping");
     expect(gone.error).toBe(MIX_MESSAGES.trackRemoved);
     // an armed pair plays out even if the next track moved
-    const armed = nextStep(s, { type: "tick", now: 18, t0: 22, outEnd: 38 });
+    const armed = nextStep(nextStep(s, { type: "tick", now: 18, t0: 22, outEnd: 38 }), { type: "armed", t0: 22, window: mixWindow });
     const keep = nextStep(armed, { type: "setChanged", tracks: order, transitions: t });
     expect(keep.queue.map(q => q.trackId)).toEqual([1, 2]);
     expect(keep.expected.B).toEqual({ trackId: 2, token: 3 });
+    expect(keep.window).toBe(armed.window);
   });
 
   test("skip re-arms at most once per transition", () => {
@@ -199,7 +233,7 @@ describe("reducer", () => {
   });
 
   test("skip is refused once the armed window has begun, before the tick turns the status", () => {
-    const armed = nextStep(nextStep(playing(), { type: "tick", now: 18, t0: 22, outEnd: 38 }), { type: "armed", t0: 22 });
+    const armed = nextStep(nextStep(playing(), { type: "tick", now: 18, t0: 22, outEnd: 38 }), { type: "armed", t0: 22, window: mixWindow });
     expect(armed.status).toBe("armed");
     expect(nextStep(armed, { type: "skip", now: 22.1, outPlaying: true })).toBe(armed);
     expect(nextStep(armed, { type: "skip", now: 21.9, outPlaying: true }).skipped).toBe(true);
@@ -223,11 +257,14 @@ describe("reducer", () => {
   });
 
   test("an abort is the user taking over (stop); a rate change before T0 re-plans", () => {
-    const armed = nextStep(playing(), { type: "tick", now: 18, t0: 22, outEnd: 38 });
-    expect(nextStep(armed, { type: "transitionDone", result: "aborted", reason: "pause" }).status).toBe("stopping");
+    const armed = nextStep(nextStep(playing(), { type: "tick", now: 18, t0: 22, outEnd: 38 }), { type: "armed", t0: 22, window: mixWindow });
+    const stopped = nextStep(armed, { type: "transitionDone", result: "aborted", reason: "pause" });
+    expect(stopped.status).toBe("stopping");
+    expect(stopped.window).toBeNull();
     const replanned = nextStep(armed, { type: "transitionDone", result: "aborted", reason: "rate-changed", started: false });
     expect(replanned.status).toBe("playing");
     expect(replanned.index).toBe(0);
+    expect(replanned.window).toBeNull();
   });
 
   test("a rate change that undoes a «Παράλειψη» re-arms it once, then the usual deadline applies", () => {
@@ -243,7 +280,7 @@ describe("reducer", () => {
   });
 
   test("a rate change after T0 hands over even while the status still says armed", () => {
-    const armed = nextStep(nextStep(playing(), { type: "tick", now: 18, t0: 22, outEnd: 38 }), { type: "armed", t0: 22 });
+    const armed = nextStep(nextStep(playing(), { type: "tick", now: 18, t0: 22, outEnd: 38 }), { type: "armed", t0: 22, window: mixWindow });
     const s = nextStep(armed, { type: "transitionDone", result: "aborted", reason: "rate-changed", started: true });
     expect(s.status).toBe("playing");
     expect(s.index).toBe(1);
@@ -253,16 +290,20 @@ describe("reducer", () => {
   });
 
   test("the last track's end → idle; stop → stopping → stopped → idle", () => {
-    const two = nextStep(nextStep(adopt(started({ tracks: [T[0], T[1]] })), { type: "ready", deck: "A" }), { type: "ready", deck: "B" });
-    let s = nextStep(nextStep(two, { type: "tick", now: 18, t0: 22, outEnd: 38 }), { type: "armed", t0: 22 });
+    const ready = nextStep(nextStep(adopt(started({ tracks: [T[0], T[1]] })), { type: "ready", deck: "A" }), { type: "ready", deck: "B" });
+    const two = nextStep(ready, { type: "tick", now: 10, t0: 22, outEnd: 38, window: mixWindow });
+    let s = nextStep(nextStep(two, { type: "tick", now: 18, t0: 22, outEnd: 38 }), { type: "armed", t0: 22, window: mixWindow });
     s = nextStep(s, { type: "transitionDone", result: "completed", reason: null });
     expect(nextStep(s, { type: "ended" }).status).toBe("idle");
+    expect(nextStep({ ...s, window: mixWindow }, { type: "ended" }).window).toBeNull();
     // not the last track and no transition happened: a reported stop
     expect(nextStep(two, { type: "ended" }).status).toBe("stopping");
     const st = nextStep(two, { type: "stop", reason: "user" });
     expect(st.status).toBe("stopping");
     expect(st.error).toBeNull();
+    expect(st.window).toBeNull();
     expect(nextStep(st, { type: "stopped" }).status).toBe("idle");
+    expect(nextStep({ ...st, window: mixWindow }, { type: "stopped" }).window).toBeNull();
   });
 });
 
@@ -615,6 +656,7 @@ describe("conductor", () => {
     const c = conduct(makeDeps());
     startSet();
     at(10);
+    expect(getMixSession().window?.outStartS).toBe(182);
     skipToTransition();
     at(10);
     expect(getMixSession().status).toBe("armed");
@@ -622,6 +664,13 @@ describe("conductor", () => {
     skipToTransition();
     at(10);
     expect(writes("B", "playAt").length).toBe(1);
+    at(10.25);
+    at(11);
+    expect(getMixSession()).toMatchObject({ status: "armed", transitionAt: 12, window: { ...mixWindow, outStartS: 172, outEndS: 188 } });
+    at(12);
+    at(12.25);
+    expect(getMixSession()).toMatchObject({ status: "transitioning", transitionAt: 12, window: { ...mixWindow, outStartS: 172, outEndS: 188 } });
+    expect(getMixSession().transitionAt).toBe(activeRunner.current?.t0);
     c.dispose();
   });
 
@@ -633,6 +682,7 @@ describe("conductor", () => {
     const s = getMixSession();
     // A is ready and playing; B never is. The session waits in loading, then the policy runs from the ticks.
     expect(s.status).toBe("loading");
+    expect(s.window).toEqual({ ...mixWindow, provisional: true });
     at(36.1);
     expect(getMixSession().status).toBe("idle");
     expect(toasts).toEqual([MIX_MESSAGES.notLoaded]);
@@ -749,6 +799,7 @@ describe("conductor", () => {
     expect(getMixSession().transitionAt).toBe(38); // the cut point, outEnd 198
     at(30);
     expect(getMixSession().status).toBe("armed");
+    expect(getMixSession().window).toEqual({ kind: "cut", outStartS: 198, outEndS: 198, inStartS: 0, inEndS: 0, bars: 0, windowAudioS: 0, rateIn: null, provisional: false });
     expect(writes("B", "playAt")).toEqual([["B", "playAt", 38, 0, 1]]);
     expect(writes("A", "auto").map(e => (e[2] as { at: number; volume: Float32Array }).at)).toEqual([38]);
     at(38.01);
