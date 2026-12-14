@@ -9,9 +9,8 @@ import { foldText, tokenizeQuery } from "../../lib/queryGrammar";
 import { getLunaGenreResult } from "../../lib/artistGenreResults";
 import { artistGenre, awaitingReview, filterArtists, isConfirmedArtist } from "../../lib/libraryArtists";
 import { useArtists } from "../../lib/useArtists";
-import { artistSuggestions } from "../../lib/searchSuggest";
-import { useArtistNames, useSearchSuggest } from "../../lib/useSearchSuggest";
-import { SuggestionsAnchor } from "../SearchSuggestions";
+import { isMacPlatform } from "../../lib/settingsWindow";
+import { Kbd } from "../ui/KeyboardHint";
 import { copyText } from "../../lib/clipboard";
 import { artistMenuEntries } from "../../lib/menus/artistMenu";
 import { ActionContextMenu } from "../ui/context-menu";
@@ -23,7 +22,7 @@ import { SmartChip } from "../ui/SmartChip";
 import { Skeleton } from "../ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/SearchField";
-import { ArrowRight, ChevronDown, UserRound, RotateCcw, Search, TriangleAlert } from "../../lib/icons";
+import { ArrowRight, ChevronDown, UserRound, RotateCcw, Search, TriangleAlert, X } from "../../lib/icons";
 import { Tip } from "../ui/tooltip";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cm-cyan/60";
@@ -47,10 +46,14 @@ function LibraryArtists({
   active,
   appliedQuery,
   onOpenArtist,
+  onClearArtists,
 }: {
   active: boolean;
   appliedQuery: string;
-  onOpenArtist: (name: string) => void;
+  /** `add`: beside the artists the Library already shows (Cmd-click), or out of them when it is one of them. */
+  onOpenArtist: (name: string, add?: boolean) => void;
+  /** Takes every artist out of the Library's search. */
+  onClearArtists: () => void;
 }) {
   const capabilities = useCapabilities();
   const [profile] = usePref("libraryProfile");
@@ -97,22 +100,9 @@ function LibraryArtists({
   );
   const isCurrent = (name: string) => currentArtists.has(foldText(name));
 
-  // Suggestions under the search, as on the «Καλλιτέχνες» page: every artist's name, read when the field takes the
-  // focus. A pick is the artist's row clicked: the search and the view show the row, and the Library shows the tracks.
-  const artistNames = useArtistNames();
-  const suggest = useSearchSuggest({
-    compute: value => artistSuggestions(value, artistNames.entries),
-    onFocus: artistNames.request,
-    onPick: pick => {
-      if (pick.kind !== "artist") return;
-      setSearch(pick.name);
-      setView(pick.count === 1 ? "one" : "all");
-      if (!isCurrent(pick.name)) onOpenArtist(pick.name);
-      return pick.name.length;
-    },
-  });
-  const refreshSuggestions = suggest.refresh;
-  useEffect(() => refreshSuggestions(), [artistNames.entries, refreshSuggestions]);
+  // No suggestions under this search (they left on 2026-12-14, the owner's): the field already filters the list under
+  // it, and a dropdown over that list covered the rows a Cmd-click is for. The «Καλλιτέχνες» page keeps its own.
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const ids = refocus.current;
@@ -123,14 +113,15 @@ function LibraryArtists({
     const target = ids
       .map(id => rootRef.current?.querySelector<HTMLElement>(`[data-artist-row="${id}"]`))
       .find(el => el != null);
-    (target ?? suggest.inputRef.current)?.focus();
+    (target ?? inputRef.current)?.focus();
   }, [shown]);
 
   // A right-click on a row: its click, the review card's toggle while a result waits, and the name.
   const artistMenu = {
     entries: (row: ArtistProfile) => artistMenuEntries(row.canonical_name, {
       filtered: isCurrent(row.canonical_name),
-      openTracks: () => onOpenArtist(row.canonical_name),
+      // One of several shown artists leaves alone; any other row behaves as its click does.
+      openTracks: () => onOpenArtist(row.canonical_name, isCurrent(row.canonical_name) && currentArtists.size > 1),
       review: review && waitingIds.has(row.id) && row.review && getLunaGenreResult(row) ? () => setOpenId(row.id) : undefined,
       copy: text => void copyText(text),
     }),
@@ -174,16 +165,13 @@ function LibraryArtists({
         </Tip>
       </div>
       <div className="panel-head-edge shrink-0 space-y-2 border-b-0 px-3 pt-2.5 pb-2.5">
-        <SuggestionsAnchor suggest={suggest} label="Προτάσεις καλλιτεχνών">
         <SearchField
             size="sm"
-            ref={suggest.inputRef}
-            {...suggest.inputProps}
+            ref={inputRef}
             type="search"
             value={search}
-            onChange={e => { setSearch(e.target.value); suggest.onInput(e); }}
+            onChange={e => setSearch(e.target.value)}
             onKeyDown={e => {
-              if (suggest.onKeyDown(e)) return;
               if (e.key === "Enter") {
                 const first = shown[0];
                 if (first && !isCurrent(first.canonical_name)) onOpenArtist(first.canonical_name);
@@ -195,11 +183,10 @@ function LibraryArtists({
               }
             }}
             aria-label="Αναζήτηση καλλιτέχνη"
-            aria-controls={suggest.open ? suggest.listId : list.loaded && shown.length > 0 ? listId : undefined}
+            aria-controls={list.loaded && shown.length > 0 ? listId : undefined}
             placeholder="Αναζήτηση καλλιτέχνη…"
             className="text-xs md:text-xs"
           />
-        </SuggestionsAnchor>
         {loaded && !error && (
           <div role="group" aria-label="Προβολή" className="flex flex-wrap gap-1.5">
             {/* «Όλοι» has no count: the total is the line above. */}
@@ -295,7 +282,11 @@ function LibraryArtists({
                       aria-current={current || undefined}
                       onClick={e => {
                         blurAfterPointer(e);
-                        onOpenArtist(name);
+                        // Cmd-click (Ctrl off the Mac) shows this artist beside the others, as it selects sets in
+                        // «Sets»; a Mac's Control-click belongs to the row's menu.
+                        const mac = isMacPlatform();
+                        if (mac && e.ctrlKey) return;
+                        onOpenArtist(name, mac ? e.metaKey : e.ctrlKey);
                       }}
                       className={cn(
                         "flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-1.5 pr-2 pl-2.5 text-left transition-[background-color] duration-150 active:bg-cm-contrast/8",
@@ -361,6 +352,24 @@ function LibraryArtists({
           </ActionContextMenu>
         )}
       </div>
+      </div>
+      {/* Fixed under the list, as the sets' selection bar: how to show several artists, how many the Library shows, and
+          one press that takes them all out of its search. */}
+      <div data-artist-selection-bar className="flex shrink-0 items-center gap-2 border-t border-cm-contrast/10 px-3 py-2">
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate text-2xs text-cm-faint">
+          <Kbd>{isMacPlatform() ? "⌘" : "Ctrl"}</Kbd> κλικ για πολλούς
+        </span>
+        {currentArtists.size > 0 && (
+          <span className="flex shrink-0 items-center gap-2">
+            <span className="whitespace-nowrap text-xs text-cm-faint" aria-live="polite">Επιλεγμένοι: <strong className="font-bold tabular-nums text-cm-text">{currentArtists.size}</strong></span>
+            <Tip text="Καθαρισμός επιλογής" side="top">
+              <button type="button" aria-label="Καθαρισμός επιλογής" onClick={onClearArtists}
+                className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-cm-muted transition-colors hover:bg-cm-cyan/15 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan">
+                <X aria-hidden="true" className="size-3.5" />
+              </button>
+            </Tip>
+          </span>
+        )}
       </div>
     </div>
   );

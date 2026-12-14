@@ -101,19 +101,15 @@ test("the two query bars keep their own Enter and gain the list without a new li
   expect(read("lib/searchSuggest.ts")).not.toMatch(/\bapi\b|fetch\(/);
 });
 
-test("the Library panel's artist search offers the same names; a pick is the row clicked, and Enter stays its own", () => {
+test("the Library panel's artist search has no dropdown: the field filters the list under it (the owner, 2026-12-14)", () => {
   const panel = read("components/library/LibraryArtists.tsx");
-  expect(panel).toContain('<SuggestionsAnchor suggest={suggest} label="Προτάσεις καλλιτεχνών">');
-  expect(panel).toContain("compute: value => artistSuggestions(value, artistNames.entries)");
-  expect(panel).toContain("{...suggest.inputProps}");
-  expect(panel).toContain("onChange={e => { setSearch(e.target.value); suggest.onInput(e); }}");
-  // The list's keys first; Enter with no row highlighted and the second Escape are the field's own, as before.
-  expect(panel).toMatch(/if \(suggest\.onKeyDown\(e\)\) return;\s*if \(e\.key === "Enter"\) \{\s*const first = shown\[0\];/);
-  // A pick never toggles the artist off: it opens the tracks only when the artist is not the current one.
-  expect(panel).toContain("if (!isCurrent(pick.name)) onOpenArtist(pick.name);");
-  expect(panel).toContain('setView(pick.count === 1 ? "one" : "all");');
-  // While the suggestions are open the field controls them, else the panel's own filtered list.
-  expect(panel).toContain("aria-controls={suggest.open ? suggest.listId : list.loaded && shown.length > 0 ? listId : undefined}");
+  expect(panel).not.toMatch(/SuggestionsAnchor|useSearchSuggest|useArtistNames|artistSuggestions|suggest\./);
+  expect(panel).toContain("onChange={e => setSearch(e.target.value)}");
+  // Enter opens the first shown artist and Escape empties the field, as before.
+  expect(panel).toMatch(/onKeyDown=\{e => \{\s*if \(e\.key === "Enter"\) \{\s*const first = shown\[0\];/);
+  expect(panel).toContain("aria-controls={list.loaded && shown.length > 0 ? listId : undefined}");
+  // The «Καλλιτέχνες» page keeps its suggestions.
+  expect(read("pages/Artists.tsx")).toContain("SuggestionsAnchor");
 });
 
 test("tracks offered for their artist's name stand in a third group, with the mark on the artist", () => {

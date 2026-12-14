@@ -61,7 +61,8 @@ import { libraryPlaceholder, libraryPresets } from "../lib/profileCopy";
 import { getPref, isLibraryPanelTab, setPref, usePref } from "../lib/prefs";
 import { toggleToolbarTab, type LibraryToolbarTab } from "../lib/libraryToolbar";
 import { watchLibraryViewsShape } from "../lib/seeThrough";
-import { facetTokenActive, toggleFieldValue } from "../lib/queryGrammar";
+import { facetTokenActive, setFieldValues } from "../lib/queryGrammar";
+import { artistPickQuery } from "../lib/libraryArtists";
 import { applyPick, librarySuggestions, trackEntries } from "../lib/searchSuggest";
 import { askSuggestion } from "../lib/askLibrary";
 import { useArtistNames, useSearchSuggest } from "../lib/useSearchSuggest";
@@ -580,13 +581,19 @@ export default function Library() {
   }, [setParams, libView]);
   // An artist row swaps the positive `artist:` token of the applied query; the current artist removes it.
   // Stable per applied query, so the memoized tab does not redraw on every keystroke.
+  // The «Καλλιτέχνες» tab: a click shows one artist's tracks, Cmd-click several artists' together (`add`), and the bar
+  // under the list clears them. The new list starts at its top (the owner, 2026-12-14: the table kept its old place).
   const openArtist = useCallback(
-    (name: string) => {
-      const next = toggleFieldValue(appliedQuery, "artist", name);
-      setParams(searchParams(next, viewUsesQuery));
+    (name: string, add = false) => {
+      tableRef.current?.restoreScroll(0);
+      setParams(searchParams(artistPickQuery(appliedQuery, name, add), viewUsesQuery));
     },
     [appliedQuery, setParams, searchParams, viewUsesQuery],
   );
+  const clearArtists = useCallback(() => {
+    tableRef.current?.restoreScroll(0);
+    setParams(searchParams(setFieldValues(appliedQuery, "artist", []), viewUsesQuery));
+  }, [appliedQuery, setParams, searchParams, viewUsesQuery]);
 
   const select = useCallback(async (id: number) => {
     const request = ++selectionRequest.current;
@@ -1392,7 +1399,7 @@ export default function Library() {
           draft={query}
           applied={appliedQuery}
           onApply={runQuery}
-          onOpenArtist={openArtist}
+          onOpenArtist={openArtist} onClearArtists={clearArtists}
           selectedId={selected?.track.id}
           onSelect={selectFromHistory}
           onSetSaved={refreshSets}

@@ -36,7 +36,7 @@ const STATIC_QUERY = LIBRARY_PANEL_STATIC_QUERY;
  * It owns the aside, its width and resize handle, and the tab row; each tab owns its header, padding and
  * scrolling list. Tabs stay mounted (closed too); a tab is `active` only while it shows.
  */
-export function LibrarySidePanel({ railed = false, open, tab, draft, applied, onApply, onOpenArtist, selectedId, onSelect, onSetSaved, trackMenu, returnFocus, cratesSets }: {
+export function LibrarySidePanel({ railed = false, open, tab, draft, applied, onApply, onOpenArtist, onClearArtists, selectedId, onSelect, onSetSaved, trackMenu, returnFocus, cratesSets }: {
   /** In the shell's left column (no sidebar column shown): static at its own width, from under the top bar down. */
   railed?: boolean;
   open: boolean;
@@ -44,7 +44,8 @@ export function LibrarySidePanel({ railed = false, open, tab, draft, applied, on
   draft: string;
   applied: string;
   onApply(next: string): void;
-  onOpenArtist(name: string): void;
+  onOpenArtist(name: string, add?: boolean): void;
+  onClearArtists(): void;
   selectedId?: number;
   onSelect(trackId: number): void;
   onSetSaved(): void;
@@ -113,7 +114,7 @@ export function LibrarySidePanel({ railed = false, open, tab, draft, applied, on
           <FacetFilterPanel active={open && tab === "filters"} draft={draft} applied={applied} onApply={onApply} />
         </TabsContent>
         <TabsContent value="artists" forceMount tabIndex={-1} className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
-          <LibraryArtists active={open && tab === "artists"} appliedQuery={applied} onOpenArtist={onOpenArtist} />
+          <LibraryArtists active={open && tab === "artists"} appliedQuery={applied} onOpenArtist={onOpenArtist} onClearArtists={onClearArtists} />
         </TabsContent>
         <TabsContent value="history" forceMount tabIndex={-1} className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
           <LibraryHistory active={open && tab === "history"} selectedId={selectedId} onSelect={onSelect} onSetSaved={onSetSaved} trackMenu={trackMenu} />

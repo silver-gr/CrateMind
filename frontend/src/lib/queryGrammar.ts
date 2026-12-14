@@ -98,14 +98,40 @@ export function toggleFacetToken(
   );
 }
 
+const isOrWord = (token: QueryToken) => !token.neg && !token.field && !token.quoted && token.value === "OR";
+
+/** The values of the query's positive `field:` tokens as typed, in order: no `field:*`, and one of each (folded). */
+export function fieldValues(query: string, field: string): string[] {
+  const seen = new Set<string>();
+  const values: string[] = [];
+  for (const token of tokenizeQuery(query)) {
+    if (!positiveField(token, field) || token.value === "*") continue;
+    const key = foldText(token.value);
+    if (!seen.has(key)) { seen.add(key); values.push(token.value); }
+  }
+  return values;
+}
+
 /**
- * One value per field (the Library «Καλλιτέχνες» tab): when `field:value` is active, drop every positive `field:`
- * token; else replace them all (`field:*` included) with one quoted `field:"value"`. Negated tokens and the rest stay.
+ * The values one field shows (the Library «Καλλιτέχνες» tab, where Cmd-click adds an artist): every positive `field:`
+ * token goes, `field:*` included, and `values` come back as one run at the query's end, `field:"a" OR field:"b"`.
+ * The query is read in the backend's groups first (`_groups` in services/search.py: `OR` joins a term to the next one,
+ * everything else is AND), so a term that loses its `OR` neighbour keeps its meaning (`a OR field:x b` becomes `a b`,
+ * `a OR field:x OR b` becomes `a OR b`) and no `OR` is left dangling. Negated tokens and every other term stay as typed.
  */
-export function toggleFieldValue(query: string, field: string, value: string): string {
-  const drop = (token: QueryToken) => positiveField(token, field);
-  if (facetTokenActive(query, field, value)) return rebuild(query, drop);
-  return rebuild(query, drop, { neg: false, field, value, quoted: true });
+export function setFieldValues(query: string, field: string, values: readonly string[]): string {
+  const groups: TokenSpan[][] = [];
+  let join = false;
+  for (const span of tokenSpans(query)) {
+    if (isOrWord(span.token)) join = groups.length > 0;
+    else if (join) { groups[groups.length - 1].push(span); join = false; }
+    else groups.push([span]);
+  }
+  const kept = groups
+    .map(group => group.filter(span => !positiveField(span.token, field)).map(span => span.text).join(" OR "))
+    .filter(text => text !== "");
+  if (values.length) kept.push(values.map(value => serializeTokens([{ neg: false, field, value, quoted: true }])).join(" OR "));
+  return kept.join(" ");
 }
 
 const RANGE = /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/;

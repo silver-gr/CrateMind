@@ -102,7 +102,15 @@ test("the side panel keeps its four tabs mounted; the toolbar has no toggle for 
   const table = readFileSync(new URL("../src/components/TrackTable.tsx", import.meta.url), "utf8");
   expect(table.indexOf("{headTools}")).toBeGreaterThan(table.indexOf("<ColumnsButton set={columnSet}"));
   expect(library).toContain('next.delete("panel");');
-  expect(library).toContain("toggleFieldValue(appliedQuery, \"artist\", name)");
+  // An artist's click, plain or with Cmd, starts the new list at its top (the owner, 2026-12-14).
+  expect(library).toMatch(/\(name: string, add = false\) => \{\s*tableRef\.current\?\.restoreScroll\(0\);\s*setParams\(searchParams\(artistPickQuery\(appliedQuery, name, add\), viewUsesQuery\)\);/);
+  expect(library).toContain('setParams(searchParams(setFieldValues(appliedQuery, "artist", []), viewUsesQuery));');
+  const artistsPanel = readFileSync(new URL("../src/components/library/LibraryArtists.tsx", import.meta.url), "utf8");
+  // Cmd-click (Ctrl off the Mac) adds; a Mac's Control-click is the menu's. The bar under the list clears.
+  expect(artistsPanel).toMatch(/if \(mac && e\.ctrlKey\) return;\s*onOpenArtist\(name, mac \? e\.metaKey : e\.ctrlKey\);/);
+  expect(artistsPanel).toContain("<div data-artist-selection-bar");
+  expect(artistsPanel).toContain('<Kbd>{isMacPlatform() ? "⌘" : "Ctrl"}</Kbd> κλικ για πολλούς');
+  expect(artistsPanel).toContain('aria-label="Καθαρισμός επιλογής" onClick={onClearArtists}');
 });
 
 test("PanelTabs sizes its columns and pill from the tab count, inspector and side panel alike", () => {

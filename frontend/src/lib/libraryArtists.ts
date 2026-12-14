@@ -1,5 +1,5 @@
 import { getLunaGenreResult } from "./artistGenreResults";
-import { foldText } from "./queryGrammar";
+import { fieldValues, foldText, setFieldValues } from "./queryGrammar";
 import type { ArtistProfile } from "./types";
 
 /** A research genre finding that still waits for confirmation (the amber dot and the review card). */
@@ -25,3 +25,17 @@ export function filterArtists(rows: readonly ArtistProfile[], search: string): r
   const needle = foldText(search.trim());
   return needle ? rows.filter(row => foldText(row.canonical_name).includes(needle)) : rows;
 }
+
+/**
+ * The Library search after a click on an artist in the «Καλλιτέχνες» tab. A plain click shows that artist alone, and
+ * takes the filter off when it was the only one shown. `add` (Cmd-click; Ctrl off the Mac) puts the artist beside the
+ * ones shown, `artist:"a" OR artist:"b"`, or takes just that one out. The rest of the query stays (`setFieldValues`).
+ */
+export function artistPickQuery(query: string, name: string, add: boolean): string {
+  const shown = fieldValues(query, "artist");
+  const key = foldText(name);
+  const has = shown.some(value => foldText(value) === key);
+  if (add) return setFieldValues(query, "artist", has ? shown.filter(value => foldText(value) !== key) : [...shown, name]);
+  return setFieldValues(query, "artist", has && shown.length === 1 ? [] : [name]);
+}
+
