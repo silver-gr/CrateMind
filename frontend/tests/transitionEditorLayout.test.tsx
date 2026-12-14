@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { createRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ZoomControls } from "../src/components/transitions/TransitionLength";
-import { TAG_SHARE, overviewTagDims } from "../src/components/transitions/TransitionOverview";
+import { CARD_MAX_WIDTH, CARD_TILE_WIDTH, TAG_SHARE, TransitionOverview, cardWidth, overviewCardModes } from "../src/components/transitions/TransitionOverview";
+import { TransitionPresets } from "../src/components/transitions/TransitionPresets";
 import { StageStrip, TransitionWaveform } from "../src/components/transitions/TransitionWaveform";
 import { Button } from "../src/components/ui/button";
 import type { BeatGrid } from "../src/lib/beatGrid";
@@ -13,8 +14,8 @@ import {
   LANE_GAP, STRIP_HEIGHT, VIEW_MIN_BARS, WAVEFORM_COPY, markLabelPlacement, stageHeight, wheelGate, zoomStep, type LaneSpec, type WheelGesture,
 } from "../src/lib/transitions/dualWaveform";
 import {
-  BAND_GAP, BAND_HEIGHT, BODY_PAD_Y, DIALOG_BORDER, EDITOR_MAX_WIDTH, EDITOR_TOP, HEADER_HEIGHT, LANE_MAX, OPTIONS_WIDTH,
-  OVERVIEW_HEIGHT, OVERVIEW_GAP, PLAY_SIZE, TOAST_BAND, editorFit, editorHeight,
+  BAND_GAP, BAND_HEIGHT, BAND_PAD_TOP, BODY_PAD_BOTTOM, BODY_PAD_TOP, BODY_PAD_X, COMPACT_BELOW, DIALOG_BORDER, EDITOR_MAX_WIDTH, EDITOR_TOP,
+  HEADER_HEIGHT, LANE_MAX, OPTIONS_HEIGHT, OPTIONS_WIDTH, OPTIONS_WIDTH_COMPACT, OVERVIEW_HEIGHT, OVERVIEW_GAP, PLAY_SIZE, TOAST_BAND, editorFit, editorHeight,
 } from "../src/lib/transitions/editorLayout";
 
 const src = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
@@ -26,47 +27,80 @@ const greek = /[Ͱ-Ͽἀ-῿]/;
 describe("the editor fits its lanes to the app window", () => {
   test("the stage, the editor and where it stands", () => {
     expect(stageHeight(LANE_MAX)).toBe(2 * LANE_MAX + LANE_GAP + STRIP_HEIGHT);
-    expect(editorHeight(0)).toBe(396);
-    expect(editorHeight(244)).toBe(884);
-    expect(editorHeight(244)).toBe(HEADER_HEIGHT + 2 * BODY_PAD_Y + OVERVIEW_HEIGHT + OVERVIEW_GAP + stageHeight(244) + BAND_GAP + BAND_HEIGHT + DIALOG_BORDER);
-    expect(OVERVIEW_GAP).toBe(8);
-    expect(BAND_GAP).toBe(12);
-    expect(BAND_HEIGHT).toBe(212);
+    expect(editorHeight(0)).toBe(453);
+    expect(editorHeight(244)).toBe(941);
+    expect(editorHeight(244)).toBe(HEADER_HEIGHT + BODY_PAD_TOP + BODY_PAD_BOTTOM + OVERVIEW_HEIGHT + OVERVIEW_GAP + stageHeight(244) + BAND_GAP + BAND_HEIGHT + DIALOG_BORDER);
+    expect([HEADER_HEIGHT, BODY_PAD_TOP, BODY_PAD_BOTTOM, BODY_PAD_X, OVERVIEW_HEIGHT]).toEqual([56, 14, 16, 20, 60]);
+    expect(OVERVIEW_GAP).toBe(12);
+    expect(BAND_GAP).toBe(14);
+    expect(BAND_HEIGHT).toBe(237);
     expect(EDITOR_TOP).toBe("calc(var(--cm-titlebar-height) + 1rem)");
   });
 
   test.each([
-    [1300, 976, 290, false],
-    [1294, 976, 290, false],
-    [1293, 884, 244, false],
-    [1080, 884, 244, false],
-    [900, 828, 216, false],
-    [768, 696, 150, false],
-    [767, 695, 150, true],
+    [1440, 1033, 290, false],
+    [1351, 1033, 290, false],
+    [1350, 941, 244, false],
+    [1300, 941, 244, false],
+    [1080, 941, 244, false],
+    [900, 827, 187, false],
+    [825, 753, 150, false],
+    [824, 752, 150, true],
     [700, 628, 150, true],
   ])("at %i px the editor is %i px with %i px lanes and scroll=%s", (windowHeight, height, laneHeight, scroll) => {
     expect(editorFit(windowHeight, 40)).toEqual({ height, lane: laneHeight, scroll });
   });
 
-  test("the dialog centres the full-width stage above the picker and 304 px of options", () => {
+  test("the dialog centres the full-width stage above the picker and 420 px of options (304 px in a compact editor)", () => {
     expect(dialog).toContain("top: EDITOR_TOP");
     expect(dialog).toContain("height: fit.height, maxWidth: EDITOR_MAX_WIDTH");
     expect(EDITOR_MAX_WIDTH).toBe(1920);
     expect(dialog).toContain("cm-dense right-4 left-4 mx-auto");
     expect(dialog).toContain('fit.scroll && "overflow-y-auto"');
+    expect(dialog).toContain("style={{ padding: `${BODY_PAD_TOP}px ${BODY_PAD_X}px ${BODY_PAD_BOTTOM}px` }}");
     expect(dialog).not.toContain("min-h-40");
     expect(dialog).not.toMatch(/<TransitionWaveform[^>]*flex-1/);
     expect(dialog).not.toContain("bottom-4");
     expect(waveform).not.toContain("BADGE_H");
     expect(waveform).not.toContain("size.current.h -");
-    expect(OPTIONS_WIDTH).toBe(304);
-    expect(dialog).toContain('<div data-editor-band className="grid shrink-0 gap-4"');
-    expect(dialog).toContain('height: BAND_HEIGHT, gridTemplateColumns: `minmax(0,1fr) ${OPTIONS_WIDTH}px`');
-    expect(dialog).toContain('<div data-editor-options className="flex min-w-0 flex-col">');
+    expect([OPTIONS_WIDTH, OPTIONS_WIDTH_COMPACT, COMPACT_BELOW]).toEqual([420, 304, 1100]);
+    // The dialog's inner wrapper is the container the compact rules ask.
+    expect(dialog).toContain("@container/editor flex min-h-0 flex-1 flex-col");
+    const band = dialog.slice(dialog.indexOf("<div data-editor-band"), dialog.indexOf("<TransitionPresets"));
+    expect(band).toContain("grid shrink-0 grid-cols-[minmax(0,1fr)_var(--options)] gap-4 border-t border-cm-border");
+    expect(band).toContain(`@max-[${COMPACT_BELOW}px]/editor:grid-cols-[minmax(0,1fr)_var(--options-compact)]`);
+    expect(band).toContain("height: BAND_HEIGHT, paddingTop: BAND_PAD_TOP, \"--options\": `${OPTIONS_WIDTH}px`, \"--options-compact\": `${OPTIONS_WIDTH_COMPACT}px`");
+    expect(dialog).toContain('<div data-editor-options className="flex min-w-0 flex-col gap-2.5 border-l border-cm-border pl-4">');
+    const options = dialog.slice(dialog.indexOf("data-editor-options"), dialog.indexOf("</div>\n            </div>", dialog.indexOf("<TransitionStructureTiming")));
+    expect(options).toMatch(new RegExp(`<div className="flex h-5 [^"]*@max-\\[${COMPACT_BELOW}px\\]/editor:hidden">\\s*<span className="micro-label shrink-0 text-cm-muted">\\{CONTROL_COPY\\.settings\\}</span>\\s*<span className="truncate text-2xs text-cm-faint">\\{CONTROL_COPY\\.settingsHint\\}</span>`));
+    expect(options).toContain("<TransitionParams value={p} lit={family}");
+    const switches = options.slice(options.indexOf("<div data-editor-switches"));
+    expect(switches.slice(0, switches.indexOf(">"))).toContain("mt-0.5 flex h-7 shrink-0 items-center justify-between");
+    for (const compact of ["mt-0", "h-15", "flex-col", "gap-1"]) expect(switches.slice(0, switches.indexOf(">"))).toContain(`@max-[${COMPACT_BELOW}px]/editor:${compact}`);
+    expect(switches.indexOf("<TempoMatch")).toBeLessThan(switches.indexOf("<TransitionStructureTiming"));
     expect(dialog.indexOf("<TransitionWaveform")).toBeLessThan(dialog.indexOf("data-editor-band"));
     expect(dialog.indexOf("data-editor-band")).toBeLessThan(dialog.indexOf("<TransitionPresets"));
     expect(dialog.indexOf("<TransitionPresets")).toBeLessThan(dialog.indexOf("data-editor-options"));
     expect(dialog.indexOf("data-editor-options")).toBeLessThan(dialog.indexOf("<TransitionParams"));
+    expect(dialog).toContain("resolved={state.row.resolved_preset}");
+  });
+
+  test("the options column is exactly as tall at full width and compact (D16)", () => {
+    const rows = 4 * 32 + 3 * 8;
+    expect(OPTIONS_HEIGHT).toBe(222);
+    expect(20 + 10 + rows + 10 + 2 + 28).toBe(OPTIONS_HEIGHT);
+    expect(rows + 10 + (2 * 28 + 4)).toBe(OPTIONS_HEIGHT);
+  });
+
+  test("at the app's narrowest window (800 px) a picker column keeps at least 56 px, and the picker's compact rules are there", () => {
+    const content = 800 - 2 * 16 - 2 * BODY_PAD_X;
+    const picker = content - 16 - OPTIONS_WIDTH_COMPACT;
+    expect(content).toBeLessThan(COMPACT_BELOW);
+    expect((picker - 5 * 6) / 6).toBeGreaterThanOrEqual(56);
+    const html = renderToStaticMarkup(<TransitionPresets value="blend" onChange={noop} />);
+    expect(html).toContain(`grid-cols-6 gap-3 @max-[${COMPACT_BELOW}px]/editor:gap-1.5`);
+    expect(html.match(new RegExp(`<svg[^>]*class="shrink-0 fill-none @max-\\[${COMPACT_BELOW}px\\]/editor:hidden"`, "g"))).toHaveLength(15);
+    expect(html.match(new RegExp(`<button[^>]*px-2\\.5[^"]*@max-\\[${COMPACT_BELOW}px\\]/editor:px-1\\.5`, "g"))).toHaveLength(15);
   });
 
   test("the warnings live only in the strip, which never wraps; the placeholder keeps «Διάρκεια»", () => {
@@ -239,17 +273,79 @@ describe("zoom", () => {
   });
 });
 
-describe("the tags on the overview", () => {
+describe("the cards on the overview", () => {
   const grid: BeatGrid = { kind: "straight", anchor: 0, period: 0.5, estimated: false, overridden: false };
   const out: LaneSpec = { trackId: 1, revision: 1, grid, duration: 300, rate: 1, anchorS: 200 };
   const inn: LaneSpec = { trackId: 2, revision: 1, grid, duration: 300, rate: 1, anchorS: 16 };
-  // Axis -200..284 s; a bar is 2 s.
+  // Axis -200..284 s (484 s) on a 1,000 px strip; a bar is 2 s. A whole card is 300 px (TAG_SHARE), a tile 60.
   const win = { outStartS: 200, bars: 4 };
-  test("a tag dims only where the view or the window lies under it", () => {
-    expect(TAG_SHARE).toBe(0.3);
-    expect(overviewTagDims(out, inn, { outStartS: 10, bars: 4 }, { centerAudioS: -180, bars: 8 })).toEqual({ out: true, in: false });
-    expect(overviewTagDims(out, inn, win, { centerAudioS: 40, bars: 8 })).toEqual({ out: false, in: false });
-    expect(overviewTagDims(out, inn, win, { centerAudioS: 270, bars: 8 })).toEqual({ out: false, in: true });
+  const px = 1000;
+  const atPx = (lane: LaneSpec, x: number) => lane.anchorS + (-200 + (x / px) * 484) * lane.rate;
+
+  test("a card is at most 440 px or 30 % of the strip, and its tile 60 px", () => {
+    expect([TAG_SHARE, CARD_MAX_WIDTH, CARD_TILE_WIDTH]).toEqual([0.3, 440, 60]);
+    expect(cardWidth(1000)).toBe(300);
+    expect(cardWidth(2300)).toBe(440);
+    expect(cardWidth(100)).toBe(60);
+  });
+
+  test("each card is whole, a tile or hidden, by what lies under it", () => {
+    // The view and the window in the middle: both whole.
+    expect(overviewCardModes(out, inn, win, { centerAudioS: 40, bars: 8 }, undefined, px)).toEqual({ out: "full", in: "full" });
+    // The view under the outgoing card but clear of its tile: a tile.
+    expect(overviewCardModes(out, inn, win, { centerAudioS: -150, bars: 8 }, undefined, px)).toEqual({ out: "tile", in: "full" });
+    // The view at the strip's start, under the tile too: hidden.
+    expect(overviewCardModes(out, inn, win, { centerAudioS: -195, bars: 8 }, undefined, px)).toEqual({ out: "hidden", in: "full" });
+    // The window band counts as the view does.
+    expect(overviewCardModes(out, inn, { outStartS: 400, bars: 4 }, { centerAudioS: 40, bars: 8 }, undefined, px)).toEqual({ out: "full", in: "tile" });
+  });
+
+  test("a bracket counts, with 6 px of room each side", () => {
+    const bracket = (lane: LaneSpec, x: number, kind: "end" | "start") => ({ kind, atS: atPx(lane, x), label: "", edges: [] });
+    const view = { centerAudioS: 40, bars: 8 };
+    expect(overviewCardModes(out, inn, win, view, { out: bracket(out, 200, "end"), in: bracket(inn, 800, "start") }, px)).toEqual({ out: "tile", in: "tile" });
+    expect(overviewCardModes(out, inn, win, view, { out: bracket(out, 305, "end") }, px).out).toBe("tile");
+    expect(overviewCardModes(out, inn, win, view, { out: bracket(out, 307, "end") }, px).out).toBe("full");
+    expect(overviewCardModes(out, inn, win, view, { in: bracket(inn, 970, "start") }, px).in).toBe("hidden");
+  });
+
+  test("a press on the overview hides both cards until it ends anywhere; they never take the pointer", () => {
+    const overview = src("components/transitions/TransitionOverview.tsx");
+    expect(overview).toContain("onPointerDownCapture={onPointerDownCapture} onPointerDown={onPointerDown}");
+    const press = overview.slice(overview.indexOf("const onPointerDownCapture"), overview.indexOf("const modes ="));
+    expect(press).toContain("if (e.button !== 0 || endPress.current) return;");
+    for (const event of ["pointerup", "pointercancel"]) {
+      expect(press).toContain(`window.addEventListener("${event}", end)`);
+      expect(press).toContain(`window.removeEventListener("${event}", end)`);
+    }
+    expect(overview).toContain("useEffect(() => () => endPress.current?.(), []);");
+    expect(overview).toContain('const modes = pressing ? { out: "hidden", in: "hidden" } as const : overviewCardModes(out, inn, win, view, brackets, stripPx);');
+    expect(overview).toContain("new ResizeObserver(");
+    // The view box stands 3 px over the strip, which clips only sideways.
+    expect(overview).toContain("overflow-x-clip overflow-y-visible");
+    expect(overview).toContain("top-[-3px] bottom-[-3px]");
+    const html = renderToStaticMarkup(
+      <TransitionOverview out={out} in={inn} window={win} view={{ centerAudioS: 40, bars: 8 }} onViewChange={noop}
+        card={(side, tile) => <i data-card={side} data-tile={String(tile)} />} />,
+    );
+    for (const side of ["out", "in"]) {
+      const at = html.indexOf(`data-overview-card="${side}"`);
+      expect(html.slice(at, html.indexOf(">", at))).toContain("pointer-events-none");
+      expect(html).toContain(`<i data-card="${side}" data-tile="false"></i>`);
+    }
+  });
+
+  test("the dialog's cards: deck letter, the side's caption, title · artist, BPM and the key's doubt; no cover", () => {
+    const card = dialog.slice(dialog.indexOf("function TrackCard("), dialog.indexOf("function StagePlaceholder("));
+    expect(card).toContain("bg-cm-deck-a/14 text-cm-deck-a");
+    expect(card).toContain("bg-cm-deck-b/14 text-cm-deck-b");
+    expect(card).toContain("outgoing ? EDITOR_COPY.outgoing : EDITOR_COPY.incoming");
+    expect(card).toContain("<KeyBadge keyText={shownKey(track)} uncertain={uncertainKey(track)} />");
+    expect(card).toContain("@container/card");
+    expect(card).toContain("@max-[300px]/card:hidden");
+    expect(card).not.toContain("<Artwork");
+    expect(dialog).toContain("card={trackCard}");
+    expect(dialog).not.toMatch(/overviewTagDims|LaneTag|OverviewTag/);
   });
 });
 
@@ -264,10 +360,10 @@ describe("toasts stay in the window's corner", () => {
     expect(TOAST_BAND).toBe(104);
   });
 
-  test("the editor leaves room for a toast at 1300 and 1080 px, and meets it at 900 px", () => {
+  test("the editor leaves room for a toast at 1300 px, and meets it at 1080 (accepted, plan Q2) and 900 px", () => {
     const clearance = (windowHeight: number) => windowHeight - 40 - 16 - editorFit(windowHeight, 40).height;
     expect(clearance(1300)).toBeGreaterThanOrEqual(TOAST_BAND);
-    expect(clearance(1080)).toBeGreaterThanOrEqual(TOAST_BAND);
+    expect(clearance(1080)).toBeLessThan(TOAST_BAND);
     expect(clearance(900)).toBeLessThan(TOAST_BAND);
   });
 });
@@ -278,11 +374,21 @@ const cardLoopsTab = (d: string) => {
 };
 
 describe("header and the unsaved-changes card", () => {
-  test("icons in the title and on «Αποθήκευση»", () => {
+  test("the header: icon and display title, the unsaved mark, «Αποθήκευση» without an icon, a hairline, then close", () => {
+    expect(HEADER_HEIGHT).toBe(56);
     const title = dialog.slice(dialog.indexOf("<DialogTitle"), dialog.indexOf("</DialogTitle>"));
     expect(title).toContain("<Blend");
+    expect(title).toContain('className="title-display truncate text-lg font-medium"');
     const header = dialog.slice(dialog.indexOf("<header"), dialog.indexOf("</header>"));
-    expect(header).toMatch(/<Save aria-hidden="true" \/>\{saving \? EDITOR_COPY\.saving : MIX_COPY\.save\}/);
+    expect(header).toContain('<header className="flex h-14 ');
+    expect(header).not.toContain("<Save");
+    expect(header).toMatch(/\{dirty && \([\s\S]*bg-cm-amber[\s\S]*<span className="@max-\[900px\]\/editor:sr-only">\{MIX_COPY\.unsaved\}<\/span>/);
+    const save = header.indexOf("{saving ? EDITOR_COPY.saving : MIX_COPY.save}");
+    const rule = header.indexOf('<span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-cm-border" />');
+    const close = header.indexOf('size="icon-sm" variant="ghost" aria-label={MIX_COPY.close}');
+    expect(save).toBeGreaterThan(0);
+    expect(rule).toBeGreaterThan(save);
+    expect(close).toBeGreaterThan(rule);
   });
 
   test("the card dims the editor, Escape goes back, and its three buttons stand in order", () => {
@@ -347,8 +453,9 @@ describe("the new words are Greek", () => {
   });
 });
 
-test("the band is exactly as tall as the picker it holds (two lanes built these apart, 2026-12-14)", async () => {
-  const { BAND_HEIGHT } = await import("../src/lib/transitions/editorLayout");
+test("the band is its hairline, its padding and the taller of the picker and the options (two lanes built these apart, 2026-12-14)", async () => {
+  const { BAND_HEIGHT, BAND_PAD_TOP, OPTIONS_HEIGHT } = await import("../src/lib/transitions/editorLayout");
   const { PRESET_PICKER_HEIGHT } = await import("../src/lib/transitions/presetGroups");
-  expect(BAND_HEIGHT).toBe(PRESET_PICKER_HEIGHT);
+  expect(BAND_HEIGHT).toBe(1 + BAND_PAD_TOP + Math.max(PRESET_PICKER_HEIGHT, OPTIONS_HEIGHT));
+  expect([PRESET_PICKER_HEIGHT, OPTIONS_HEIGHT, BAND_HEIGHT]).toEqual([156, 222, 237]);
 });
