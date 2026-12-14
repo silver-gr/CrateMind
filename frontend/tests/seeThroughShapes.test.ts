@@ -142,7 +142,7 @@ test("the mask takes the two images above its own layers, and nothing changes wi
   // The split's part stands in the table's frame, so the column's right corner is rounded with or without it.
   // The split's part is a rounded box like the table (no bottom line: the dock and the mixer start right under it).
   const split = read("../src/components/library/LibrarySplitColumn.tsx");
-  expect(split).toContain('<span aria-hidden data-library-split-frame className="pointer-events-none absolute inset-0 z-20 rounded-t-2xl border border-cm-border" />');
+  expect(split).toContain('<span aria-hidden data-library-split-frame className="pointer-events-none absolute inset-0 z-20 rounded-t-2xl border border-b-0 border-cm-border" />');
   expect(split).toContain('className="relative flex h-full min-h-0 shrink-0 flex-col rounded-t-2xl">');
   // The page's tint stands on the Library's boxes, inside their own rounded corners, never on <main>.
   expect(css).toContain(':root[data-see-through] main[data-library-views-shape] :is([data-library-table] [role="table"], [data-library-view], [data-library-split]):not(:is(.light *, [data-theme="light"] *)) {');

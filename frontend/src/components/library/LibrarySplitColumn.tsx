@@ -31,9 +31,10 @@ export default function LibrarySplitColumn({ room, part, children }: {
     <section data-library-split data-library-split-part={part} aria-label={label}
       hidden={room === null} inert={room === null} style={{ width: room === null ? undefined : splitWidth(size, room) }}
       className="relative flex h-full min-h-0 shrink-0 flex-col rounded-t-2xl">
-      {/* The table's frame (the owner, 2026-12-12: "the same rounded for the right side on the split view"), closed at the
-          bottom too (the owner, later that day: "use a border at the header bottom and at the container bottom"). */}
-      <span aria-hidden data-library-split-frame className="pointer-events-none absolute inset-0 z-20 rounded-t-2xl border border-cm-border" />
+      {/* The table's frame (the owner, 2026-12-12: "the same rounded for the right side on the split view"), open at the
+          bottom as the table's is (the owner, 2026-12-14: the table's fix over the mixer for the split too): a bottom line
+          stood right on the mixer and cut the parts' fading lists off there. */}
+      <span aria-hidden data-library-split-frame className="pointer-events-none absolute inset-0 z-20 rounded-t-2xl border border-b-0 border-cm-border" />
       <ResizeHandle orientation="vertical" isDragging={isDragging} ariaLabel={`Αλλαγή πλάτους ${name}`}
         collapse={{ side: "left", shortcut: SPLIT_KEY }} className="absolute inset-y-0 -left-1.5 z-30" {...handleProps} />
       {children}
