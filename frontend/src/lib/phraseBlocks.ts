@@ -3,7 +3,6 @@
 // «14/16 · Drop», the lanes' bar numbers and tags and the phrase panel's rulers all read it. No memo here: a React caller
 // wraps `phraseBlocks` in a `useMemo` keyed on (structure, grid, duration); a caller outside React calls it directly.
 import { beatPosition, timeAtBeat, type BeatGrid } from "./beatGrid";
-import { NEXT_PART_SOON_BARS } from "./deckFacts";
 import type { SectionSpan } from "./sectionSpans";
 import { CHANGE_SHORT, DROP_LABEL, STRUCTURE_SURE, sectionParts, structureDuration, type StructureChangeKind, type BaseSectionKind, type SectionPart, type SectionKind, type TrackStructure } from "./trackStructure";
 
@@ -13,6 +12,8 @@ export const BLOCK_BARS = 16;
 export const MIN_BLOCK_BARS = 2;
 /** A main piece with no phrase line longer than this is cut every BLOCK_BARS from its start. */
 export const MAX_MAIN_PIECE = 32;
+/** The count is urgent from here down. */
+export const NEXT_PART_SOON_BARS = 8;
 
 /** One displayed part or subdivision, on bar lines: bars are 0-based grid bar indexes (bar k is beat 4k; the lanes print k + 1). */
 export type PhrasePart = { index: number; kind: SectionKind; name: string; short: string; startBar: number; endBar: number; start_s: number; end_s: number; bass: boolean; baseKind?: BaseSectionKind; baseName?: string; detail?: string; change?: StructureChangeKind };

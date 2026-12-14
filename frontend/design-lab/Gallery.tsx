@@ -2,19 +2,61 @@ import { useState } from "react";
 import { ViewHead } from "@/components/library/ViewHead";
 import { ChoiceSwitch } from "@/components/ui/ChoiceSwitch";
 import { RoleFilter, StatusFilter } from "@/components/TasteFilters";
+import { PartStrip, type StripBracket } from "@/components/structure/PartStrip";
 import { TipWithKey } from "@/components/ui/KeyboardHint";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { KeyCodePill } from "@/components/ui/KeyBadge";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Headphones } from "@/lib/icons";
+import type { BeatGrid } from "@/lib/beatGrid";
+import { chipEdges, partChips } from "@/lib/partStrip";
 import { ROW_SIZE_OPTIONS, TABLE_ROW_PX } from "@/lib/tableLook";
+import type { TrackStructure } from "@/lib/trackStructure";
+import { PAIR_COPY } from "@/lib/transitions/brackets";
 import { tracks } from "./fixtures";
 import { Player } from "./Player";
 import { Table } from "./Table";
 
 const colors = ["bg", "bg-2", "panel", "panel-2", "border", "text", "muted", "faint", "cyan", "blue", "violet", "chartreuse", "amber", "rose"];
 const sample = [tracks[1], tracks[2], { ...tracks[7], missing: true }, tracks[15]];
+
+const stripGrid: BeatGrid = { kind: "straight", anchor: 0, period: 0.5, estimated: false, overridden: false, source: "cratemind" };
+const stripDuration = 192;
+const stripStructure: Pick<TrackStructure, "quality" | "sections" | "anchors" | "phrases"> = {
+  quality: 0.9,
+  sections: [
+    { start_s: 0, beats: 64, bass: false, level: 0.3 },
+    { start_s: 32, beats: 128, bass: true, level: 0.8, role: "groove" },
+    { start_s: 96, beats: 64, bass: false, level: 0.3 },
+    { start_s: 128, beats: 64, bass: true, level: 0.8 },
+    { start_s: 160, beats: 64, bass: false, level: 0.2 },
+  ],
+  anchors: [32, 128],
+  phrases: [0, 16, 32, 48, 64, 80, 96, 112, 128, 144, 160, 176],
+};
+const stripChips = partChips(stripStructure, stripGrid, stripDuration);
+const unsureChips = partChips({ ...stripStructure, quality: 0.6 }, stripGrid, stripDuration);
+const sectionChips = partChips(stripStructure, { ...stripGrid, estimated: true }, stripDuration);
+const stripEdges = chipEdges(stripChips).slice(1, -1);
+
+function PartStripSpecimen() {
+  const [anchors, setAnchors] = useState({ start: 32, end: 128 });
+  const onBracket = (kind: StripBracket["kind"], atS: number) => setAnchors(previous => ({ ...previous, [kind]: atS }));
+  return <GlassPanel className="space-y-3 p-4">
+    <SectionHeader>Part strip</SectionHeader>
+    <div className="h-7"><PartStrip chips={stripChips} duration={stripDuration} positionS={51} label="Μέρη του track που παίζει" /></div>
+    <div>
+      <div className="h-5"><PartStrip dense edge="bottom" chips={stripChips} duration={stripDuration} label={PAIR_COPY.outParts}
+        brackets={[{ kind: "end", atS: anchors.end, edges: stripEdges, label: PAIR_COPY.outEnd }]} onBracket={onBracket} /></div>
+      <div className="h-5"><PartStrip dense edge="top" chips={stripChips} duration={stripDuration} label={PAIR_COPY.inParts}
+        brackets={[{ kind: "start", atS: anchors.start, edges: stripEdges, label: PAIR_COPY.inStart }]} onBracket={onBracket} /></div>
+    </div>
+    <div className="h-7"><PartStrip chips={unsureChips} duration={stripDuration} label="Η δομή δεν είναι σίγουρη" /></div>
+    <div className="h-7"><PartStrip chips={sectionChips} duration={stripDuration} label="Μέρη χωρίς μέτρηση σε bars" /></div>
+    <div className="h-7"><PartStrip chips={[]} duration={stripDuration} label="Χωρίς μετρημένη δομή" /></div>
+  </GlassPanel>;
+}
 
 export function Gallery() {
   const [selected, select] = useState(3);
@@ -74,6 +116,7 @@ export function Gallery() {
           <Player track={tracks[3]} time={384} layout="dense" playing={false} />
         </>}
       </div>
+      <PartStripSpecimen />
       <GlassPanel className="space-y-1 p-4 text-ui text-cm-muted">
         <h2 className="font-semibold text-cm-text">Τι λείπει από τα υπάρχοντα στοιχεία</h2>
         <p>Το TrackTable δεν δέχεται ξεχωριστή ένδειξη «παίζει τώρα» ή μεγέθη στηλών και γραμμών ως props. Εδώ οι ρυθμίσεις μένουν στη μνήμη.</p>

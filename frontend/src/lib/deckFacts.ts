@@ -49,8 +49,7 @@ export function nextPart(grid: BeatGrid | null, sections: readonly StructureSect
   return null;
 }
 
-/** The count is urgent from here down. */
-export const NEXT_PART_SOON_BARS = 8;
+export { NEXT_PART_SOON_BARS } from "./phraseBlocks";
 
 /** «LOOP 4», «LOOP 1/2»: the length the next loop gets, in beats. */
 export const loopText = (beats: number) => `LOOP ${beats >= 1 ? beats : `1/${Math.round(1 / beats)}`}`;
