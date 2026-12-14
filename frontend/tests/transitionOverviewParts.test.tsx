@@ -89,7 +89,7 @@ describe("followWindow", () => {
 
 test("the dialog gives only counted chips brackets and sends their edits through commitWindow", () => {
   const dialog = readFileSync(new URL("../src/components/transitions/TransitionEditorDialog.tsx", import.meta.url), "utf8");
-  const laneData = dialog.slice(dialog.indexOf("function useLaneData("), dialog.indexOf("function LaneTag("));
+  const laneData = dialog.slice(dialog.indexOf("function useLaneData("), dialog.indexOf("function TrackCard("));
   expect(laneData).toContain("usePartChips(structure, grid, duration)");
   const setup = dialog.slice(dialog.indexOf("const brackets = useMemo"), dialog.indexOf("const curves = useMemo"));
   expect(setup).toContain("if (!lanes || cut) return;");
