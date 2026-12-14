@@ -141,27 +141,27 @@ describe('dock placement', () => {
     expect(dockSides(2000, 232, 384, false)).toBe('none');
   });
   test('the shell is a grid: left column | top deck panel over the page | right rail, over bottom panel, mix strip and dock, by CSS only', () => {
-    expect(shell).toContain('grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto_auto_auto]');
+    expect(shell).toContain('<div className={decksTop ? "relative z-10 grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto_auto_minmax(0,1fr)]" : "relative z-10 grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto_auto_auto]"}');
     // Both side columns run from under the top bar, beside the top deck panel, and on to the bottom when the dock leaves room.
-    expect(shell).toContain('const leftRows = sides === "both" || sides === "left" ? "[grid-row:1/6]" : "[grid-row:1/3]";');
+    expect(shell).toContain('const leftRows = decksTop ? "[grid-row:4]" : (sides === "both" || sides === "left" ? "[grid-row:1/6]" : "[grid-row:1/3]");');
     // The rail takes the top row only beside a page column wide enough for the facts row; narrower, the lanes span over it.
     expect(RAIL_TOP_MIN_COLUMN).toBe(720);
     expect(shell).toContain('const railTop = widths.column >= RAIL_TOP_MIN_COLUMN;');
-    expect(shell).toContain('const railRows = railTop ? (railDown ? "[grid-row:1/6]" : "[grid-row:1/3]") : (railDown ? "[grid-row:2/6]" : "[grid-row:2]");');
+    expect(shell).toContain('const railRows = decksTop ? "[grid-row:4]" : (railTop ? (railDown ? "[grid-row:1/6]" : "[grid-row:1/3]") : (railDown ? "[grid-row:2/6]" : "[grid-row:2]"));');
     expect(shell).toContain('const under = { both: "[grid-column:2]", left: "[grid-column:2/4]", right: "[grid-column:1/3]", none: "[grid-column:1/4]" }[sides];');
     expect(shell).toContain('<div ref={leftRef} className={cn("relative z-30 flex min-h-0 [grid-column:1]", leftRows)}>');
     expect(shell).toContain('<Sidebar key={profile} onPlacement={setNav} />');
     expect(shell).toContain('<div ref={leftRailHost} data-page-left-rail className={cn("min-h-0 rounded-t-2xl border border-b-0 border-cm-border-hi bg-cm-bg/30 light:bg-transparent [&>*>*>*]:rounded-t-2xl [&>*>*>*]:border-r-0!", leftOccupied ? "flex" : "hidden")} />');
     // The top panel takes the width between the side columns, so the playhead centres there.
-    expect(shell).toContain('{twoDeck && deckViewPosition === "top" && <div className={cn("min-w-0 [grid-row:1]", railTop ? "[grid-column:2]" : "[grid-column:2/4]")}><DeckViewSlot dockHeight={stackHeight} onHeight={IGNORE_PANEL_HEIGHT} position="top" /></div>}');
-    expect(shell).toContain('className="min-h-0 min-w-0 overflow-hidden bg-cm-bg/30 [grid-area:2/2] light:bg-transparent"');
+    expect(shell).toContain('{twoDeck && (deckViewPosition === "top" || decksTop) && <div className={cn("min-w-0 [grid-row:1]", decksTop ? "relative z-40 [grid-column:1/4]" : railTop ? "[grid-column:2]" : "[grid-column:2/4]")}><DeckViewSlot dockHeight={stackHeight} onHeight={IGNORE_PANEL_HEIGHT} position="top" /></div>}');
+    expect(shell).toContain('className={decksTop ? "min-h-0 min-w-0 overflow-hidden bg-cm-bg/30 [grid-area:4/2] light:bg-transparent" : "min-h-0 min-w-0 overflow-hidden bg-cm-bg/30 [grid-area:2/2] light:bg-transparent"}');
     expect(shell).toContain('<div ref={railHost} data-page-rail className={cn("flex min-h-0 [grid-column:3] [&>*>*]:rounded-t-2xl", railRows)} />');
     expect(shell).toContain('<PageRailContext.Provider value={rail}><PageLeftRailContext.Provider value={leftRail}>{children}</PageLeftRailContext.Provider></PageRailContext.Provider>');
-    expect(shell).toContain('<div className={cn("min-w-0 [grid-row:3]", under)}><DeckViewSlot dockHeight={stackHeight} onHeight={setPanelHeight} position="bottom" /></div>');
+    expect(shell).toContain('{twoDeck && deckViewPosition === "bottom" && !decksTop && <div className={cn("min-w-0 [grid-row:3]", under)}><DeckViewSlot dockHeight={stackHeight} onHeight={setPanelHeight} position="bottom" /></div>}');
     // The dock is rendered once, unconditionally, so moving it never remounts the decks (and their audio).
     expect(shell.match(/<DeckDock\b/g)).toHaveLength(1);
-    expect(shell).toContain('className={cn("relative z-20 min-w-0 [grid-row:5]", under,');
-    expect(shell).toContain('const sides = dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied, tracksDock ? DOCK_DISPLAY_COLUMN_MIN_WIDTH : DOCK_COLUMN_MIN_WIDTH);');
+    expect(shell).toContain('className={cn(decksTop ? "relative z-30 min-w-0 [grid-row:3] shadow-[0_10px_24px_-12px_oklch(0_0_0/0.45)]" : "relative z-20 min-w-0 [grid-row:5]", under,');
+    expect(shell).toContain('const sides = decksTop ? "none" : dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied, tracksDock ? DOCK_DISPLAY_COLUMN_MIN_WIDTH : DOCK_COLUMN_MIN_WIDTH);');
     // Both hosts are made once, so a page's panel never remounts when the shell re-renders.
     expect(shell.match(/const \[(rail|leftHost)\] = useState\(\(\) => \{/g)).toHaveLength(2);
   });

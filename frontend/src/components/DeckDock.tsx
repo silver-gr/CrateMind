@@ -160,14 +160,15 @@ function MixerStrip() {
  * The global dock. Deck A's MiniPlayer keeps the same tree position in both modes
  * (remounting would restart its audio); two-deck mode only adds the mixer and Deck B.
  */
-export default function DeckDock({ height, isDragging, handleProps, collapsed = false }: Pick<MiniPlayerProps, "height" | "isDragging" | "handleProps"> & { collapsed?: boolean }) {
+export default function DeckDock({ height, isDragging, handleProps, collapsed = false, top = false }: Pick<MiniPlayerProps, "height" | "isDragging" | "handleProps"> & { collapsed?: boolean; top?: boolean }) {
   const twoDeck = useTwoDeck();
   return (
     // Collapsed: hidden, never unmounted, so the decks keep their media and keep playing.
     <div className={collapsed ? "hidden" : "relative flex h-full w-full"}>
       {twoDeck && (
+        // «Decks στην κορυφή» (`top`): the page is under the dock, so its handle is on the dock's bottom edge.
         <ResizeHandle orientation="horizontal" isDragging={isDragging} ariaLabel="Αλλαγή ύψους player"
-          className="absolute -top-1.5 inset-x-0 z-40" {...handleProps} />
+          className={top ? "absolute -bottom-1.5 inset-x-0 z-40" : "absolute -top-1.5 inset-x-0 z-40"} {...handleProps} />
       )}
       <div className="cm-deck-enter-a min-w-0 flex-1">
         <MiniPlayer deck="A" height={height} isDragging={isDragging} handleProps={twoDeck ? undefined : handleProps} />

@@ -10,6 +10,7 @@ import { getPrefs, getPref, setPref } from "../src/lib/prefs";
 
 const tracksLabel = "Ολόκληρα tracks στην κορυφή";
 const meterLabel = "Μετρητής φράσεων";
+const onTopLabel = "Decks στην κορυφή";
 const shortWindowTip = "Μετρητής φράσεων · δεν χωράει σε αυτό το ύψος παραθύρου";
 let savedPrefs: ReturnType<typeof getPrefs>;
 
@@ -17,12 +18,14 @@ beforeEach(() => {
   savedPrefs = getPrefs();
   setPref("deckViewLayout", "lanes");
   setPref("phraseMeter", false);
+  setPref("decksOnTop", false);
   setDeckView({ meter: false });
 });
 
 afterEach(() => {
   setPref("deckViewLayout", savedPrefs.deckViewLayout);
   setPref("phraseMeter", savedPrefs.phraseMeter);
+  setPref("decksOnTop", savedPrefs.decksOnTop);
   setDeckView({ meter: false });
 });
 
@@ -37,12 +40,12 @@ function render(twoDeck = true, className?: string) {
 
 const buttonsIn = (html: string) => html.match(/<button\b[^>]*>/g) ?? [];
 
-test("the group names two toggle buttons and keeps both labels when pressed", () => {
+test("the group names three toggle buttons and keeps every label when pressed", () => {
   const html = render();
   expect(html).toContain('role="group" aria-label="Προβολή decks"');
   const buttons = buttonsIn(html);
-  expect(buttons).toHaveLength(2);
-  for (const [index, label] of [tracksLabel, meterLabel].entries()) {
+  expect(buttons).toHaveLength(3);
+  for (const [index, label] of [tracksLabel, meterLabel, onTopLabel].entries()) {
     expect(buttons[index]).toContain(`aria-label="${label}"`);
     expect(buttons[index]).toContain('aria-pressed="false"');
     expect(buttons[index]).toContain(`data-tip="${label}"`);
@@ -51,10 +54,12 @@ test("the group names two toggle buttons and keeps both labels when pressed", ()
   }
   setPref("deckViewLayout", "tracks");
   setPref("phraseMeter", true);
+  setPref("decksOnTop", true);
   const pressed = buttonsIn(render());
-  expect(pressed).toHaveLength(2);
+  expect(pressed).toHaveLength(3);
   expect(pressed[0]).toContain(`aria-label="${tracksLabel}" aria-pressed="true"`);
   expect(pressed[1]).toContain(`aria-label="${meterLabel}" aria-pressed="true"`);
+  expect(pressed[2]).toContain(`aria-label="${onTopLabel}" aria-pressed="true"`);
 });
 
 test("one deck has no group and a width-constrained group uses display none", () => {
@@ -71,24 +76,34 @@ test("each button writes its own preference in both directions", () => {
     function renderPresses() {
       tip.mockClear();
       render();
-      expect(tip).toHaveBeenCalledTimes(2);
+      expect(tip).toHaveBeenCalledTimes(3);
       return tip.mock.calls.map(([{ children }]) => (children as ReactElement<{ onClick: () => void }>).props.onClick);
     }
-    const [showTracks, showMeter] = renderPresses();
+    const [showTracks, showMeter, decksUp] = renderPresses();
     showTracks();
     expect(getPref("deckViewLayout")).toBe("tracks");
     expect(getPref("phraseMeter")).toBe(false);
     showMeter();
     expect(getPref("phraseMeter")).toBe(true);
     expect(getPref("deckViewLayout")).toBe("tracks");
+    decksUp();
+    expect(getPref("decksOnTop")).toBe(true);
+    expect(getPref("deckViewLayout")).toBe("tracks");
+    expect(getPref("phraseMeter")).toBe(true);
+    expect(buttonsIn(render())[2]).toContain(`aria-label="${onTopLabel}" aria-pressed="true"`);
 
-    const [showLanes, hideMeter] = renderPresses();
+    const [showLanes, hideMeter, decksDown] = renderPresses();
     showLanes();
     expect(getPref("deckViewLayout")).toBe("lanes");
     expect(getPref("phraseMeter")).toBe(true);
     hideMeter();
     expect(getPref("phraseMeter")).toBe(false);
     expect(getPref("deckViewLayout")).toBe("lanes");
+    decksDown();
+    expect(getPref("decksOnTop")).toBe(false);
+    expect(getPref("deckViewLayout")).toBe("lanes");
+    expect(getPref("phraseMeter")).toBe(false);
+    expect(buttonsIn(render())[2]).toContain(`aria-label="${onTopLabel}" aria-pressed="false"`);
   } finally {
     tip.mockRestore();
   }

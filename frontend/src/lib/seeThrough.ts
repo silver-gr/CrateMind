@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { isDesktopRuntime, nativeAction } from "./desktopRuntime";
 import { usePref } from "./prefs";
 import { seeThroughVars } from "./seeThroughLevels";
+import { LAYOUT_MOVED } from "./seeThroughShapes";
 import { isMacPlatform } from "./settingsWindow";
 
 /** Only the Mac app has a window material to show; everywhere else the page keeps its look. */
@@ -120,11 +121,13 @@ export function watchLibraryViewsShape(strip: HTMLElement | null): (() => void) 
   const layout = typeof MutationObserver === "undefined" ? null : new MutationObserver(note);
   if (page.parentElement) layout?.observe(page.parentElement, { childList: true });
   window.addEventListener("resize", note);
+  window.addEventListener(LAYOUT_MOVED, note);
   page.addEventListener("scroll", onScroll, true);
   return () => {
     sizes.disconnect();
     layout?.disconnect();
     window.removeEventListener("resize", note);
+    window.removeEventListener(LAYOUT_MOVED, note);
     page.removeEventListener("scroll", onScroll, true);
     clear();
   };
@@ -135,7 +138,9 @@ const MIXER_SHAPE = ["--cm-mixer-left", "--cm-mixer-top", "--cm-mixer-w", "--cm-
 /**
  * Where the mixer between the two decks stands, for the see-through mask (index.css): it keeps the whole background, as
  * the page does, and so do the bits outside the decks' rounded inner top corners beside it (the owner, 2026-12-04).
- * A folded dock gives it no size. The window's own resize is heard too: it moves the dock without resizing it.
+ * A folded dock gives it no size. The window's own resize is heard too: it moves the dock without resizing it. With the
+ * decks on top a change in the deck stack moves the mixer and resizes only the page under it (the dock is not inside
+ * <main>), so <main> is watched as well, and so is a flip of «Decks στην κορυφή» (`LAYOUT_MOVED`).
  * Returns what stops it and removes the measurements.
  */
 export function watchMixerShape(mixer: HTMLElement | null): (() => void) | undefined {
@@ -157,8 +162,16 @@ export function watchMixerShape(mixer: HTMLElement | null): (() => void) | undef
   const observer = new ResizeObserver(note);
   observer.observe(mixer);
   if (mixer.parentElement) observer.observe(mixer.parentElement);
+  const main = document.querySelector("main");
+  if (main) observer.observe(main);
   window.addEventListener("resize", note);
-  return () => { observer.disconnect(); window.removeEventListener("resize", note); for (const name of MIXER_SHAPE) root.removeProperty(name); };
+  window.addEventListener(LAYOUT_MOVED, note);
+  return () => {
+    observer.disconnect();
+    window.removeEventListener("resize", note);
+    window.removeEventListener(LAYOUT_MOVED, note);
+    for (const name of MIXER_SHAPE) root.removeProperty(name);
+  };
 }
 
 const DOCK_CORNERS = ["--cm-dock-left", "--cm-dock-right", "--cm-dock-top", "--cm-dock-wedge-l", "--cm-dock-wedge-r"] as const;
@@ -167,7 +180,8 @@ const DOCK_CORNERS = ["--cm-dock-left", "--cm-dock-right", "--cm-dock-top", "--c
  * Where the dock's two rounded top corners stand, for the see-through mask and `.cm-dock-wedge` (index.css): the dock is
  * a rounded sheet over the page (the owner, 2026-12-04), so the bit outside a corner continues the page's ground when
  * the page stands right over that corner. `rounded` is false with one deck or a folded dock (no rounded corners); a
- * corner under a side column, or with a mix strip or a bottom deck panel between page and dock, gets no bit either.
+ * corner under a side column, or with a mix strip or a bottom deck panel between page and dock, gets no bit either; nor
+ * does a dock above the page («Decks στην κορυφή»). A flip of that switch (`LAYOUT_MOVED`) is heard: it moves the dock.
  * Returns what stops it and removes the measurements.
  */
 export function watchDockCorners(dock: HTMLElement | null, page: HTMLElement | null, rounded: boolean): (() => void) | undefined {
@@ -188,17 +202,19 @@ export function watchDockCorners(dock: HTMLElement | null, page: HTMLElement | n
   const observer = new ResizeObserver(note);
   observer.observe(dock);
   observer.observe(page);
-  return () => { observer.disconnect(); for (const name of DOCK_CORNERS) root.removeProperty(name); };
+  window.addEventListener(LAYOUT_MOVED, note);
+  return () => { observer.disconnect(); window.removeEventListener(LAYOUT_MOVED, note); for (const name of DOCK_CORNERS) root.removeProperty(name); };
 }
 
-const DECK_SHAPE = ["--cm-deck-w", "--cm-deck-top", "--cm-deck-mid", "--cm-deck-bottom", "--cm-deck-r", "--cm-deck-screen-r", "--cm-deck-edge-l", "--cm-deck-edge-r"] as const;
+const DECK_SHAPE = ["--cm-deck-left", "--cm-deck-w", "--cm-deck-top", "--cm-deck-mid", "--cm-deck-bottom", "--cm-deck-r", "--cm-deck-screen-r", "--cm-deck-edge-l", "--cm-deck-edge-r"] as const;
 
 /**
  * The top deck panel's shape, for the see-through mask (index.css): the background stays whole under the panel, but
  * not in the square bits outside its rounded corners (the screen's top left, top right and bottom left, the facts
  * row's two left ones), where a plain rectangle of background showed dark against the see-through beside it (the
- * owner, 2026-12-04). It writes the panel's width, top and bottom and the screen's bottom edge (the panel's top when
- * the screen is folded away), and follows their sizes; the panel's left edge is the page column's (`--cm-solid-left`).
+ * owner, 2026-12-04). It writes the panel's left edge, width, top and bottom and the screen's bottom edge (the panel's
+ * top when the screen is folded away), and follows their sizes; the left edge is the page column's, except with the decks
+ * on top, where the panel spans the window (`--cm-deck-left`, read before `--cm-solid-left`).
  * It also says on which sides the panel reaches the window's edge (`--cm-deck-edge-l` / `-r`, 1 or 0): there the
  * screen's top bit has only the title bar beside it and takes its strength.
  * In «Ολόκληρα tracks» the lanes box (`[data-deck-lanes-row]`) is a shape of its own (lib/seeThroughShapes.ts). The panel's
@@ -216,6 +232,7 @@ export function watchDeckPanelShape(panel: HTMLElement | null): (() => void) | u
   const px = (value: number) => `${Math.round(value)}px`;
   const note = () => {
     const box = panel.getBoundingClientRect();
+    root.setProperty("--cm-deck-left", px(box.left));
     root.setProperty("--cm-deck-w", px(box.width));
     root.setProperty("--cm-deck-top", px(box.top));
     root.setProperty("--cm-deck-mid", px(screen ? screen.getBoundingClientRect().bottom : box.top));

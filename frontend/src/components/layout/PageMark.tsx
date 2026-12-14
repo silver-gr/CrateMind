@@ -44,8 +44,10 @@ const NEON: Record<Theme, { ink: string; rest: number; lit: number; colors: stri
  * while it is over the mark's box, with one flare across it when the mark first appears, and every 20 seconds its own
  * pointer circles it for 7 seconds and moves away (2026-12-09). It draws a frame only while something moves. The plain mark, drawn from `/logo-mark.svg` as a mask (index.css `.cm-page-mark`), stands in until the
  * chunk loads and where WebGL2 is missing.
+ *
+ * `decksTop` («Decks στην κορυφή»): the page's grid cell is the fourth row then, under the decks (AppShell).
  */
-export function PageMark() {
+export function PageMark({ decksTop = false }: { decksTop?: boolean }) {
   const { pathname } = useLocation();
   const [theme] = useTheme();
   const [plain, setPlain] = useState(false);
@@ -57,7 +59,9 @@ export function PageMark() {
     </div>
   );
   return (
-    <div aria-hidden="true" data-page-mark className="pointer-events-none flex min-h-0 min-w-0 items-end justify-end overflow-hidden [grid-area:2/2]">
+    <div aria-hidden="true" data-page-mark className={decksTop
+      ? "pointer-events-none flex min-h-0 min-w-0 items-end justify-end overflow-hidden [grid-area:4/2]"
+      : "pointer-events-none flex min-h-0 min-w-0 items-end justify-end overflow-hidden [grid-area:2/2]"}>
       <div className="-mr-[94px] -mb-[104px] aspect-square h-[min(488px,93%)] shrink-0">
         {plain ? still : (
           <Suspense fallback={still}>

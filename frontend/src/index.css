@@ -533,7 +533,7 @@ html, body, #root { height: 100%; }
   --cm-see-through-part: linear-gradient(rgb(0 0 0 / calc(var(--cm-see-through-keep) / var(--cm-see-through-solid))), rgb(0 0 0 / calc(var(--cm-see-through-keep) / var(--cm-see-through-solid))));
   --cm-solid-x: calc(var(--cm-solid-left, 0px) + var(--cm-page-left-inline, 0px));
   --cm-solid-w: calc(var(--cm-solid-width, 100vw) - var(--cm-page-left-inline, 0px));
-  --cm-solid-size: var(--cm-solid-w) calc(var(--cm-solid-bottom, 100vh) - var(--cm-titlebar-height));
+  --cm-solid-size: var(--cm-solid-w) calc(var(--cm-solid-bottom, 100vh) - var(--cm-solid-top, var(--cm-titlebar-height)));
   /* The dock is a rounded sheet over the page (the owner, 2026-12-04; he saw deck A's corner in the app and asked for
      deck B's to mirror it): the bit outside each of its top corners keeps the whole background where the page stands
      right over that corner, so the page's ground runs on behind the deck's curve and the see-through starts inside
@@ -555,7 +555,7 @@ html, body, #root { height: 100%; }
      Without the panel every size here is 0. s: the screen's four corners; c: the facts row's four (both decks' sides
      are rounded since 2026-12-04, with a waist between the screen and the row on each side). sx, cx: where the right
      corners' bits start. */
-  --cm-deck-l: var(--cm-solid-left, 0px);
+  --cm-deck-l: var(--cm-deck-left, var(--cm-solid-left, 0px));
   --cm-deck-t: var(--cm-deck-top, 0px);
   --cm-deck-s: var(--cm-deck-screen-r, 0px);
   --cm-deck-c: var(--cm-deck-r, 0px);
@@ -619,7 +619,7 @@ html, body, #root { height: 100%; }
     var(--cm-deck-l) calc(var(--cm-deck-bottom, 0px) - var(--cm-deck-c)), var(--cm-deck-cx) calc(var(--cm-deck-bottom, 0px) - var(--cm-deck-c)),
     var(--cm-dock-left, 0px) var(--cm-dock-top, 0px), var(--cm-dock-rx) var(--cm-dock-top, 0px),
     var(--cm-mixer-left, 0px) var(--cm-mixer-top, 0px), var(--cm-mixer-lx) var(--cm-mixer-top, 0px), var(--cm-mixer-rx) var(--cm-mixer-top, 0px),
-    var(--cm-deck-l) var(--cm-deck-t), var(--cm-solid-x) var(--cm-titlebar-height);
+    var(--cm-deck-l) var(--cm-deck-t), var(--cm-solid-x) var(--cm-solid-top, var(--cm-titlebar-height));
   -webkit-mask-image: var(--cm-mask-images);
   mask-image: var(--cm-mask-images);
   -webkit-mask-repeat: no-repeat;

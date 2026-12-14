@@ -30,9 +30,11 @@ export function deckEdgeClip(deck: DeckId, panelBelowDock: boolean): string {
  */
 export function DeckElectricEdge({ deck, active }: { deck: DeckId; active: boolean }) {
   const [deckViewPosition] = usePref("deckViewPosition");
+  // «Decks στην κορυφή»: the panel stands right above the dock there too (drawn only in the two-deck dock).
+  const [decksOnTop] = usePref("decksOnTop");
   const box = deck === "A" ? { top: -1, right: -1, bottom: -RUN_OFF, left: -RUN_OFF } : { top: -1, left: -1, bottom: -RUN_OFF, right: -RUN_OFF };
   return (
-    <div aria-hidden data-deck-electric-edge={deck} className="pointer-events-none absolute -z-10" style={{ ...box, clipPath: deckEdgeClip(deck, deckViewPosition === "bottom") }}>
+    <div aria-hidden data-deck-electric-edge={deck} className="pointer-events-none absolute -z-10" style={{ ...box, clipPath: deckEdgeClip(deck, deckViewPosition === "bottom" || decksOnTop) }}>
       {/* The big outward glow: an outer box-shadow paints only outside the box, so it does not tint the deck's own glass. */}
       <div className="absolute inset-0 rounded-[12px] transition-opacity duration-300 ease-out"
         style={{ opacity: active ? 1 : 0, boxShadow: `0 0 60px 10px color-mix(in oklch, var(${deck === "A" ? "--cm-deck-a" : "--cm-deck-b"}) 65%, transparent)` }} />

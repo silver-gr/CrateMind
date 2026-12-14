@@ -4,6 +4,10 @@
 // everything below (`intersect`), one fills each with its own share of the app's background (`add`). A new place is
 // one more shape in `chromeShapes`, never one more mask layer.
 
+/** Sent on `window` by AppShell after «Decks στην κορυφή» flips (never on mount): a class-only move of the page, the dock
+ *  and the mixer that resizes none of them, so the see-through watchers re-measure on it. */
+export const LAYOUT_MOVED = "cm:layout-moved";
+
 /** A box in window coordinates. */
 export interface Box { left: number; top: number; right: number; bottom: number }
 
@@ -258,10 +262,12 @@ export function watchSeeThroughShapes(page: HTMLElement | null, dock: HTMLElemen
   if (page.parentElement) marks.observe(page.parentElement, { childList: true });
   marks.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["data-screen-solid", "data-deck-view-mix"] });
   window.addEventListener("resize", note);
+  window.addEventListener(LAYOUT_MOVED, note);
   return () => {
     sizes.disconnect();
     marks.disconnect();
     window.removeEventListener("resize", note);
+    window.removeEventListener(LAYOUT_MOVED, note);
     clear();
   };
 }

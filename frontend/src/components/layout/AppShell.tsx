@@ -56,7 +56,7 @@ import { useAnalyzeOnLoad } from "../../lib/useAnalyzeOnLoad";
 import { PageMark } from "./PageMark";
 import { useAnyWindowOpen } from "../../lib/openWindows";
 import { useSeeThroughChrome, useSeeThroughLevels, watchDockCorners } from "../../lib/seeThrough";
-import { watchSeeThroughShapes } from "../../lib/seeThroughShapes";
+import { LAYOUT_MOVED, watchSeeThroughShapes } from "../../lib/seeThroughShapes";
 import { useRestoreOutcome } from "../../lib/useRestoreOutcome";
 import { useLaunchBackupWarning } from "../../lib/launchNotice";
 import { installNativeMenuGuard } from "../../lib/nativeContextMenu";
@@ -71,6 +71,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const twoDeck = useTwoDeck();
   const [deckLayout] = usePref("deckViewLayout");
   const tracksDock = twoDeck && deckLayout === "tracks";
+  // «Decks στην κορυφή»: with two decks the panel, the mix strip and the dock stand under the title bar across the window,
+  // the page and its side columns under them. A single player stays at the bottom, so the stack moves up when deck B gets
+  // its first track and down when it is ejected. Placement is class strings only: nothing remounts.
+  const [decksOnTop] = usePref("decksOnTop");
+  const decksTop = twoDeck && decksOnTop;
   useMidiActions();
   useMaximizer();
   useMasterHostWatcher(twoDeck);
@@ -104,7 +109,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     min: DECK_MIN_HEIGHT,
     max: DECK_MAX_HEIGHT,
     storageKey: DECK_HEIGHT_KEY,
-    reverse: true,
+    reverse: !decksTop,
   });
   const displayMode = useResizable({
     direction: "vertical",
@@ -112,7 +117,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     min: DECK_DISPLAY_MIN_HEIGHT,
     max: DECK_MAX_HEIGHT,
     storageKey: DECK_DISPLAY_HEIGHT_KEY,
-    reverse: true,
+    reverse: !decksTop,
   });
   const { size: chosenHeight, isDragging: isPlayerDragging, handleProps: playerHandleProps } = twoDeck ? (tracksDock ? displayMode : deckMode) : single;
   // Two decks: the fast rating's row adds its own height while its switch is on, so the pads under it keep their size.
@@ -129,8 +134,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const mixInSplit = useMixInSplit();
   const mixActive = useMixStatus() !== "idle" && !mixInSplit;
   const stackHeight = dockHeight + (mixActive ? STRIP_H : 0);
-  // Only a bottom panel stacks on the dock; bottom-anchored overlays (toasts, sidebar footer) clear both.
-  const totalHeight = combinedPlayerHeight(stackHeight, twoDeck && deckViewPosition === "bottom" ? panelHeight : 0);
+  // Only a bottom panel stacks on the dock; bottom-anchored overlays (toasts, sidebar footer) clear both. With the decks on
+  // top nothing stands at the window's bottom.
+  const totalHeight = decksTop ? 0 : combinedPlayerHeight(stackHeight, twoDeck && deckViewPosition === "bottom" ? panelHeight : 0);
 
   useEffect(() => {
     document.documentElement.style.setProperty("--cm-player-height", `${totalHeight}px`);
@@ -153,22 +159,34 @@ export default function AppShell({ children }: { children: ReactNode }) {
       root.setProperty("--cm-solid-left", `${Math.round(page.left)}px`);
       root.setProperty("--cm-solid-width", `${Math.round(page.width)}px`);
       root.setProperty("--cm-solid-bottom", `${Math.round(page.bottom)}px`);
+      // With the decks on top the page starts under them, not under the title bar (index.css reads the title bar's height
+      // without it).
+      if (decksTop) root.setProperty("--cm-solid-top", `${Math.round(page.top)}px`);
+      else root.removeProperty("--cm-solid-top");
       setWidths(prev => (prev.column === column && prev.left === left && prev.right === right ? prev : { column, left, right }));
     };
     measure(); // before the first paint, so the dock never starts in the wrong place
     const observer = new ResizeObserver(measure);
     for (const el of els) observer.observe(el!);
-    return () => observer.disconnect();
-  }, []);
+    return () => { observer.disconnect(); root.removeProperty("--cm-solid-top"); };
+  }, [decksTop]);
   // The dock's rounded top corners, for the see-through (two decks, unfolded: the only dock that has them).
   const dockRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => watchDockCorners(dockRef.current, mainRef.current, twoDeck && !dockCollapsed), [twoDeck, dockCollapsed]);
   // The see-through shapes that are no mask layer of their own (the bars under the facts row, the Library's corners).
   useLayoutEffect(() => watchSeeThroughShapes(mainRef.current, dockRef.current), []);
+  // A flip of «Decks στην κορυφή» moves the page, the dock and the mixer without resizing some of them: the see-through
+  // watchers re-measure on this event (lib/seeThrough.ts, lib/seeThroughShapes.ts). Only on a change, never on mount.
+  const placedTop = useRef(decksTop);
+  useLayoutEffect(() => {
+    if (placedTop.current === decksTop) return;
+    placedTop.current = decksTop;
+    window.dispatchEvent(new Event(LAYOUT_MOVED));
+  }, [decksTop]);
   // A page's left panel standing in the left column (lib/pageRail.tsx). With two decks it runs beside the dock only while the
   // dock keeps its width (dockSides), as the right panel does.
   const [leftOccupied, setLeftOccupied] = useState(false);
-  const sides = dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied, tracksDock ? DOCK_DISPLAY_COLUMN_MIN_WIDTH : DOCK_COLUMN_MIN_WIDTH);
+  const sides = decksTop ? "none" : dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied, tracksDock ? DOCK_DISPLAY_COLUMN_MIN_WIDTH : DOCK_COLUMN_MIN_WIDTH);
   // The right rail's content element, made once: a page portals its right panel into it from its first render (lib/pageRail.tsx).
   const [rail] = useState(() => {
     if (typeof document === "undefined") return null;
@@ -208,7 +226,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const leftRail = useMemo(() => (leftHost ? { host: leftHost, shown: true, occupy: setLeftOccupied } : null), [leftHost]);
   // Both side columns run from under the top bar, beside the top deck panel and the page; each runs on to the window's bottom
   // when the dock leaves it room (dockSides), else it ends above the bottom panel, the mix strip and the dock.
-  const leftRows = sides === "both" || sides === "left" ? "[grid-row:1/6]" : "[grid-row:1/3]";
+  // With the decks on top both side columns stand beside the page only, under the decks.
+  const leftRows = decksTop ? "[grid-row:4]" : (sides === "both" || sides === "left" ? "[grid-row:1/6]" : "[grid-row:1/3]");
   // A floating nav bar on a side centres in its side's real height (NavBar's ZONE_BOTTOM): down to the window's bottom
   // where a panel's column runs on beside the dock, else down to the dock.
   useEffect(() => {
@@ -220,7 +239,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   // The rail leaves the top row to the lanes when the page column is too narrow for the facts row (RAIL_TOP_MIN_COLUMN).
   const railTop = widths.column >= RAIL_TOP_MIN_COLUMN;
   const railDown = sides === "both" || sides === "right";
-  const railRows = railTop ? (railDown ? "[grid-row:1/6]" : "[grid-row:1/3]") : (railDown ? "[grid-row:2/6]" : "[grid-row:2]");
+  const railRows = decksTop ? "[grid-row:4]" : (railTop ? (railDown ? "[grid-row:1/6]" : "[grid-row:1/3]") : (railDown ? "[grid-row:2/6]" : "[grid-row:2]"));
   const under = { both: "[grid-column:2]", left: "[grid-column:2/4]", right: "[grid-column:1/3]", none: "[grid-column:1/4]" }[sides];
 
   // In-app «Μειωμένη κίνηση» reaches CSS (data-reduce-motion on <html>; main.tsx sets it before first render)
@@ -257,8 +276,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
         {/* sidebar or a page's left panel | top deck panel over the page | right rail, over the bottom panel, the mix strip and the dock.
             Placement is CSS only: nothing remounts when the dock moves or the sidebar folds, unfolds or is resized.
-            The nav bar pinned on the right stands in the padding at the grid's right edge (NavBar, a fixed strip). */}
-        <div className="relative z-10 grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto_auto_auto]" style={nav.right ? { paddingRight: nav.right } : undefined}>
+            The nav bar pinned on the right stands in the padding at the grid's right edge (NavBar, a fixed strip).
+            «Decks στην κορυφή»: the panel, the mix strip and the dock are rows 1 to 3 across the window, the side columns and
+            the page row 4. */}
+        <div className={decksTop ? "relative z-10 grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto_auto_minmax(0,1fr)]" : "relative z-10 grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto_auto_auto]"} style={nav.right ? { paddingRight: nav.right } : undefined}>
           {/* Above the panels beside it, so its resize handle stays whole next to the deck panel. */}
           <div ref={leftRef} className={cn("relative z-30 flex min-h-0 [grid-column:1]", leftRows)}>
             <Sidebar key={profile} onPlacement={setNav} />
@@ -268,20 +289,23 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <div ref={leftRailHost} data-page-left-rail className={cn("min-h-0 rounded-t-2xl border border-b-0 border-cm-border-hi bg-cm-bg/30 light:bg-transparent [&>*>*>*]:rounded-t-2xl [&>*>*>*]:border-r-0!", leftOccupied ? "flex" : "hidden")} />
           </div>
           {/* Between the side columns (over the rail too in a narrow column): the lanes, and so the playhead, centre on the width left. */}
-          {twoDeck && deckViewPosition === "top" && <div className={cn("min-w-0 [grid-row:1]", railTop ? "[grid-column:2]" : "[grid-column:2/4]")}><DeckViewSlot dockHeight={stackHeight} onHeight={IGNORE_PANEL_HEIGHT} position="top" /></div>}
+          {/* On top the panel stands above the dock (z-30), so its resize handle's lower half over the dock still takes the press. */}
+          {twoDeck && (deckViewPosition === "top" || decksTop) && <div className={cn("min-w-0 [grid-row:1]", decksTop ? "relative z-40 [grid-column:1/4]" : railTop ? "[grid-column:2]" : "[grid-column:2/4]")}><DeckViewSlot dockHeight={stackHeight} onHeight={IGNORE_PANEL_HEIGHT} position="top" /></div>}
           {/* ground over the aurora so page text stays legible */}
-          <PageMark />
-          <main ref={mainRef} tabIndex={-1} className="min-h-0 min-w-0 overflow-hidden bg-cm-bg/30 [grid-area:2/2] light:bg-transparent">
+          <PageMark decksTop={decksTop} />
+          <main ref={mainRef} tabIndex={-1} className={decksTop ? "min-h-0 min-w-0 overflow-hidden bg-cm-bg/30 [grid-area:4/2] light:bg-transparent" : "min-h-0 min-w-0 overflow-hidden bg-cm-bg/30 [grid-area:2/2] light:bg-transparent"}>
             <PageRailContext.Provider value={rail}><PageLeftRailContext.Provider value={leftRail}>{children}</PageLeftRailContext.Provider></PageRailContext.Provider>
           </main>
           <div ref={railHost} data-page-rail className={cn("flex min-h-0 [grid-column:3] [&>*>*]:rounded-t-2xl", railRows)} />
 
-          {twoDeck && deckViewPosition === "bottom" && <div className={cn("min-w-0 [grid-row:3]", under)}><DeckViewSlot dockHeight={stackHeight} onHeight={setPanelHeight} position="bottom" /></div>}
+          {twoDeck && deckViewPosition === "bottom" && !decksTop && <div className={cn("min-w-0 [grid-row:3]", under)}><DeckViewSlot dockHeight={stackHeight} onHeight={setPanelHeight} position="bottom" /></div>}
 
-          {mixActive && <div className={cn("min-w-0 [grid-row:4]", under)}><MixStatusStrip /></div>}
+          {mixActive && <div className={cn(decksTop ? "min-w-0 [grid-row:2]" : "min-w-0 [grid-row:4]", under)}><MixStatusStrip /></div>}
 
-          {/* the dock between the side columns, beside one of them, or under the whole window (dockSides) — a grid row, never overlays */}
-          <div ref={dockRef} data-dock-sides={sides} className={cn("relative z-20 min-w-0 [grid-row:5]", under, dockCollapsed && "cm-dock-fill border-t border-cm-line/20 bg-cm-bg-2/35 backdrop-blur-xl dark:border-white/8 dark:bg-cm-bg-2/60")} style={{ height: `${dockHeight}px` }}>
+          {/* the dock between the side columns, beside one of them, or under the whole window (dockSides) — a grid row, never overlays.
+              On top: over the left column (after it in the document), so its bottom handle stays whole, with the top panel's
+              soft shadow onto the page and a hairline at its lower edge. */}
+          <div ref={dockRef} data-dock-sides={sides} className={cn(decksTop ? "relative z-30 min-w-0 [grid-row:3] shadow-[0_10px_24px_-12px_oklch(0_0_0/0.45)]" : "relative z-20 min-w-0 [grid-row:5]", under, dockCollapsed && "cm-dock-fill border-t border-cm-line/20 bg-cm-bg-2/35 backdrop-blur-xl dark:border-white/8 dark:bg-cm-bg-2/60")} style={{ height: `${dockHeight}px` }}>
             {/* The page's ground behind each rounded top corner (index.css `.cm-dock-wedge`; not shown outside the see-through). */}
             <span aria-hidden data-dock-wedge="left" className="cm-dock-wedge pointer-events-none absolute left-0 top-0 bg-cm-bg/30 light:bg-transparent" />
             <span aria-hidden data-dock-wedge="right" className="cm-dock-wedge pointer-events-none absolute right-0 top-0 bg-cm-bg/30 light:bg-transparent" />
@@ -290,13 +314,15 @@ export default function AppShell({ children }: { children: ReactNode }) {
               isDragging={isPlayerDragging}
               handleProps={playerHandleProps}
               collapsed={dockCollapsed}
+              top={decksTop}
             />
             <MixConductor />
             <button type="button" onClick={() => setDockCollapsed(!dockCollapsed)} aria-expanded={!dockCollapsed}
               aria-label={dockCollapsed ? "Εμφάνιση decks" : "Απόκρυψη decks"} title={dockCollapsed ? "Εμφάνιση decks" : "Απόκρυψη decks"}
               className="absolute right-2 top-0.5 z-50 flex size-5 items-center justify-center rounded text-cm-muted transition hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95">
-              {dockCollapsed ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+              {dockCollapsed !== decksTop ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
             </button>
+            {decksTop && <span aria-hidden data-dock-lower-edge className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-cm-border-hi" />}
           </div>
         </div>
         <MixAnnouncer />

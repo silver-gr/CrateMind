@@ -238,7 +238,7 @@ export const AUTOMIX_WORD = "@max-[1250px]/topbar:hidden";
  * the right end less REC's right edge and the 12 px the bar keeps between groups. `clock` 0: no clock is shown.
  */
 export const RIGHT_GROUP = { icon: 28, gap: 7.5, clockMargin: 5, clearance: 12 } as const;
-export const DECK_VIEW_WIDTH = 2 * RIGHT_GROUP.icon + RIGHT_GROUP.gap;
+export const DECK_VIEW_WIDTH = 3 * RIGHT_GROUP.icon + 2 * RIGHT_GROUP.gap;
 /** `split`: the Library's «Ενεργό set δίπλα στα Αρχεία» button, which stands right before the right panel's and moves with it. */
 export type RightGroupInput = { room: number; panel: boolean; clock: number; update: number; windows: boolean; split?: boolean; deckView?: boolean };
 export type RightGroup = { panelRight: boolean; search: boolean; settings: boolean; background: boolean; theme: boolean; clock: boolean; update: boolean; deckView: boolean };

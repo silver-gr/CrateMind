@@ -166,7 +166,7 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(css).toContain("mask-image: var(--cm-mask-images);");
     expect(css).toContain("mask-size: var(--cm-mask-sizes);");
     expect(css).toContain("mask-position: var(--cm-mask-places);");
-    expect(css).toContain("var(--cm-deck-l) var(--cm-deck-t), var(--cm-solid-x) var(--cm-titlebar-height);");
+    expect(css).toContain("var(--cm-deck-l) var(--cm-deck-t), var(--cm-solid-x) var(--cm-solid-top, var(--cm-titlebar-height));");
     expect(css).toContain("--cm-solid-x: calc(var(--cm-solid-left, 0px) + var(--cm-page-left-inline, 0px));");
     for (const name of ["--cm-solid-left", "--cm-solid-width", "--cm-solid-bottom"]) expect(shell).toContain(`root.setProperty("${name}"`);
     const rail = read("../src/lib/pageRail.tsx");

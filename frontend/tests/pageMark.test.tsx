@@ -46,7 +46,7 @@ test("the mark is a neon tube that rests faint, lights round the pointer and dra
 
 test("it stands before <main> in the shell, so the page paints over it, and is drawn from the logo's vector", () => {
   const shell = read("../src/components/layout/AppShell.tsx");
-  expect(shell).toMatch(/<PageMark \/>\s*<main ref=\{mainRef\}/);
+  expect(shell).toMatch(/<PageMark decksTop=\{decksTop\} \/>\s*<main ref=\{mainRef\}/);
   // Unpositioned: a positioned box would paint over the page instead of under it.
   expect(read("../src/components/layout/PageMark.tsx")).not.toMatch(/className="[^"]*\b(relative|absolute|fixed)\b/);
   expect(read("../src/index.css")).toContain('mask: url("/logo-mark.svg") center / contain no-repeat;');

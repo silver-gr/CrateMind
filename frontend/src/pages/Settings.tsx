@@ -210,6 +210,7 @@ export default function Settings() {
   const [recordingFormat, setRecordingFormat] = usePref("recordingFormat");
   const [waveformPalette, setWaveformPalette] = usePref("waveformPalette");
   const [deckViewPosition, setDeckViewPosition] = usePref("deckViewPosition");
+  const [decksOnTop] = usePref("decksOnTop");
   const [navBarPosition, setNavBarPosition] = usePref("navBarPosition");
   const [navBarAutoHide, setNavBarAutoHide] = usePref("navBarAutoHide");
   const [tableRatings, setTableRatings] = usePref("tableRatings");
@@ -601,11 +602,12 @@ export default function Settings() {
                   options={[{ value: "theme", label: "CrateMind" }, { value: "frequency", label: "djay" }]}
                 />
               </SettingRow>
-              <SettingRow label="Θέση κυματομορφών decks" help="Σε λειτουργία δύο decks.">
+              <SettingRow label="Θέση κυματομορφών decks" help="Σε λειτουργία δύο decks. Δεν ισχύει όταν τα decks είναι στην κορυφή.">
                 <ChoiceGroup
                   ariaLabel="Θέση κυματομορφών decks"
                   value={deckViewPosition}
                   onChange={setDeckViewPosition}
+                  disabled={decksOnTop}
                   options={[{ value: "top", label: "Πάνω" }, { value: "bottom", label: "Κάτω, πάνω από τα decks" }]}
                 />
               </SettingRow>

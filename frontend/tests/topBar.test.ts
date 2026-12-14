@@ -235,22 +235,22 @@ describe("the bar over the title strip", () => {
   test("the full-screen group fits exactly beside MAX and armed REC, then drops the clock one pixel under", () => {
     const base = { panel: true, split: true, clock: 60, windows: false, update: 88, deckView: true };
     // Search, theme, background, settings and two panel buttons, then the clock, update chip and deck views.
-    expect(DECK_VIEW_WIDTH).toBe(63.5);
-    expect(rightGroupWidth(RIGHT_GROUP_ALL, base)).toBe(6 * 28 + 70 + 88 + 63.5 + 8 * 7.5);
+    expect(DECK_VIEW_WIDTH).toBe(99);
+    expect(rightGroupWidth(RIGHT_GROUP_ALL, base)).toBe(6 * 28 + 70 + 88 + 99 + 8 * 7.5);
     // Synthetic edges with MAX and the armed stop inside the measured centre cluster.
     const end = 1400;
-    const armedRecRight = 938.5;
+    const armedRecRight = 903;
     const room = end - armedRecRight - RIGHT_GROUP.clearance;
-    expect(room).toBe(449.5);
+    expect(room).toBe(485);
     expect(rightGroup({ ...base, room })).toEqual(RIGHT_GROUP_ALL);
     expect(rightGroup({ ...base, room: room - 1 })).toEqual({ ...RIGHT_GROUP_ALL, clock: false });
   });
   test("deck views give way after the theme and before the update, with no width or gap when hidden", () => {
     const base = { panel: true, split: true, clock: 60, windows: false, update: 88, deckView: true };
-    expect(rightGroup({ ...base, room: 265.5 })).toEqual(only("panelRight", "update", "deckView", "theme"));
-    expect(rightGroup({ ...base, room: 264.5 })).toEqual(only("panelRight", "update", "deckView"));
-    expect(rightGroup({ ...base, room: 230 })).toEqual(only("panelRight", "update", "deckView"));
-    const hidden = rightGroup({ ...base, room: 229 });
+    expect(rightGroup({ ...base, room: 301 })).toEqual(only("panelRight", "update", "deckView", "theme"));
+    expect(rightGroup({ ...base, room: 300 })).toEqual(only("panelRight", "update", "deckView"));
+    expect(rightGroup({ ...base, room: 265.5 })).toEqual(only("panelRight", "update", "deckView"));
+    const hidden = rightGroup({ ...base, room: 264.5 });
     expect(hidden).toEqual(only("panelRight", "update"));
     expect(rightGroupWidth(hidden, base)).toBe(2 * 28 + 88 + 2 * 7.5);
     expect(rightGroupWidth(only(), base)).toBe(0);

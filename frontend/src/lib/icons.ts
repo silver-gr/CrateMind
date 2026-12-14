@@ -147,6 +147,7 @@ export {
   IconBlendMode as Blend,
   IconTimeline as Timeline,
   IconRuler2 as Ruler,
+  IconLayoutNavbar as LayoutNavbar,
   IconArrowsUpDown as ArrowUpDown,
   IconScan as Scan,
   IconArrowsShuffle as Shuffle,

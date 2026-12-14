@@ -1,6 +1,6 @@
 import { cn } from "../../lib/cn";
 import { useDeckViewMeter } from "../../lib/deckView";
-import { Ruler, Timeline, type AppIcon } from "../../lib/icons";
+import { LayoutNavbar, Ruler, Timeline, type AppIcon } from "../../lib/icons";
 import { PHRASE_METER_LABEL } from "../../lib/phraseMeter";
 import { useTwoDeck } from "../../lib/player";
 import { usePref } from "../../lib/prefs";
@@ -32,6 +32,7 @@ export function DeckViewToggles({ className }: { className?: string }) {
   const [layout, setLayout] = usePref("deckViewLayout");
   const [meterOn, setMeter] = usePref("phraseMeter");
   const meterShown = useDeckViewMeter();
+  const [decksOnTop, setDecksOnTop] = usePref("decksOnTop");
   if (!twoDeck) return null;
   const tracks = layout === "tracks";
   const meterTip = meterOn && !meterShown
@@ -43,6 +44,8 @@ export function DeckViewToggles({ className }: { className?: string }) {
         onToggle={() => setLayout(tracks ? "lanes" : "tracks")} />
       <DeckViewToggle label={PHRASE_METER_LABEL} tip={meterTip} pressed={meterOn} icon={Ruler}
         onToggle={() => setMeter(!meterOn)} />
+      <DeckViewToggle label="Decks στην κορυφή" pressed={decksOnTop} icon={LayoutNavbar}
+        onToggle={() => setDecksOnTop(!decksOnTop)} />
     </div>
   );
 }
