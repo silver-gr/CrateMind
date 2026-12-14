@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   CURVE_EDIT_COPY, EDITOR_COPY, EQ_LABELS, FILTER_LABELS, LOOP_LABELS, MIX_COPY, PRESET_BLURBS, PRESET_GROUP_LABELS, PRESET_LABELS, REASON_LABELS, VOLUME_LABELS,
-  STRUCTURE_COPY, describeAuto, loopLabel, presetLabel, reasonLabel, stretchChip, structureHint,
+  STRUCTURE_COPY, describeAuto, loopLabel, presetHeading, presetLabel, reasonLabel, stretchChip, structureHint,
 } from "../src/lib/transitions/copy";
 import { tempoDeviation, tempoMatchRate } from "../src/lib/transitions/planner";
 import { EQ_CURVES, FILTER_CURVES, LOOP_BEATS, PRESET_KEYS, REASON_CODES, VOLUME_CURVES } from "../src/lib/transitions/types";
@@ -19,6 +19,8 @@ const ALLOWED_ENGLISH = [
   "echo",
   // «Ηρεμία και drop»: the DJ word for the moment the next track comes in at full weight.
   "drop",
+  // AGENTS.md lists it; the editor's «Αβέβαιο beatgrid» tips send the user to set it on the deck.
+  "downbeat",
 ];
 const GREEK = /[Ͱ-Ͽἀ-῿]/;
 const stray = (label: string) => (label.match(/[A-Za-z]+/g) ?? []).filter(word => !ALLOWED_ENGLISH.includes(word.toLowerCase()));
@@ -48,9 +50,9 @@ describe("transition copy", () => {
   test("the picker has Greek blurbs for its cells and a caption for each group", () => {
     expectGreek(PRESET_BLURBS, PRESET_KEYS.filter(k => k !== "custom"));
     for (const blurb of Object.values(PRESET_BLURBS)) expect(blurb).toMatch(GREEK);
-    expectGreek(PRESET_GROUP_LABELS, ["smooth", "eq", "bothFilters", "oneFilter", "cuts"]);
+    expectGreek(PRESET_GROUP_LABELS, ["general", "smooth", "eq", "bothFilters", "oneFilter", "cuts"]);
     expect(PRESET_GROUP_LABELS).toEqual({
-      smooth: "Ομαλές", eq: "Με EQ", bothFilters: "Φίλτρο και στα δύο", oneFilter: "Φίλτρο στο ένα", cuts: "Κοφτές",
+      general: "Γενικά", smooth: "Ομαλές", eq: "Με EQ", bothFilters: "Φίλτρο και στα δύο", oneFilter: "Φίλτρο στο ένα", cuts: "Κοφτές",
     });
   });
 
@@ -99,6 +101,21 @@ describe("transition copy", () => {
     expect(presetLabel("auto", "blend")).toBe("Αυτόματο · Ανάμειξη");
     expect(presetLabel("auto", null)).toBe("Αυτόματο");
     expect(presetLabel("wave", null)).toBe("Κύμα");
+  });
+
+  test("the picker's heading: Auto with and without a resolved type, custom, a named type", () => {
+    expect(presetHeading("auto", "blend")).toEqual({ name: "Αυτόματο → Ανάμειξη", blurb: PRESET_BLURBS.auto });
+    expect(presetHeading("auto", null)).toEqual({ name: "Αυτόματο", blurb: PRESET_BLURBS.auto });
+    expect(presetHeading("custom", "blend")).toEqual({ name: "Προσαρμογή", blurb: "Ρυθμίσεις ή καμπύλες αλλαγμένες με το χέρι" });
+    expect(presetHeading("wave", "blend")).toEqual({ name: "Κύμα", blurb: PRESET_BLURBS.wave });
+  });
+
+  test("the unsure-grid chip and its three tips, one per side", () => {
+    const tail = " είναι εκτίμηση ή δεν είναι σίγουρο πού αρχίζει το bar: οι αριθμοί των bars μπορεί να απέχουν ένα beat. Όρισε το downbeat στο deck για να το διορθώσεις.";
+    expect(EDITOR_COPY.gridChip).toBe("Αβέβαιο beatgrid");
+    expect(EDITOR_COPY.gridTipOut).toBe(`Το beatgrid του κομματιού που φεύγει${tail}`);
+    expect(EDITOR_COPY.gridTipIn).toBe(`Το beatgrid του κομματιού που μπαίνει${tail}`);
+    expect(EDITOR_COPY.gridTipBoth).toBe(`Το beatgrid και των δύο κομματιών${tail}`);
   });
 
   test("strip, pill and editor strings are Greek-only", () => {

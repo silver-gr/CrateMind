@@ -29,6 +29,7 @@ export const PRESET_BLURBS: Record<Exclude<Preset, "custom">, string> = {
 };
 
 export const PRESET_GROUP_LABELS = {
+  general: "Γενικά",
   smooth: "Ομαλές",
   eq: "Με EQ",
   bothFilters: "Φίλτρο και στα δύο",
@@ -97,6 +98,7 @@ export const CONTROL_COPY = {
   inBarBack: "Μετακίνηση εισόδου 1 bar αριστερά", inBarFwd: "Μετακίνηση εισόδου 1 bar δεξιά",
   autoLocked: "Η μετάβαση είναι αποθηκευμένη: για Αυτόματο πάτα «Επαναφορά σε Αυτόματο»",
   rate: "Ρυθμός εισόδου",
+  settings: "Ρυθμίσεις", settingsHint: "Μια αλλαγή εδώ γίνεται «Προσαρμογή»",
   zoom: "Ζουμ προβολής", zoomIn: "Μεγέθυνση", zoomOut: "Σμίκρυνση", zoomReset: "Επαναφορά προβολής", zoomWheel: "Shift + ροδέλα",
   zoomAll: "Όλο το ζεύγος",
   echoOut: "Το κομμάτι που φεύγει παίζει μόνο του, η ηχώ του δυναμώνει στα τελευταία beats και στη μέση του παραθύρου κόβεται: το επόμενο κομμάτι ακούγεται από εκεί, πάνω στην ουρά της ηχούς",
@@ -116,6 +118,11 @@ export const EDITOR_COPY = {
   loading: "Φόρτωση beatgrid…", cutNotice: "Χωρίς μετάβαση: το επόμενο κομμάτι μπαίνει με cut στο τέλος.",
   unmixable: "Το ένα κομμάτι δεν παίζει στη μηχανή μίξης: η μετάβαση θα γίνει cut και η προεπισκόπηση δεν είναι διαθέσιμη.",
   unmixableChip: "Χωρίς μίξη",
+  gridChip: "Αβέβαιο beatgrid",
+  gridTipOut: "Το beatgrid του κομματιού που φεύγει είναι εκτίμηση ή δεν είναι σίγουρο πού αρχίζει το bar: οι αριθμοί των bars μπορεί να απέχουν ένα beat. Όρισε το downbeat στο deck για να το διορθώσεις.",
+  gridTipIn: "Το beatgrid του κομματιού που μπαίνει είναι εκτίμηση ή δεν είναι σίγουρο πού αρχίζει το bar: οι αριθμοί των bars μπορεί να απέχουν ένα beat. Όρισε το downbeat στο deck για να το διορθώσεις.",
+  gridTipBoth: "Το beatgrid και των δύο κομματιών είναι εκτίμηση ή δεν είναι σίγουρο πού αρχίζει το bar: οι αριθμοί των bars μπορεί να απέχουν ένα beat. Όρισε το downbeat στο deck για να το διορθώσεις.",
+  customBlurb: "Ρυθμίσεις ή καμπύλες αλλαγμένες με το χέρι",
 } as const;
 
 /** Curves shaped by hand on the lanes: the lanes' description while a line is lit, and why a window takes no points. */
@@ -181,3 +188,10 @@ export const describeAuto = (reasons: readonly string[]) =>
 /** «Αυτόματο · Ανάμειξη» for an Auto row, otherwise the preset's own name. */
 export const presetLabel = (preset: Preset, resolved: NamedPreset | null) =>
   preset === "auto" && resolved ? `${PRESET_LABELS.auto} · ${PRESET_LABELS[resolved]}` : PRESET_LABELS[preset];
+
+/** The picker's heading: «Αυτόματο → Ανάμειξη» for an Auto row with a resolved type, otherwise the preset's own name, with its description. */
+export const presetHeading = (preset: Preset, resolved: NamedPreset | null): { name: string; blurb: string } => {
+  if (preset === "custom") return { name: PRESET_LABELS.custom, blurb: EDITOR_COPY.customBlurb };
+  const name = preset === "auto" && resolved ? `${PRESET_LABELS.auto} → ${PRESET_LABELS[resolved]}` : PRESET_LABELS[preset];
+  return { name, blurb: PRESET_BLURBS[preset] };
+};
