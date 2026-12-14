@@ -9,8 +9,8 @@ export const BODY_PAD_BOTTOM = 16;
 export const BODY_PAD_X = 20;
 /** Both tracks in full (two 28 px rows, 4 px apart), with each track's card over its end. */
 export const OVERVIEW_HEIGHT = 60;
-/** The round preview button. */
-export const PLAY_SIZE = 40;
+/** The round preview button, on the rail. */
+export const PLAY_SIZE = 32;
 export const OVERVIEW_GAP = 12;
 export const BAND_GAP = 14;
 /** The band's top padding under its hairline. */
@@ -28,7 +28,7 @@ export const OPTIONS_WIDTH_COMPACT = 304;
 export const EDITOR_MAX_WIDTH = 1920;
 export const LANE_TALL = 290;
 export const LANE_MAX = 244;
-export const LANE_MIN = 150;
+export const LANE_MIN = 100;
 /** The dialog's 1 px border, top and bottom, inside its height. */
 export const DIALOG_BORDER = 2;
 const EDITOR_GUTTER = 16;

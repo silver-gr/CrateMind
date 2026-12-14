@@ -24,17 +24,17 @@ import { escapeStep, halfBarUs, type CurveSelection, type CurveSide } from "../.
 import { lineError } from "../../lib/transitions/curvePoints";
 import { sampleCurves, seedLine } from "../../lib/transitions/curves";
 import {
-  fitView, LANE_GAP, nudgeInLane, nudgeInLaneBar, snapWindow, stageHeight, stepBeat, viewMaxBars, windowAudioS, zoomView,
+  fitView, LABEL_ROW, LANE_GAP, nudgeInLane, nudgeInLaneBar, snapWindow, stageHeight, stepBeat, viewMaxBars, windowAudioS, zoomView,
   type LaneSpec, type TransitionView, type WindowState,
 } from "../../lib/transitions/dualWaveform";
 import {
   BAND_GAP, BAND_HEIGHT, BAND_PAD_TOP, BODY_PAD_BOTTOM, BODY_PAD_TOP, BODY_PAD_X, EDITOR_MAX_WIDTH, EDITOR_TOP, OPTIONS_WIDTH, OPTIONS_WIDTH_COMPACT,
-  OVERVIEW_GAP, OVERVIEW_HEIGHT, PLAY_SIZE, editorFit,
+  OVERVIEW_GAP, OVERVIEW_HEIGHT, editorFit,
 } from "../../lib/transitions/editorLayout";
 import { canRedo, canUndo, draftTransition, historyReducer, initHistory, isDirty, savePayload, type HistoryAction } from "../../lib/transitions/editorState";
 import { transitionFlags } from "../../lib/transitions/flags";
 import { introFor, withIntro } from "../../lib/transitions/introLead";
-import { laneParts } from "../../lib/transitions/laneParts";
+import { laneParts, laneUnsure } from "../../lib/transitions/laneParts";
 import { isMixable } from "../../lib/transitions/mixable";
 import { resolveAnchors, tempoDeviation, tempoMatchRate, type LaneInput } from "../../lib/transitions/planner";
 import { bassEntryS, bassStopS } from "../../lib/transitions/structurePlacement";
@@ -48,12 +48,12 @@ import { KeyBadge } from "../ui/KeyBadge";
 import { Kbd, TipWithKey } from "../ui/KeyboardHint";
 import { Tip } from "../ui/tooltip";
 import { isMacPlatform } from "../../lib/settingsWindow";
-import { DurationPicker, EntryNudges, IntroLead, TempoMatch, TransitionWarnings, WindowNudges, ZoomControls, formatRate } from "./TransitionLength";
+import { DurationPicker, EntryNudges, IntroLead, TempoMatch, TransitionWarnings, WindowNudges, ZoomControls, formatRate, gridChip } from "./TransitionLength";
 import { CARD_MAX_WIDTH, TAG_SHARE, TransitionOverview, followWindow, overviewLayout } from "./TransitionOverview";
 import { TransitionParams, type CurveFamily } from "./TransitionParams";
 import { TransitionPresets } from "./TransitionPresets";
 import { TransitionStructureTiming } from "./TransitionStructureTiming";
-import { StageStrip, TransitionWaveform } from "./TransitionWaveform";
+import { STAGE_FRAME, StageGround, TransitionWaveform } from "./TransitionWaveform";
 
 export interface TransitionEditorDialogProps {
   open: boolean;
@@ -123,15 +123,20 @@ function TrackCard({ side, track, bpm, tile }: { side: "out" | "in"; track: Trac
   );
 }
 
-/** Without lanes, the stage keeps its height, preview and strip, with the reason under the preview. */
-function StagePlaceholder({ text, laneHeight, play, center, end }: { text: string; laneHeight: number; play: ReactNode; center: ReactNode; end: ReactNode }) {
-  const playY = laneHeight + LANE_GAP / 2;
+/** Without lanes (a cut, no grid, loading, an unmixable pair) the stage keeps its frame and height: empty rows and lanes,
+ *  the reason centred in the outgoing lane, and the rail with the length (none on a cut), preview and «Εισαγωγή» centred. */
+function StagePlaceholder({ text, laneHeight, play, length, intro }: { text: string; laneHeight: number; play: ReactNode; length: ReactNode; intro: ReactNode }) {
+  const railTop = LABEL_ROW + laneHeight;
   return (
-    <div data-theme="dark" data-transition-stage className="@container/stage relative shrink-0 select-none overflow-hidden rounded-lg bg-black/80 text-cm-text ring-1 ring-white/10 dark:bg-black/40"
-      style={{ height: stageHeight(laneHeight) }}>
-      <div data-stage-play className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2" style={{ top: playY }}>{play}</div>
-      <div className="absolute inset-x-0 px-6 text-center text-sm text-cm-muted" style={{ top: playY + PLAY_SIZE / 2 + 8 }}>{text}</div>
-      <StageStrip center={center} end={end} />
+    <div data-theme="dark" data-transition-stage className={STAGE_FRAME} style={{ height: stageHeight(laneHeight) }}>
+      <StageGround laneHeight={laneHeight} />
+      <div className="absolute inset-x-0 flex items-center justify-center px-6 text-center text-sm text-cm-muted" style={{ top: LABEL_ROW, height: laneHeight }}>{text}</div>
+      <div aria-hidden="true" className="absolute inset-x-0 h-0.5 bg-cm-border" style={{ top: railTop + LANE_GAP / 2 - 1 }} />
+      <div data-rail className="absolute inset-x-0 flex items-center justify-center gap-2" style={{ top: railTop, height: LANE_GAP }}>
+        {length}
+        <div data-stage-play className="flex">{play}</div>
+        {intro}
+      </div>
     </div>
   );
 }
@@ -463,7 +468,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     <Tip text={<TipWithKey shortcut={EDITOR_COPY.previewHint}>{previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}</TipWithKey>}>
       <Button
         data-play-button
-        size="icon-lg"
+        size="icon-sm"
         className="shrink-0 rounded-full active:scale-[0.96] motion-reduce:active:scale-100"
         aria-label={previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}
         aria-keyshortcuts="Space"
@@ -600,25 +605,26 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                     const t = unit === "bar" ? timeAfterBars(grids.out, outStartS, dir) : stepBeat(grids.out, outStartS, dir);
                     commitWindow({ outStartS: t, bars, inStartS }, unit);
                   }} />,
+                  zoom: <ZoomControls bars={view.bars} max={maxBars} onZoom={zoomTo} onReset={() => setViewState(null)} canReset={viewState !== null} />,
                   inCorner: <EntryNudges onNudge={(dir, unit) => {
                     if (!grids) return;
                     const nudge = unit === "bar" ? nudgeInLaneBar : nudgeInLane;
                     commitWindow({ outStartS, bars, inStartS: nudge(grids.in, inStartS, dir) }, "beat");
                   }} />,
-                  stripStart: <TransitionWarnings
+                  railLength: duration,
+                  railWarnings: <TransitionWarnings
                     unmixable={!mixable}
+                    grid={grids && gridChip(laneUnsure(grids.out), laneUnsure(grids.in))}
                     stretch={grids && stretchChip(tempoDeviation(60 / beatOf(grids.out, outStartS), 60 / beatOf(grids.in, inStartS)), p)}
                     flags={grids && !cut ? flagChips(transitionFlags({ grid: grids.out, structure: out.structure }, { grid: grids.in, structure: inn.structure },
                       dj ? { ...from.track, melody: from.profile?.melody } : from.track,
                       dj ? { ...to.track, melody: to.profile?.melody } : to.track, p, { outStartS, inStartS, bars, rateIn })) : undefined}
                   />,
-                  inStart: <ZoomControls bars={view.bars} max={maxBars} onZoom={zoomTo} onReset={() => setViewState(null)} canReset={viewState !== null} />,
-                  stripCenter: duration,
-                  stripEnd: intro,
+                  railIntro: intro,
                 }}
               />
             ) : (
-              <StagePlaceholder text={notice ?? EDITOR_COPY.loading} laneHeight={fit.lane} play={play} center={cut ? null : duration} end={intro} />
+              <StagePlaceholder text={notice ?? EDITOR_COPY.loading} laneHeight={fit.lane} play={play} length={cut ? null : duration} intro={intro} />
             )}
             <div aria-hidden="true" className="shrink-0" style={{ height: BAND_GAP }} />
             <div data-editor-band
