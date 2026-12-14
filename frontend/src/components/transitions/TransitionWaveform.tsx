@@ -4,8 +4,7 @@ import { usePref, type Prefs } from "../../lib/prefs";
 import { useTheme } from "../../lib/theme";
 import { barSeconds, timeAfterBars } from "../../lib/beatGrid";
 import { acquireDetailWaveform, type DetailWaveform } from "../../lib/detailWaveform";
-import { waveformColor, wavePaletteId } from "../../lib/wavePalette";
-import { gridStyle, GRID_BAR_COLOR } from "../../lib/gridStyle";
+import { gridStyle } from "../../lib/gridStyle";
 import { SECTION_COLOR } from "../../lib/sectionSpans";
 import { isPhraseTime, type SectionKind } from "../../lib/trackStructure";
 import { CURVE_EDIT_COPY } from "../../lib/transitions/copy";
@@ -16,9 +15,10 @@ import {
 } from "../../lib/transitions/curveEdit";
 import type { MenuSource } from "../../lib/menus/entries";
 import { ActionContextMenu } from "../ui/context-menu";
-import type { CurveSet, Lane } from "../../lib/transitions/curves";
+import type { CurveSet } from "../../lib/transitions/curves";
 import { PLAY_SIZE } from "../../lib/transitions/editorLayout";
-import { editorLaneGeometry, editorLaneStyle, lanePartRects, type LaneLabelExclusions } from "../../lib/transitions/laneParts";
+import { editorLaneGeometry, editorLaneStyle, lanePartRects, laneUnsure, type LaneLabelExclusions } from "../../lib/transitions/laneParts";
+import { BAND_ALPHA, bandLayers, laneGains } from "../../lib/transitions/laneWave";
 import { formatSeconds, railLayout } from "../../lib/transitions/railLayout";
 import { phraseBars } from "../../lib/transitions/structurePlacement";
 import { FAMILY_KEY, type CurveLine, type CurvePointKey, type LoopBeats } from "../../lib/transitions/types";
@@ -79,8 +79,6 @@ export interface TransitionWaveformProps {
   cancelCurveRef?: MutableRefObject<(() => boolean) | null>;
 }
 
-/** How much of a curve stays while another one is focused. */
-const CURVE_FADED = 0.22;
 /** Each family's colour on the lanes, as `drawCurves` paints it. */
 const CURVE_INK: Record<CurveFamily, string> = { volume: "--cm-blue", eq: "--cm-amber", filter: "--cm-magenta" };
 const SAMPLE_PICK = { volume: "volume", eq_lo: "eqLo", filter: "filter" } as const;
@@ -100,7 +98,13 @@ export interface StageSlots {
 
 type DragMode = "body" | "in" | "start" | "end" | "click";
 interface Drag { mode: DragMode; pointerId: number; startX: number; origin: WindowState; moved: boolean }
-interface LaneCache { key: string | null; canvas: HTMLCanvasElement | null; grid?: LaneSpec["grid"]; parts?: LaneSpec["parts"] }
+interface LaneCache {
+  key: string | null;
+  canvas: HTMLCanvasElement | null;
+  grid?: LaneSpec["grid"];
+  parts?: LaneSpec["parts"];
+  curves?: CurveSet | null;
+}
 
 /** The rail's grips (D4): 8 × 24, on the rail's centre. */
 const GRIP_W = 8;
@@ -110,7 +114,10 @@ const PLAYHEAD = "--cm-cyan";
 /** The labels have rows of their own, so nothing on the stage covers them. */
 const NO_EXCLUSIONS: LaneLabelExclusions = { statusRight: null, cornerLeft: null };
 /** The stage's frame (D2): rows and rail on `--cm-bg-2`, the lanes on `--cm-wave-bg` (`StageGround`). The dark scope. */
-export const STAGE_FRAME = "@container/stage relative shrink-0 select-none overflow-hidden rounded-[10px] border border-cm-border bg-cm-bg-2 text-cm-text";
+export const STAGE_FRAME =
+  "@container/stage relative shrink-0 select-none overflow-hidden rounded-[10px] border border-cm-border bg-cm-bg-2 text-cm-text " +
+  "[&[data-yield]_[data-lane-corner]]:pointer-events-none [&[data-yield]_[data-lane-corner]]:opacity-25 " +
+  "[&_[data-rail=warnings]_button]:bg-[color:color-mix(in_oklch,currentColor_10%,var(--cm-bg-2))]";
 /** A group on the rail: the rail's height, its content centred; `draw()` sets its x. */
 const RAIL_GROUP = "absolute top-0 left-0 flex items-center";
 
@@ -136,13 +143,14 @@ function useDetail(trackId: number, revision: number | null | undefined): Detail
 }
 
 function drawLaneLabels(ctx: CanvasRenderingContext2D, { labels, labelCenter, tagAlpha, tagInkAlpha }: ReturnType<typeof lanePartRects>,
-  style: ReturnType<typeof editorLaneStyle>, numberInk: string, partInk: (kind: SectionKind) => string) {
+  style: ReturnType<typeof editorLaneStyle>, numberInk: string, partInk: (kind: SectionKind) => string, rowAlpha: number) {
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   for (const { label, numberX, tag } of labels) {
     const ink = label.tag && partInk(label.tag.kind);
     if (ink === "") continue;
     if (label.text) {
+      ctx.globalAlpha = rowAlpha;
       ctx.font = style.numberFont;
       ctx.fillStyle = numberInk;
       ctx.fillText(label.text, numberX, labelCenter);
@@ -151,13 +159,13 @@ function drawLaneLabels(ctx: CanvasRenderingContext2D, { labels, labelCenter, ta
     ctx.beginPath();
     ctx.roundRect(tag.x, labelCenter - style.tagHeight / 2, tag.width, style.tagHeight, style.tagRadius);
     ctx.fillStyle = ink;
-    ctx.globalAlpha = tagAlpha;
+    ctx.globalAlpha = tagAlpha * rowAlpha;
     ctx.fill();
-    ctx.globalAlpha = tagInkAlpha;
+    ctx.globalAlpha = tagInkAlpha * rowAlpha;
     ctx.font = style.tagFont;
     ctx.fillText(label.tag.text, tag.x + style.tagTextInset, labelCenter);
-    ctx.globalAlpha = 1;
   }
+  ctx.globalAlpha = 1;
 }
 
 /** Two stacked zoomed waveforms (outgoing above, incoming below) on one audio axis, with the bar grid, the draggable
@@ -175,7 +183,6 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
   /** The last length handed to `onLiveBars` during an edge drag (null: none). */
   const liveBars = useRef<number | null>(null);
   const describedBy = useId();
-  const [palette] = usePref("waveformPalette");
   const [strongGrid] = usePref("waveformStrongGrid");
   const [laneBarNumbers] = usePref("laneBarNumbers");
   const barMode: Prefs["laneBarNumbers"] = laneBarNumbers === "continuous" ? "continuous" : "phrase";
@@ -200,8 +207,8 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
   const bracketAlpha = useRef(1);
   const colors = useRef(new Map<string, string>());
 
-  const live = useRef({ props, outDetail, inDetail, palette, strongGrid, barMode, theme, reduce: !!osReduce || prefReduce });
-  live.current = { props, outDetail, inDetail, palette, strongGrid, barMode, theme, reduce: !!osReduce || prefReduce };
+  const live = useRef({ props, outDetail, inDetail, strongGrid, barMode, theme, reduce: !!osReduce || prefReduce });
+  live.current = { props, outDetail, inDetail, strongGrid, barMode, theme, reduce: !!osReduce || prefReduce };
 
   useLayoutEffect(() => {
     const rendered = live.current.props.view;
@@ -262,16 +269,17 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     return { out: { top: LABEL_ROW, bottom: LABEL_ROW + height }, in: { top: inTop, bottom }, bottom };
   }
 
-  /** The lane's static layers rendered into an offscreen canvas: the lane and its label row (the outgoing lane's above it,
+  /** Layers cached for the shown view and window: the lane and its label row (the outgoing lane's above it,
    *  the incoming lane's below it). Grid and parts can change between analyses. */
-  function laneBitmap(which: "out" | "in", spec: LaneSpec, map: LaneMap, detail: DetailWaveform | null, g: ViewGeometry) {
+  function laneBitmap(which: "out" | "in", spec: LaneSpec, map: LaneMap, detail: DetailWaveform | null, g: ViewGeometry, x0: number, x1: number) {
     const { w, dpr } = size.current;
-    const L = live.current;
-    const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round((L.props.laneHeight + LABEL_ROW) * dpr));
-    const key = [spec.trackId, spec.revision ?? 0, detail ? detail.digestHex || 1 : 0, W, H, dpr, L.palette, L.strongGrid, L.theme,
-      g.centerAudioS, g.pxPerSec, map.anchorS, map.rate, spec.duration, L.barMode, (spec.marks ?? []).map(m => m.timeS).join(",")].join("|");
+    const L = live.current, P = L.props;
+    const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round((P.laneHeight + LABEL_ROW) * dpr));
+    const key = [spec.trackId, spec.revision ?? 0, detail ? detail.digestHex || 1 : 0, W, H, dpr, L.strongGrid, L.theme,
+      g.centerAudioS, g.pxPerSec, map.anchorS, map.rate, Math.round(x0 * dpr), Math.round(x1 * dpr), spec.duration, L.barMode,
+      (spec.marks ?? []).map(m => m.timeS).join(",")].join("|");
     const cache = caches.current[which];
-    if (cache.key === key && cache.grid === spec.grid && cache.parts === spec.parts && cache.canvas) return cache.canvas;
+    if (cache.key === key && cache.grid === spec.grid && cache.parts === spec.parts && cache.curves === P.curves && cache.canvas) return cache.canvas;
     const c = cache.canvas ?? document.createElement("canvas");
     c.width = W; c.height = H;
     const ctx = c.getContext("2d");
@@ -312,49 +320,78 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     ctx.clearRect(0, 0, W, H);
     // The track's own extent: outside it the lane stays dark.
     const xs = audioToX(g, sourceToAudio(map, 0)) * dpr, xe = audioToX(g, sourceToAudio(map, spec.duration)) * dpr;
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = color("--cm-contrast");
     ctx.globalAlpha = 0.04;
     ctx.fillRect(Math.max(0, xs), laneY, Math.min(W, xe) - Math.max(0, xs), laneH);
     ctx.globalAlpha = 1;
     fillParts(parts.tints);
+    if (which === "in") drawEntryHatch(ctx, Math.min(W, x0 * dpr), laneY, laneH);
     if (detail) {
       const t0 = audioToSource(map, audio0), t1 = audioToSource(map, audio1);
       const cols = laneColumns(detail, t0, t1, W);
-      // These lanes are a dark screen in both app themes, so CrateMind's colours are always the dark set.
-      const half = laneY + laneH / 2, scale = (laneH / 2 - dpr) / 255, paletteId = wavePaletteId(L.palette, "dark");
+      const center = laneY + laneH / 2, half = laneH / 2 - dpr;
+      const start = x0 * dpr, span = (x1 - x0) * dpr;
+      const gains = { lo: 1, mid: 1, hi: 1 };
+      const layers = { ghost: 0, lo: 0, mid: 0, hi: 0 };
+      const bands = ["ghost", "lo", "mid", "hi"] as const;
+      ctx.fillStyle = color(which === "out" ? "--cm-deck-a" : "--cm-deck-b");
       for (let x = 0; x < cols.length; x++) {
         const [rms, peak, r, gg, b] = cols[x];
         if (!peak) continue;
-        const [cr, cg, cb] = waveformColor(r, gg, b, paletteId);
-        ctx.fillStyle = `rgb(${cr | 0},${cg | 0},${cb | 0})`;
-        const ph = Math.max(1, peak * scale), rh = Math.max(1, rms * scale);
-        ctx.globalAlpha = 0.45;
-        ctx.fillRect(x, half - ph, 1, 2 * ph);
-        ctx.globalAlpha = 1;
-        ctx.fillRect(x, half - rh, 1, 2 * rh);
+        laneGains(P.curves, which, (x + 0.5 - start) / span, gains);
+        bandLayers(rms, peak, r, gg, b, gains, half, layers);
+        for (const band of bands) {
+          const height = layers[band];
+          if (height <= 0) continue;
+          ctx.globalAlpha = BAND_ALPHA[band];
+          ctx.fillRect(x, center - height, 1, 2 * height);
+        }
       }
+      ctx.globalAlpha = 1;
     }
+    const unsure = laneUnsure(spec.grid);
+    drawGrid(ctx, spec, beats, barPx, g, laneY, laneH, unsure);
     fillParts(parts.lines);
-    drawGrid(ctx, spec, beats, barPx, g, laneY, laneH);
-    drawLaneLabels(ctx, parts, labelStyle, color(labelStyle.numberInk), partInk);
+    drawLaneLabels(ctx, parts, labelStyle, color(labelStyle.numberInk), partInk, unsure ? 0.55 : 1);
     drawMarks(ctx, spec, map, g, W, laneY, laneH, which === "out" ? "bottom" : "top");
     if (!missingPartColor) {
       cache.key = key;
       cache.grid = spec.grid;
       cache.parts = spec.parts;
+      cache.curves = P.curves;
     }
     return c;
+  }
+
+  /** The incoming lane before entry, clipped to the lane and the shown window's start. */
+  function drawEntryHatch(ctx: CanvasRenderingContext2D, end: number, laneY: number, laneH: number) {
+    if (end <= 0) return;
+    const { dpr } = size.current;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, laneY, end, laneH);
+    ctx.clip();
+    ctx.beginPath();
+    const spacing = 8 * Math.SQRT2 * dpr;
+    for (let x = 0; x <= end + laneH + spacing; x += spacing) {
+      ctx.moveTo(x, laneY);
+      ctx.lineTo(x - laneH, laneY + laneH);
+    }
+    ctx.strokeStyle = color("--cm-border");
+    ctx.lineWidth = dpr;
+    ctx.stroke();
+    ctx.restore();
   }
 
   /** The lane's amber markers, labelled on its inner edge (away from its label row). Device pixels: the lane's slice. */
   function drawMarks(ctx: CanvasRenderingContext2D, spec: LaneSpec, map: LaneMap, g: ViewGeometry, W: number, laneY: number, laneH: number, labelAt: "top" | "bottom") {
     const { dpr } = size.current;
     const amber = color("--cm-amber");
-    const fontPx = 10, pad = Math.round(3 * dpr);
-    const ty = labelAt === "top" ? laneY + Math.round(2 * dpr) : laneY + laneH - Math.round((fontPx + 5) * dpr);
-    const top = ty - Math.round(dpr), height = Math.round((fontPx + 4) * dpr);
-    ctx.font = `500 ${Math.round(fontPx * dpr)}px ui-sans-serif, system-ui, sans-serif`;
-    ctx.textBaseline = "top";
+    const pad = 6 * dpr, height = 16 * dpr;
+    const top = labelAt === "top" ? laneY + 6 * dpr : laneY + laneH - height - 6 * dpr;
+    const ground = color("--cm-wave-bg");
+    ctx.font = `500 ${11 * dpr}px ${color("--font-sans", "ui-sans-serif, system-ui, sans-serif")}`;
+    ctx.textBaseline = "middle";
     for (const m of spec.marks ?? []) {
       const x = Math.round(audioToX(g, sourceToAudio(map, m.timeS)) * dpr);
       if (x < 0 || x > W) continue;
@@ -365,29 +402,41 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       const width = ctx.measureText(m.label).width + 2 * pad;
       const left = markLabelPlacement(x, lw, W, { width, top, bottom: top + height });
       if (left === null) continue;
-      ctx.globalAlpha = 0.7;
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(left, top, width, height);
       ctx.globalAlpha = 1;
+      ctx.fillStyle = ground;
+      ctx.beginPath();
+      ctx.roundRect(left, top, width, height, 4 * dpr);
+      ctx.fill();
       ctx.fillStyle = amber;
-      ctx.fillText(m.label, left + pad, ty);
+      ctx.fillText(m.label, left + pad, top + height / 2);
     }
     ctx.globalAlpha = 1;
   }
 
   /** Beat and bar lines in `--cm-wave-seam` (beats at half), the measured phrase lines as the decks draw them; only in
    *  the lane's slice (`laneY`, `laneH`, device pixels). */
-  function drawGrid(ctx: CanvasRenderingContext2D, spec: LaneSpec, beats: readonly AudioBeat[], barPx: number, g: ViewGeometry, laneY: number, laneH: number) {
+  function drawGrid(ctx: CanvasRenderingContext2D, spec: LaneSpec, beats: readonly AudioBeat[], barPx: number, g: ViewGeometry, laneY: number, laneH: number, unsure: boolean) {
     const { dpr } = size.current;
     const grid = spec.grid;
-    const dim = grid.estimated && !grid.overridden ? 0.7 : 1;
     const style = gridStyle(live.current.strongGrid);
-    const barColor = color(GRID_BAR_COLOR);
+    const barColor = color("--cm-chartreuse");
     const seam = color("--cm-wave-seam");
+    const ground = color("--cm-wave-bg");
     const halo = Math.max(1, Math.round(dpr));
     const density = gridDensity(barPx);
     // The measured phrase lines on their bars, exactly where the planner snaps a structure window.
     const phrases = phraseBars(grid);
+    ctx.save();
+    ctx.setLineDash(unsure ? [3 * dpr, 4 * dpr] : []);
+    const paintLine = (x: number, width: number, ink: string, alpha: number) => {
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(x, laneY);
+      ctx.lineTo(x, laneY + laneH);
+      ctx.stroke();
+    };
     for (const b of beats) {
       if (b.time < 0 || b.time > spec.duration || (!b.downbeat && density !== "beats")) continue;
       const x = Math.round(audioToX(g, b.audio) * dpr);
@@ -395,20 +444,16 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       if (phrase || density === "beats" || (b.bar != null && (b.bar - 1) % GRID_BAR_EVERY[density] === 0)) {
         const line = phrase ? style.phrase : b.downbeat ? style.bar : style.beat;
         const lw = Math.max(1, Math.round(line.width * dpr));
-        if (phrase) {
-          ctx.globalAlpha = line.halo * dim;
-          ctx.fillStyle = "#000000";
-          ctx.fillRect(x - (lw >> 1) - halo, laneY, lw + 2 * halo, laneH);
-        }
-        ctx.globalAlpha = (phrase ? line.alpha : b.downbeat ? 1 : 0.5) * dim;
-        ctx.fillStyle = phrase ? barColor : seam;
-        ctx.fillRect(x - (lw >> 1), laneY, lw, laneH);
+        const center = x - (lw >> 1) + lw / 2;
+        if (phrase) paintLine(center, lw + 2 * halo, ground, line.halo);
+        paintLine(center, lw, phrase ? barColor : seam, phrase ? line.alpha : b.downbeat ? 1 : 0.5);
       }
     }
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
-  function strokeCurve(ctx: CanvasRenderingContext2D, pts: number[], stroke: string, alpha: number, dashed: boolean) {
+  function strokeCurve(ctx: CanvasRenderingContext2D, pts: number[], ink: string,
+    { width, alpha, dashed = false, halo = false }: { width: number; alpha: number; dashed?: boolean; halo?: boolean }) {
     const { dpr } = size.current;
     if (pts.length < 4) return;
     ctx.beginPath();
@@ -416,13 +461,15 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i] * dpr, pts[i + 1] * dpr);
     ctx.setLineDash(dashed ? [4 * dpr, 3 * dpr] : []);
     ctx.lineJoin = "round";
-    ctx.globalAlpha = 0.55 * alpha;
-    ctx.strokeStyle = "#000000";
-    ctx.lineWidth = 4 * dpr;
-    ctx.stroke();
+    if (halo) {
+      ctx.globalAlpha = 0.8;
+      ctx.strokeStyle = color("--cm-wave-bg");
+      ctx.lineWidth = 6 * dpr;
+      ctx.stroke();
+    }
     ctx.globalAlpha = alpha;
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 2 * dpr;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = width * dpr;
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
@@ -474,8 +521,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     live.current.props.onCurveHover?.(family);
   }
 
-  /** The handles of the lit family (6 px and a white ring when selected or dragged), then the label of the handle under
-   *  the pointer or dragged, in what is heard. Painted after the bracket. */
+  /** Hollow rings for the lit family, filled when selected or dragged. The hovered or dragged point gets a value tag. */
   function drawHandles(ctx: CanvasRenderingContext2D, geo: CurveGeo) {
     const E = live.current.props.edit;
     const family = E?.family;
@@ -483,18 +529,18 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     const { dpr, w, h } = size.current;
     const key = FAMILY_KEY[family];
     const g = curveDrag.current;
-    const ink = color(CURVE_INK[family]);
+    const ink = color(CURVE_INK[family]), ground = color("--cm-wave-bg");
     for (const side of ["out", "in"] as const) {
       const line = g && g.family === family && g.side === side ? g.line : E.lines[side];
       line.forEach((p, index) => {
         const { x, y } = pointXY(geo, key, side, p);
         const active = g ? g.family === family && g.side === side && g.index === index : E.selected?.side === side && E.selected.index === index;
         ctx.beginPath();
-        ctx.arc(x * dpr, y * dpr, (active ? 6 : 4.5) * dpr, 0, 2 * Math.PI);
-        ctx.fillStyle = ink;
+        ctx.arc(x * dpr, y * dpr, 4 * dpr, 0, 2 * Math.PI);
+        ctx.fillStyle = active ? ink : ground;
         ctx.fill();
-        ctx.lineWidth = 1.5 * dpr;
-        ctx.strokeStyle = active ? "#ffffff" : "#000000";
+        ctx.lineWidth = 2 * dpr;
+        ctx.strokeStyle = ink;
         ctx.stroke();
       });
     }
@@ -504,23 +550,21 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     if (!at || !point) return;
     const text = pointLabel(key, point[1]);
     const { x, y } = pointXY(geo, key, at.side, point);
-    const fontPx = 10, pad = 3, height = fontPx + 4;
-    ctx.font = `500 ${Math.round(fontPx * dpr)}px ${color("--font-mono", "ui-monospace, monospace")}`;
+    const pad = 6, height = 18;
+    ctx.font = `600 ${11 * dpr}px ${color("--font-mono", "ui-monospace, monospace")}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     const width = ctx.measureText(text).width / dpr + 2 * pad;
-    // Above the point; below it where it would cover the outgoing lane's bar numbers or leave the lane; 4 px inside the canvas.
-    let top = y - 9 - height;
-    if (top < (at.side === "out" ? bandsNow().out.top : lanes().in.top + 4)) top = y + 9;
+    // Keep the tag on the lane when the point is too close to its top.
+    let top = y - 10 - height;
+    if (top < lanes()[at.side].top + 4) top = y + 10;
     const left = Math.min(Math.max(4, x - width / 2), w - 4 - width);
     top = Math.min(Math.max(4, top), h - 4 - height);
-    ctx.globalAlpha = 0.7;
-    ctx.fillStyle = "#000000";
-    ctx.beginPath();
-    ctx.roundRect(left * dpr, top * dpr, width * dpr, height * dpr, (height / 2) * dpr);
-    ctx.fill();
-    ctx.globalAlpha = 1;
     ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.roundRect(left * dpr, top * dpr, width * dpr, height * dpr, 5 * dpr);
+    ctx.fill();
+    ctx.fillStyle = color("--cm-bg");
     ctx.fillText(text, (left + pad) * dpr, (top + height / 2) * dpr);
   }
 
@@ -530,35 +574,25 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       { side: "out" as const, lane: curves.out, ...geo.bands.out },
       { side: "in" as const, lane: curves.in, ...geo.bands.in },
     ];
-    const any = (pick: (l: Lane) => Float32Array) => [curves.out, curves.in].some(l => pick(l).some(v => v !== 0));
-    const eqActive = any(l => l.eqLo) || any(l => l.eqMid) || any(l => l.eqHi);
-    const multiBand = any(l => l.eqMid) || any(l => l.eqHi);
-    const filterActive = any(l => l.filter);
-    const families: { kind: "volume" | "eq" | "filter"; key?: CurvePointKey; pick: (l: Lane) => Float32Array; color: string; active: boolean; dashed: boolean }[] = [
-      // Dashes distinguish the filter where it overlaps another family.
-      { kind: "filter", key: "filter", pick: l => l.filter, color: color("--cm-magenta"), active: filterActive, dashed: true },
-      { kind: "eq", key: "eq_lo", pick: l => l.eqLo, color: color("--cm-amber"), active: eqActive, dashed: false },
-      // Only the bass has a point key. The other EQ bands stay dashed samples.
-      ...(multiBand ? [
-        { kind: "eq" as const, pick: (l: Lane) => l.eqMid, color: color("--cm-amber"), active: true, dashed: true },
-        { kind: "eq" as const, pick: (l: Lane) => l.eqHi, color: color("--cm-amber"), active: true, dashed: true },
-      ] : []),
-      { kind: "volume", key: "volume", pick: l => l.volume, color: color("--cm-blue"), active: true, dashed: false },
-    ];
-    // Inactive families first (35 %), active ones on top, and a focused family last at full strength over the faded rest.
     const focus = litFamily(geo);
-    const rank = (f: typeof families[number]) => (f.kind === focus ? 2 : f.active ? 1 : 0);
-    for (const pass of [0, 1, 2]) {
-      for (const f of families) {
-        if (rank(f) !== pass) continue;
-        const alpha = (f.active || f.kind === focus ? 1 : 0.35) * (focus && f.kind !== focus ? CURVE_FADED : 1);
+    const multiBand = focus === "eq" && bands.some(({ lane }) => lane.eqMid.some(v => v !== 0) || lane.eqHi.some(v => v !== 0));
+    for (const lit of [false, true]) {
+      for (const kind of ["filter", "eq", "volume"] as const) {
+        if ((kind === focus) !== lit) continue;
+        const key = FAMILY_KEY[kind], ink = color(CURVE_INK[kind]);
         for (const { side, lane, top, bottom } of bands) {
+          const polyline = (values: Float32Array) => curvePolyline(Array.from(values, v => curveLevel(kind, v)), x0, x1, top, bottom);
+          if (lit && kind === "eq" && multiBand) {
+            for (const values of [lane.eqMid, lane.eqHi]) {
+              strokeCurve(ctx, polyline(values), ink, { width: 1, alpha: 1, dashed: true });
+            }
+          }
           // A line with points is drawn from them (exact): the running drag's, else the stored one; else the samples.
-          const own = f.key ? pointsShown(f.key, side) : null;
-          const key = f.key;
-          const pts = own && key ? own.flatMap(p => { const at = pointXY(geo, key, side, p); return [at.x, at.y]; })
-            : curvePolyline(Array.from(f.pick(lane), v => curveLevel(f.kind, v)), x0, x1, top, bottom);
-          strokeCurve(ctx, pts, f.color, alpha, f.dashed);
+          const own = pointsShown(key, side);
+          const values = lane[SAMPLE_PICK[key]];
+          const neutral = !lit && kind === "filter" && (own ? own.every(([, v]) => v === 0) : values.every(v => v === 0));
+          const pts = own ? own.flatMap(p => { const at = pointXY(geo, key, side, p); return [at.x, at.y]; }) : polyline(values);
+          strokeCurve(ctx, pts, ink, { width: lit ? 2.25 : 1.5, alpha: neutral || (focus && !lit) ? 0.55 : 1, dashed: neutral, halo: lit });
         }
       }
     }
@@ -626,6 +660,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
   }
 
   function draw() {
+    stage.current?.toggleAttribute("data-yield", curveDrag.current !== null);
     const el = canvas.current;
     const ctx = el?.getContext("2d");
     if (!el || !ctx) return;
@@ -636,14 +671,14 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     const { outMap, inMap, winStart, winEnd } = maps(ws);
     const g = geom();
     const ly = lanes();
+    const x0 = audioToX(g, winStart), x1 = audioToX(g, winEnd);
     ctx.clearRect(0, 0, el.width, el.height);
     // Each bitmap holds its lane and label row: the outgoing one from the top, the incoming one from its lane's top.
-    const ob = laneBitmap("out", P.out, outMap, L.outDetail, g);
-    const ib = laneBitmap("in", P.in, inMap, L.inDetail, g);
+    const ob = laneBitmap("out", P.out, outMap, L.outDetail, g, x0, x1);
+    const ib = laneBitmap("in", P.in, inMap, L.inDetail, g, x0, x1);
     if (ob) ctx.drawImage(ob, 0, 0);
     if (ib) ctx.drawImage(ib, 0, Math.round(ly.in.top * dpr));
 
-    const x0 = audioToX(g, winStart), x1 = audioToX(g, winEnd);
     // The window on the lanes (D5): a faint fill on each lane, never on the rows or the rail.
     ctx.fillStyle = color("--cm-contrast");
     ctx.globalAlpha = 0.04 * bracketAlpha.current;
@@ -653,7 +688,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     if (P.loopBeats) {
       const loopEnd = timeAfterBars(P.out.grid, ws.outStartS, P.loopBeats / 4);
       const lx1 = audioToX(g, sourceToAudio(outMap, loopEnd));
-      ctx.fillStyle = color("--cm-amber");
+      ctx.fillStyle = color("--cm-chartreuse");
       ctx.globalAlpha = 0.18;
       ctx.fillRect(x0 * dpr, ly.out.top * dpr, (Math.min(lx1, x1) - x0) * dpr, (ly.out.bottom - ly.out.top) * dpr);
       ctx.globalAlpha = 1;
