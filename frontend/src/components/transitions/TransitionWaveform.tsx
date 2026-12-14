@@ -353,7 +353,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     drawGrid(ctx, spec, beats, barPx, g, laneY, laneH, unsure);
     fillParts(parts.lines);
     drawLaneLabels(ctx, parts, labelStyle, color(labelStyle.numberInk), partInk, unsure ? 0.55 : 1);
-    drawMarks(ctx, spec, map, g, W, laneY, laneH, which === "out" ? "bottom" : "top");
+    drawMarks(ctx, spec, map, g, W, laneY, laneH, which === "out" ? "bottom" : "top", "line");
     if (!missingPartColor) {
       cache.key = key;
       cache.grid = spec.grid;
@@ -383,8 +383,10 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     ctx.restore();
   }
 
-  /** The lane's amber markers, labelled on its inner edge (away from its label row). Device pixels: the lane's slice. */
-  function drawMarks(ctx: CanvasRenderingContext2D, spec: LaneSpec, map: LaneMap, g: ViewGeometry, W: number, laneY: number, laneH: number, labelAt: "top" | "bottom") {
+  /** The lane's amber markers, labelled on its inner edge (away from its label row). Device pixels: the lane's slice.
+   *  The line goes into the lane bitmap; the label is painted in `draw()` over the curves (under the points), so a curve
+   *  never strikes it through. */
+  function drawMarks(ctx: CanvasRenderingContext2D, spec: LaneSpec, map: LaneMap, g: ViewGeometry, W: number, laneY: number, laneH: number, labelAt: "top" | "bottom", what: "line" | "label") {
     const { dpr } = size.current;
     const amber = color("--cm-amber");
     const pad = 6 * dpr, height = 16 * dpr;
@@ -396,9 +398,12 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       const x = Math.round(audioToX(g, sourceToAudio(map, m.timeS)) * dpr);
       if (x < 0 || x > W) continue;
       const lw = Math.max(2, Math.round(2 * dpr));
-      ctx.globalAlpha = 0.9;
-      ctx.fillStyle = amber;
-      ctx.fillRect(x - (lw >> 1), laneY, lw, laneH);
+      if (what === "line") {
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = amber;
+        ctx.fillRect(x - (lw >> 1), laneY, lw, laneH);
+        continue;
+      }
       const width = ctx.measureText(m.label).width + 2 * pad;
       const left = markLabelPlacement(x, lw, W, { width, top, bottom: top + height });
       if (left === null) continue;
@@ -652,7 +657,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     place(railPlay.current, rail.playX - PLAY_SIZE / 2);
     place(railWarnings.current, rail.warningsX);
     place(railIntro.current, rail.introX);
-    const warnings = railWarnings.current, width = `${Math.max(0, Math.round(rail.warningsWidth))}px`;
+    const warnings = railWarnings.current, width = `${Math.max(0, Math.ceil(rail.warningsWidth))}px`;
     if (warnings && warnings.style.width !== width) warnings.style.width = width;
     const secondsEl = railLength.current?.querySelector("[data-rail-seconds]");
     const text = formatSeconds(seconds);
@@ -695,6 +700,9 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     }
 
     if (P.curves) drawCurves(ctx, P.curves, x0, x1);
+    const W = el.width;
+    drawMarks(ctx, P.out, outMap, g, W, ly.out.top * dpr, (ly.out.bottom - ly.out.top) * dpr, "bottom", "label");
+    drawMarks(ctx, P.in, inMap, g, W, ly.in.top * dpr, (ly.in.bottom - ly.in.top) * dpr, "top", "label");
 
     // The window's edges: 1 px from the outgoing lane's top to the incoming lane's bottom; the hovered (or dragged) edge brightens.
     const active = drag.current?.mode ?? hover.current;
