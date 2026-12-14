@@ -90,9 +90,10 @@ function MovableBracket({ bracket, edges, chips, duration, dense, callbacks }: {
     <BracketMark kind={kind} atS={atS} duration={duration} dense={dense} movable />
     {!disabled && ghost != null && ghost !== atS && <BracketMark kind={kind} atS={ghost} duration={duration} dense={dense} ghost />}
     <div role="slider" tabIndex={0} data-strip-bracket={kind} aria-label={label} aria-disabled={disabled || undefined} title={locked}
-      aria-valuemin={Math.round(edges[0] ?? atS)} aria-valuemax={Math.round(edges[edges.length - 1] ?? atS)}
+      aria-valuemin={Math.round(Math.min(edges[0] ?? atS, atS))} aria-valuemax={Math.round(Math.max(edges[edges.length - 1] ?? atS, atS))}
       aria-valuenow={Math.round(atS)} aria-valuetext={bracketValueText(bracket, chips)}
-      style={{ left: `${share(atS, duration)}%` }}
+      // The 16 px grab area stays inside the strip at its ends (a `[` at 0:00 sat half under a side column's handle).
+      style={{ left: `clamp(8px, ${share(atS, duration)}%, calc(100% - 8px))` }}
       className={cn("absolute inset-y-0 w-4 -translate-x-1/2 touch-none", disabled ? "cursor-default" : "cursor-ew-resize", FOCUS)}
       onPointerDown={event => {
         event.stopPropagation();

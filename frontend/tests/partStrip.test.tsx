@@ -243,6 +243,14 @@ describe("PartStripView", () => {
     // Without a lock and without edges it is the plain mark, as on a strip that does not move brackets.
     expect(render({ onBracket: () => {}, brackets: [{ ...bracket, edges: [] }] })).not.toContain('role="slider"');
   });
+
+  test("a slider's grab area stays inside the strip at its ends, and its range always holds its value", () => {
+    const atZero = render({ brackets: [{ ...bracket, kind: "start", atS: 0, label: PAIR_COPY.inStart }] });
+    expect(atZero).toMatch(/role="slider"[^>]*left:clamp\(8px, 0%, calc\(100% - 8px\)\)/);
+    // The planner's end past the last edge (not yet on one): the range reaches it.
+    const past = render({ brackets: [{ ...bracket, atS: 130.4 }] });
+    expect(past).toContain('aria-valuemin="32" aria-valuemax="130" aria-valuenow="130"');
+  });
 });
 
 const src = fileURLToPath(new URL("../src/", import.meta.url));

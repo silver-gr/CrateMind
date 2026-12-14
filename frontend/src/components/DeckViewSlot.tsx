@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { ResizeHandle } from "./ui/ResizeHandle";
 import { Tip } from "./ui/tooltip";
 import { FactsCentre, FactsLetter } from "./DeckFacts";
+import { MixTrackLink } from "./mix/MixTrackLink";
 import NextUpStrip from "./NextUpStrip";
 import PhraseMeterStrip from "./PhraseMeterStrip";
 import { PHRASE_METER_HEIGHT, PHRASE_METER_LABEL, phraseMeterFits } from "../lib/phraseMeter";
@@ -257,6 +258,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
         <div data-deck-screen data-screen-solid={translucent ? undefined : ""} key="whole" className={cn("relative shrink-0 overflow-hidden rounded-2xl", ground)}>
           {wholeSlot("A")}
           {wholeSlot("B")}
+          <MixTrackLink />
           <span aria-hidden className={hairline} />
         </div>
       )}
