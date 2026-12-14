@@ -13,9 +13,11 @@ export const DRAWER_SCRIM = "bg-cm-bg/55 backdrop-blur-[3px]";
  * (`left`: px from the page's left), and the rest of the page from there on, the table and the set or rating pane
  * beside it, lies dimmed and blurred under a scrim; a click on the scrim closes the drawer. The box that holds both
  * starts at `left` and clips, so the panel comes out of the bar's edge and never passes over the bar. Nothing here
- * carries `data-state`: the decks' keys, the controller and J/K keep working while a drawer is open
- * (lib/keyboardGuard.ts), so «Προτάσεις» and «Παρόμοιος ήχος» still follow the selection, which the track card beside
- * the page shows. The page hides its bulk bar meanwhile. Reduced motion (MotionConfig) leaves only the fades.
+ * carries `data-state`, so an open drawer is no "open surface" (lib/keyboardGuard.ts): the controller works as ever,
+ * and so do the decks' keys and J/K once the focus is outside the panel (the track card, the views bar, a deck).
+ * While the focus is inside it, the panel's `role="dialog"` holds those keys back as any dialog does; it takes the
+ * focus on open, so that is the state right after opening (true before 2026-12-14 too, when a click on the table took
+ * the focus out). The page hides its bulk bar meanwhile. Reduced motion (MotionConfig) leaves only the fades.
  * Esc closes it unless a layer inside (a Select, a dialog) already handled the key. Focus moves in on open and, when
  * it was inside on close, back to `returnFocus()` (or `fallbackFocus()`).
  */
