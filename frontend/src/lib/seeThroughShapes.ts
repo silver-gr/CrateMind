@@ -89,9 +89,15 @@ export interface ShapeFacts {
   dockWedgeRight: boolean;
   /** The lanes' screen when it paints its own ground (`[data-deck-screen][data-screen-solid]`), rounded at `radius`. */
   screen?: Box | null;
+  /** «Ολόκληρα tracks»: the lanes box under the facts row (`[data-deck-lanes-row]`), rounded at `radius`, and whether it
+   *  paints its own ground (`data-screen-solid`). */
+  lanes?: Box | null;
+  lanesSolid?: boolean;
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) <= 2;
+const inside = (inner: Box, outer: Box) =>
+  inner.left >= outer.left - 1 && inner.right <= outer.right + 1 && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
 
 /**
  * The shapes of the round of 2026-12-12 (the owner's): the two bars under the facts row let the desktop through as
@@ -100,18 +106,22 @@ const near = (a: number, b: number) => Math.abs(a - b) <= 2;
  * the bit outside the dock's top left corner continues the strip when the strip stands right over it; and the bit
  * outside the dock's top right corner is see-through like the dock and the column beside it, never the page's
  * ground (a dark notch against both, the owner's screenshots of 2026-12-12).
+ * «Ολόκληρα tracks» (2026-12-14): the lanes box under the facts row is cut out like the screen when it paints its own
+ * ground, and the bits outside its four corners keep the columns' strength; a meter standing in that box is no bar.
  */
 export function chromeShapes(f: ShapeFacts): { shapes: Shape[]; stripOverDock: boolean; dockRightBare: boolean } {
   const shapes: Shape[] = [];
-  for (const box of [f.meter, f.nextUp]) if (box) shapes.push({ kind: "rect", box, alpha: f.ultra });
-  const band = f.meter ?? f.nextUp;
+  const lanes = f.lanes ?? null;
+  const meter = f.meter && !(lanes && inside(f.meter, lanes)) ? f.meter : null;
+  for (const box of [meter, f.nextUp]) if (box) shapes.push({ kind: "rect", box, alpha: f.ultra });
+  const band = meter ?? f.nextUp;
   if (band && f.facts && near(band.top, f.facts.bottom)) {
     const r = f.factsRadius;
     shapes.push({ kind: "wedge", corner: "bl", x: f.facts.left, y: f.facts.bottom - r, r, alpha: f.ultra });
     shapes.push({ kind: "wedge", corner: "br", x: f.facts.right - r, y: f.facts.bottom - r, r, alpha: f.ultra });
   }
   if (f.column) {
-    const lower = f.nextUp ?? f.meter;
+    const lower = f.nextUp ?? meter;
     const underBar = !f.sideColumn && lower !== null && near(lower.bottom, f.column.top);
     shapes.push({ kind: "wedge", corner: "tr", x: f.column.right - f.radius, y: f.column.top, r: f.radius, alpha: underBar ? f.ultra : f.keep });
     // The notch between the table's and the split's rounded corners shows what stands right over it: a bar, else
@@ -130,6 +140,16 @@ export function chromeShapes(f: ShapeFacts): { shapes: Shape[]; stripOverDock: b
   // The lanes' screen paints its own ground at the solid share (index.css `--cm-wave-bg`), so no background lies under
   // it: over the background its fill alone would let almost nothing through (the owner, 2026-12-13).
   if (f.screen) shapes.push({ kind: "round", box: f.screen, r: f.radius, alpha: 0 });
+  // The lanes box of «Ολόκληρα tracks» stands under the panel's shape (lib/seeThrough.ts ends it at the facts row's
+  // bottom): solid, it is cut out as the screen is; solid or clear, the bits outside its corners keep the columns'.
+  if (lanes) {
+    const r = f.radius;
+    if (f.lanesSolid) shapes.push({ kind: "round", box: lanes, r, alpha: 0 });
+    shapes.push({ kind: "wedge", corner: "tl", x: lanes.left, y: lanes.top, r, alpha: f.keep });
+    shapes.push({ kind: "wedge", corner: "tr", x: lanes.right - r, y: lanes.top, r, alpha: f.keep });
+    shapes.push({ kind: "wedge", corner: "bl", x: lanes.left, y: lanes.bottom - r, r, alpha: f.keep });
+    shapes.push({ kind: "wedge", corner: "br", x: lanes.right - r, y: lanes.bottom - r, r, alpha: f.keep });
+  }
   return { shapes, stripOverDock, dockRightBare };
 }
 
@@ -176,7 +196,8 @@ export function watchSeeThroughShapes(page: HTMLElement | null, dock: HTMLElemen
     // The watched boxes change with the page shown; re-observing an unchanged set would fire this again for ever.
     const split = main.querySelector("[data-library-split]:not([hidden])");
     const screen = document.querySelector("[data-deck-screen][data-screen-solid]");
-    const next = [main, dock, panel, column, strip, split, screen].filter((el): el is Element => el !== null);
+    const lanes = document.querySelector("[data-deck-lanes-row]");
+    const next = [main, dock, panel, column, strip, split, screen, lanes].filter((el): el is Element => el !== null);
     if (next.length !== watched.length || next.some((el, i) => el !== watched[i])) {
       sizes.disconnect();
       watched = next;
@@ -208,6 +229,8 @@ export function watchSeeThroughShapes(page: HTMLElement | null, dock: HTMLElemen
       dockWedge: num(style.getPropertyValue("--cm-dock-wedge-l"), 0) > 0,
       dockWedgeRight: num(style.getPropertyValue("--cm-dock-wedge-r"), 0) > 0,
       screen: box(screen),
+      lanes: box(lanes),
+      lanesSolid: lanes?.hasAttribute("data-screen-solid") ?? false,
     });
     // The mask is the background layer's, so the images take its size.
     const frame = layer?.getBoundingClientRect();

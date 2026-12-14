@@ -201,19 +201,24 @@ const DECK_SHAPE = ["--cm-deck-w", "--cm-deck-top", "--cm-deck-mid", "--cm-deck-
  * the screen is folded away), and follows their sizes; the panel's left edge is the page column's (`--cm-solid-left`).
  * It also says on which sides the panel reaches the window's edge (`--cm-deck-edge-l` / `-r`, 1 or 0): there the
  * screen's top bit has only the title bar beside it and takes its strength.
+ * In «Ολόκληρα tracks» with the lanes box under the facts row (`[data-deck-lanes-row]`), the panel's shape ends at the
+ * facts row's bottom, so the row's lower corners are cut there; the lanes box below is a shape of its own
+ * (lib/seeThroughShapes.ts).
  * Returns what stops it and removes them.
  */
 export function watchDeckPanelShape(panel: HTMLElement | null): (() => void) | undefined {
   if (!panel || typeof ResizeObserver === "undefined") return undefined;
   const root = document.documentElement.style;
   const screen = panel.querySelector<HTMLElement>("[data-deck-screen]");
+  const lanes = panel.querySelector<HTMLElement>("[data-deck-lanes-row]");
+  const factsRow = lanes ? panel.querySelector<HTMLElement>("[data-deck-facts-row]") : null;
   const px = (value: number) => `${Math.round(value)}px`;
   const note = () => {
     const box = panel.getBoundingClientRect();
     root.setProperty("--cm-deck-w", px(box.width));
     root.setProperty("--cm-deck-top", px(box.top));
     root.setProperty("--cm-deck-mid", px(screen ? screen.getBoundingClientRect().bottom : box.top));
-    root.setProperty("--cm-deck-bottom", px(box.bottom));
+    root.setProperty("--cm-deck-bottom", px(factsRow ? factsRow.getBoundingClientRect().bottom : box.bottom));
     root.setProperty("--cm-deck-r", "var(--radius-2xl)");
     root.setProperty("--cm-deck-screen-r", screen ? "var(--radius-2xl)" : "0px");
     root.setProperty("--cm-deck-edge-l", box.left <= 1 ? "1" : "0");
@@ -223,5 +228,6 @@ export function watchDeckPanelShape(panel: HTMLElement | null): (() => void) | u
   const observer = new ResizeObserver(note);
   observer.observe(panel);
   if (screen) observer.observe(screen);
+  if (lanes) observer.observe(lanes);
   return () => { observer.disconnect(); for (const name of DECK_SHAPE) root.removeProperty(name); };
 }
