@@ -1,8 +1,11 @@
-import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { cn } from "../../lib/cn";
 import { barSeconds } from "../../lib/beatGrid";
+import type { PartChip } from "../../lib/partStrip";
+import { PAIR_COPY } from "../../lib/transitions/brackets";
 import { CONTROL_COPY } from "../../lib/transitions/copy";
 import { sourceToAudio, windowAudioS, type LaneSpec } from "../../lib/transitions/dualWaveform";
+import { PartStrip, type PartStripProps, type StripBracket } from "../structure/PartStrip";
 import { TrackWaveform } from "../ui/TrackWaveform";
 
 export interface Span { left: number; width: number }
@@ -31,6 +34,14 @@ export function overviewViewport(l: OverviewLayout, view: { centerAudioS: number
 
 export const clampViewCenter = (l: OverviewLayout, centerAudioS: number) => clamp(centerAudioS, l.t0, l.t1);
 
+/** Use the lanes' framing rule when a bracket edit moves the window out of view. */
+export function followWindow(center: number, halfAudioS: number, lenAudioS: number): number {
+  if (center - halfAudioS > 0 || center + halfAudioS < lenAudioS) {
+    return lenAudioS <= 2 * halfAudioS ? lenAudioS / 2 : halfAudioS * 0.9;
+  }
+  return center;
+}
+
 const barAudioOf = (out: LaneSpec) => barSeconds(out.grid, out.anchorS) / (out.rate > 0 ? out.rate : 1);
 
 /** Where the view rectangle (`vp`, kept inside the strip) and the transition window's band (`win`) stand, as fractions. */
@@ -58,17 +69,45 @@ export function overviewTagDims(out: LaneSpec, inn: LaneSpec, win: { outStartS: 
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`;
 const mmss = (s: number) => `${s < 0 ? "−" : ""}${Math.floor(Math.abs(s) / 60)}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, "0")}`;
 
+function OverviewRow({ side, lane, span, chips, bracket, onBracket }: {
+  side: "out" | "in";
+  lane: LaneSpec;
+  span: Span;
+  chips?: readonly PartChip[];
+  bracket?: StripBracket;
+  onBracket?: PartStripProps["onBracket"];
+}) {
+  const outgoing = side === "out";
+  const brackets = useMemo(() => bracket ? [bracket] : undefined, [bracket]);
+  return (
+    <div className={cn("absolute inset-x-0 h-1/2", outgoing ? "top-0 pb-px" : "bottom-0 pt-px")}>
+      {/* Only the bracket slider takes the pointer above the viewport. Chip presses still pan the view. */}
+      <div className={cn("absolute inset-y-0", chips?.length && "pointer-events-none z-10 [&_[role=slider]]:pointer-events-auto")}
+        style={{ left: pct(span.left), width: pct(span.width) }}>
+        {chips?.length
+          ? <PartStrip dense chips={chips} duration={lane.duration} edge={outgoing ? "bottom" : "top"}
+              label={outgoing ? PAIR_COPY.outParts : PAIR_COPY.inParts} brackets={brackets} onBracket={onBracket} />
+          : <TrackWaveform trackId={lane.trackId} sourceRevision={lane.revision} spectral className="h-full w-full" />}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Overview strip: the outgoing track (upper half) and the incoming one (lower half) in full, the transition window as a
- * cyan band and the zoomed view as a rectangle. Dragging anywhere pans the view 1:1 (a press away from the rectangle
- * first centres it there); the rectangle is a slider for the keyboard (←/→ one bar, Shift four).
+ * cyan band and the zoomed view as a rectangle. A drag outside a bracket pans the view 1:1 (a press away from the
+ * rectangle first centres it there); the rectangle is a slider for the keyboard (←/→ one bar, Shift four).
  */
-export function TransitionOverview({ out, in: inn, window: win, view, onViewChange, className }: {
+export function TransitionOverview({ out, in: inn, window: win, view, onViewChange, outChips, inChips, brackets, onBracket, className }: {
   out: LaneSpec;
   in: LaneSpec;
   window: { outStartS: number; bars: number };
   view: { centerAudioS: number; bars: number };
   onViewChange(centerAudioS: number): void;
+  outChips?: readonly PartChip[];
+  inChips?: readonly PartChip[];
+  brackets?: { out?: StripBracket; in?: StripBracket };
+  onBracket?: PartStripProps["onBracket"];
   className?: string;
 }) {
   const layout = overviewLayout(out, inn);
@@ -77,6 +116,7 @@ export function TransitionOverview({ out, in: inn, window: win, view, onViewChan
   const { vp, win: winSpan } = overviewSpans(out, inn, win, view);
   const vpLeft = vp.left;
   const drag = useRef<{ id: number; x: number; center: number } | null>(null);
+  const linkX = (lane: LaneSpec, bracket: StripBracket) => 100 * (sourceToAudio(lane, bracket.atS) - layout.t0) / span;
 
   const setCenter = (c: number) => { const next = clampViewCenter(layout, c); if (Math.abs(next - view.centerAudioS) > 1e-9) onViewChange(next); };
 
@@ -106,18 +146,10 @@ export function TransitionOverview({ out, in: inn, window: win, view, onViewChan
 
   return (
     <div role="group" aria-label={CONTROL_COPY.overview}
-      className={cn("relative h-12 cursor-pointer touch-none select-none overflow-hidden rounded-md bg-cm-line/5", className)}
+      className={cn("relative isolate h-12 cursor-pointer touch-none select-none overflow-hidden rounded-md bg-cm-line/5", className)}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>
-      <div className="absolute inset-x-0 top-0 h-1/2 pb-px">
-        <div className="absolute inset-y-0" style={{ left: pct(layout.out.left), width: pct(layout.out.width) }}>
-          <TrackWaveform trackId={out.trackId} sourceRevision={out.revision} spectral className="h-full w-full" />
-        </div>
-      </div>
-      <div className="absolute inset-x-0 bottom-0 h-1/2 pt-px">
-        <div className="absolute inset-y-0" style={{ left: pct(layout.in.left), width: pct(layout.in.width) }}>
-          <TrackWaveform trackId={inn.trackId} sourceRevision={inn.revision} spectral className="h-full w-full" />
-        </div>
-      </div>
+      <OverviewRow side="out" lane={out} span={layout.out} chips={outChips} bracket={brackets?.out} onBracket={onBracket} />
+      <OverviewRow side="in" lane={inn} span={layout.in} chips={inChips} bracket={brackets?.in} onBracket={onBracket} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 border-x border-cm-cyan/60 bg-cm-cyan/15"
         style={{ left: pct(winSpan.left), width: pct(winSpan.width) }} />
       <div
@@ -134,6 +166,13 @@ export function TransitionOverview({ out, in: inn, window: win, view, onViewChan
         className="absolute inset-y-0 cursor-grab rounded-[3px] bg-cm-text/8 ring-1 ring-cm-text/70 ring-inset outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-cm-cyan"
         style={{ left: pct(vpLeft), width: pct(vp.width) }}
       />
+      {outChips?.length && inChips?.length && brackets?.out && brackets.in ? (
+        <svg data-overview-link aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 size-full fill-none stroke-cm-cyan/60">
+          <polyline vectorEffect="non-scaling-stroke" strokeDasharray="3 3"
+            points={`${linkX(out, brackets.out)},25 ${linkX(out, brackets.out)},50 ${linkX(inn, brackets.in)},50 ${linkX(inn, brackets.in)},75`} />
+        </svg>
+      ) : null}
     </div>
   );
 }

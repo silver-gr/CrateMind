@@ -48,7 +48,7 @@ function BracketMark({ kind, atS, duration, dense, title, ghost, movable }: {
     style={{ left: `${share(atS, duration)}%` }}
     className={cn("absolute inset-y-0 border-y-2 border-cm-cyan",
       kind === "start" ? "border-l-2" : "-translate-x-full border-r-2",
-      dense ? "w-[3px]" : "w-[5px]", (movable || ghost) && "pointer-events-none", ghost && "opacity-60")} />;
+      dense ? "w-[5px]" : "w-[7px]", (movable || ghost) && "pointer-events-none", ghost && "opacity-60")} />;
 }
 
 function bracketValueText({ kind, atS }: StripBracket, chips: readonly PartChip[]): string {

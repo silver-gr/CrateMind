@@ -209,7 +209,7 @@ describe("PartStripView", () => {
     const html = render({ chips: chips.map(chip => ({ ...chip, unsure: true })), width: 150, dense: true, edge: "bottom", brackets: [bracket] });
     expect(html).toMatch(/data-strip-label[^>]*pointer-events-none[^>]*opacity-45[^>]*>Μοτίβο<\/span>/);
     expect(html).toMatch(/data-part-chip[^>]*rounded-\[3px\][^>]*border-r[^>]*rounded-b-none[^>]*opacity-45/);
-    expect(html).toContain("w-[3px]");
+    expect(html).toContain("w-[5px]");
   });
 
   test("movable brackets are sliders and announce the chip on the correct side of the edge", () => {

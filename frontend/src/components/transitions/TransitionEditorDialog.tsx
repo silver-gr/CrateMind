@@ -18,6 +18,7 @@ import { effectiveBpm } from "../../lib/tempo";
 import { useTrackCues } from "../../lib/trackCues";
 import { useDownbeat } from "../../lib/trackDownbeat";
 import { useTrackStructure } from "../../lib/trackStructureStore";
+import { PAIR_COPY, bracketEdges, bracketWindow } from "../../lib/transitions/brackets";
 import { CONTROL_COPY, EDITOR_COPY, MIX_COPY, STRUCTURE_COPY, flagChips, stretchChip, structureHint } from "../../lib/transitions/copy";
 import { sampleCurves } from "../../lib/transitions/curves";
 import {
@@ -34,6 +35,8 @@ import { resolveAnchors, tempoDeviation, tempoMatchRate, type LaneInput } from "
 import { bassEntryS, bassStopS } from "../../lib/transitions/structurePlacement";
 import { pairKey, type SetTransition } from "../../lib/transitions/types";
 import type { SetTrackRow, Track } from "../../lib/types";
+import { usePartChips } from "../../lib/usePartChips";
+import type { StripBracket } from "../structure/PartStrip";
 import { Artwork } from "../ui/Artwork";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
@@ -42,7 +45,7 @@ import { Kbd, TipWithKey } from "../ui/KeyboardHint";
 import { Tip } from "../ui/tooltip";
 import { isMacPlatform } from "../../lib/settingsWindow";
 import { DurationPicker, EntryNudges, IntroLead, TempoMatch, TransitionWarnings, WindowNudges, ZoomControls, formatRate } from "./TransitionLength";
-import { TAG_SHARE, TransitionOverview, overviewLayout, overviewTagDims } from "./TransitionOverview";
+import { TAG_SHARE, TransitionOverview, followWindow, overviewLayout, overviewTagDims } from "./TransitionOverview";
 import { TransitionParams, type CurveFamily } from "./TransitionParams";
 import { TransitionPresets } from "./TransitionPresets";
 import { TransitionStructureTiming } from "./TransitionStructureTiming";
@@ -80,7 +83,8 @@ function useLaneData(track: Track, dropGapBars: Prefs["dropGapBars"]) {
   const structure = useTrackStructure(track.id);
   // The deck helper reads the current drop-gap preference when naming the parts.
   const parts = useMemo(() => laneParts(structure, grid, duration), [structure, grid, duration, dropGapBars]);
-  return { grid, cues, bpm, duration, structure, parts };
+  const chips = usePartChips(structure, grid, duration);
+  return { grid, cues, bpm, duration, structure, parts, chips };
 }
 
 /** A track's tag, drawn over its end of the overview: cover, «ΕΞΟΔΟΣ» / «ΕΙΣΟΔΟΣ», key, BPM, then title and artist. */
@@ -209,6 +213,22 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     };
   }, [grids?.out, grids?.in, from.track, to.track, out.duration, inn.duration, outStartS, inStartS, rateIn, out.structure, firstBass, out.parts, inn.parts]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const brackets = useMemo<{ out?: StripBracket; in?: StripBracket } | undefined>(() => {
+    if (!lanes || cut) return;
+    const w = { outStartS, inStartS, bars };
+    const canMark = (chips: typeof out.chips) => chips.length > 0 && chips.every(chip => chip.bars > 0);
+    return {
+      out: canMark(out.chips) ? {
+        kind: "end", atS: timeAfterBars(lanes.out.grid, outStartS, bars), label: PAIR_COPY.outEnd,
+        edges: bracketEdges("end", out.chips, w, lanes.out, lanes.in),
+      } : undefined,
+      in: canMark(inn.chips) ? {
+        kind: "start", atS: inStartS, label: PAIR_COPY.inStart,
+        edges: bracketEdges("start", inn.chips, w, lanes.out, lanes.in),
+      } : undefined,
+    };
+  }, [lanes, cut, outStartS, inStartS, bars, out.chips, inn.chips]);
+
   const curves = useMemo(() => {
     if (!grids || cut) return null;
     const span = timeAfterBars(grids.out, outStartS, bars) - outStartS;
@@ -231,14 +251,25 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
       dispatch({ type: "setAnchors", outStartS: resolved.outStartS, inStartS: resolved.inStartS, bars: introWindow?.bars });
     }
   };
-  /** A window edit from the length controls: snapped onto both grids and kept inside both tracks. */
-  const commitWindow = (w: WindowState, unit: "bar" | "beat") => {
+  /** Snap the window onto both grids and keep it inside both tracks. */
+  const commitWindow = (w: WindowState, unit: "bar" | "beat", follow = false) => {
     if (!grids) return;
     const next = snapWindow(w, { grid: grids.out, duration: out.duration, rate: 1 }, { grid: grids.in, duration: inn.duration, rate: rateIn ?? 1 }, unit);
     ensureAnchors();
     // The axis origin follows the window: shift the view so the waveforms stay put and the window moves.
-    if (next.outStartS !== outStartS) setViewState({ bars: view.bars, centerAudioS: view.centerAudioS - (next.outStartS - outStartS) });
+    let centerAudioS = view.centerAudioS - (next.outStartS - outStartS);
+    if (follow) {
+      const halfAudioS = view.bars * barSeconds(grids.out, next.outStartS) / 2;
+      const lenAudioS = windowAudioS(grids.out, next.outStartS, next.bars, 1);
+      centerAudioS = followWindow(centerAudioS, halfAudioS, lenAudioS);
+    }
+    if (centerAudioS !== view.centerAudioS) setViewState({ bars: view.bars, centerAudioS });
     dispatch({ type: "window", ...next });
+  };
+  const onBracket = (kind: StripBracket["kind"], atS: number) => {
+    if (confirmClose) return;
+    if (!grids) return;
+    commitWindow(bracketWindow(kind, atS, { outStartS, bars, inStartS }, grids.out), kind === "end" ? "bar" : "beat", true);
   };
   /** Undo or redo one edit. The view follows a moved window as it does for the length controls: the waveforms stay put. */
   const stepHistory = (type: "undo" | "redo") => {
@@ -469,6 +500,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
             <div className="@container/ov relative shrink-0" style={{ height: OVERVIEW_HEIGHT }}>
               {lanes
                 ? <TransitionOverview out={lanes.out} in={lanes.in} window={{ outStartS, bars }} view={view}
+                    outChips={out.chips} inChips={inn.chips} brackets={brackets} onBracket={onBracket}
                     onViewChange={centerAudioS => setViewState({ bars: view.bars, centerAudioS })} />
                 : <div className="absolute inset-0 rounded-md bg-cm-line/5" />}
               <OverviewTag side="out" dim={dims.out}><LaneTag label={EDITOR_COPY.outgoing} track={from.track} bpm={out.bpm} tone="out" /></OverviewTag>
