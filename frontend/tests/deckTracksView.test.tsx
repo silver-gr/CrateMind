@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import DeckViewSlot from "../src/components/DeckViewSlot";
 import { PhraseMeterView } from "../src/components/PhraseMeterStrip";
 import { WholeTrackRow } from "../src/components/WholeTrackRow";
+import { MixTrackLink } from "../src/components/mix/MixTrackLink";
 import { PartStrip, type PartStripProps } from "../src/components/structure/PartStrip";
 import { buildBeatGrid } from "../src/lib/beatGrid";
 import {
@@ -12,9 +13,15 @@ import {
   deckViewHeight, deckViewLayoutOf, deckViewMode, fittedWaveHeight, getDeckSlots, setDeckView,
   type DeckViewMode,
 } from "../src/lib/deckView";
+import { registerDeckTransport, type DeckTransport } from "../src/lib/mix/deckTransport";
+import * as liveBrackets from "../src/lib/mix/liveBrackets";
+import { LIVE_COPY, readLiveDeck } from "../src/lib/mix/liveBrackets";
+import * as mixSession from "../src/lib/mix/mixSession";
+import { getMixSession, nextStep, type MixSession, type PlannedWindow } from "../src/lib/mix/mixSession";
 import { nextUpFits } from "../src/lib/nextUp";
 import * as blockSeek from "../src/lib/phraseBlockSeek";
 import { phraseBlocks } from "../src/lib/phraseBlocks";
+import type { DeckId } from "../src/lib/player";
 import { PHRASE_METER_HEIGHT, phraseMeterFits } from "../src/lib/phraseMeter";
 import { DEFAULT_PREFS, getPref, setPref } from "../src/lib/prefs";
 import { preferenceStorage } from "../src/lib/preferenceStorage";
@@ -288,4 +295,169 @@ test("MiniPlayer creates one overview and keeps its portal after the dialogs; ch
   const portal = player.slice(player.indexOf("const overviewPortal"), player.indexOf("function toggle()"));
   expect(portal).toContain("<WholeTrackRow");
   expect(portal).not.toMatch(/\bseekTo\b|\bonSeek\b/);
+});
+
+describe("the mix's brackets on the whole-track rows", () => {
+  const nextTrack: Track = { ...track, id: 9202, absolute_path: "/synthetic/next.wav", file_name: "next.wav" };
+  // 8 bars at 120 BPM: the playing track mixes out over 34-50 s, the next one comes in at 0 s.
+  const mixWindow: PlannedWindow = {
+    kind: "mix", outStartS: 34, outEndS: 50, inStartS: 0, inEndS: 16, bars: 8, windowAudioS: 16, rateIn: 1, provisional: false,
+  };
+  const cutWindow: PlannedWindow = { ...mixWindow, kind: "cut", outStartS: duration, outEndS: duration, inEndS: 0, windowAudioS: 0 };
+  /** A set mix playing on `deck`, its window 20 s ahead (the mix clock at 0, the hand-over at 20). */
+  function playingMix(deck: DeckId = "A"): MixSession {
+    let s = nextStep({ ...getMixSession(), status: "idle" }, {
+      type: "start", id: 71, mode: "set", setId: 7, setTitle: "Set", tracks: [track, nextTrack], transitions: [],
+      startIndex: 0, restore: null, deck,
+    });
+    s = nextStep(nextStep(s, { type: "ready", deck: "A" }), { type: "ready", deck: "B" });
+    return nextStep(s, { type: "tick", now: 0, t0: 20, outEnd: 36, window: mixWindow });
+  }
+  const transport = (trackId: number, positionS: number, playing: boolean, changes: Partial<DeckTransport> = {}): DeckTransport => ({
+    trackId, grid, duration, ready: true, playing, rate: 1, position: () => positionS, engine: null, media: null,
+    onEngine: false, cues: [], bpm: 120, trackBpm: 120, play() {}, pause() {}, seekTo() {}, ...changes,
+  });
+  /** The rows read the decks through the real transport registry; the sampler's interval does not run in a static
+   *  render, so its hook reads the registered transports once, at `now`. */
+  function withMix(s: MixSession, run: () => void, { now = 0, A = transport(track.id, 14 + now, true), B = transport(nextTrack.id, 0, false),
+    structureOf = (_id: number | null): TrackStructure | null | undefined => structure }: {
+    now?: number; A?: DeckTransport | null; B?: DeckTransport | null; structureOf?: (id: number | null) => TrackStructure | null | undefined;
+  } = {}) {
+    const decks = { A, B };
+    const off = (["A", "B"] as const).flatMap(d => decks[d] ? [registerDeckTransport(d, () => decks[d]!)] : []);
+    const session = spyOn(mixSession, "useMixSession").mockReturnValue(s);
+    const sample = spyOn(liveBrackets, "useLiveSample").mockImplementation(active => active
+      ? { decks: { A: readLiveDeck("A"), B: readLiveDeck("B") }, now, outPlaying: true }
+      : { decks: { A: null, B: null }, now: 0, outPlaying: false });
+    const structures = spyOn(structureStore, "useDeckStructure").mockImplementation(structureOf);
+    try { run(); }
+    finally {
+      structures.mockRestore(); sample.mockRestore(); session.mockRestore();
+      for (const unregister of off) unregister();
+    }
+  }
+  const sliderOf = (html: string, kind: "end" | "start") => html.match(new RegExp(`<div role="slider"[^>]*data-strip-bracket="${kind}"[^>]*>`))?.[0];
+
+  test("20 s ahead, ] and its band on the playing row and [ on the next, both movable", () => {
+    withMix(playingMix(), () => {
+      const a = row();
+      const end = sliderOf(a, "end");
+      expect(end).toBeDefined();
+      expect(end).not.toContain("aria-disabled");
+      expect(a).not.toContain('data-strip-bracket="start"');
+      expectOrder(a, ["data-whole-chips", "data-whole-mix-band", "data-part-strip"]);
+      expect(a).toMatch(/<span aria-hidden="true" data-whole-mix-band="true" class="pointer-events-none absolute inset-y-0 border-x border-cm-cyan\/60 bg-cm-cyan\/15" style="left:[^"]+"/);
+      expect(a).toContain(`style="left:${100 * (34 / duration)}%;right:${100 * (1 - 50 / duration)}%"`);
+      const b = row({ deck: "B", track: nextTrack, time: 0 });
+      const start = sliderOf(b, "start");
+      expect(start).toBeDefined();
+      expect(start).not.toContain("aria-disabled");
+      expect(b).not.toContain('data-strip-bracket="end"');
+      expect(b).toContain(`style="left:0%;right:${100 * (1 - 16 / duration)}%"`);
+    });
+  });
+
+  test("5 s ahead the bracket stands fixed, titled with the lock", () => {
+    const s = playingMix();
+    withMix(s, () => {
+      expect(s.transitionAt! - 15).toBe(5);
+      const end = sliderOf(row(), "end");
+      expect(end).toContain('aria-disabled="true"');
+      expect(end).toContain(`title="${LIVE_COPY.soon}"`);
+      expect(sliderOf(row({ deck: "B", track: nextTrack, time: 0 }), "start")).toContain(`title="${LIVE_COPY.soon}"`);
+    }, { now: 15 });
+  });
+
+  test("a loading row has no band, and an end 1 µs past the duration stops the band at 100 %", () => {
+    withMix(playingMix(), () => {
+      const loading = row({ duration: 0 });
+      expect(loading).not.toContain("data-whole-mix-band");
+      expect(loading).not.toContain("data-strip-bracket");
+    });
+    const past = { ...playingMix(), window: { ...mixWindow, outStartS: 50, outEndS: duration + 1e-6 } };
+    withMix(past, () => {
+      expect(row()).toContain(`style="left:${100 * (50 / duration)}%;right:0%"`);
+    });
+  });
+
+  test("a preview, idle and a deck holding another track render the no-mix markup exactly", () => {
+    const other: Track = { ...track, id: 9203, absolute_path: "/synthetic/other.wav", file_name: "other.wav" };
+    const stub = spyOn(structureStore, "useDeckStructure").mockReturnValue(structure);
+    let today: string[];
+    try {
+      today = [row(), row({ deck: "B", track: nextTrack, time: 0 }), row({ track: other }), row({ deck: "B", track: other })];
+    } finally {
+      stub.mockRestore();
+    }
+    for (const html of today) expect(html).not.toMatch(/data-strip-bracket|data-whole-mix-band/);
+    const s = playingMix();
+    for (const quiet of [{ ...s, mode: "preview" }, { ...s, status: "idle" }] as const) {
+      withMix(quiet, () => {
+        expect(row()).toBe(today[0]);
+        expect(row({ deck: "B", track: nextTrack, time: 0 })).toBe(today[1]);
+      });
+    }
+    withMix(s, () => {
+      expect(row({ track: other })).toBe(today[2]);
+      expect(row({ deck: "B", track: other })).toBe(today[3]);
+    });
+  });
+
+  const link = () => renderToStaticMarkup(<MixTrackLink />);
+  const lines = (html: string) => [...html.matchAll(/<span class="([^"]+)" style="([^"]+)"/g)].map(([, cls, style]) => [cls, style]);
+
+  test("the link draws three dashed lines: ]'s deck, the seam, ['s deck, for a mix and a cut, started on A or B", () => {
+    const out = 100 * (50 / duration);
+    withMix(playingMix(), () => {
+      const html = link();
+      expect(html).toMatch(/^<div aria-hidden="true" data-mix-track-link="true" class="pointer-events-none absolute inset-0 z-10">/);
+      expect(lines(html)).toEqual([
+        ["absolute border-l border-dashed border-cm-cyan/60", `left:${out}%;top:20px;height:64px`],
+        ["absolute border-t border-dashed border-cm-cyan/60", `left:0%;width:${out}%;top:84px`],
+        ["absolute border-l border-dashed border-cm-cyan/60", "left:0%;top:84px;height:64px"],
+      ]);
+    });
+    // Started on B: ] is on deck B's row, [ on deck A's.
+    withMix(playingMix("B"), () => {
+      expect(lines(link()).map(([, style]) => style)).toEqual([
+        "left:0%;top:20px;height:64px", `left:0%;width:${out}%;top:84px`, `left:${out}%;top:84px;height:64px`,
+      ]);
+    }, { A: transport(nextTrack.id, 0, false), B: transport(track.id, 14, true) });
+    withMix({ ...playingMix(), window: cutWindow }, () => {
+      expect(lines(link()).map(([, style]) => style)).toEqual([
+        "left:100%;top:20px;height:64px", "left:0%;width:100%;top:84px", "left:0%;top:84px;height:64px",
+      ]);
+    });
+  });
+
+  test("no link while provisional, idle, or when either track has no structure, no grid or an uncorrected estimate", () => {
+    const s = playingMix();
+    withMix({ ...s, window: { ...mixWindow, provisional: true } }, () => expect(link()).toBe(""));
+    withMix({ ...s, status: "idle" }, () => expect(link()).toBe(""));
+    withMix({ ...s, mode: "preview" }, () => expect(link()).toBe(""));
+    withMix({ ...s, window: null }, () => expect(link()).toBe(""));
+    for (const id of [track.id, nextTrack.id]) {
+      withMix(s, () => expect(link()).toBe(""), { structureOf: asked => asked === id ? null : structure });
+      withMix(s, () => expect(link()).toBe(""), { structureOf: asked => asked === id ? undefined : structure });
+    }
+    const estimated = { ...grid, estimated: true, overridden: false };
+    for (const changes of [{ grid: null }, { grid: estimated }, { duration: 0 }, { trackId: 9203 }]) {
+      withMix(s, () => expect(link()).toBe(""), { A: transport(track.id, 14, true, changes) });
+      withMix(s, () => expect(link()).toBe(""), { B: transport(nextTrack.id, 0, false, changes) });
+    }
+    withMix(s, () => expect(link()).toBe(""), { B: null });
+    // The corrected estimate counts bars again.
+    withMix(s, () => expect(link()).toContain("data-mix-track-link"), { A: transport(track.id, 14, true, { grid: { ...estimated, overridden: true } }) });
+  });
+
+  test("the tracks branch draws the link after both whole-track slots, inside the screen block", () => {
+    const panel = source("components/DeckViewSlot.tsx");
+    const branch = panel.slice(panel.indexOf('key="whole"'), panel.indexOf("<div data-deck-facts-row"));
+    expectOrder(branch, ['{wholeSlot("A")}', '{wholeSlot("B")}', "<MixTrackLink />", "className={hairline}"]);
+    expect(panel.match(/<MixTrackLink \/>/g)).toHaveLength(1);
+    withMix(playingMix(), () => {
+      expectOrder(renderPanel(1050), ['data-deck-whole="A"', 'data-deck-whole="B"', "data-mix-track-link", "data-deck-facts-row"]);
+    });
+    expect(renderPanel(1050)).not.toContain("data-mix-track-link");
+  });
 });

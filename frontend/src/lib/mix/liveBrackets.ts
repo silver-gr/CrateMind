@@ -180,9 +180,11 @@ export function liveMark({ s, now, deck, trackId, chips, decks, saving }: {
 
   const edges = bracketEdges(kind, chips, w, { grid: out.grid, duration: out.duration, rate },
     { grid: inn.grid, duration: inn.duration, rate: w.rateIn ?? 1 }, out.positionS + LIVE_EDGE_LEAD_S * rate);
-  return edges.some(edge => !withinLanding(edge, atS))
-    ? { ...mark, bracket: { ...bracket, edges } }
-    : lock(LIVE_COPY.noRoom);
+  if (!edges.some(edge => !withinLanding(edge, atS))) return lock(LIVE_COPY.noRoom);
+  // The planner's end can sit a few ulps off its chip edge: the slider stands on the edge, so a step or a snap back
+  // to where it is moves nothing.
+  const on = edges.find(edge => withinLanding(edge, atS)) ?? atS;
+  return { ...mark, bracket: { ...bracket, atS: on, edges } };
 }
 
 let liveSaving = false;
@@ -205,6 +207,7 @@ type LiveIO = {
   transport: typeof deckTransportOf;
   structure: typeof peekTrackStructure;
   dispatch: typeof dispatchMix;
+  read: typeof api.getSetTransitions;
   save: typeof api.saveSetTransition;
   toast: Pick<typeof toast, "info" | "success" | "error">;
   emitRow: (row: SetTransition) => void;
@@ -212,13 +215,18 @@ type LiveIO = {
 
 const LIVE_IO: LiveIO = {
   session: getMixSession, now: mixClock, transport: deckTransportOf, structure: peekTrackStructure,
-  dispatch: dispatchMix, save: api.saveSetTransition, toast,
+  dispatch: dispatchMix, read: api.getSetTransitions, save: api.saveSetTransition, toast,
   emitRow: row => window.dispatchEvent(new CustomEvent("cratemind:set-transition-row", { detail: row })),
 };
 
 export async function saveLiveWindow(setId: number, row: SetTransition, w: WindowState, io: LiveIO): Promise<void> {
   try {
-    const draft = editorReducer(initEditor(row), { type: "window", outStartS: w.outStartS, bars: w.bars, inStartS: w.inStartS });
+    // Start from the server's row: the queue's copy lags an editor save whose reload never reached the mix, and
+    // writing it back would undo that save's preset and curves.
+    const fresh = await io.read(setId).then(
+      list => list.find(t => t.from_track_id === row.from_track_id && t.to_track_id === row.to_track_id),
+      () => undefined);
+    const draft = editorReducer(initEditor(fresh ?? row), { type: "window", outStartS: w.outStartS, bars: w.bars, inStartS: w.inStartS });
     const transition = await io.save(setId, savePayload(draft));
     io.dispatch({ type: "pairSaved", transition });
     io.emitRow(transition);
@@ -256,11 +264,14 @@ export function moveLiveBracket(kind: BracketKind, atS: number, seen: SeenPair, 
   // 2. Read the actual engine deadline for the current start.
   if (!out?.onEngine || !out.engine || !inn?.onEngine || !inn.engine) return LIVE_COPY.soon;
   const tCur = out.engine.timeOf(w.outStartS);
-  if (tCur == null || !(tCur - now > LIVE_EDGE_LEAD_S)) return LIVE_COPY.soon;
+  // No time at all: a loop holds the playhead short of the start.
+  if (tCur == null) return LIVE_COPY.paused;
+  if (!(tCur - now > LIVE_EDGE_LEAD_S)) return LIVE_COPY.soon;
 
-  // 3. Use a fresh edge, never the number the drag remembered.
+  // 3. Use a fresh edge, never the number the drag remembered; the edge the bracket stands on moves nothing.
   const edge = bracket.edges?.find(e => withinLanding(e, atS));
   if (edge === undefined) return LIVE_COPY.refused;
+  if (withinLanding(edge, bracket.atS)) return null;
 
   // 4. Snap with the same bounds and unit that offered the edge.
   if (!out.grid || !inn.grid) return LIVE_COPY.refused;
@@ -277,9 +288,11 @@ export function moveLiveBracket(kind: BracketKind, atS: number, seen: SeenPair, 
     return LIVE_COPY.refused;
   }
 
-  // 6. Check the real deadline for the newly planned start too.
+  // 6. Check the real deadline for the newly planned start too, and that a loop does not hold back its end (the
+  // conductor cannot arm a window whose end it cannot time).
   const tNew = out.engine.timeOf(plan.outStartS);
-  if (tNew == null || !(tNew - now >= LIVE_EDGE_LEAD_S)) return LIVE_COPY.soon;
+  if (tNew == null || out.engine.timeOf(plan.outEndS) == null) return LIVE_COPY.paused;
+  if (!(tNew - now >= LIVE_EDGE_LEAD_S)) return LIVE_COPY.soon;
 
   // 7. Only persist an override the reducer accepted.
   const { outStartS, inStartS, bars } = plan;
@@ -303,7 +316,9 @@ export function useLiveMark(deck: DeckId, trackId: number | null, chips: readonl
   const mark = liveMark({ s, now, deck, trackId, chips, decks, saving });
   const brackets = useStableBrackets(mark?.bracket ?? null);
   const from = s.queue[s.index]?.trackId, to = s.queue[s.index + 1]?.trackId;
-  const onBracket: PartStripProps["onBracket"] = mark?.bracket?.edges && from != null && to != null ? (kind, atS) => {
+  // Offered while locked too, so the strip keeps one focusable slider through a lock (a slider swapped for a mark
+  // drops the focus to the page, where ←/→ seek the playing deck).
+  const onBracket: PartStripProps["onBracket"] = mark?.bracket && from != null && to != null ? (kind, atS) => {
     const message = moveLiveBracket(kind, atS, { session: s.id, from, to });
     if (message !== null) LIVE_IO.toast.info(message);
   } : undefined;

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { act, createElement, Fragment } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
+import { toast } from "sonner";
 import type { StripBracket } from "../src/components/structure/PartStrip";
 import type { StretchDeck } from "../src/lib/audio/stretchDeck";
 import type { BeatGrid } from "../src/lib/beatGrid";
@@ -12,7 +13,7 @@ import {
   useLiveSample, useLiveSaving, useStableBrackets, type LiveDeck,
 } from "../src/lib/mix/liveBrackets";
 import {
-  getMixSession, laneOf, nextStep, pairParams, type MixEvent, type MixSession, type PlannedWindow, type StartInput,
+  dispatchMix, getMixSession, laneOf, nextStep, pairParams, type MixEvent, type MixSession, type PlannedWindow, type StartInput,
 } from "../src/lib/mix/mixSession";
 import * as mixSession from "../src/lib/mix/mixSession";
 import { partChips } from "../src/lib/partStrip";
@@ -186,6 +187,7 @@ function fixture(initial = session()) {
     session: () => s, now: () => 0, transport: (d: DeckId) => d === s.currentDeck ? out : inn,
     structure: mock((id: number): TrackStructure | null | undefined => ({ ...structure, track_id: id })),
     dispatch: mock((e: MixEvent) => { s = nextStep(s, e); }),
+    read: mock((_id: number): Promise<SetTransition[]> => Promise.resolve([])),
     save: mock((_id: number, _body: SaveBody) => saveResult.promise), emitRow: mock((_row: SetTransition) => {}),
     toast: { success: mock((_message: string) => 1), error: mock((_message: string) => 1), info: mock((_message: string) => 1) },
   } satisfies TestIO;
@@ -233,10 +235,12 @@ describe("moveLiveBracket release checks", () => {
     expect(f.io.dispatch).not.toHaveBeenCalled();
   });
 
-  test.each([null, 10])("2 rejects a loop or deadline at the limit (%s) before checking the drop edge", currentTime => {
+  test.each([
+    [null, LIVE_COPY.paused], [10, LIVE_COPY.soon],
+  ] as const)("2 rejects a loop or deadline at the limit (%s) before checking the drop edge", (currentTime, reason) => {
     const f = fixture();
     f.timeOf.mockReturnValueOnce(currentTime);
-    expect(moveLiveBracket("end", 96.002, seen, f.io)).toBe(LIVE_COPY.soon);
+    expect(moveLiveBracket("end", 96.002, seen, f.io)).toBe(reason);
     expect(f.timeOf.mock.calls).toEqual([[64]]);
     expect(f.io.dispatch).not.toHaveBeenCalled();
   });
@@ -311,12 +315,32 @@ describe("moveLiveBracket release checks", () => {
     } finally { dryRun.mockRestore(); }
   });
 
-  test.each([null, 9.99])("6 rejects a loop or new deadline below the lead (%s)", newTime => {
+  test.each([
+    [null, LIVE_COPY.paused, [[64], [80]]], [9.99, LIVE_COPY.soon, [[64], [80], [96]]],
+  ] as const)("6 rejects a loop or new deadline below the lead (%s)", (newTime, reason, calls) => {
     const f = fixture();
     f.timeOf.mockReturnValueOnce(20).mockReturnValueOnce(newTime);
-    expect(moveLiveBracket("end", 96, seen, f.io)).toBe(LIVE_COPY.soon);
-    expect(f.timeOf.mock.calls).toEqual([[64], [80]]);
+    expect(moveLiveBracket("end", 96, seen, f.io)).toBe(reason);
+    expect(f.timeOf.mock.calls).toEqual(calls);
     expect(f.io.dispatch).not.toHaveBeenCalled();
+  });
+
+  test("6 refuses a drop whose new end a loop holds back, though its start is timed", () => {
+    const f = fixture();
+    f.timeOf.mockReturnValueOnce(20).mockReturnValueOnce(36).mockReturnValueOnce(null);
+    expect(moveLiveBracket("end", 96, seen, f.io)).toBe(LIVE_COPY.paused);
+    expect(f.timeOf.mock.calls).toEqual([[64], [80], [96]]);
+    expect(f.io.dispatch).not.toHaveBeenCalled();
+  });
+
+  test("3 a release on the edge the bracket stands on moves nothing, even a few ulps off the planner's end", () => {
+    const twin = session({ setId: 7, transitions: [row] }, { ...planned, outStartS: 80, outEndS: 96 + 1e-12 });
+    expect(mark({ s: twin })).toMatchObject({ atS: 96 + 1e-12, bracket: { atS: 96 } });
+    const f = fixture(twin);
+    expect(moveLiveBracket("end", 96, seen, f.io)).toBeNull();
+    expect(f.io.dispatch).not.toHaveBeenCalled();
+    expect(f.io.save).not.toHaveBeenCalled();
+    expect(readSaving()).toBe(false);
   });
 
   test("7 accepts a new start exactly 10 seconds ahead and dispatches the planner's window once", () => {
@@ -368,6 +392,8 @@ function readSaving(): boolean {
 
 const shorter = { ...planned, bars: 2, outEndS: 68, inEndS: 4, windowAudioS: 4 };
 const saved: SetTransition = { ...row, id: 8, persisted: true, bars: 2, out_anchor_s: 92, in_anchor_s: 0 };
+// The save waits for its server read: let every pending promise step run.
+const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
 describe("live saves", () => {
   const points = { volume: { out: [[0, 1], [0.5, 0.4], [1, 0]] } } satisfies SetTransition["curve_points"];
@@ -382,6 +408,8 @@ describe("live saves", () => {
       expect(moveLiveBracket("end", 96, seen, f.io)).toBeNull();
       expect(readSaving()).toBe(true);
       expect(moveLiveBracket("start", 32, seen, f.io)).toBe(LIVE_COPY.saving);
+      await flush();
+      expect(f.io.read).toHaveBeenCalledWith(7);
       expect(f.io.save).toHaveBeenCalledTimes(1);
       expect(f.io.save).toHaveBeenCalledWith(7, expect.objectContaining({
         ...expected, from_track_id: 1, to_track_id: 2, bars: 2, out_anchor_s: 92, in_anchor_s: 0,
@@ -389,6 +417,7 @@ describe("live saves", () => {
     } finally {
       f.saveResult.resolve(saved);
       await f.saveResult.promise;
+      await flush();
     }
     expect(readSaving()).toBe(false);
     expect(f.io.dispatch.mock.calls).toEqual([
@@ -408,6 +437,7 @@ describe("live saves", () => {
     } finally {
       f.saveResult.reject(new Error("offline"));
       await f.saveResult.promise.catch(() => {});
+      await flush();
     }
     expect(f.io.toast.error).toHaveBeenCalledWith(LIVE_COPY.saveFailed);
     expect(f.io.toast.success).not.toHaveBeenCalled();
@@ -426,10 +456,41 @@ describe("live saves", () => {
     } finally {
       f.saveResult.resolve(saved);
       await f.saveResult.promise;
+      await flush();
     }
     expect(f.io.session()).toMatchObject({ id: 12, override: null });
     expect(f.io.session().queue[0].transition).toBe(saved);
     expect(f.io.emitRow).toHaveBeenCalledWith(saved);
+    expect(readSaving()).toBe(false);
+  });
+
+  test("the save starts from the server's row, so a lagging queue copy never undoes an editor save; a failed read falls back", async () => {
+    const points = { volume: { out: [[0, 1], [0.5, 0.4], [1, 0]] } } satisfies SetTransition["curve_points"];
+    const server: SetTransition = { ...row, id: 9, persisted: true, preset: "custom", curve_points: points };
+    const f = fixture(session({ setId: 7, transitions: [row] }, shorter));
+    f.io.read.mockResolvedValueOnce([{ ...row, from_track_id: 2, to_track_id: 3 }, server]);
+    try {
+      expect(moveLiveBracket("end", 96, seen, f.io)).toBeNull();
+      await flush();
+      expect(f.io.save).toHaveBeenCalledWith(7, expect.objectContaining({
+        preset: "custom", curve_points: points, from_track_id: 1, to_track_id: 2, bars: 2, out_anchor_s: 92,
+      }));
+    } finally {
+      f.saveResult.resolve(saved);
+      await f.saveResult.promise;
+      await flush();
+    }
+    const g = fixture(session({ setId: 7, transitions: [row] }, shorter));
+    g.io.read.mockRejectedValueOnce(new Error("offline"));
+    try {
+      expect(moveLiveBracket("end", 96, seen, g.io)).toBeNull();
+      await flush();
+      expect(g.io.save).toHaveBeenCalledWith(7, expect.objectContaining({ preset: "fade", from_track_id: 1, out_anchor_s: 92 }));
+    } finally {
+      g.saveResult.resolve(saved);
+      await g.saveResult.promise;
+      await flush();
+    }
     expect(readSaving()).toBe(false);
   });
 });
@@ -538,9 +599,51 @@ describe("live bracket hooks", () => {
       await renderBracket({ ...bracket, edges: [64, 128] });
       expect(brackets!).not.toBe(first);
       expect(brackets![0].edges).toEqual([64, 128]);
+      // Each part of the key redraws: a moved bracket, then a lock, then another lock.
+      let previous = brackets!;
+      for (const value of [
+        { ...bracket, atS: 96, edges: [64, 128] },
+        { kind: "end", atS: 96, label: PAIR_COPY.outEnd, locked: LIVE_COPY.soon },
+        { kind: "end", atS: 96, label: PAIR_COPY.outEnd, locked: LIVE_COPY.mixing },
+      ] satisfies StripBracket[]) {
+        await renderBracket(value);
+        expect(brackets!).not.toBe(previous);
+        expect(brackets![0]).toEqual(value);
+        previous = brackets!;
+      }
       await renderBracket(null);
       expect(brackets!).toBeUndefined();
     });
+  });
+
+  test("useLiveMark offers onBracket with the bracket, while it is locked too, and toasts what the release returns", async () => {
+    if (getMixSession().status !== "idle") { dispatchMix({ type: "stop", reason: "test" }); dispatchMix({ type: "stopped" }); }
+    const f = fixture();
+    const unregister = [registerDeckTransport("A", () => f.out), registerDeckTransport("B", () => f.inn)];
+    let now = 0;
+    const clock = spyOn(mixSession, "mixClock").mockImplementation(() => now);
+    const useSession = spyOn(mixSession, "useMixSession").mockReturnValue(session());
+    const info = spyOn(toast, "info").mockImplementation(() => 1);
+    try {
+      await withRoot(async (root, { timers }) => {
+        let live: ReturnType<typeof useLiveMark> | undefined;
+        function Probe() { live = useLiveMark("A", 1, chips); return null; }
+        await act(async () => root.render(createElement(Probe)));
+        expect(live?.brackets?.[0]).toMatchObject({ kind: "end", atS: 80 });
+        expect(live?.brackets?.[0].edges?.length).toBeGreaterThan(1);
+        expect(typeof live?.onBracket).toBe("function");
+        // The store holds no such session, so the release refuses at its first check and the hook says so.
+        live?.onBracket?.("end", 96);
+        expect(info.mock.calls).toEqual([[LIVE_COPY.refused]]);
+        now = 12;
+        await act(async () => [...timers.values()][0]());
+        expect(live?.brackets?.[0]).toMatchObject({ kind: "end", locked: LIVE_COPY.soon });
+        expect(typeof live?.onBracket).toBe("function");
+      });
+    } finally {
+      info.mockRestore(); useSession.mockRestore(); clock.mockRestore();
+      for (const off of unregister) off();
+    }
   });
 });
 
@@ -551,7 +654,11 @@ test("the sampler keeps its visibility and cleanup pins, and the sole override s
     'document.removeEventListener("visibilitychange", onVisibilityChange)',
     'new CustomEvent("cratemind:set-transition-row", { detail: row })',
   ]) expect(source).toContain(pin);
-  expect(source.match(/\{ type: "override"/g)).toHaveLength(1);
+  // One sender in the whole app, so a view can never dispatch an override from values it rendered with.
+  const src = new URL("../src/", import.meta.url).pathname;
+  const senders = [...new Bun.Glob("**/*.{ts,tsx}").scanSync({ cwd: src })].flatMap(file =>
+    (readFileSync(`${src}${file}`, "utf8").match(/\{\s*type:\s*"override",/g) ?? []).map(() => file));
+  expect(senders).toEqual(["lib/mix/liveBrackets.ts"]);
   expect(source).not.toMatch(/\.(?:seekTo|play|pause|load)\s*\(|\brequestAnimationFrame\s*\(/);
   expect(source).not.toContain('"cratemind:set-transition"');
 });

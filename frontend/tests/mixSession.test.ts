@@ -1381,7 +1381,16 @@ describe("reducer: the live override", () => {
     const changed = (s: MixSession, tracks: Track[], transitions: SetTransition[]) => nextStep(s, { type: "setChanged", tracks, transitions });
     expect(changed(o, T, [row(), TR[1]]).override).toBe(o.override);
     expect(changed(o, T, [row({ out_anchor_s: 184.0009, in_anchor_s: 7.9991 }), TR[1]]).override).toBe(o.override);
-    expect(changed(o, T, [blend(1, 2), TR[1]]).override).toBeNull(); // «Επαναφορά σε Αυτόματο»: no anchors
+    // The pair's row read again unchanged (another pair edited, its live save in flight or failed): the drag stays.
+    expect(changed(o, T, [blend(1, 2), TR[1]]).override).toBe(o.override);
+    expect(changed(o, [...T, track(4)], [blend(1, 2), TR[1], blend(3, 4)]).override).toBe(o.override);
+    // «Επαναφορά σε Αυτόματο» of a saved row: no anchors, no saved time.
+    const savedRow = row({ updated_at: "2026-12-14T21:00:00" });
+    const held = changed(o, T, [savedRow, TR[1]]);
+    expect(held.override).toBe(o.override);
+    expect(changed(held, T, [blend(1, 2), TR[1]]).override).toBeNull();
+    // An editor save of the pair with another window (a new saved time) wins.
+    expect(changed(held, T, [{ ...savedRow, updated_at: "2026-12-14T21:01:00", out_anchor_s: 120 }, TR[1]]).override).toBeNull();
     expect(changed(o, T, [row({ out_anchor_s: 184.002 }), TR[1]]).override).toBeNull();
     expect(changed(o, T, [row({ in_anchor_s: 10 }), TR[1]]).override).toBeNull();
     expect(changed(o, T, [row({ in_anchor_s: null }), TR[1]]).override).toBeNull();

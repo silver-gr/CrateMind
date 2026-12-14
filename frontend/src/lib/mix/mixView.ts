@@ -1,14 +1,14 @@
 import { BLOCKS_MISSING_TEXT } from "../../components/PhraseBlockRow";
 import type { StripBracket } from "../../components/structure/PartStrip";
-import type { BeatGrid } from "../beatGrid";
 import { partChips, type PartChip } from "../partStrip";
 import type { DeckId } from "../player";
 import type { TrackStructure } from "../trackStructure";
 import { PAIR_COPY } from "../transitions/brackets";
 import type { Track } from "../types";
+import { LIVE_READ_MS, liveMark, liveSession, type LiveDeck } from "./liveBrackets";
 import { canSkip, inTransitionWindow, otherDeck, type MixSession } from "./mixSession";
 
-export const MIX_VIEW_READ_MS = 250;
+export const MIX_VIEW_READ_MS = LIVE_READ_MS;
 export const MIX_VIEW_COPY = {
   title: "Προβολή μίξης",
   now: "τώρα",
@@ -23,21 +23,13 @@ export const MIX_VIEW_COPY = {
   seeking: "Ψάχνω το επόμενο track…",
   loadingNext: "Φορτώνει το επόμενο track…",
   edit: "Επεξεργασία μετάβασης",
-  setLocked: "Αλλάζει στην «Επεξεργασία μετάβασης» του set.",
-  listLocked: "Στην αυτόματη μίξη τα σημεία δεν αλλάζουν.",
   ...PAIR_COPY,
 } as const;
 
-export type DeckSnap = {
-  trackId: number | null;
-  grid: BeatGrid | null;
-  duration: number;
-  ready: boolean;
-  playing: boolean;
-  positionS: number;
-};
+export type DeckSnap = LiveDeck;
 
 type DeckSnaps = Record<DeckId, DeckSnap | null>;
+type LiveRowContext = { s: MixSession; now: number; decks: DeckSnaps; saving: boolean };
 type Pair<T> = { playing: T; next: T };
 type RowInput = { track: Track; deck: DeckId; snapshot: DeckSnap | null; duration: number };
 type Span = { start: number; end: number };
@@ -53,8 +45,7 @@ export type MixViewRow = {
   band: Span | null;
 };
 
-export const showsMixViewSession = (s: MixSession): boolean =>
-  s.mode !== "preview" && s.status !== "idle" && s.status !== "stopping";
+export const showsMixViewSession = liveSession;
 
 /** The queue identifies each row. A freed deck can still report the last track after a hand-over. */
 export function mixViewPair(s: MixSession, decks: DeckSnaps): Pair<RowInput | null> {
@@ -83,7 +74,7 @@ const EMPTY_CHIPS: readonly PartChip[] = [];
 const clampShare = (value: number) => Math.max(0, Math.min(1, value));
 
 function makeRow(input: RowInput, structure: TrackStructure | null | undefined, prepared: readonly PartChip[] | undefined,
-  incoming: boolean, mixing: boolean, window: MixSession["window"], locked: string): MixViewRow {
+  incoming: boolean, mixing: boolean, live: LiveRowContext | null): MixViewRow {
   const { track, deck, snapshot, duration } = input;
   const row: MixViewRow = { track, deck, duration, chips: EMPTY_CHIPS, message: null, positionS: null, bracket: null, band: null };
   if (!snapshot) return { ...row, message: incoming ? MIX_VIEW_COPY.loadingNext : MIX_VIEW_COPY.loading };
@@ -96,40 +87,38 @@ function makeRow(input: RowInput, structure: TrackStructure | null | undefined, 
   if (!chips.length || !(duration > 0 && Number.isFinite(duration))) return row;
   row.chips = chips;
   if (snapshot.ready && snapshot.playing && (!incoming || mixing)) row.positionS = snapshot.positionS;
-  if (window == null || (incoming && window.provisional)) return row;
-
-  const startS = Math.max(0, Math.min(duration, incoming ? window.inStartS : window.outStartS));
-  const endS = Math.max(0, Math.min(duration, incoming ? window.inEndS : window.outEndS));
-  if (endS > startS) row.band = { start: startS / duration, end: endS / duration };
-  if (chips.every(chip => chip.bars > 0)) {
-    row.bracket = incoming
-      ? { kind: "start", atS: startS, label: PAIR_COPY.inStart, locked }
-      : { kind: "end", atS: endS, label: PAIR_COPY.outEnd, locked };
+  const mark = live && liveMark({ ...live, deck, trackId: track.id, chips });
+  row.bracket = mark?.bracket ?? null;
+  if (mark?.band) {
+    const start = clampShare(mark.band.startS / duration);
+    const end = clampShare(mark.band.endS / duration);
+    if (end > start) row.band = { start, end };
   }
   return row;
 }
 
 export type MixViewModel = ReturnType<typeof mixViewModel>;
 
-export function mixViewModel({ s, now, outPlaying, decks, structures, chips }: {
+export function mixViewModel({ s, now, outPlaying, decks, structures, chips, saving = false }: {
   s: MixSession;
   now: number;
   outPlaying: boolean;
   decks: DeckSnaps;
   structures: Pair<TrackStructure | null | undefined>;
   chips?: Pair<readonly PartChip[]>;
+  saving?: boolean;
 }) {
   const pair = mixViewPair(s, decks);
   if (!pair.playing) return { state: "empty" as const };
 
   const mixing = inTransitionWindow(s, now);
   const state = mixing ? "mixing" : s.status === "armed" ? "armed" : s.status === "loading" ? "loading" : "playing";
-  const locked = s.setId === null ? MIX_VIEW_COPY.listLocked : MIX_VIEW_COPY.setLocked;
   const window = pair.next ? s.window : null;
-  const playing = makeRow(pair.playing, structures.playing, chips?.playing, false, mixing, window, locked);
-  const next = pair.next ? makeRow(pair.next, structures.next, chips?.next, true, mixing, window, locked) : null;
+  const live = pair.next ? { s, now, decks, saving } : null;
+  const playing = makeRow(pair.playing, structures.playing, chips?.playing, false, mixing, live);
+  const next = pair.next ? makeRow(pair.next, structures.next, chips?.next, true, mixing, live) : null;
   const linkSpan = playing.bracket && next?.bracket
-    ? { from: playing.bracket.atS / playing.duration, to: next.bracket.atS / next.duration }
+    ? { from: clampShare(playing.bracket.atS / playing.duration), to: clampShare(next.bracket.atS / next.duration) }
     : null;
   const progress = mixing && window?.kind === "mix" && window.windowAudioS > 0 && s.transitionAt != null
     ? clampShare((now - s.transitionAt) / window.windowAudioS) : null;

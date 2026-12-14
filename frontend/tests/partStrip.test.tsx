@@ -231,6 +231,26 @@ describe("PartStripView", () => {
     expect(html).toMatch(/data-strip-bracket[^>]*border-cm-cyan/);
     expect(html).not.toMatch(/tabindex|role="slider"|opacity-/);
   });
+
+  test("on a strip that moves brackets, a locked bracket stays one focusable slider, disabled, so a lock never drops the focus", () => {
+    const locked = "Αποθήκευση στο set…";
+    const html = render({ onBracket: () => {}, brackets: [{ ...bracket, edges: undefined, locked }] });
+    expect(html.match(/role="slider"/g)).toHaveLength(1);
+    expect(html).toMatch(/role="slider" tabindex="0"[^>]*aria-disabled="true" title="Αποθήκευση στο set…"/);
+    expect(html).toContain('aria-valuemin="32" aria-valuemax="32" aria-valuenow="32"');
+    expect(html).toContain("cursor-default");
+    expect(html).not.toContain("cursor-ew-resize");
+    // Without a lock and without edges it is the plain mark, as on a strip that does not move brackets.
+    expect(render({ onBracket: () => {}, brackets: [{ ...bracket, edges: [] }] })).not.toContain('role="slider"');
+  });
+
+  test("a slider's grab area stays inside the strip at its ends, and its range always holds its value", () => {
+    const atZero = render({ brackets: [{ ...bracket, kind: "start", atS: 0, label: PAIR_COPY.inStart }] });
+    expect(atZero).toMatch(/role="slider"[^>]*left:clamp\(8px, 0%, calc\(100% - 8px\)\)/);
+    // The planner's end past the last edge (not yet on one): the range reaches it.
+    const past = render({ brackets: [{ ...bracket, atS: 130.4 }] });
+    expect(past).toContain('aria-valuemin="32" aria-valuemax="130" aria-valuenow="130"');
+  });
 });
 
 const src = fileURLToPath(new URL("../src/", import.meta.url));

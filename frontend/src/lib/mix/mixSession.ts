@@ -123,6 +123,10 @@ const LAST_CHANCE_S = 2;
 export const LIVE_LOCK_S = ARM_BEFORE_END_S;
 /** Anchors this close count as the same (a saved row against the override). */
 const ANCHOR_EPS = 0.001;
+/** The same saved row read again (a saved row's every edit moves `updated_at`; a row never saved has none). */
+const sameRow = (a: SetTransition | null, b: SetTransition | null): boolean => a === b || (a != null && b != null
+  && a.updated_at === b.updated_at && a.preset === b.preset && a.bars === b.bars
+  && a.out_anchor_s === b.out_anchor_s && a.in_anchor_s === b.in_anchor_s);
 
 const IDLE: MixSession = {
   id: 0, status: "idle", mode: "set", setId: null, setTitle: "", queue: [], index: 0, currentDeck: "A", expected: { A: null, B: null },
@@ -275,13 +279,15 @@ export function nextStep(s: MixSession, e: MixEvent): MixSession {
         expected = { ...expected, [nextDeck]: next ? { trackId: next.trackId, token: TO_LOAD } : null };
         ready = { ...ready, [nextDeck]: false };
       }
-      // The override stays only for the same pair, and in a set mix only while the pair's row carries its window
-      // (an editor save or «Επαναφορά σε Αυτόματο» of the pair wins).
+      // The override stays only for the same pair, and in a set mix only while the pair's row carries its window or
+      // comes back unchanged (another pair's edit, a live save in flight or failed, a pair without a row): an editor
+      // save or «Επαναφορά σε Αυτόματο» of the pair changes the row, and wins.
       const o = s.override;
       const row = queue[0].transition;
       const keep = o != null && queue[0].trackId === o.from && next?.trackId === o.to && (s.setId === null || (row != null
         && row.out_anchor_s != null && Math.abs(row.out_anchor_s - o.outStartS) <= ANCHOR_EPS
-        && row.in_anchor_s != null && Math.abs(row.in_anchor_s - o.inStartS) <= ANCHOR_EPS && row.bars === o.bars));
+        && row.in_anchor_s != null && Math.abs(row.in_anchor_s - o.inStartS) <= ANCHOR_EPS && row.bars === o.bars)
+        || sameRow(row, cur.transition));
       return {
         ...s, queue, index: 0, expected, ready, window: committed ? s.window : null, transitionPreset: presetOf(next ? queue[0] : undefined),
         override: keep ? o : null,

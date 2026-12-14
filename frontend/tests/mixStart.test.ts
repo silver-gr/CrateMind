@@ -6,8 +6,9 @@ import {
 } from "../src/lib/mix/mixStart";
 import type { DeckId, DeckSlots } from "../src/lib/player";
 import { PRESETS } from "../src/lib/transitions/presets";
-import type { SetTransition } from "../src/lib/transitions/types";
+import { pairKey, type SetTransition } from "../src/lib/transitions/types";
 import type { Track } from "../src/lib/types";
+import { withLiveRows } from "../src/lib/useSetEditor";
 
 const track = (id: number) => ({ id, title: `T${id}`, file_name: `t${id}.wav` }) as Track;
 const slotsWith = (a: number | null, b: number | null): DeckSlots => ({
@@ -210,24 +211,46 @@ describe("Set Builder wiring", () => {
     expect(effect).toBeGreaterThan(reloadListener);
     const patch = hook.slice(effect, hook.indexOf("}, []);", rowListener));
     expect(patch).toContain("if (detail == null || detail.set_id !== activeSetId.current) return;");
-    expect(patch).toContain("++transitionVersion.current;");
+    expect(patch).toContain("liveRows.current.set(key, { row: detail, at: ++rowStamp.current });");
+    expect(patch).not.toContain("transitionVersion");
     expect(patch).toContain("const key = pairKey(detail.from_track_id, detail.to_track_id);");
     expect(patch).toContain("setTransitions(current => ({ ...current, [key]: detail }));");
     expect(patch).toContain('window.removeEventListener("cratemind:set-transition-row", patch)');
     expect(patch).not.toMatch(/afterSetMutation|loadSet|api\./);
   });
 
-  test("the editor event checks its transition request number before replacing rows or notifying the mix", () => {
+  test("the editor event drops only an older reload, and every read lays the live rows saved after it over its answer", () => {
     const reload = hook.slice(hook.indexOf("const reload ="), hook.indexOf('window.addEventListener("cratemind:set-transition"'));
     expect(reload).toContain("const request = ++transitionVersion.current;");
+    expect(reload.indexOf("const since = rowStamp.current;")).toBeLessThan(reload.indexOf("api.getSetTransitions(id)"));
     const check = reload.indexOf("if (activeSetId.current !== id || request !== transitionVersion.current) return;");
-    expect(check).toBeGreaterThan(reload.indexOf("api.getSetTransitions(id).then(list =>"));
-    expect(reload.indexOf("setTransitions(transitionsByPair(list))")).toBeGreaterThan(check);
-    expect(reload.indexOf("afterSetMutation({ ok: true")).toBeGreaterThan(check);
-    expect(hook).toContain("const transitionRequest = ++transitionVersion.current;");
-    expect(hook).toContain("const nextTransitions = transitionRequest === transitionVersion.current ? fetchedTransitions : null;");
-    expect(hook).toContain("if (nextTransitions) setTransitions(transitionsByPair(nextTransitions));");
-    expect(hook).toContain("return { tracks: data.tracks.map(row => row.track), transitions: nextTransitions };");
+    expect(check).toBeGreaterThan(reload.indexOf("api.getSetTransitions(id).then(fetched =>"));
+    const merged = reload.indexOf("const list = withLiveRows(fetched, liveRows.current, since);");
+    expect(merged).toBeGreaterThan(check);
+    expect(reload.indexOf("setTransitions(transitionsByPair(list))")).toBeGreaterThan(merged);
+    expect(reload.indexOf("afterSetMutation({ ok: true")).toBeGreaterThan(merged);
+    // A full read never voids a reload or drops its own rows: it takes the stamp before it asks.
+    const load = hook.slice(hook.indexOf("const loadSet = useCallback"), hook.indexOf("}, []);", hook.indexOf("const loadSet = useCallback")));
+    expect(load).not.toContain("transitionVersion");
+    expect(load.indexOf("const since = rowStamp.current;")).toBeLessThan(load.indexOf("api.getSetTransitions(id)"));
+    expect(load).toContain("const nextTransitions = fetchedTransitions && withLiveRows(fetchedTransitions, liveRows.current, since);");
+    expect(load).toContain("if (nextTransitions) setTransitions(transitionsByPair(nextTransitions));");
+    expect(load).toContain("return { tracks: data.tracks.map(row => row.track), transitions: nextTransitions };");
+  });
+
+  test("withLiveRows lays a live row over a read sent before it, and never over a newer read", () => {
+    const row = (from: number, to: number, out: number | null): SetTransition => ({
+      ...PRESETS.fade, id: null, set_id: 7, from_track_id: from, to_track_id: to, preset: "auto", resolved_preset: "fade",
+      bars: 8, out_anchor_s: out, in_anchor_s: null, tempo_match: true, persisted: false, updated_at: null, reasons: [],
+    });
+    const dragged = row(1, 2, 120);
+    const live = new Map([[pairKey(1, 2), { row: dragged, at: 3 }]]);
+    const fetched = [row(1, 2, 100), row(2, 4, null), row(4, 3, null)];
+    // A reorder's read sent at stamp 2 answers after the drag's save (stamp 3): the drag wins, the new pairs keep their rows.
+    expect(withLiveRows(fetched, live, 2)).toEqual([dragged, fetched[1], fetched[2]]);
+    // A read sent after the save already holds it.
+    expect(withLiveRows(fetched, live, 3)).toEqual(fetched);
+    expect(withLiveRows([], live, 0)).toEqual([]);
   });
 
   test("the pill's ▶ asks for a second press while a set mix runs", () => {

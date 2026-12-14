@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MixViewBody } from "../src/components/mix/MixView";
 import type { BeatGrid } from "../src/lib/beatGrid";
+import { LIVE_COPY } from "../src/lib/mix/liveBrackets";
 import { getMixSession, nextStep, type MixSession, type PlannedWindow } from "../src/lib/mix/mixSession";
-import { MIX_VIEW_COPY, MIX_VIEW_READ_MS, mixViewModel, type DeckSnap } from "../src/lib/mix/mixView";
+import { MIX_VIEW_READ_MS, mixViewModel, type DeckSnap } from "../src/lib/mix/mixView";
 import type { TrackStructure } from "../src/lib/trackStructure";
 import type { Track } from "../src/lib/types";
 
@@ -23,7 +24,7 @@ const window: PlannedWindow = {
 };
 
 const snap = (trackId: number, overrides: Partial<DeckSnap> = {}): DeckSnap => ({
-  trackId, grid, duration: 100, ready: true, playing: true, positionS: 32, ...overrides,
+  trackId, grid, duration: 100, ready: true, playing: true, positionS: 32, rate: 1, ...overrides,
 });
 const decks = { A: snap(2, { playing: false, positionS: 4 }), B: snap(1) };
 const noop = () => {};
@@ -37,7 +38,7 @@ function session(overrides: Partial<MixSession> = {}) {
 }
 
 function input(overrides: Partial<Parameters<typeof mixViewModel>[0]> = {}) {
-  return { s: session(), now: 10, outPlaying: true, decks, structures: { playing: structure, next: structure }, ...overrides };
+  return { s: session(), now: 0, outPlaying: true, decks, structures: { playing: structure, next: structure }, ...overrides };
 }
 
 function liveModel(overrides: Parameters<typeof input>[0] = {}) {
@@ -91,19 +92,41 @@ describe("mix view model", () => {
     expect(m.linkSpan).toBeNull();
   });
 
-  test("puts fixed markers on the stored source-time endpoints and joins their shares of each track", () => {
+  test("puts movable brackets at the planned endpoints and joins their shares of each track", () => {
     const m = liveModel();
     expect(m.playing.chips.length).toBeGreaterThan(0);
     expect(m.playing.chips.every(chip => chip.bars > 0)).toBe(true);
-    expect(m.playing.bracket).toEqual({ kind: "end", atS: 80, label: "Τέλος του track που φεύγει", locked: MIX_VIEW_COPY.setLocked });
-    expect(m.next?.bracket).toEqual({ kind: "start", atS: 4, label: "Αρχή του track που μπαίνει", locked: MIX_VIEW_COPY.setLocked });
+    expect(m.playing.bracket).toEqual({ kind: "end", atS: 80, label: "Τέλος του track που φεύγει", edges: [64, 96, 100] });
+    expect(m.next?.bracket).toEqual({ kind: "start", atS: 4, label: "Αρχή του track που μπαίνει", edges: [0, 32, 64] });
     expect(m.playing.band).toEqual({ start: 0.64, end: 0.8 });
     expect(m.next?.band?.start).toBe(0.04);
     expect(m.next?.band?.end).toBeCloseTo(0.184);
     expect(m.linkSpan).toEqual({ from: 0.8, to: 0.04 });
     const automix = liveModel({ s: session({ setId: null }) });
-    expect(automix.playing.bracket?.locked).toBe("Στην αυτόματη μίξη τα σημεία δεν αλλάζουν.");
-    expect(automix.next?.bracket?.locked).toBe(automix.playing.bracket?.locked);
+    expect(automix.playing.bracket).toEqual(m.playing.bracket);
+    expect(automix.next?.bracket).toEqual(m.next?.bracket);
+  });
+
+  test("the bracket and link use the chip edge while the band uses the planned times", () => {
+    const planned = { ...window, outStartS: 48.0005, outEndS: 64.0005 };
+    const m = liveModel({ s: session({ window: planned }) });
+    expect(m.playing.bracket?.atS).toBe(64);
+    expect(m.playing.band).toEqual({ start: planned.outStartS / 100, end: planned.outEndS / 100 });
+    expect(m.linkSpan?.from).toBe(0.64);
+  });
+
+  test("locks both brackets when the window is five seconds away", () => {
+    const m = liveModel({ now: 15 });
+    expect(m.playing.bracket).toMatchObject({ kind: "end", locked: LIVE_COPY.soon });
+    expect(m.next?.bracket).toMatchObject({ kind: "start", locked: LIVE_COPY.soon });
+  });
+
+  test("saving locks both rows while keeping both sliders rendered", () => {
+    const m = liveModel({ saving: true });
+    expect(m.playing.bracket).toMatchObject({ kind: "end", locked: LIVE_COPY.saving });
+    expect(m.next?.bracket).toMatchObject({ kind: "start", locked: LIVE_COPY.saving });
+    const html = renderToStaticMarkup(<MixViewBody model={m} onMixNow={noop} onBracket={noop} />);
+    expect(html.match(/role="slider"[^>]*aria-disabled="true"/g)).toHaveLength(2);
   });
 
   test("the scheduled deck's playhead stays hidden until t0 and progress follows the audio clock", () => {
@@ -171,8 +194,8 @@ describe("mix view model", () => {
 });
 
 describe("mix view render", () => {
-  test("renders the titles and buttons before the two strips, their fixed markers, dashed link and covers", () => {
-    const html = renderToStaticMarkup(<MixViewBody model={liveModel()} onEdit={noop} onMixNow={noop} />);
+  test("renders the titles and buttons before the two strips, their sliders, dashed link and covers", () => {
+    const html = renderToStaticMarkup(<MixViewBody model={liveModel()} onEdit={noop} onMixNow={noop} onBracket={noop} />);
     for (const text of ["Προβολή μίξης", "τώρα", "επόμενο", "Πρώτο — Άλφα", "Δεύτερο — Βήτα", "Επεξεργασία μετάβασης", "Μίξη τώρα",
       "Μέρη του track που φεύγει", "Μέρη του track που μπαίνει"]) expect(html).toContain(text);
     expect(html).toContain("@container/mixview flex min-h-0 flex-1 flex-col overflow-y-auto");
@@ -183,7 +206,7 @@ describe("mix view render", () => {
     expect(html).toContain('data-strip-bracket="end"');
     expect(html).toContain('data-strip-bracket="start"');
     expect(html).toContain("border-dashed");
-    expect(html).not.toContain('role="slider"');
+    expect(html).toContain('role="slider"');
     expect(html).not.toContain('data-mix-line');
   });
 
@@ -196,6 +219,9 @@ describe("mix view render", () => {
   test("shows empty, disabled tip and live progress states with the specified copy", () => {
     const empty = renderToStaticMarkup(<MixViewBody model={{ state: "empty" }} onMixNow={noop} />);
     expect(empty).toContain("Δεν παίζει μίξη. Εδώ φαίνεται ένα set που παίζει ως μίξη ή το Automix.");
+    for (const s of [session({ status: "idle" }), session({ status: "stopping" }), session({ mode: "preview" })]) {
+      expect(renderToStaticMarkup(<MixViewBody model={mixViewModel(input({ s }))} onMixNow={noop} onBracket={noop} />)).toBe(empty);
+    }
     const disabled = renderToStaticMarkup(<MixViewBody model={liveModel({ outPlaying: false })} onMixNow={noop} />);
     expect(disabled).toContain('aria-disabled="true"');
     expect(disabled).toContain('data-tip="Μετάβαση στο επόμενο track από την επόμενη μπάρα"');
@@ -206,17 +232,16 @@ describe("mix view render", () => {
   });
 });
 
-test("the mix view only reads transport and gates skipToTransition behind canMixNow", () => {
+test("the mix view shares live sampling, never controls transport directly and gates skipToTransition behind canMixNow", () => {
   const view = readFileSync(new URL("../src/components/mix/MixView.tsx", import.meta.url), "utf8");
   const model = readFileSync(new URL("../src/lib/mix/mixView.ts", import.meta.url), "utf8");
   expect(MIX_VIEW_READ_MS).toBe(250);
-  expect(view).toContain("window.setInterval(read, MIX_VIEW_READ_MS)");
-  expect(view).toContain("if (document.hidden) return;");
-  expect(view).toContain("window.clearInterval(timer)");
-  expect(view).toContain('document.removeEventListener("visibilitychange", onVisibilityChange)');
+  expect(view).toContain("useLiveSample(");
+  expect(view).not.toContain("setInterval");
   expect(view).toContain("if (model.canMixNow) onMixNow();");
   expect(view).toContain("if (mixNowState(current, mixClock(), mixOutPlaying()).canMixNow) skipToTransition();");
   expect(view.match(/skipToTransition\(\)/g)).toHaveLength(1);
-  expect(view).not.toMatch(/\bon(?:Pick|Bracket)=/);
+  expect(view).toMatch(/\bonBracket=/);
+  expect(view).not.toMatch(/\bonPick=/);
   expect(view + model).not.toMatch(/requestAnimationFrame|\.\s*(?:seekTo|play|pause|load)\s*\(/);
 });
