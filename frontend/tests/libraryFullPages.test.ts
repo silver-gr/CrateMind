@@ -35,19 +35,27 @@ test("the full bodies occupy the list area, mount only while open, and saving hi
   expect(library).toContain("if (!open && !(keepMounted && cratesMounted)) return null;");
 });
 
-test("the mix view mounts with the other pane bodies and only reads pressed when it has room", () => {
-  expect(library).toMatch(/\{ id: "history", body: <PlayHistoryBody embedded onSetSaved=\{refreshSets\} \/> \},\s*\{ id: "mix", body: <MixView \/> \}/);
-  expect(library).toContain('const mixViewOpen = paneDrawer === "mix" && paneLayout.mode !== null;');
-  expect(library).toContain('registerMixView(() => togglePane("mix"), mixViewOpen)');
+test("the set pane keeps its toggles and supported links without a mix drawer", () => {
+  expect(library).not.toContain('{ id: "mix"');
+  expect(library).not.toContain("mixViewOpen");
+  expect(library).not.toContain("registerMixView");
   expect(library).toContain('if (paneDrawerRef.current === id) closePane();\n    else openPane(id);');
   expect(library).toContain('isPaneDrawerId(paneParam) && (paneParam === "crates" || paneParam === "analysis")');
 });
 
-test("closing the mix drawer waits for the bar to move back before restoring button focus", () => {
-  expect(library).toMatch(/if \(paneDrawerRef\.current === "mix"\) \{\s*restoreMixFocus\.current = true;/);
-  expect(library).toMatch(/if \(!restoreMixFocus\.current \|\| paneDrawer !== null \|\| paneLayout\.mode !== null\) return;\s*restoreMixFocus\.current = false;\s*if \(drawer === null\) focusPaneToggle\(setPaneDrawerId\("mix"\)\);/);
+test("closing a pane restores focus through its toggle", () => {
+  expect(library).not.toContain("restoreMixFocus");
   expect(library).toContain('button[aria-controls="${id}"]');
   expect(library).toContain('toggle?.focus({ preventScroll: true });');
+});
+
+test("the deck panel contains the sole MixView render site when the strip is present", () => {
+  const src = new URL("../src/", import.meta.url).pathname;
+  const mounts = [...new Bun.Glob("**/*.{ts,tsx}").scanSync({ cwd: src })].flatMap(file =>
+    (read(file).match(/<MixView\b/g) ?? []).map(() => file));
+  // Stage 2b runs without the strip in its own worktree. The strip model activates the one-site pin on merge.
+  const hasMixStrip = read("lib/mix/mixView.ts").includes("MIX_STRIP_HEIGHT");
+  expect(mounts).toEqual(hasMixStrip ? ["components/DeckViewSlot.tsx"] : []);
 });
 
 test("an artist from the full drawer replaces any view with one query navigation and resets scroll", () => {

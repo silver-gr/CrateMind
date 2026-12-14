@@ -2,7 +2,7 @@
 // room rule and labels, and the part that currently has room to show.
 
 import { useSyncExternalStore, type ReactNode } from "react";
-import { Blend, Boxes, ChartLine, HistoryIcon, UserRound, type AppIcon } from "./icons";
+import { Boxes, ChartLine, HistoryIcon, UserRound, type AppIcon } from "./icons";
 
 export type LibrarySplitPart = "set" | "tag";
 
@@ -32,13 +32,12 @@ export const SET_SPLIT_DEFAULT = 980;
 export const SET_SPLIT_MAX = 1600;
 export const SPLIT_WIDTH_KEY = "cm:library-split-width";
 
-export type PaneDrawerId = "crates" | "analysis" | "artists" | "history" | "mix";
+export type PaneDrawerId = "crates" | "analysis" | "artists" | "history";
 export const SET_PANE_DRAWERS: Record<PaneDrawerId, { title: string; icon: AppIcon; width: number | "fill" }> = {
   crates: { title: "Crates", icon: Boxes, width: 336 },
   analysis: { title: "Ανάλυση set", icon: ChartLine, width: 336 },
   artists: { title: "Καλλιτέχνες", icon: UserRound, width: "fill" },
   history: { title: "Ιστορικό", icon: HistoryIcon, width: "fill" },
-  mix: { title: "Προβολή μίξης", icon: Blend, width: "fill" },
 };
 export type PaneDrawerSpec = { id: PaneDrawerId; keepMounted?: boolean; body: ReactNode };
 export type PaneDrawerMode = "column" | "overlay";

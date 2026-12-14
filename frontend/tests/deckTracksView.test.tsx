@@ -6,6 +6,8 @@ import DeckViewSlot from "../src/components/DeckViewSlot";
 import { PhraseMeterView } from "../src/components/PhraseMeterStrip";
 import { WholeTrackRow } from "../src/components/WholeTrackRow";
 import { MixTrackLink } from "../src/components/mix/MixTrackLink";
+import * as nextUpStrip from "../src/components/NextUpStrip";
+import * as mixViewComponent from "../src/components/mix/MixView";
 import { PartStrip, type PartStripProps } from "../src/components/structure/PartStrip";
 import { buildBeatGrid } from "../src/lib/beatGrid";
 import {
@@ -18,6 +20,7 @@ import * as liveBrackets from "../src/lib/mix/liveBrackets";
 import { LIVE_COPY, readLiveDeck } from "../src/lib/mix/liveBrackets";
 import * as mixSession from "../src/lib/mix/mixSession";
 import { getMixSession, nextStep, type MixSession, type PlannedWindow } from "../src/lib/mix/mixSession";
+import * as mixView from "../src/lib/mix/mixView";
 import { nextUpFits } from "../src/lib/nextUp";
 import * as blockSeek from "../src/lib/phraseBlockSeek";
 import { phraseBlocks } from "../src/lib/phraseBlocks";
@@ -231,8 +234,11 @@ describe("whole-track row markup", () => {
 });
 
 /** The «Ολόκληρα tracks» panel. The defaults (dock folded, so shape "tracks"; a 262 px dock; meter on; next-up off;
- *  «Γραμμή φράσεων» at its default) keep the meaning of every call written before the "display" shape. */
-function renderPanel(innerHeight: number, { dockFolded = true, dock = DOCK, meter = true, nextUp = false, blocks = DEFAULT_PREFS.overviewBlocks, collapsed = false, layout = "tracks" as DeckViewLayout } = {}) {
+ *  «Γραμμή φράσεων» at its default; no mix) keep the meaning of every call written before the "display" shape.
+ *  `mix`: a set mix or Automix has a next transition, and the strip is a stub. */
+function renderPanel(innerHeight: number, { dockFolded = true, dock = DOCK, meter = true, nextUp = false, blocks = DEFAULT_PREFS.overviewBlocks, collapsed = false, layout = "tracks" as DeckViewLayout, mix = false } = {}) {
+  const shown = mix ? spyOn(mixView, "useMixStripShown").mockReturnValue(true) : null;
+  const stub = mix ? spyOn(mixViewComponent, "MixView").mockImplementation(() => <div data-mix-strip-stub />) : null;
   const saved = Object.getOwnPropertyDescriptor(globalThis, "window");
   const oldLayout = getPref("deckViewLayout"), oldCollapsed = getPref("deckViewCollapsed");
   const oldMeter = getPref("phraseMeter"), oldNextUp = getPref("deckNextUp");
@@ -253,6 +259,8 @@ function renderPanel(innerHeight: number, { dockFolded = true, dock = DOCK, mete
     setPref("deckNextUp", oldNextUp);
     setPref("dockCollapsed", oldDockFolded);
     setPref("overviewBlocks", oldBlocks);
+    stub?.mockRestore();
+    shown?.mockRestore();
     if (saved) Object.defineProperty(globalThis, "window", saved);
     else Reflect.deleteProperty(globalThis, "window");
   }
@@ -336,7 +344,9 @@ describe("the display shape: «Ολόκληρα tracks» with the dock open", ()
     expect(panel.indexOf("const layout: DeckPanelShape")).toBeLessThan(panel.indexOf("const tracksWave = useResizable"));
     expect(panel).toContain('min: layout === "display" ? TRACKS_LANE_MIN : WAVE_MIN_HEIGHT');
     expect(panel).toContain('const wanted = layout === "display" ? Math.max(TRACKS_LANE_MIN, wave.size) : wave.size;');
-    expect(panel).toContain("fittedWaveHeight(windowHeight, dockHeight, wanted, TOP_BAR_HEIGHT, blocks, layout)");
+    // The mix strip's 52 px joins the chrome of every fit (stage 2).
+    expect(panel).toContain("const chrome = TOP_BAR_HEIGHT + (strip ? MIX_STRIP_HEIGHT : 0);");
+    expect(panel).toContain("fittedWaveHeight(windowHeight, dockHeight, wanted, chrome, blocks, layout)");
     // «Γραμμή φράσεων» only in «Κυλιόμενες», so `tallFacts` stays off in both tracks shapes.
     expect(panel).toContain('const blocks = blocksOn === true && layout === "lanes";');
     // The width effect measures in both tracks shapes, so the meter enters the box from a 1,396 px panel in "display" too.
@@ -392,6 +402,113 @@ describe("the display shape: «Ολόκληρα tracks» with the dock open", ()
     expectOrder(folded, ['data-deck-whole="B"', "data-deck-facts-row", "data-deck-spine", "data-deck-lanes-row"]);
     expect(folded.slice(folded.indexOf("data-deck-lanes-row"))).not.toContain("data-deck-spine");
     expect(folded).not.toMatch(/data-deck-lanes-row[^>]*justify-center/);
+  });
+});
+
+describe("the mix strip in the panel", () => {
+  const DISPLAY_DOCK = 214;
+  const display = (innerHeight: number, options: Parameters<typeof renderPanel>[1] = {}) =>
+    renderPanel(innerHeight, { dockFolded: false, dock: DISPLAY_DOCK, meter: false, mix: true, ...options });
+  const lanes = (innerHeight: number, options: Parameters<typeof renderPanel>[1] = {}) =>
+    renderPanel(innerHeight, { layout: "lanes", meter: false, mix: true, ...options });
+
+  test("comes first in the fit, stands after the facts row's block and before the lanes box, and adds its height", () => {
+    const panel = source("components/DeckViewSlot.tsx");
+    expect(mixView.MIX_STRIP_HEIGHT).toBe(52);
+    expect(panel).toContain("const strip = shown && windowHeight - dockHeight - TOP_BAR_HEIGHT - MAIN_MIN_HEIGHT >= MIX_STRIP_HEIGHT;");
+    expect(panel.indexOf("const strip = shown")).toBeLessThan(panel.indexOf("const laneHeight = fittedWaveHeight("));
+    expect(panel).toContain("deckViewMode(windowHeight, dockHeight, laneHeight, chrome, blocks, layout)");
+    expect(panel).toContain("phraseMeterFits(windowHeight - (strip ? MIX_STRIP_HEIGHT : 0), dockHeight, mode, laneHeight, blocks, layout)");
+    expect(panel).toMatch(/const nextUp = nextUpOn && nextUpFits\([^\n]*\) && !strip;/);
+    expect(panel).toMatch(/const height = deckViewHeight\([^\n]*\+ \(strip \? MIX_STRIP_HEIGHT : 0\);/);
+    // One element, mounted in one of two places: alone in a panel too short for the rest, or in the panel.
+    expect(panel.match(/<MixView\b/g)).toHaveLength(1);
+    expect(panel).toContain("const mixStrip = strip && <MixView />;");
+    expect(panel.match(/\{mixStrip\}/g)).toHaveLength(2);
+    expectOrder(panel, ["const mixStrip", "if (hidden) return strip ?", "{mixStrip}</div> : null;"]);
+    expectOrder(panel.slice(panel.indexOf("{facts(\"B\")}")), ["{facts(\"B\")}", "{mixStrip}", "<div data-deck-lanes-row"]);
+  });
+
+  test("«Ολόκληρα tracks» with the dock open: between the whole tracks and the lanes box", () => {
+    const html = display(1050);
+    expectOrder(html, ['data-deck-screen="true"', 'data-deck-whole="A"', 'data-deck-whole="B"', "data-mix-strip-stub",
+      "data-deck-lanes-row", 'data-deck-lane="A"', "data-deck-spine", 'data-deck-lane="B"']);
+    expect(html).toContain('data-deck-view-mix=""');
+    // 168 + 96 + 52.
+    expect(html).toContain('style="height:316px"');
+    expect(html).not.toContain("data-deck-facts-row");
+  });
+
+  test("«Ολόκληρα tracks» with the dock folded: after the facts row, before the lanes box", () => {
+    expectOrder(renderPanel(1050, { mix: true }), ['data-deck-whole="B"', "data-deck-facts-row", "data-mix-strip-stub", "data-deck-lanes-row"]);
+  });
+
+  test("«Κυλιόμενες»: under the facts row; 394 px at 1,300; the lanes give 52 px at 900 (112 each)", () => {
+    const tall = lanes(1300);
+    expectOrder(tall, ['data-deck-lane="A"', 'data-deck-lane="B"', "data-deck-facts-row", "data-mix-strip-stub"]);
+    // 2 × 130 + 60 + 22 («Γραμμή φράσεων») + 52.
+    expect(DEFAULT_PREFS.overviewBlocks).toBe(true);
+    expect(tall).toContain('style="height:394px"');
+    const short = lanes(900);
+    expect(short.match(/data-deck-lane="[AB]" style="[^"]*height:112px"/g)).toHaveLength(2);
+    expect(short).toContain('style="height:358px"');
+  });
+
+  test("next-up gives way while the strip shows", () => {
+    // The real strip needs the player; a stub shows where it would stand.
+    const strip = spyOn(nextUpStrip, "default").mockImplementation(() => <div data-next-up-stub />);
+    try {
+      const without = lanes(1300, { nextUp: true, mix: false });
+      expect(without).toContain("data-next-up-stub");
+      expect(without).toContain('style="height:388px"');
+      const html = lanes(1300, { nextUp: true });
+      expect(html).toContain("data-mix-strip-stub");
+      expect(html).not.toContain("data-next-up-stub");
+      expect(html).toContain('style="height:394px"');
+    } finally {
+      strip.mockRestore();
+    }
+  });
+
+  test("a 404 px dock at 900: «Κυλιόμενες» folds to its facts row and the strip; the display stands as the strip alone", () => {
+    const folded = lanes(900, { dock: 404 });
+    expect(folded).not.toContain("data-deck-lane=");
+    expectOrder(folded, ["data-deck-facts-row", "data-mix-strip-stub"]);
+    expect(folded).toContain('style="height:134px"');
+    const alone = display(900, { dock: 404 });
+    expect(alone).toBe('<div data-deck-view-panel="true" data-deck-view-mix="" style="height:52px" class="relative z-20 flex shrink-0 flex-col"><div data-mix-strip-stub="true"></div></div>');
+    expect(alone).not.toContain("data-deck-facts-row");
+  });
+
+  test("the display's headers (folded lanes) keep the strip at 214 / 900", () => {
+    const headers = display(900, { collapsed: true });
+    expectOrder(headers, ['data-deck-whole="B"', "data-mix-strip-stub", "data-deck-lanes-row", "data-deck-spine"]);
+    expect(headers).not.toContain("data-deck-lane=");
+    // 168 + 60 + 52.
+    expect(headers).toContain('style="height:280px"');
+  });
+
+  test("34 to 51 px of room keeps the compact facts row without the strip; 52 px is the strip alone", () => {
+    // 576 − 262 − 40 − 240 = 34; 593 leaves 51.
+    for (const h of [576, 593]) {
+      const html = lanes(h);
+      expect(html).toContain('style="height:34px"');
+      expect(html).toContain("data-deck-facts-row");
+      expect(html).not.toMatch(/data-mix-strip-stub|data-deck-view-mix/);
+    }
+    expect(lanes(594)).toContain('<div data-deck-view-panel="true" data-deck-view-mix="" style="height:52px"');
+  });
+
+  test("with no session the panel is unchanged", () => {
+    expect(getMixSession().status).toBe("idle");
+    for (const options of [{}, { dockFolded: false, dock: DISPLAY_DOCK }, { layout: "lanes" as DeckViewLayout }]) {
+      const today = renderPanel(1050, options);
+      expect(today).not.toMatch(/data-deck-view-mix|data-mix-strip/);
+      const stub = spyOn(mixViewComponent, "MixView").mockImplementation(() => <div data-mix-strip-stub />);
+      try { expect(renderPanel(1050, options)).toBe(today); }
+      finally { stub.mockRestore(); }
+    }
+    expect(renderPanel(575)).toBe("");
   });
 });
 

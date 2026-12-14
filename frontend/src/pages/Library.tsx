@@ -82,12 +82,10 @@ import SetSplitColumn from "../components/library/SetSplitColumn";
 import { SplitMixControls } from "../components/library/SplitMixControls";
 import LibrarySplitColumn from "../components/library/LibrarySplitColumn";
 import SetPaneDrawer from "../components/library/SetPaneDrawer";
-import { MixView } from "../components/mix/MixView";
 import { ArtistsBody } from "./Artists";
 import { PlayHistoryBody } from "./PlayHistory";
 import TaggingQueuePage from "./TaggingQueue";
-import { isPaneDrawerId, panelToFold, setPaneDrawerId, SPLIT_PARTS, splitRoom, type PaneDrawerId, type PaneDrawerSpec, type PaneLayout } from "../lib/librarySplit";
-import { registerMixView } from "../lib/mix/mixViewOpener";
+import { isPaneDrawerId, panelToFold, SPLIT_PARTS, splitRoom, type PaneDrawerId, type PaneDrawerSpec, type PaneLayout } from "../lib/librarySplit";
 import { useSessionPlays } from "../lib/useSessionPlays";
 import { useAuditionAt } from "../lib/auditionAt";
 import { useSoundSort } from "../lib/useSoundSort";
@@ -305,7 +303,6 @@ export default function Library() {
   // Under `lg` the panel overlays the table rather than taking width from it, so it stays in the page there.
   const panelStatic = useMediaQuery(LIBRARY_PANEL_STATIC_QUERY);
   const pageRef = useRef<HTMLDivElement>(null);
-  const restoreMixFocus = useRef(false);
   const focusPaneToggle = useCallback((id: string) => {
     const toggle = pageRef.current?.querySelector<HTMLButtonElement>(`button[aria-controls="${id}"]`);
     toggle?.focus({ preventScroll: true });
@@ -314,20 +311,10 @@ export default function Library() {
     }
   }, []);
   const closePane = useCallback(() => {
-    if (paneDrawerRef.current === "mix") {
-      restoreMixFocus.current = true;
-    } else {
-      const focusedDrawer = document.activeElement?.closest<HTMLElement>("[data-set-pane-drawer]");
-      if (focusedDrawer && pageRef.current?.contains(focusedDrawer)) focusPaneToggle(focusedDrawer.id);
-    }
+    const focusedDrawer = document.activeElement?.closest<HTMLElement>("[data-set-pane-drawer]");
+    if (focusedDrawer && pageRef.current?.contains(focusedDrawer)) focusPaneToggle(focusedDrawer.id);
     setPaneDrawer(null);
   }, [focusPaneToggle]);
-  useLayoutEffect(() => {
-    // Wait for the Library row to hand the bar back to the set column.
-    if (!restoreMixFocus.current || paneDrawer !== null || paneLayout.mode !== null) return;
-    restoreMixFocus.current = false;
-    if (drawer === null) focusPaneToggle(setPaneDrawerId("mix"));
-  }, [drawer, paneDrawer, paneLayout.mode, focusPaneToggle]);
   const showSets = useCallback((keep: "left" | "right" | null = null) => {
     setKeep(keep);
     if (getPref("librarySplitPart") !== "set") setPref("librarySplitPart", "set");
@@ -344,8 +331,6 @@ export default function Library() {
     if (paneDrawerRef.current === id) closePane();
     else openPane(id);
   }, [closePane, openPane]);
-  const mixViewOpen = paneDrawer === "mix" && paneLayout.mode !== null;
-  useEffect(() => registerMixView(() => togglePane("mix"), mixViewOpen), [togglePane, mixViewOpen]);
   const openPageDrawer = useCallback((id: PageDrawerId) => {
     closePane();
     setDrawer(id);
@@ -1486,7 +1471,6 @@ export default function Library() {
     ) },
     { id: "artists", body: <ArtistsBody embedded onOpenArtist={openArtistFromPane} /> },
     { id: "history", body: <PlayHistoryBody embedded onSetSaved={refreshSets} /> },
-    { id: "mix", body: <MixView /> },
   ], [paneDrawer, crateProps, sets, setsState, refreshSets, activeSetId, selectedTrack, selectFromSetPanel, openArtistFromPane]);
 
   return (

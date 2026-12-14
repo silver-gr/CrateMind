@@ -1,12 +1,11 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
-import { ArrowBackUp, Blend, Repeat, SkipForward, SlidersHorizontal, X } from "../../lib/icons";
-import { setPaneDrawerId } from "../../lib/librarySplit";
+import { ArrowBackUp, Repeat, SkipForward, SlidersHorizontal, X } from "../../lib/icons";
 import { hostMixInSplit } from "../../lib/mix/mixHost";
 import {
   canSkip, inTransitionWindow, mixClock, mixOutPlaying, setMixEndless, skipToTransition, stopMixSession, useMixSession, type MixSession,
 } from "../../lib/mix/mixSession";
-import { registerMixEdit, useMixViewOpener } from "../../lib/mix/mixViewOpener";
+import { registerMixEdit } from "../../lib/mix/mixViewOpener";
 import type { Track } from "../../lib/types";
 import type { SetEditor } from "../../lib/useSetEditor";
 import { MIX_COPY } from "../../lib/transitions/copy";
@@ -43,9 +42,7 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
   style?: CSSProperties;
 }) {
   const s = useMixSession();
-  const opener = useMixViewOpener();
   const backGlyph = useIconPlay();
-  const viewGlyph = useIconPlay();
   const editGlyph = useIconPlay();
   const skipGlyph = useIconPlay();
   const endlessGlyph = useIconPlay();
@@ -86,16 +83,6 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
   );
   const buttons = (
     <>
-      {opener && (
-        <Tip side={layout === "row" ? "top" : "left"} text="Προβολή μίξης">
-          <button type="button" data-mix-view data-local-space aria-label="Προβολή μίξης"
-            aria-pressed={opener.open} aria-controls={setPaneDrawerId("mix")}
-            {...viewGlyph.hover} onClick={() => { viewGlyph.play(); opener.toggle(); }}
-            className={cn(FAB, FAB_PLAIN, FAB_TONE.blue, "w-10", opener.open && "border-cm-blue/50 text-cm-blue")}>
-            <BarIcon ref={viewGlyph.icon} icon={Blend} className="size-4" />
-          </button>
-        </Tip>
-      )}
       {own && editor && pair >= 0 && (
         <Tip side="left" text="Επεξεργασία μετάβασης">
           <button type="button" data-mix-edit aria-label="Επεξεργασία μετάβασης"

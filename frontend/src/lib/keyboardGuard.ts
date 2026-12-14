@@ -85,6 +85,8 @@ export function suppressPlaybackShortcut(target: EventTarget | null, code: strin
   if (code === "Space" && typeof el?.closest === "function" && el.closest('[role="checkbox"]')) return true;
   // Step through measured parts or load the chosen one without starting or seeking the playing deck.
   if ((code === "Space" || code.startsWith("Arrow")) && el?.closest?.("[data-part-navigator]")) return true;
+  // The mix strip takes the focus back after a hand-over unmounts a focused bracket: no seek, play or pause from there.
+  if ((code === "Space" || code.startsWith("Arrow")) && el?.closest?.("[data-mix-strip]")) return true;
   // The set action buttons activate with Space just as the menu items did.
   if (code === "Space" && typeof el?.closest === "function" && el.closest("[data-set-split-actions] button")) return true;
   // Rating, map and table buttons with local Space activation must not also start the deck.

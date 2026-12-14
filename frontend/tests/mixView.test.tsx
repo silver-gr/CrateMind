@@ -1,5 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MixViewBody } from "../src/components/mix/MixView";
 import type { BeatGrid } from "../src/lib/beatGrid";
@@ -59,7 +61,8 @@ describe("mix view model", () => {
     expect(after.next?.message).toBe("Φορτώνει το επόμενο track…");
     expect(after.next?.message).not.toBe("χρειάζεται beatgrid");
     expect(after.next?.chips).toEqual([]);
-    expect(after.linkSpan).toBeNull();
+    // Turned over (the link went with the drawer): the hand-over clears the window, so the strip has no axis.
+    expect(after.axis).toBeNull();
     expect(liveModel({ s: next, decks: { A: snap(2), B: snap(3, { playing: false }) } }).next?.chips.length).toBeGreaterThan(0);
   });
 
@@ -89,7 +92,9 @@ describe("mix view model", () => {
     expect(m.next?.chips.length).toBeGreaterThan(0);
     expect(m.next?.chips.every(chip => chip.bars > 0)).toBe(true);
     expect(m.next?.bracket?.kind).toBe("start");
-    expect(m.linkSpan).toBeNull();
+    // Turned over: without the outgoing bracket the window still lays both tracks on the strip's axis.
+    expect(m.axis?.out).not.toBeNull();
+    expect(m.axis?.in).not.toBeNull();
   });
 
   test("puts movable brackets at the planned endpoints and joins their shares of each track", () => {
@@ -101,18 +106,25 @@ describe("mix view model", () => {
     expect(m.playing.band).toEqual({ start: 0.64, end: 0.8 });
     expect(m.next?.band?.start).toBe(0.04);
     expect(m.next?.band?.end).toBeCloseTo(0.184);
-    expect(m.linkSpan).toEqual({ from: 0.8, to: 0.04 });
+    // Turned over: `]` and `[` stand at their shares of the shared axis, `[` on the window's start.
+    const axis = m.axis!;
+    expect(axis.exit).toBe(axis.x(80));
+    expect(axis.entry).toBe(axis.x(64));
+    expect(axis.in!.left + (m.next!.bracket!.atS / m.next!.duration) * axis.in!.width).toBeCloseTo(axis.entry, 12);
+    expect(axis.out.left + (m.playing.bracket!.atS / m.playing.duration) * axis.out.width).toBeCloseTo(axis.exit, 12);
     const automix = liveModel({ s: session({ setId: null }) });
     expect(automix.playing.bracket).toEqual(m.playing.bracket);
     expect(automix.next?.bracket).toEqual(m.next?.bracket);
   });
 
-  test("the bracket and link use the chip edge while the band uses the planned times", () => {
+  test("the bracket uses the chip edge while the band and the axis use the planned times", () => {
     const planned = { ...window, outStartS: 48.0005, outEndS: 64.0005 };
     const m = liveModel({ s: session({ window: planned }) });
     expect(m.playing.bracket?.atS).toBe(64);
     expect(m.playing.band).toEqual({ start: planned.outStartS / 100, end: planned.outEndS / 100 });
-    expect(m.linkSpan?.from).toBe(0.64);
+    // Turned over: the bracket's share in its box is the chip edge's, the axis's `]` the planned end's.
+    expect(m.axis!.exit).toBe(m.axis!.x(planned.outEndS));
+    expect(m.axis!.out.left + 0.64 * m.axis!.out.width).toBe(m.axis!.x(64));
   });
 
   test("locks both brackets when the window is five seconds away", () => {
@@ -148,7 +160,10 @@ describe("mix view model", () => {
     expect(m.playing.bracket?.atS).toBe(80);
     expect(m.playing.band).toEqual({ start: 0.64, end: 0.8 });
     expect(m.next).toMatchObject({ band: null, bracket: null });
-    expect(m.linkSpan).toBeNull();
+    // Turned over: no incoming box and no shared bars while provisional; the outgoing box stays.
+    expect(m.axis?.out).not.toBeNull();
+    expect(m.axis?.in).toBeNull();
+    expect(m.axis?.overlap).toBeNull();
   });
 
   test("ordinary and forced cuts use the planned endpoint and have different Mix Now availability", () => {
@@ -180,47 +195,61 @@ describe("mix view model", () => {
     expect(liveModel({ s: legacy as MixSession }).playing.bracket).toBeNull();
   });
 
-  test("up to three covers follow the current track and the last row says whether Automix is looking", () => {
+  test("the pair key follows the current pair and the last row says whether Automix is looking", () => {
+    // Turned over (the covers went with the drawer): the rows are keyed by the session and the pair's two tracks.
     const s = session();
     const queue = [...s.queue, ...[4, 5].map(id => ({ trackId: id, track: track(id, `Track ${id}`, ""), transition: null }))];
-    expect(liveModel({ s: { ...s, queue } }).covers.map(t => t.id)).toEqual([2, 3, 4]);
+    expect(liveModel({ s: { ...s, queue } }).pairKey).toBe(`${s.id}:1:2`);
+    expect(liveModel({ s: { ...s, queue, index: 1, currentDeck: "A" }, decks: { A: snap(2), B: snap(3) } }).pairKey).toBe(`${s.id}:2:3`);
     for (const endless of [false, true]) {
       const m = liveModel({ s: session({ index: 2, setId: null, endless }) });
       expect(m.next).toBeNull();
       expect(m.nextMessage).toBe(endless ? "Ψάχνω το επόμενο track…" : "Δεν υπάρχει επόμενο track.");
-      expect(m.covers).toEqual([]);
+      expect(m.pairKey).toBe(`${s.id}:3:`);
     }
   });
 });
 
 describe("mix view render", () => {
-  test("renders the titles and buttons before the two strips, their sliders, dashed link and covers", () => {
+  const tag = (html: string, mark: string) => html.match(new RegExp(`<[^>]*${mark}[^>]*>`))?.[0] ?? "";
+
+  test("renders the 52 px strip: caption, the two rows on one axis, then the buttons", () => {
     const html = renderToStaticMarkup(<MixViewBody model={liveModel()} onEdit={noop} onMixNow={noop} onBracket={noop} />);
-    for (const text of ["Προβολή μίξης", "τώρα", "επόμενο", "Πρώτο — Άλφα", "Δεύτερο — Βήτα", "Επεξεργασία μετάβασης", "Μίξη τώρα",
-      "Μέρη του track που φεύγει", "Μέρη του track που μπαίνει"]) expect(html).toContain(text);
-    expect(html).toContain("@container/mixview flex min-h-0 flex-1 flex-col overflow-y-auto");
-    expect(html).toContain("@min-[40rem]/mixview:flex");
-    expect(html).toMatch(/data-mix-view-covers[\s\S]*class="[^"]*\bsize-7\b/);
-    expect(html).toMatch(/data-mix-view-row="playing" data-deck="B"[\s\S]*data-mix-view-link[\s\S]*data-mix-view-row="next" data-deck="A"/);
-    expect(html.indexOf("Μίξη τώρα")).toBeLessThan(html.indexOf("data-mix-view-row"));
+    // Turned over: the drawer's titles, link and covers make way for the strip's caption, axis and button column.
+    expect(tag(html, "data-mix-strip=")).toMatch(/role="region" aria-label="Προβολή μίξης" tabindex="-1" class="h-\[52px\] shrink-0 pt-1"/);
+    expect(tag(html, "data-mix-strip-box")).toContain("grid h-full grid-cols-[176px_minmax(0,1fr)_20px]");
+    for (const text of ["Μίξη B → A", "Μέρη του track που φεύγει", "Μέρη του track που μπαίνει", "φεύγει στο 1:20", "μπαίνει στο 0:04"]) {
+      expect(html).toContain(text);
+    }
+    expect(html).toMatch(/data-mix-strip-caption[\s\S]*data-mix-strip-axis[\s\S]*aria-label="Μίξη τώρα"[\s\S]*aria-label="Επεξεργασία μετάβασης"/);
+    expect(html).toMatch(/data-mix-strip-row="playing" data-deck="B"[\s\S]*data-mix-strip-row="next" data-deck="A"/);
+    for (const label of ["Μίξη τώρα", "Επεξεργασία μετάβασης"]) {
+      const button = tag(html, `aria-label="${label}"`);
+      expect(button).toContain("data-local-space");
+      expect(button).toMatch(/\bsize-5\b/);
+    }
     expect(html).toContain('data-strip-bracket="end"');
     expect(html).toContain('data-strip-bracket="start"');
-    expect(html).toContain("border-dashed");
     expect(html).toContain('role="slider"');
-    expect(html).not.toContain('data-mix-line');
+    expect(html).not.toContain("data-mix-line");
+    // Every decorative layer lets the brackets under it take the pointer.
+    for (const mark of ['data-mix-strip-dim="playing"', 'data-mix-strip-dim="next"', "data-mix-strip-overlap", 'data-mix-strip-time="exit"',
+      'data-mix-strip-time="entry"', "data-mix-strip-position"]) expect(tag(html, mark)).toContain("pointer-events-none");
+    expect(tag(html, "data-mix-strip-overlap")).toContain("border-dashed");
   });
 
   test("the edit button needs a registered set edit and never appears in Automix", () => {
-    expect(renderToStaticMarkup(<MixViewBody model={liveModel()} onMixNow={noop} />)).not.toContain(">Επεξεργασία μετάβασης</button>");
+    expect(renderToStaticMarkup(<MixViewBody model={liveModel()} onMixNow={noop} onEdit={noop} />)).toContain('aria-label="Επεξεργασία μετάβασης"');
+    expect(renderToStaticMarkup(<MixViewBody model={liveModel()} onMixNow={noop} />)).not.toContain('aria-label="Επεξεργασία μετάβασης"');
     expect(renderToStaticMarkup(<MixViewBody model={liveModel({ s: session({ setId: null }) })} onMixNow={noop} onEdit={noop} />))
-      .not.toContain(">Επεξεργασία μετάβασης</button>");
+      .not.toContain('aria-label="Επεξεργασία μετάβασης"');
   });
 
-  test("shows empty, disabled tip and live progress states with the specified copy", () => {
-    const empty = renderToStaticMarkup(<MixViewBody model={{ state: "empty" }} onMixNow={noop} />);
-    expect(empty).toContain("Δεν παίζει μίξη. Εδώ φαίνεται ένα set που παίζει ως μίξη ή το Automix.");
+  test("renders nothing when empty, and the disabled tip and live progress states with the specified copy", () => {
+    // Turned over: the strip folds instead of explaining an empty mix.
+    expect(renderToStaticMarkup(<MixViewBody model={{ state: "empty" }} onMixNow={noop} />)).toBe("");
     for (const s of [session({ status: "idle" }), session({ status: "stopping" }), session({ mode: "preview" })]) {
-      expect(renderToStaticMarkup(<MixViewBody model={mixViewModel(input({ s }))} onMixNow={noop} onBracket={noop} />)).toBe(empty);
+      expect(renderToStaticMarkup(<MixViewBody model={mixViewModel(input({ s }))} onMixNow={noop} onBracket={noop} />)).toBe("");
     }
     const disabled = renderToStaticMarkup(<MixViewBody model={liveModel({ outPlaying: false })} onMixNow={noop} />);
     expect(disabled).toContain('aria-disabled="true"');
@@ -228,7 +257,157 @@ describe("mix view render", () => {
     const mixing = liveModel({ s: session({ status: "armed" }), now: 24 });
     const html = renderToStaticMarkup(<MixViewBody model={mixing} onMixNow={noop} />);
     expect(html).toContain('aria-label="Μίξη σε εξέλιξη" aria-valuenow="25"');
+    expect(html).toMatch(/role="progressbar"[^>]*class="[^"]*\bsize-5\b/);
     expect(html).not.toContain("Μίξη τώρα");
+    expect(html).toContain("data-mix-strip-progress");
+  });
+
+  test("a row with no structure shows its message and still the position line and the caption", () => {
+    const m = liveModel({ structures: { playing: null, next: structure } });
+    expect(m.playing.message).toBe("χωρίς μετρημένη δομή");
+    const html = renderToStaticMarkup(<MixViewBody model={m} onMixNow={noop} />);
+    expect(html).toContain("χωρίς μετρημένη δομή");
+    expect(html).not.toMatch(/data-mix-strip-row="playing"[^>]*>(?:(?!data-mix-strip-row)[\s\S])*data-part-strip/);
+    expect(html).toContain("data-mix-strip-position");
+    expect(html).toContain("Μίξη B → A");
+    expect(html).toContain("σε 16 bars · 8 μαζί");
+  });
+});
+
+describe("the strip while a drag or the focus crosses a hand-over", () => {
+  // A small in-memory host for React's commits, as in deckDisplay.test.tsx: no layout, CSS, playback or network.
+  class Host extends EventTarget {
+    readonly nodeType = 1;
+    readonly namespaceURI = "http://www.w3.org/1999/xhtml";
+    readonly tagName: string;
+    readonly attributes = new Map<string, string>();
+    readonly children: object[] = [];
+    readonly style = { setProperty() {} };
+    parentNode: Host | null = null;
+    textContent = "";
+    focused = 0;
+    constructor(readonly ownerDocument: EventTarget & { activeElement: unknown }, name = "div") {
+      super();
+      this.tagName = name.toUpperCase();
+    }
+    setAttribute(name: string, value: string) { this.attributes.set(name, value); }
+    removeAttribute(name: string) { this.attributes.delete(name); }
+    appendChild(node: object) { this.children.push(node); if (node instanceof Host) node.parentNode = this; }
+    insertBefore(node: object, before: object) { this.children.splice(this.children.indexOf(before), 0, node); if (node instanceof Host) node.parentNode = this; }
+    removeChild(node: object) { this.children.splice(this.children.indexOf(node), 1); if (node instanceof Host) node.parentNode = null; }
+    getBoundingClientRect() { return { width: 100 }; }
+    contains(node: unknown): boolean { return node === this || this.children.some(child => child instanceof Host && child.contains(node)); }
+    focus() { this.focused++; this.ownerDocument.activeElement = this; }
+    find(name: string, value?: string): Host | undefined {
+      if (this.attributes.has(name) && (value === undefined || this.attributes.get(name) === value)) return this;
+      for (const child of this.children) {
+        const found = child instanceof Host ? child.find(name, value) : undefined;
+        if (found) return found;
+      }
+      return undefined;
+    }
+  }
+
+  async function withRoot(run: (root: ReturnType<typeof createRoot>, container: Host, document: { activeElement: unknown }) => Promise<void>) {
+    const document = Object.assign(new EventTarget(), {
+      nodeType: 9, activeElement: null as unknown,
+      createElement(name: string) { return new Host(document, name); },
+      createElementNS(_ns: string, name: string) { return new Host(document, name); },
+      createTextNode(value: string) { return { nodeType: 3, nodeValue: value }; },
+    });
+    const window = Object.assign(new EventTarget(), { document, HTMLIFrameElement: class {}, setTimeout, clearTimeout });
+    const globals = {
+      document, window, IS_REACT_ACT_ENVIRONMENT: true,
+      ResizeObserver: class { observe() {} disconnect() {} },
+    };
+    const saved = Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+    for (const [key, value] of Object.entries(globals)) {
+      Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+    }
+    const container = new Host(document);
+    const root = createRoot(container as unknown as Element);
+    try { await run(root, container, document); }
+    finally {
+      try { await act(async () => root.unmount()); }
+      finally {
+        for (const [key, value] of saved) {
+          if (value) Object.defineProperty(globalThis, key, value);
+          else Reflect.deleteProperty(globalThis, key);
+        }
+      }
+    }
+  }
+
+  /** React's own handler props on a host node. */
+  const props = (node: Host) => (node as unknown as Record<string, Record<string, (event: unknown) => void>>)[
+    Object.keys(node).find(key => key.startsWith("__reactProps$"))!];
+  const pointer = (clientX: number) => ({
+    pointerId: 1, button: 0, ctrlKey: false, clientX, pointerType: "touch", stopPropagation() {},
+    currentTarget: { parentElement: { getBoundingClientRect: () => ({ width: 100 }) }, setPointerCapture() {}, blur() {} },
+  });
+  // A movable `]` on the drawn pair: edges 64, 80 and 96 s on a 100 px box of a 100 s track.
+  const movable = (model: ReturnType<typeof liveModel>) => ({
+    ...model, playing: { ...model.playing, bracket: { kind: "end" as const, atS: 80, label: "Τέλος του track που φεύγει", edges: [64, 80, 96] } },
+  });
+
+  test("a drag started on ] and released after the pair changed never moves a bracket", async () => {
+    const first = movable(liveModel());
+    const handedOver = { ...first, pairKey: "1:2:3" };
+    const onBracket = mock((_kind: string, _atS: number) => {});
+    await withRoot(async (root, container) => {
+      const draw = (model: typeof first) => act(async () => { root.render(<MixViewBody model={model} onMixNow={noop} onBracket={onBracket} />); });
+      // The same drag on the same pair lands on the edge 16 px to the right.
+      await draw(first);
+      let slider = container.find("data-strip-bracket", "end")!;
+      await act(async () => props(slider).onPointerDown(pointer(80)));
+      await act(async () => props(container.find("data-strip-bracket", "end")!).onPointerUp(pointer(96)));
+      expect(onBracket).toHaveBeenCalledTimes(1);
+      expect(onBracket).toHaveBeenLastCalledWith("end", 96);
+      onBracket.mockClear();
+
+      await draw({ ...first, pairKey: "1:1:2:again" });
+      slider = container.find("data-strip-bracket", "end")!;
+      await act(async () => props(slider).onPointerDown(pointer(80)));
+      await draw(handedOver);
+      const fresh = container.find("data-strip-bracket", "end")!;
+      expect(fresh).not.toBe(slider);
+      await act(async () => props(fresh).onPointerUp(pointer(96)));
+      expect(onBracket).not.toHaveBeenCalled();
+    });
+  });
+
+  test("a hand-over with a bracket focused gives the focus to the strip, never to the page", async () => {
+    const first = movable(liveModel());
+    await withRoot(async (root, container, document) => {
+      const draw = (model: typeof first) => act(async () => { root.render(<MixViewBody model={model} onMixNow={noop} onBracket={noop} />); });
+      await draw(first);
+      const region = container.find("data-mix-strip")!;
+      document.activeElement = container.find("data-strip-bracket", "end");
+      await draw({ ...first, pairKey: "1:2:3" });
+      expect(region.focused).toBe(1);
+      expect(document.activeElement).toBe(region);
+      // Focus outside the strip stays where it is.
+      document.activeElement = null;
+      await draw({ ...first, pairKey: "1:3:4" });
+      expect(region.focused).toBe(1);
+    });
+  });
+
+  test("«Μίξη τώρα» turning into the progress keeps a keyboard focus in the strip, where Space never reaches a deck", async () => {
+    const first = movable(liveModel());
+    await withRoot(async (root, container, document) => {
+      const draw = (model: typeof first) => act(async () => { root.render(<MixViewBody model={model} onMixNow={noop} onBracket={noop} />); });
+      await draw(first);
+      const region = container.find("data-mix-strip")!;
+      const button = container.find("aria-label", "Μίξη τώρα");
+      expect(button).toBeDefined();
+      document.activeElement = button;
+      await draw({ ...first, state: "mixing", progress: 0.1 } as typeof first);
+      expect(container.find("aria-label", "Μίξη τώρα")).toBeUndefined();
+      expect(container.find("role", "progressbar")).toBeDefined();
+      expect(region.focused).toBe(1);
+      expect(document.activeElement).toBe(region);
+    });
   });
 });
 

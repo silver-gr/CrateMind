@@ -6,7 +6,7 @@ import LibraryCrates from "../src/components/library/LibraryCrates";
 import SetPaneDrawer from "../src/components/library/SetPaneDrawer";
 import { SetPaneToggle } from "../src/components/library/SetSplitActions";
 import * as capabilities from "../src/lib/capabilities";
-import { Blend } from "../src/lib/icons";
+import { HistoryIcon } from "../src/lib/icons";
 import { SET_PANE_DRAWERS, isPaneDrawerId, paneDrawerMode } from "../src/lib/librarySplit";
 
 const noop = () => {};
@@ -21,19 +21,20 @@ test("the 336 px drawers leave 644 px at the default width and switch to overlay
     expect(paneDrawerMode(805, width)).toBe("overlay");
   }
   expect(paneDrawerMode(1600, "fill")).toBe("overlay");
-  for (const id of ["crates", "analysis", "artists", "history", "mix"]) expect(isPaneDrawerId(id)).toBe(true);
-  for (const id of ["unknown", "toString", null]) expect(isPaneDrawerId(id)).toBe(false);
+  for (const id of ["crates", "analysis", "artists", "history"]) expect(isPaneDrawerId(id)).toBe(true);
+  for (const id of ["mix", "unknown", "toString", null]) expect(isPaneDrawerId(id)).toBe(false);
 });
 
-test("the mix view always covers the list and has a labelled drawer", () => {
-  const { width } = SET_PANE_DRAWERS.mix;
-  expect(SET_PANE_DRAWERS.mix).toEqual({ title: "Προβολή μίξης", icon: Blend, width: "fill" });
+test("the history drawer always covers the list and has a labelled drawer", () => {
+  const { width } = SET_PANE_DRAWERS.history;
+  expect(SET_PANE_DRAWERS.history).toEqual({ title: "Ιστορικό", icon: HistoryIcon, width: "fill" });
   for (const listWidth of [470, 980, 1600]) expect(paneDrawerMode(listWidth, width)).toBe("overlay");
   const html = renderToStaticMarkup(
-    <SetPaneDrawer id="mix" open mode="overlay" onClose={noop}><p>Περιεχόμενο</p></SetPaneDrawer>,
+    <SetPaneDrawer id="history" open mode="overlay" onClose={noop}><p>Περιεχόμενο</p></SetPaneDrawer>,
   );
-  expect(html).toContain('id="library-pane-mix-drawer" aria-labelledby="library-pane-mix-drawer-title"');
-  expect(html).toContain('aria-label="Κλείσιμο: Προβολή μίξης"');
+  expect(html).toContain('id="library-pane-history-drawer" aria-labelledby="library-pane-history-drawer-title"');
+  expect(html).toContain('aria-label="Κλείσιμο: Ιστορικό"');
+  expect("mix" in SET_PANE_DRAWERS).toBe(false);
 });
 
 test("the drawer is a labelled region linked to its toggle and keeps its closed body hidden", () => {

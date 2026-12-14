@@ -103,8 +103,8 @@ function followLink(search: string) {
   const transpile = new Bun.Transpiler({ loader: "ts" });
   const closePane = library.indexOf("const closePane =");
   const openers = transpile.transformSync([
-    library.slice(library.indexOf("const focusPaneToggle ="), library.indexOf("  useLayoutEffect(", closePane)),
-    library.slice(library.indexOf("const showSets ="), library.indexOf("const mixViewOpen =")),
+    library.slice(library.indexOf("const focusPaneToggle ="), library.indexOf("const showSets =", closePane)),
+    library.slice(library.indexOf("const showSets ="), library.indexOf("const openPageDrawer =")),
     library.slice(library.indexOf("const openPageDrawer ="), library.indexOf("  useEffect(() => {\n    if (!splitPref")),
   ].join("\n"));
   const oneTimeLink = transpile.transformSync(library.slice(library.indexOf("const tabParam ="), library.indexOf("// The open track,")));

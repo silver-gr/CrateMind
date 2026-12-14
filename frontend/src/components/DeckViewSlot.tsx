@@ -3,15 +3,17 @@ import { ResizeHandle } from "./ui/ResizeHandle";
 import { Tip } from "./ui/tooltip";
 import { FactsCentre, FactsLetter } from "./DeckFacts";
 import { MixTrackLink } from "./mix/MixTrackLink";
+import { MixView } from "./mix/MixView";
 import NextUpStrip from "./NextUpStrip";
 import PhraseMeterStrip from "./PhraseMeterStrip";
 import { PHRASE_METER_HEIGHT, PHRASE_METER_LABEL, phraseMeterFits } from "../lib/phraseMeter";
 import { useResizable } from "../lib/useResizable";
 import {
-  DECK_BAR_HEIGHT, TOP_BAR_HEIGHT, TRACKS_LANE_DEFAULT, TRACKS_LANE_KEY, TRACKS_LANE_MIN, TRACKS_METER_MIN_ROW,
+  DECK_BAR_HEIGHT, MAIN_MIN_HEIGHT, TOP_BAR_HEIGHT, TRACKS_LANE_DEFAULT, TRACKS_LANE_KEY, TRACKS_LANE_MIN, TRACKS_METER_MIN_ROW,
   WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, WHOLE_CHIPS_HEIGHT, WHOLE_WAVE_HEIGHT,
   deckViewHeight, deckViewMode, fittedWaveHeight, setDeckView, type DeckPanelShape,
 } from "../lib/deckView";
+import { MIX_STRIP_HEIGHT, useMixStripShown } from "../lib/mix/mixView";
 import { usePref } from "../lib/prefs";
 import { quantizeLabel } from "../lib/quantize";
 import { NEXT_UP_HEIGHT, nextUpFits } from "../lib/nextUp";
@@ -90,9 +92,14 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const factsB = useCallback((el: HTMLElement | null) => setDeckView({ factsB: el }), []);
   const overviewA = useCallback((el: HTMLElement | null) => setDeckView({ overviewA: el }), []);
   const overviewB = useCallback((el: HTMLElement | null) => setDeckView({ overviewB: el }), []);
+  // The mix strip comes first, whenever a set mix or Automix has a next transition and the page keeps its height:
+  // the lanes shrink and fold for it.
+  const shown = useMixStripShown();
+  const strip = shown && windowHeight - dockHeight - TOP_BAR_HEIGHT - MAIN_MIN_HEIGHT >= MIX_STRIP_HEIGHT;
+  const chrome = TOP_BAR_HEIGHT + (strip ? MIX_STRIP_HEIGHT : 0);
   // A short window shows smaller lanes than the stored height before it folds them away.
-  const laneHeight = fittedWaveHeight(windowHeight, dockHeight, wanted, TOP_BAR_HEIGHT, blocks, layout);
-  const fit = deckViewMode(windowHeight, dockHeight, laneHeight, TOP_BAR_HEIGHT, blocks, layout);
+  const laneHeight = fittedWaveHeight(windowHeight, dockHeight, wanted, chrome, blocks, layout);
+  const fit = deckViewMode(windowHeight, dockHeight, laneHeight, chrome, blocks, layout);
   const mode = collapsed && fit === "full" ? "headers" : fit;
   const hidden = mode === "hidden";
   const [width, setWidth] = useState(0);
@@ -101,10 +108,10 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   // The meter only adds height when it is a strip, above next-up.
   const [meterOn, setMeter] = usePref("phraseMeter");
   const meterInRow = tracks && mode === "full" && width >= TRACKS_METER_MIN_ROW;
-  const meter = meterOn && (meterInRow || phraseMeterFits(windowHeight, dockHeight, mode, laneHeight, blocks, layout));
+  const meter = meterOn && (meterInRow || phraseMeterFits(windowHeight - (strip ? MIX_STRIP_HEIGHT : 0), dockHeight, mode, laneHeight, blocks, layout));
   const meterStrip = meter && !meterInRow;
-  const nextUp = nextUpOn && nextUpFits(windowHeight, dockHeight, mode, laneHeight, TOP_BAR_HEIGHT + (meterStrip ? PHRASE_METER_HEIGHT : 0), blocks, layout);
-  const height = deckViewHeight(mode, laneHeight, blocks, layout) + (nextUp ? NEXT_UP_HEIGHT : 0) + (meterStrip ? PHRASE_METER_HEIGHT : 0);
+  const nextUp = nextUpOn && nextUpFits(windowHeight, dockHeight, mode, laneHeight, TOP_BAR_HEIGHT + (meterStrip ? PHRASE_METER_HEIGHT : 0), blocks, layout) && !strip;
+  const height = deckViewHeight(mode, laneHeight, blocks, layout) + (nextUp ? NEXT_UP_HEIGHT : 0) + (meterStrip ? PHRASE_METER_HEIGHT : 0) + (strip ? MIX_STRIP_HEIGHT : 0);
   useEffect(() => { onHeight(height); }, [height, onHeight]);
   useEffect(() => { setDeckView({ mode }); }, [mode]);
   useEffect(() => { setDeckView({ meter }); }, [meter]);
@@ -123,7 +130,9 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
     return () => observer.disconnect();
   }, [hidden, layout]);
   useLayoutEffect(() => (position === "top" ? watchDeckPanelShape(panelRef.current) : undefined), [position, mode, layout]);
-  if (hidden) return null;
+  // One strip for both places it stands. Too short for the panel, it stands alone: no facts row, no shape for the see-through.
+  const mixStrip = strip && <MixView />;
+  if (hidden) return strip ? <div data-deck-view-panel data-deck-view-mix="" style={{ height: MIX_STRIP_HEIGHT }} className="relative z-20 flex shrink-0 flex-col">{mixStrip}</div> : null;
 
   // Both lanes must keep identical widths so their px per beat match (viewPxPerSec uses the lane width): the rail, chip and empty grid are
   // absolutely positioned overlays and never take layout width. The empty placeholder hides once the deck portals its waveform in.
@@ -237,7 +246,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const ground = translucent ? "bg-[var(--cm-wave-bg-translucent)]" : "bg-[var(--cm-wave-bg)]";
   const hairline = "pointer-events-none absolute inset-0 z-20 rounded-2xl ring-1 ring-inset ring-cm-border-hi";
   return (
-    <div ref={panelRef} data-deck-view-panel data-deck-view-layout={layoutPref} data-deck-view-shape={layout} style={{ height: `${height}px` }}
+    <div ref={panelRef} data-deck-view-panel data-deck-view-layout={layoutPref} data-deck-view-shape={layout} data-deck-view-mix={strip ? "" : undefined} style={{ height: `${height}px` }}
       className={cn("relative z-20 flex shrink-0 flex-col", position === "top" ? "shadow-[0_10px_24px_-12px_oklch(0_0_0/0.45)]" : "shadow-[0_-10px_24px_-12px_oklch(0_0_0/0.45)]")}>
       {mode === "full" && (
         <ResizeHandle orientation="horizontal" isDragging={wave.isDragging} ariaLabel="Αλλαγή ύψους κυματομορφών"
@@ -275,6 +284,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
           {facts("B")}
         </div>
       )}
+      {mixStrip}
       {tracks && (mode === "full" || (layout === "display" && mode === "headers")) && (
         <div data-deck-lanes-row data-screen-solid={translucent ? undefined : ""} style={{ height: mode === "full" ? laneHeight : DECK_BAR_HEIGHT }}
           className={cn("relative flex shrink-0 gap-2 overflow-hidden rounded-2xl", layout === "display" && "justify-center", ground)}>
