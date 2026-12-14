@@ -24,6 +24,11 @@ describe('compact player height contract', () => {
     expect(playerDockHeight(262, true)).toBe(262);
     expect(playerDockHeight(NaN, true)).toBe(262);
   });
+  test('the display has its own dock height, with room for rating at the same upper bound', () => {
+    expect(playerDockHeight(150, true, true)).toBe(192);
+    expect(playerDockHeight(NaN, true, true)).toBe(214);
+    expect(playerDockHeight(900, true, true)).toBe(376);
+  });
   test('the fast rating row adds its own 36 px to the dock while its switch is on, so the pads keep their size', () => {
     expect(DECK_RATING_HEIGHT).toBe(28 + 8);
     expect(deckDockHeight(262, false)).toBe(262);
@@ -34,7 +39,7 @@ describe('compact player height contract', () => {
     const shell = readFileSync(new URL('../src/components/layout/AppShell.tsx', import.meta.url), 'utf8');
     expect(shell).toContain('const playerHeight = twoDeck ? deckDockHeight(chosenHeight, deckRating) : chosenHeight;');
     // The stored height stays the chosen one: the handle resizes it, and the switch never writes it.
-    expect(shell).toContain('const { size: chosenHeight, isDragging: isPlayerDragging, handleProps: playerHandleProps } = twoDeck ? deckMode : single;');
+    expect(shell).toContain('const { size: chosenHeight, isDragging: isPlayerDragging, handleProps: playerHandleProps } = twoDeck ? (tracksDock ? displayMode : deckMode) : single;');
   });
 });
 
@@ -108,6 +113,10 @@ describe('dock placement', () => {
     expect(dockSides(0, 232, 384, true)).toBe('none');
     expect(dockSides(0, 400, 384, true, true)).toBe('none');
   });
+  test('the full display needs more dock width, so the left panel gives way first', () => {
+    expect(dockSides(1620, 350, 330, true, true, 1756)).toBe('right');
+    expect(dockSides(1620, 350, 330, true, true)).toBe('both');
+  });
   test('a side column gives way before the pads do: it runs beside the dock only while the dock keeps its width without it', () => {
     // Whatever the widths, a column runs down only if the dock that is left is at least DOCK_COLUMN_MIN_WIDTH wide.
     for (const column of [900, 1100, 1300, 1543, 1544, 1700]) for (const left of [0, 80, 270, 350]) for (const right of [0, 330, 384]) for (const panel of [false, true]) {
@@ -152,7 +161,7 @@ describe('dock placement', () => {
     // The dock is rendered once, unconditionally, so moving it never remounts the decks (and their audio).
     expect(shell.match(/<DeckDock\b/g)).toHaveLength(1);
     expect(shell).toContain('className={cn("relative z-20 min-w-0 [grid-row:5]", under,');
-    expect(shell).toContain('const sides = dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied);');
+    expect(shell).toContain('const sides = dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied, tracksDock ? DOCK_DISPLAY_COLUMN_MIN_WIDTH : DOCK_COLUMN_MIN_WIDTH);');
     // Both hosts are made once, so a page's panel never remounts when the shell re-renders.
     expect(shell.match(/const \[(rail|leftHost)\] = useState\(\(\) => \{/g)).toHaveLength(2);
   });

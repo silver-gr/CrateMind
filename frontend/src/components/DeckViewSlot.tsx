@@ -8,9 +8,9 @@ import PhraseMeterStrip from "./PhraseMeterStrip";
 import { PHRASE_METER_HEIGHT, PHRASE_METER_LABEL, phraseMeterFits } from "../lib/phraseMeter";
 import { useResizable } from "../lib/useResizable";
 import {
-  TOP_BAR_HEIGHT, TRACKS_LANE_DEFAULT, TRACKS_LANE_KEY, TRACKS_METER_MIN_ROW,
+  DECK_BAR_HEIGHT, TOP_BAR_HEIGHT, TRACKS_LANE_DEFAULT, TRACKS_LANE_KEY, TRACKS_LANE_MIN, TRACKS_METER_MIN_ROW,
   WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, WHOLE_CHIPS_HEIGHT, WHOLE_WAVE_HEIGHT,
-  deckViewHeight, deckViewMode, fittedWaveHeight, setDeckView,
+  deckViewHeight, deckViewMode, fittedWaveHeight, setDeckView, type DeckPanelShape,
 } from "../lib/deckView";
 import { usePref } from "../lib/prefs";
 import { quantizeLabel } from "../lib/quantize";
@@ -55,14 +55,20 @@ function SpineToggle({ label, pressed, fits = true, onClick, icon: Icon, tipSide
  * The scrolling lanes stack above the facts row, or sit side by side below it with whole tracks above it.
  * Reports its height through `onHeight` so the shell can fold it into --cm-player-height and the Toaster.
  * Folded (`deckViewCollapsed`), the scrolling lanes unmount and the facts and overviews stay.
+ * With whole tracks and the dock open (shape "display") there is no facts row: each deck shows its facts in a display
+ * beside its pads, and the centre's buttons stand between the two lanes.
  */
 export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockHeight: number; onHeight: (px: number) => void; position: "top" | "bottom" }) {
+  const [layoutPref] = usePref("deckViewLayout");
+  const [dockFolded] = usePref("dockCollapsed");
+  const layout: DeckPanelShape = layoutPref !== "tracks" ? "lanes" : dockFolded ? "tracks" : "display";
+  const tracks = layout !== "lanes";
   // At the bottom the handle is on the top edge (drag up grows); at the top it is on the bottom edge (drag down grows).
   const stackedWave = useResizable({ direction: "vertical", initial: WAVE_DEFAULT_HEIGHT, min: WAVE_MIN_HEIGHT, max: WAVE_MAX_HEIGHT, storageKey: "cm:deck-wave-height", reverse: position === "bottom" });
-  const tracksWave = useResizable({ direction: "vertical", initial: TRACKS_LANE_DEFAULT, min: WAVE_MIN_HEIGHT, max: WAVE_MAX_HEIGHT, storageKey: TRACKS_LANE_KEY, reverse: position === "bottom" });
-  const [layout] = usePref("deckViewLayout");
-  const tracks = layout === "tracks";
+  const tracksWave = useResizable({ direction: "vertical", initial: TRACKS_LANE_DEFAULT, min: layout === "display" ? TRACKS_LANE_MIN : WAVE_MIN_HEIGHT, max: WAVE_MAX_HEIGHT, storageKey: TRACKS_LANE_KEY, reverse: position === "bottom" });
   const wave = tracks ? tracksWave : stackedWave;
+  // The hook reads its stored size once: a 48-59 px lane kept from "tracks" shows at the display's 60 px floor.
+  const wanted = layout === "display" ? Math.max(TRACKS_LANE_MIN, wave.size) : wave.size;
   const [collapsed, setCollapsed] = usePref("deckViewCollapsed");
   const [translucent, setTranslucent] = usePref("waveformTranslucent");
   const [strongGrid, setStrongGrid] = usePref("waveformStrongGrid");
@@ -70,7 +76,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const [playhead] = usePref("waveformPlayhead");
   // «Γραμμή φράσεων»: a separate row under each deck's seek overview in the stacked layout.
   const [blocksOn] = usePref("overviewBlocks");
-  const blocks = blocksOn === true && layout !== "tracks";
+  const blocks = blocksOn === true && layout === "lanes";
   const [windowHeight, setWindowHeight] = useState(() => typeof window === "undefined" ? 0 : window.innerHeight);
   useEffect(() => {
     const onResize = () => setWindowHeight(window.innerHeight);
@@ -85,7 +91,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const overviewA = useCallback((el: HTMLElement | null) => setDeckView({ overviewA: el }), []);
   const overviewB = useCallback((el: HTMLElement | null) => setDeckView({ overviewB: el }), []);
   // A short window shows smaller lanes than the stored height before it folds them away.
-  const laneHeight = fittedWaveHeight(windowHeight, dockHeight, wave.size, TOP_BAR_HEIGHT, blocks, layout);
+  const laneHeight = fittedWaveHeight(windowHeight, dockHeight, wanted, TOP_BAR_HEIGHT, blocks, layout);
   const fit = deckViewMode(windowHeight, dockHeight, laneHeight, TOP_BAR_HEIGHT, blocks, layout);
   const mode = collapsed && fit === "full" ? "headers" : fit;
   const hidden = mode === "hidden";
@@ -110,7 +116,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const panelRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const panel = panelRef.current;
-    if (hidden || layout !== "tracks" || !panel || typeof ResizeObserver === "undefined") return;
+    if (hidden || !tracks || !panel || typeof ResizeObserver === "undefined") return;
     setWidth(panel.getBoundingClientRect().width);
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
     observer.observe(panel);
@@ -231,7 +237,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const ground = translucent ? "bg-[var(--cm-wave-bg-translucent)]" : "bg-[var(--cm-wave-bg)]";
   const hairline = "pointer-events-none absolute inset-0 z-20 rounded-2xl ring-1 ring-inset ring-cm-border-hi";
   return (
-    <div ref={panelRef} data-deck-view-panel data-deck-view-layout={layout} style={{ height: `${height}px` }}
+    <div ref={panelRef} data-deck-view-panel data-deck-view-layout={layoutPref} data-deck-view-shape={layout} style={{ height: `${height}px` }}
       className={cn("relative z-20 flex shrink-0 flex-col", position === "top" ? "shadow-[0_10px_24px_-12px_oklch(0_0_0/0.45)]" : "shadow-[0_-10px_24px_-12px_oklch(0_0_0/0.45)]")}>
       {mode === "full" && (
         <ResizeHandle orientation="horizontal" isDragging={wave.isDragging} ariaLabel="Αλλαγή ύψους κυματομορφών"
@@ -262,21 +268,24 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
           <span aria-hidden className={hairline} />
         </div>
       )}
-      <div data-deck-facts-row className="flex min-h-0 flex-1">
-        {facts("A")}
-        {centre}
-        {facts("B")}
-      </div>
-      {tracks && mode === "full" && (
-        <div data-deck-lanes-row data-screen-solid={translucent ? undefined : ""} style={{ height: laneHeight }}
-          className={cn("relative flex shrink-0 gap-2 overflow-hidden rounded-2xl", ground)}>
-          {lane("A", true)}
+      {layout !== "display" && (
+        <div data-deck-facts-row className="flex min-h-0 flex-1">
+          {facts("A")}
+          {centre}
+          {facts("B")}
+        </div>
+      )}
+      {tracks && (mode === "full" || (layout === "display" && mode === "headers")) && (
+        <div data-deck-lanes-row data-screen-solid={translucent ? undefined : ""} style={{ height: mode === "full" ? laneHeight : DECK_BAR_HEIGHT }}
+          className={cn("relative flex shrink-0 gap-2 overflow-hidden rounded-2xl", layout === "display" && "justify-center", ground)}>
+          {mode === "full" && lane("A", true)}
+          {layout === "display" && centre}
           {meter && meterInRow && (
             <div className="w-[34%] min-w-[520px] max-w-[640px] shrink-0">
               <PhraseMeterStrip fill />
             </div>
           )}
-          {lane("B", true)}
+          {mode === "full" && lane("B", true)}
           <span aria-hidden className={hairline} />
         </div>
       )}

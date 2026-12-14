@@ -8,7 +8,7 @@ import { FxRackRow } from "./FxRackRow";
 import { OverviewHover } from "./OverviewHover";
 import { ActionContextMenu } from "./ui/context-menu";
 import type { BeatGrid } from "../lib/beatGrid";
-import { lastSeconds, timeLeftText } from "../lib/deckFacts";
+import { elapsedText, lastSeconds, timeLeftText } from "../lib/deckFacts";
 import type { Track, TrackCue } from "../lib/types";
 import type { CuePadSlots } from "../lib/cuePads";
 import type { MenuSource } from "../lib/menus/entries";
@@ -20,12 +20,6 @@ import { sectionSpans } from "../lib/sectionSpans";
 import { STRUCTURE_SURE } from "../lib/trackStructure";
 import { useDeckStructure } from "../lib/trackStructureStore";
 import { ArtistLink } from "./ArtistLink";
-
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, "0")}`;
-
-function elapsed(time: number): string {
-  return clock(Number.isFinite(time) ? Math.max(0, Math.floor(time)) : 0);
-}
 
 /**
  * A deck's overview in the facts row under the waveforms: the whole track, wide and short, for seeking. The played part is
@@ -164,7 +158,7 @@ const STACK_ROOM = "gap-2 @min-[580px]/player:gap-3";
 const TIME_LEFT = "font-mono font-bold leading-none tracking-[-0.02em] tabular-nums";
 const ELAPSED = "font-mono font-semibold leading-none tracking-[-0.02em] tabular-nums text-cm-muted";
 
-export function DeckInfo({ deck, mirrored = false, track, time, duration, transport, status, rating, menu }: {
+export function DeckInfo({ deck, mirrored = false, track, time, duration, transport, status, timeRow = true, rating, menu }: {
   deck: "A" | "B";
   /** Deck B: each row reversed. */
   mirrored?: boolean;
@@ -175,6 +169,8 @@ export function DeckInfo({ deck, mirrored = false, track, time, duration, transp
   transport?: ReactNode;
   /** The deck's error or loading sign, beside the elapsed time. */
   status?: ReactNode;
+  /** The times and transport live in the display when this is false. */
+  timeRow?: boolean;
   /** The fast rating strip (`DeckRatingStrip`). */
   rating?: ReactNode;
   /** The deck's right-click menu (`useDeckMenu`). */
@@ -183,20 +179,20 @@ export function DeckInfo({ deck, mirrored = false, track, time, duration, transp
   const label = track.title || track.file_name;
   return (
     <ActionContextMenu pick={pickDeck} menu={menu}>
-    <div data-deck-info={deck} className={cn("flex min-w-0 shrink-0 flex-col", STACK_ROOM)}>
+    <div data-deck-info={deck} className={cn("flex min-w-0 shrink-0 flex-col", timeRow ? STACK_ROOM : "gap-2")}>
       {/* The time row, only on a deck too narrow for the transport to ride on the cover (`STANDS`). */}
       {/* The number read under pressure leads: a static colour change at 30 s left, no blinking. The elapsed time sits under it. */}
       {/* 16 px in from the deck's outer edge at every width: on deck B the dock's fold button stands in that corner (deck A
           mirrors it). Under a 200 px stack (a window under about 860 px) the time left and the gaps shrink instead, so the row,
           a ten-minute track's «-12:34» included, still fits beside the indent down to the app's 800 px window. */}
-      <div data-deck-time-row className={cn(STANDS, "h-10 min-w-0 shrink-0 items-center gap-2 @max-[215px]/deckinfo:gap-1.5 @max-[190px]/deckinfo:gap-1", mirrored ? "flex-row-reverse pr-4" : "pl-4")}>
+      {timeRow && <div data-deck-time-row className={cn(STANDS, "h-10 min-w-0 shrink-0 items-center gap-2 @max-[215px]/deckinfo:gap-1.5 @max-[190px]/deckinfo:gap-1", mirrored ? "flex-row-reverse pr-4" : "pl-4")}>
         <div className={cn("flex shrink-0 flex-col gap-0.5", mirrored ? "items-end" : "items-start")}>
           <span role="group" aria-label="Υπόλοιπο χρόνου" className={cn(TIME_LEFT, "text-2xl @max-[200px]/deckinfo:text-xl @max-[180px]/deckinfo:text-lg", lastSeconds(duration, time) ? "text-cm-rose" : "text-cm-text")}>
             {timeLeftText(duration, time)}
           </span>
           <span className={cn("flex h-3.5 items-center gap-1.5", mirrored && "flex-row-reverse")}>
             <span role="group" aria-label="Χρόνος αναπαραγωγής" className={cn(ELAPSED, "text-sm")}>
-              {elapsed(time)}
+              {elapsedText(time)}
             </span>
             {status}
           </span>
@@ -206,8 +202,8 @@ export function DeckInfo({ deck, mirrored = false, track, time, duration, transp
           <span className={cn("hidden truncate", TITLE_SHOWS)} title={label}>{label}</span>
         </span>
         {transport}
-      </div>
-      <FxRackRow deck={deck} mirrored={mirrored} track={track} />
+      </div>}
+      <FxRackRow deck={deck} mirrored={mirrored} track={track} display={!timeRow} />
       {rating}
     </div>
     </ActionContextMenu>
@@ -252,7 +248,7 @@ export function DeckHeader({ deck, mirrored = false, playing = false, track, cov
         <span className={cn("flex min-w-0 items-baseline gap-1.5 [&_[role=alert]>span[aria-hidden]]:hidden", mirrored && "flex-row-reverse")}>
           {status}
           <span role="group" aria-label="Χρόνος αναπαραγωγής" className={cn(ELAPSED, "shrink-0 text-sm")}>
-            {elapsed(time)}
+            {elapsedText(time)}
           </span>
         </span>
       </div>

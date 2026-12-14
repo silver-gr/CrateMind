@@ -106,7 +106,8 @@ describe('deck info block', () => {
     // Rows first, then the pads, inside that stack; the cover and the fader are its siblings.
     const stack = player.indexOf('"@container/deckinfo flex h-full'), rows = player.indexOf('{twoDeck && <DeckInfo '), pads = player.indexOf('<CuePads key={current.id}');
     expect(stack).toBeGreaterThan(-1); expect(rows).toBeGreaterThan(stack); expect(pads).toBeGreaterThan(rows);
-    expect(player.indexOf('{twoDeck && <DeckHeader ')).toBeLessThan(stack);
+    const cover = player.indexOf('{twoDeck && !deckDisplay && <DeckHeader ');
+    expect(cover).toBeGreaterThan(-1); expect(cover).toBeLessThan(stack);
     // The rows carry the deck menu and the fast rating; the pads keep their own menu (CuePads).
     expect(player).toMatch(/<DeckInfo [\s\S]{0,300}rating=\{<DeckRatingStrip deck=\{deck\} mirrored=\{mirrored\} \/>\} menu=\{deckMenu\.menu\} \/>/);
   });
@@ -196,9 +197,9 @@ describe('deck transport: on the cover of a wide deck, in the stack of a narrow 
     // A Control-click is the Mac's right-click: over the cover it opens the deck menu and presses neither button.
     expect(player).toContain('<button data-playback-toggle type="button" onClick={e => { if (!e.ctrlKey) toggle(); }} disabled={!!error}');
     expect(player).toContain('onClick={e => { if (!e.ctrlKey) syncDeck(); }} aria-label={`Sync Deck ${deck}${syncNote ? ` ${syncNote.label}` : ""}`} aria-pressed={locked}');
-    // One pair of buttons, given to both places.
+    // One pair of buttons, passed to the cover, time row and display.
     expect(player).toContain('const transport = <>{playButton}{syncButton}</>;');
-    expect(player.match(/transport=\{transport\} status=\{deckStatus\}/g)).toHaveLength(2);
+    expect(player.match(/transport=\{transport\} status=\{deckStatus\}/g)).toHaveLength(3);
   });
 
   test('deck B mirrors: the times and the buttons run the other way', () => {

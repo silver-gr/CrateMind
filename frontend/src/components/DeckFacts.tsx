@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Artwork } from "./ui/Artwork";
 import { UNCERTAIN_KEY_TITLE } from "./ui/KeyBadge";
 import { CircleAlert } from "../lib/icons";
 import { ActionContextMenu } from "./ui/context-menu";
 import type { BeatGrid } from "../lib/beatGrid";
 import { shownKey, formatKey, keyColor, uncertainKey, type KeyFormat } from "../lib/camelot";
-import { NEXT_PART_SOON_BARS, keyRelation, lastSeconds, loopText, nextPart, publishDeckClock, publishDeckKey, publishDeckTempo, soundingKey, tempoGapText, timeLeftText, useDeckKeys, useDeckTempos } from "../lib/deckFacts";
+import { NEXT_PART_SOON_BARS, elapsedText, keyRelation, lastSeconds, loopText, nextPart, publishDeckClock, publishDeckKey, publishDeckTempo, soundingKey, tempoGapText, timeLeftText, useDeckKeys, useDeckTempos } from "../lib/deckFacts";
 import { appliedKeyShift, keyShiftMark, keyShiftText, shiftedCode, suggestKeyShift, type KeyShiftSuggestion } from "../lib/keyShift";
 import { usePref } from "../lib/prefs";
 import type { MenuSource } from "../lib/menus/entries";
@@ -45,11 +47,11 @@ function sendLoop(e: MouseEvent, deck: DeckId, cmd: LoopCmd) {
   window.dispatchEvent(new CustomEvent<DeckCommand>("cratemind:deck", { detail: { deck, cmd, value: 0 } }));
 }
 
-function LoopStep({ deck, cmd, text, tip }: { deck: DeckId; cmd: LoopCmd; text: string; tip: string }) {
+function LoopStep({ deck, cmd, text, tip, display = false }: { deck: DeckId; cmd: LoopCmd; text: string; tip: string; display?: boolean }) {
   return (
     <Tip side="bottom" text={tip}>
       <button type="button" aria-label={`${tip}, Deck ${deck}`} onClick={e => sendLoop(e, deck, cmd)}
-        className="h-5 w-5 shrink-0 cursor-pointer rounded-[4px] font-mono text-legend font-bold leading-5 text-cm-faint transition-colors hover:bg-cm-contrast/8 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan">
+        className={cn("h-5 w-5 shrink-0 cursor-pointer rounded-[4px] font-mono text-legend font-bold leading-5 text-cm-faint transition-colors hover:bg-cm-contrast/8 hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan", display && "@max-[256px]/display:hidden")}>
         {text}
       </button>
     </Tip>
@@ -65,7 +67,7 @@ export const suggestionText = (s: KeyShiftSuggestion) => `${s.shift === 0 ? "Α�
  * as in the menu's «Τονικότητα». It is the one item of the row that gives way: it shrinks (and truncates) before anything
  * else, drops «ταιριάζει» under 760 px and itself under 660 px of room (the row's widest texts take about 545 px there).
  */
-function KeyShiftOffer({ deck, offer, other: otherText }: { deck: DeckId; offer: KeyShiftSuggestion; other: string }) {
+function KeyShiftOffer({ deck, offer, other: otherText, display = false }: { deck: DeckId; offer: KeyShiftSuggestion; other: string; display?: boolean }) {
   const otherDeck = deck === "A" ? "B" : "A";
   // «3A», never the stored text: no «~» of an uncertain key and no tag spelling («06m», «A# minor»).
   const other = shiftedCode(otherText, 0) ?? otherText;
@@ -75,8 +77,8 @@ function KeyShiftOffer({ deck, offer, other: otherText }: { deck: DeckId; offer:
   return (
     <Tip side="bottom" text={tip}>
       <button type="button" data-key-shift-offer aria-label={`${tip}, Deck ${deck}`} onClick={e => { if (!e.ctrlKey) setDeckKeyShift(deck, offer.shift); }}
-        className="min-w-0 cursor-pointer truncate rounded-[4px] border border-cm-cyan/40 bg-cm-cyan/10 px-1.5 font-mono text-2xs font-bold leading-5 text-cm-cyan transition-colors hover:bg-cm-cyan/20 focus-visible:outline-2 focus-visible:outline-cm-cyan @max-[660px]/facts:hidden">
-        {suggestionText(offer)}<span className="font-sans font-semibold @max-[760px]/facts:hidden"> ταιριάζει</span>
+        className={cn("min-w-0 cursor-pointer truncate rounded-[4px] border border-cm-cyan/40 bg-cm-cyan/10 px-1.5 font-mono text-2xs font-bold leading-5 text-cm-cyan transition-colors hover:bg-cm-cyan/20 focus-visible:outline-2 focus-visible:outline-cm-cyan", !display && "@max-[660px]/facts:hidden")}>
+        {suggestionText(offer)}{!display && <span className="font-sans font-semibold @max-[760px]/facts:hidden"> ταιριάζει</span>}
       </button>
     </Tip>
   );
@@ -95,14 +97,15 @@ export function placeTip(spot: BlockSpot): string {
  * its colour; before the first block «−3 · Εισαγωγή», muted. The part's name drops out first on a narrow half, as the
  * countdown's does (both keep `data-facts-next-part` and `data-facts-part-name` for the chips' room rules).
  */
-function PhrasePlace({ spot, place }: { spot: BlockSpot; place: NonNullable<ReturnType<typeof spotText>> }) {
+function PhrasePlace({ spot, place, display = false }: { spot: BlockSpot; place: NonNullable<ReturnType<typeof spotText>>; display?: boolean }) {
   const before = spot.at === "before";
   return (
     <Tip side="bottom" text={placeTip(spot)}>
-      <span data-facts-next-part data-facts-place className="grid h-[30px] min-w-[54px] shrink-0 grid-cols-[auto_auto] content-center justify-center tabular-nums">
+      <span data-facts-next-part data-facts-place tabIndex={display ? 0 : undefined}
+        className={cn("grid h-[30px] min-w-[54px] shrink-0 grid-cols-[auto_auto] content-center justify-center tabular-nums", display && "focus-visible:outline-2 focus-visible:outline-cm-cyan")}>
         <span className={cn("text-right font-mono text-base font-bold leading-[16px] tracking-tight", before ? "text-cm-muted" : place.soon ? "text-cm-amber" : "text-cm-text", !place.den && "col-span-2 text-center")}>{place.num}</span>
         {place.den && <span className="self-end font-mono text-xs font-medium leading-[14px] text-cm-muted">{place.den}</span>}
-        <span data-facts-part-name className={cn("col-span-2 max-w-[96px] truncate text-center text-2xs font-semibold leading-[13px] @max-[470px]/facts:hidden", before && "text-cm-muted")}
+        <span data-facts-part-name className={cn("col-span-2 max-w-[96px] truncate text-center text-2xs font-semibold leading-[13px]", display ? "@max-[256px]/display:hidden" : "@max-[470px]/facts:hidden", before && "text-cm-muted")}
           style={before || !place.kind ? undefined : { color: SECTION_COLOR[place.kind] }}>{place.name}</span>
       </span>
     </Tip>
@@ -145,8 +148,8 @@ export function FactsCentre({ large = false }: { large?: boolean }) {
 }
 
 /**
- * One deck's half of the facts row under the waveforms, drawn inside the deck's own tree (MiniPlayer portals it into the row),
- * so its numbers and its overview come from the same source. From the playhead outwards: time left, key, tempo with the
+ * One deck's readouts, kept in its player tree while the markup moves between the facts row and the dock display.
+ * Its numbers and its overview come from the same source. From the playhead outwards: time left, key, tempo with the
  * pitch, the place in the phrase («14/16 · Drop», or the bars to the next part with «Ένδειξη μέρους» on the countdown or
  * without phrase blocks), the loop size, title and artist, the deck's letter. Deck B is mirrored, so both time-left
  * numbers and both keys flank the centre. A narrow half drops, in this order: title, «LOOP», the part's name, the pitch
@@ -156,7 +159,8 @@ export function FactsCentre({ large = false }: { large?: boolean }) {
  * window too short for them) keeps the numbers alone. A right-click
  * anywhere on the half, the overview included (a right-click never seeks), opens the deck's `menu`.
  */
-export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo, pitch, grid, loop, keyFormat, compact = false, menu, onArtist, onEngine = false, playing = false, children }: {
+export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo, pitch, grid, loop, keyFormat, compact = false, menu, onArtist, onEngine = false, playing = false,
+  variant = "row", slot, transport, status, lit = false, children }: {
   deck: "A" | "B";
   mirrored?: boolean;
   track: Track;
@@ -179,6 +183,12 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
   onEngine?: boolean;
   /** The deck is playing: a key shift is offered only on a paused deck, the one being prepared. */
   playing?: boolean;
+  variant?: "row" | "display";
+  /** Undefined renders inline; null keeps the publisher mounted with no visible readouts. */
+  slot?: HTMLElement | null;
+  transport?: ReactNode;
+  status?: ReactNode;
+  lit?: boolean;
   children?: ReactNode;
 }) {
   useEffect(() => {
@@ -188,9 +198,7 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
   const fx = useDeckFx(deck);
   const base = shownKey(track);
   const shift = appliedKeyShift(fx, onEngine);
-  // Published before paint (the centre cell reads it) and taken back in the same layout phase: when a half remounts in one
-  // commit (its portal slot swapped, «deckViewPosition» moved), React runs the old half's layout cleanup before the new
-  // half's layout effect, while a passive cleanup would run after it and leave the deck with no key (DeckViewSlot's trap).
+  // The centre reads the sounding key before paint. This effect belongs to the deck, so moving its portal leaves it live.
   useLayoutEffect(() => {
     publishDeckKey(deck, { key: base, shift });
     return () => publishDeckKey(deck, null);
@@ -227,7 +235,7 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
   const pure = usePurePlaying(deck);
   const color = keyColor(sounding);
   const title = track.title || track.file_name;
-  return (
+  const row = (
     <ActionContextMenu pick={pickDeck} menu={menu}>
     <div data-deck-facts-half role="group" aria-label={`Στοιχεία Deck ${deck}`} className="flex min-w-0 flex-1 flex-col">
       <div className={cn("flex h-[30px] min-w-0 shrink-0 items-center gap-3 @max-[380px]/facts:gap-2", mirrored && "flex-row-reverse",
@@ -310,4 +318,111 @@ export function DeckFacts({ deck, mirrored = false, track, time, duration, tempo
     </div>
     </ActionContextMenu>
   );
+
+  const displayRow = cn("flex h-7.5 min-w-0 shrink-0 items-center justify-between gap-2", mirrored && "flex-row-reverse text-right");
+  const display = (
+    // Measure the full width before the display's 18 px of padding and borders.
+    <div className="@container/display size-full min-h-0">
+      <ActionContextMenu pick={pickDeck} menu={menu}>
+        <div data-deck-display={deck} role="group" aria-label={`Οθόνη Deck ${deck}`}
+          className="flex size-full min-h-0 flex-col justify-between gap-0.5 rounded-xl border border-cm-border bg-[var(--cm-well)] px-2 py-2">
+          <div className={displayRow}>
+            <Artwork seed={track.id} trackId={track.id} revision={track.modified_time} size={30}
+              className={cn("size-7.5 shrink-0 rounded-md object-cover outline outline-1 -outline-offset-1 outline-cm-contrast/10",
+                lit && "shadow-[0_0_0_2px_color-mix(in_oklch,var(--deck)_70%,transparent),0_0_14px_color-mix(in_oklch,var(--deck)_40%,transparent)]")} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-ui font-semibold leading-[15px] text-cm-text" title={title}>{title}</div>
+              {track.artist && (
+                <div className="truncate text-xs leading-[15px] text-cm-muted" title={onArtist ? undefined : track.artist}>
+                  <ArtistLink artist={track.artist} onOpen={onArtist} className="max-w-full truncate align-bottom" />
+                </div>
+              )}
+            </div>
+            <span className={cn("flex shrink-0 items-center gap-1 [&_[role=alert]>span[aria-hidden]]:hidden", mirrored && "flex-row-reverse")}>
+              {status}
+              <span role="group" aria-label="Χρόνος αναπαραγωγής" className="font-mono text-2xs font-semibold leading-none tabular-nums text-cm-muted">
+                {elapsedText(time)}
+              </span>
+            </span>
+          </div>
+          <div className={displayRow}>
+            <span role="group" aria-label={`Υπόλοιπο χρόνου, Deck ${deck}`}
+              className={cn("shrink-0 font-mono text-3xl font-bold leading-none tracking-[-0.03em] tabular-nums @max-[256px]/display:text-2xl",
+                lastSeconds(duration, time) ? "text-cm-rose" : "text-cm-text")}>
+              {timeLeftText(duration, time)}
+            </span>
+            <span className="flex h-6 min-w-0 items-center rounded-md border border-cm-line/20 px-1.5 font-mono text-lg font-bold leading-none text-cm-muted"
+              style={color ? { color, borderColor: `color-mix(in oklch, ${color} 40%, transparent)`, backgroundColor: `color-mix(in oklch, ${color} 12%, transparent)` } : undefined}>
+              {keyFormat === "both" ? (
+                <Tip side="bottom" text={formatKey(sounding, null, "both")}>
+                  <span tabIndex={0} className="truncate focus-visible:outline-2 focus-visible:outline-cm-cyan">{formatKey(sounding, null, "camelot")}</span>
+                </Tip>
+              ) : <span className="truncate">{formatKey(sounding, null, keyFormat)}</span>}
+              {shift !== 0 && (
+                <Tip side="bottom" text={`Μετατόπιση τονικότητας ${keyShiftText(shift)}${baseCode ? `: το αρχικό key είναι ${formatKey(baseCode, null, keyFormat)}` : ""}`}>
+                  <span data-key-shift tabIndex={0} className="ml-1 shrink-0 text-xs focus-visible:outline-2 focus-visible:outline-cm-cyan">
+                    {keyShiftMark(shift)}<span className="sr-only"> (μετατόπιση τονικότητας {keyShiftText(shift)}{baseCode ? `, αρχικό key ${formatKey(baseCode, null, keyFormat)}` : ""})</span>
+                  </span>
+                </Tip>
+              )}
+              {uncertainKey(track) && (
+                <Tip side="bottom" text={UNCERTAIN_KEY_TITLE}>
+                  <span data-key-unsure tabIndex={0} aria-label={UNCERTAIN_KEY_TITLE} className="ml-1 flex shrink-0 items-center text-cm-amber focus-visible:outline-2 focus-visible:outline-cm-cyan">
+                    <CircleAlert aria-hidden="true" className="size-3.5" />
+                  </span>
+                </Tip>
+              )}
+            </span>
+          </div>
+          <div className={displayRow}>
+            <span className={cn("flex shrink-0 items-baseline gap-1.5 font-mono tabular-nums", mirrored && "flex-row-reverse")}>
+              <span role="group" aria-label={`Tempo, Deck ${deck}`} className="text-xl font-bold leading-none text-cm-text">{tempo != null ? tempo.toFixed(1) : "—"}</span>
+              {pitch && !pure && <span className={cn("text-2xs font-semibold", pitch === "0.0%" ? "text-cm-muted" : deckInk)}>{pitch}</span>}
+              {pitch && pure && (
+                <Tip side="bottom" text={PURE_PLAYING_TIP}>
+                  <span data-pure-play tabIndex={0} aria-label={`${pitch}, ${PURE_PLAYING_TIP}`} className="text-2xs font-semibold text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan">{pitch}</span>
+                </Tip>
+              )}
+            </span>
+            {spot && place && <PhrasePlace spot={spot} place={place} display />}
+            {part && (
+              <Tip side="bottom" text={`Bars μέχρι το επόμενο μέρος: ${part.to}`}>
+                <span data-facts-next-part tabIndex={0} className="flex min-w-0 items-baseline gap-1 tabular-nums focus-visible:outline-2 focus-visible:outline-cm-cyan">
+                  <span className={cn("shrink-0 font-mono text-2xl font-bold leading-none tracking-[-0.02em]", part.bars <= NEXT_PART_SOON_BARS ? "text-cm-amber" : deckInk)}>{part.bars}</span>
+                  <span className="flex min-w-0 items-baseline text-xs font-medium text-cm-muted">
+                    <span className="shrink-0">bars</span>
+                    <span data-facts-part-name className="min-w-0 max-w-24 truncate @max-[256px]/display:hidden">&nbsp;→ {part.to}</span>
+                  </span>
+                </span>
+              </Tip>
+            )}
+          </div>
+          <div className={cn(displayRow, "h-8")}>
+            <span className={cn("flex shrink-0 items-center gap-1 [&_[data-playback-toggle]]:size-8 [&_[data-playback-toggle]_svg]:size-3.5 @max-[256px]/display:[&_button[aria-pressed]]:px-1.5",
+              mirrored && "flex-row-reverse")}>
+              {transport}
+            </span>
+            <span data-facts-loop role="group" aria-label={`Loop, Deck ${deck}`} className="flex shrink-0 items-center gap-0.5">
+              <LoopStep deck={deck} cmd="loop-half" text="÷2" tip="Μισό μήκος loop" display />
+              <Tip side="bottom" text={loop.on ? "Τρέχει loop · πάτησε για έξοδο" : "Πάτησε για loop με αυτό το μήκος, σε beats"}>
+                <button type="button" aria-pressed={loop.on} onClick={e => sendLoop(e, deck, "loop-toggle")}
+                  className={cn("shrink-0 cursor-pointer rounded-[4px] border px-1.5 font-mono text-2xs font-bold leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan",
+                    loop.on ? cn("border-[color-mix(in_oklch,var(--deck)_60%,transparent)] bg-[color-mix(in_oklch,var(--deck)_18%,transparent)]", deckInk) : "border-cm-line/20 text-cm-faint hover:border-cm-line/40 hover:text-cm-text dark:border-white/10 dark:hover:border-white/25")}>
+                  {loopText(loop.beats)}
+                </button>
+              </Tip>
+              <LoopStep deck={deck} cmd="loop-double" text="×2" tip="Διπλό μήκος loop" display />
+            </span>
+          </div>
+          <div className={cn("hidden has-[*]:flex flex-wrap items-center gap-1", mirrored && "flex-row-reverse text-right")}>
+            {offer && other && <KeyShiftOffer deck={deck} offer={offer} other={other} display />}
+            {mixHelper && <MixPointChip deck={deck} trackId={track.id} time={time} duration={duration} grid={grid} display />}
+            {preTriggerOn && <PreTriggerChip deck={deck} />}
+          </div>
+        </div>
+      </ActionContextMenu>
+    </div>
+  );
+  const out = variant === "display" ? display : row;
+  return slot === undefined ? out : slot ? createPortal(out, slot) : null;
 }

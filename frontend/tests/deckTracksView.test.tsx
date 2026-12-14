@@ -9,9 +9,9 @@ import { MixTrackLink } from "../src/components/mix/MixTrackLink";
 import { PartStrip, type PartStripProps } from "../src/components/structure/PartStrip";
 import { buildBeatGrid } from "../src/lib/beatGrid";
 import {
-  TOP_BAR_HEIGHT, TRACKS_LANE_DEFAULT, TRACKS_METER_MIN_ROW,
+  TOP_BAR_HEIGHT, TRACKS_LANE_DEFAULT, TRACKS_LANE_MIN, TRACKS_METER_MIN_ROW,
   deckViewHeight, deckViewLayoutOf, deckViewMode, fittedWaveHeight, getDeckSlots, setDeckView,
-  type DeckViewMode,
+  type DeckViewLayout, type DeckViewMode,
 } from "../src/lib/deckView";
 import { registerDeckTransport, type DeckTransport } from "../src/lib/mix/deckTransport";
 import * as liveBrackets from "../src/lib/mix/liveBrackets";
@@ -230,22 +230,29 @@ describe("whole-track row markup", () => {
   });
 });
 
-function renderPanel(innerHeight: number, collapsed = false) {
+/** The «Ολόκληρα tracks» panel. The defaults (dock folded, so shape "tracks"; a 262 px dock; meter on; next-up off;
+ *  «Γραμμή φράσεων» at its default) keep the meaning of every call written before the "display" shape. */
+function renderPanel(innerHeight: number, { dockFolded = true, dock = DOCK, meter = true, nextUp = false, blocks = DEFAULT_PREFS.overviewBlocks, collapsed = false, layout = "tracks" as DeckViewLayout } = {}) {
   const saved = Object.getOwnPropertyDescriptor(globalThis, "window");
   const oldLayout = getPref("deckViewLayout"), oldCollapsed = getPref("deckViewCollapsed");
   const oldMeter = getPref("phraseMeter"), oldNextUp = getPref("deckNextUp");
+  const oldDockFolded = getPref("dockCollapsed"), oldBlocks = getPref("overviewBlocks");
   Object.defineProperty(globalThis, "window", { configurable: true, value: { innerHeight } });
   try {
-    setPref("deckViewLayout", "tracks");
+    setPref("deckViewLayout", layout);
     setPref("deckViewCollapsed", collapsed);
-    setPref("phraseMeter", true);
-    setPref("deckNextUp", false);
-    return renderToStaticMarkup(<DeckViewSlot dockHeight={DOCK} onHeight={() => {}} position="top" />);
+    setPref("phraseMeter", meter);
+    setPref("deckNextUp", nextUp);
+    setPref("dockCollapsed", dockFolded);
+    setPref("overviewBlocks", blocks);
+    return renderToStaticMarkup(<DeckViewSlot dockHeight={dock} onHeight={() => {}} position="top" />);
   } finally {
     setPref("deckViewLayout", oldLayout);
     setPref("deckViewCollapsed", oldCollapsed);
     setPref("phraseMeter", oldMeter);
     setPref("deckNextUp", oldNextUp);
+    setPref("dockCollapsed", oldDockFolded);
+    setPref("overviewBlocks", oldBlocks);
     if (saved) Object.defineProperty(globalThis, "window", saved);
     else Reflect.deleteProperty(globalThis, "window");
   }
@@ -253,8 +260,9 @@ function renderPanel(innerHeight: number, collapsed = false) {
 
 test("whole-track slots, facts and lanes are in order; folding keeps the whole tracks", () => {
   const full = renderPanel(1050);
-  const headers = renderPanel(1050, true);
+  const headers = renderPanel(1050, { collapsed: true });
   expect(full).toContain('data-deck-view-layout="tracks"');
+  expect(full).toContain('data-deck-view-shape="tracks"');
   expect(full.match(/data-whole-empty="true"/g)).toHaveLength(2);
   const top = ['data-deck-screen="true"', 'data-deck-whole="A"', 'data-deck-whole="B"', "data-deck-facts-row"];
   expectOrder(full, [...top, "data-deck-lanes-row", 'data-deck-lane="A"', 'data-deck-lane="B"', "data-phrase-meter"]);
@@ -271,7 +279,7 @@ test("whole-track slots, facts and lanes are in order; folding keeps the whole t
 
 test("the panel measures before observing, and the meter fills the lanes only at the full-mode width threshold", () => {
   const panel = source("components/DeckViewSlot.tsx");
-  expect(TRACKS_METER_MIN_ROW).toBe(1256);
+  expect(TRACKS_METER_MIN_ROW).toBe(1396);
   expect(panel).toMatch(/useLayoutEffect\(\(\) => \{\s*const panel = panelRef.current;[\s\S]*?setWidth\(panel.getBoundingClientRect\(\).width\);[\s\S]*?new ResizeObserver[\s\S]*?observer.observe\(panel\);[\s\S]*?\}, \[hidden, layout\]\);/);
   expect(panel).toContain('const meterInRow = tracks && mode === "full" && width >= TRACKS_METER_MIN_ROW;');
   expect(panel).toContain('const meterStrip = meter && !meterInRow;');
@@ -281,6 +289,110 @@ test("the panel measures before observing, and the meter fills the lanes only at
   const filled = renderToStaticMarkup(<PhraseMeterView view={{ A: null, B: null, centre: null }} fill onSync={() => {}} onNudge={() => {}} />);
   expect(filled).toMatch(/data-phrase-meter[^>]*class="h-full shrink-0"/);
   expect(filled).toMatch(/data-phrase-box[^>]*content-center/);
+});
+
+describe("the display shape: «Ολόκληρα tracks» with the dock open", () => {
+  const DISPLAY_DOCK = 214;
+  const display = (innerHeight: number, options: Parameters<typeof renderPanel>[1] = {}) =>
+    renderPanel(innerHeight, { dockFolded: false, dock: DISPLAY_DOCK, ...options });
+
+  test("heights: the whole tracks plus the lanes box, no compact form, a 60 px lane floor", () => {
+    const modes = ["hidden", "compact", "headers", "full"] as const;
+    for (const blocks of [false, true]) {
+      expect(modes.map(mode => deckViewHeight(mode, LANE, blocks, "display"))).toEqual([0, 0, 228, 264]);
+    }
+    expect(TRACKS_LANE_MIN).toBe(60);
+    const windows = [758, 757, 722, 721];
+    const heights = windows.map(h => fittedWaveHeight(h, DISPLAY_DOCK, LANE, TOP_BAR_HEIGHT, false, "display"));
+    expect(heights).toEqual([96, 95, 60, 96]);
+    expect(windows.map((h, i) => deckViewMode(h, DISPLAY_DOCK, heights[i], TOP_BAR_HEIGHT, false, "display")))
+      .toEqual(["full", "full", "full", "hidden"]);
+    // Full at the 60 px floor equals headers, so a short window goes from full straight to hidden; never compact.
+    for (const h of [721, 600, 400]) expect(deckViewMode(h, DISPLAY_DOCK, LANE, TOP_BAR_HEIGHT, false, "display")).toBe("hidden");
+  });
+
+  test("the meter strip and next-up fit one pixel under and at their thresholds", () => {
+    expect(phraseMeterFits(809, DISPLAY_DOCK, "full", LANE, false, "display")).toBe(false);
+    expect(phraseMeterFits(810, DISPLAY_DOCK, "full", LANE, false, "display")).toBe(true);
+    expect(phraseMeterFits(773, DISPLAY_DOCK, "headers", LANE, false, "display")).toBe(false);
+    expect(phraseMeterFits(774, DISPLAY_DOCK, "headers", LANE, false, "display")).toBe(true);
+    expect(nextUpFits(803, DISPLAY_DOCK, "full", LANE, TOP_BAR_HEIGHT, false, "display")).toBe(false);
+    expect(nextUpFits(804, DISPLAY_DOCK, "full", LANE, TOP_BAR_HEIGHT, false, "display")).toBe(true);
+    expect(nextUpFits(767, DISPLAY_DOCK, "headers", LANE, TOP_BAR_HEIGHT, false, "display")).toBe(false);
+    expect(nextUpFits(768, DISPLAY_DOCK, "headers", LANE, TOP_BAR_HEIGHT, false, "display")).toBe(true);
+    expect(nextUpFits(855, DISPLAY_DOCK, "full", LANE, TOP_BAR_HEIGHT + PHRASE_METER_HEIGHT, false, "display")).toBe(false);
+    expect(nextUpFits(856, DISPLAY_DOCK, "full", LANE, TOP_BAR_HEIGHT + PHRASE_METER_HEIGHT, false, "display")).toBe(true);
+    for (const mode of ["compact", "hidden"] as const) {
+      expect(phraseMeterFits(2000, DISPLAY_DOCK, mode, LANE, false, "display")).toBe(false);
+      expect(nextUpFits(2000, DISPLAY_DOCK, mode, LANE, TOP_BAR_HEIGHT, false, "display")).toBe(false);
+    }
+  });
+
+  test("the shape is derived from the layout and the dock; the width effect and the lane floor follow it", () => {
+    const panel = source("components/DeckViewSlot.tsx");
+    expect(panel).toContain('const layout: DeckPanelShape = layoutPref !== "tracks" ? "lanes" : dockFolded ? "tracks" : "display";');
+    expect(panel).toContain("const tracks = layout !== \"lanes\";");
+    // The shape is known before the lane hooks, which take the display's floor.
+    expect(panel.indexOf("const layout: DeckPanelShape")).toBeLessThan(panel.indexOf("const tracksWave = useResizable"));
+    expect(panel).toContain('min: layout === "display" ? TRACKS_LANE_MIN : WAVE_MIN_HEIGHT');
+    expect(panel).toContain('const wanted = layout === "display" ? Math.max(TRACKS_LANE_MIN, wave.size) : wave.size;');
+    expect(panel).toContain("fittedWaveHeight(windowHeight, dockHeight, wanted, TOP_BAR_HEIGHT, blocks, layout)");
+    // «Γραμμή φράσεων» only in «Κυλιόμενες», so `tallFacts` stays off in both tracks shapes.
+    expect(panel).toContain('const blocks = blocksOn === true && layout === "lanes";');
+    // The width effect measures in both tracks shapes, so the meter enters the box from a 1,396 px panel in "display" too.
+    expect(panel).toContain("if (hidden || !tracks || !panel || typeof ResizeObserver === \"undefined\") return;");
+    expect(TRACKS_METER_MIN_ROW).toBe(1396);
+    const box = panel.slice(panel.indexOf("<div data-deck-lanes-row"), panel.indexOf("{meterStrip && <PhraseMeterStrip />}"));
+    expectOrder(box, ['{mode === "full" && lane("A", true)}', '{layout === "display" && centre}', "meter && meterInRow", "<PhraseMeterStrip fill />", '{mode === "full" && lane("B", true)}']);
+  });
+
+  test("full: screen, whole A, whole B, the lanes box with lane A, the centre and lane B; no facts row", () => {
+    const full = display(1050);
+    expect(full).toContain('data-deck-view-layout="tracks"');
+    expect(full).toContain('data-deck-view-shape="display"');
+    expectOrder(full, ['data-deck-screen="true"', 'data-deck-whole="A"', 'data-deck-whole="B"', "data-deck-lanes-row",
+      'data-deck-lane="A"', "data-deck-spine", 'data-deck-lane="B"', "data-phrase-meter"]);
+    expect(full).not.toContain("data-deck-facts-row");
+    expect(full).not.toContain("data-deck-facts=");
+    expect(full.match(/data-deck-spine/g)).toHaveLength(1);
+    expect(full).toMatch(/data-deck-lanes-row[^>]*style="height:96px"[^>]*class="[^"]*\bjustify-center\b/);
+    // 168 + 96, then the meter as its 52 px strip (the static render measures no width).
+    expect(full).toContain('style="height:316px"');
+    expect(display(1050, { meter: false })).toContain('style="height:264px"');
+    // With «Γραμμή φράσεων» on, the centre keeps its small KEY and BPM lines and the panel gains nothing.
+    expect(full).not.toContain("my-auto w-full");
+    expect(display(1050, { meter: false, blocks: true })).toBe(display(1050, { meter: false, blocks: false }));
+    // The smallest full panel, then hidden: never a compact row.
+    const smallest = display(722, { meter: false });
+    expect(smallest).toContain('style="height:228px"');
+    expect(smallest).toMatch(/data-deck-lanes-row[^>]*style="height:60px"/);
+    expect(smallest).toContain('data-deck-lane="A"');
+    expect(display(721)).toBe("");
+  });
+
+  test("headers (folded lanes): the 60 px box holds the centre alone, centred", () => {
+    const headers = display(1050, { collapsed: true });
+    expect(headers).toContain('data-deck-view-shape="display"');
+    expect(headers).toMatch(/data-deck-lanes-row[^>]*style="height:60px"[^>]*class="[^"]*\bjustify-center\b/);
+    expect(headers).toContain("data-deck-spine");
+    expect(headers).not.toContain("data-deck-lane=");
+    expect(headers).not.toContain("data-deck-facts-row");
+    expectOrder(headers, ['data-deck-whole="A"', 'data-deck-whole="B"', "data-deck-lanes-row", "data-deck-spine", "data-phrase-meter"]);
+    // 168 + 60, then the meter strip.
+    expect(headers).toContain('style="height:280px"');
+  });
+
+  test("«Κυλιόμενες» ignores the dock, and folding the dock brings plan C's panel back", () => {
+    const lanes = (dockFolded: boolean) => renderPanel(1050, { layout: "lanes", dockFolded });
+    expect(lanes(false)).toBe(lanes(true));
+    expect(lanes(false)).toContain('data-deck-view-shape="lanes"');
+    expect(lanes(false)).toContain("data-deck-facts-row");
+    const folded = renderPanel(1050);
+    expect(folded).toContain('data-deck-view-shape="tracks"');
+    expectOrder(folded, ['data-deck-whole="B"', "data-deck-facts-row", "data-deck-spine", "data-deck-lanes-row"]);
+    expect(folded.slice(folded.indexOf("data-deck-lanes-row"))).not.toContain("data-deck-spine");
+    expect(folded).not.toMatch(/data-deck-lanes-row[^>]*justify-center/);
+  });
 });
 
 test("MiniPlayer creates one overview and keeps its portal after the dialogs; chips have their own guarded seek", () => {
@@ -459,5 +571,14 @@ describe("the mix's brackets on the whole-track rows", () => {
       expectOrder(renderPanel(1050), ['data-deck-whole="A"', 'data-deck-whole="B"', "data-mix-track-link", "data-deck-facts-row"]);
     });
     expect(renderPanel(1050)).not.toContain("data-mix-track-link");
+  });
+
+  test("in the display shape the link stays in the screen, above the lanes box and its centre", () => {
+    withMix(playingMix(), () => {
+      const html = renderPanel(1050, { dockFolded: false, dock: 214 });
+      expectOrder(html, ['data-deck-screen="true"', 'data-deck-whole="A"', 'data-deck-whole="B"', "data-mix-track-link",
+        "data-deck-lanes-row", 'data-deck-lane="A"', "data-deck-spine", 'data-deck-lane="B"']);
+      expect(html).not.toContain("data-deck-facts-row");
+    });
   });
 });

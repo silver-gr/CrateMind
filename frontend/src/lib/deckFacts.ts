@@ -11,6 +11,13 @@ import type { DeckId } from "./player";
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, "0")}`;
 
+/** The display takes the width left by the pads, pitch fader and the gaps between them. */
+export const DISPLAY_WIDTH = "clamp(204px, 100cqw - 452px, 260px)";
+
+export function elapsedText(time: number): string {
+  return clock(Number.isFinite(time) ? Math.max(0, Math.floor(time)) : 0);
+}
+
 /** «-4:12»: the time left on the deck; «-0:00» before the duration is known. */
 export function timeLeftText(duration: number, time: number): string {
   if (!isFinite(duration) || duration <= 0) return "-0:00";
@@ -68,7 +75,7 @@ export function tempoGapText(a: number | null, b: number | null): string | null 
 // Each deck's tempo as its half of the row prints it (the track's BPM at the fader's rate), for the centre cell's «Δ».
 let tempos: Record<DeckId, number | null> = { A: null, B: null };
 const listeners = new Set<() => void>();
-const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
+export const subscribeDeckTempo = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 
 export function publishDeckTempo(deck: DeckId, tempo: number | null) {
   if (tempos[deck] === tempo) return;
@@ -76,7 +83,7 @@ export function publishDeckTempo(deck: DeckId, tempo: number | null) {
   listeners.forEach(fn => fn());
 }
 export const getDeckTempos = () => tempos;
-export const useDeckTempos = () => useSyncExternalStore(subscribe, getDeckTempos, getDeckTempos);
+export const useDeckTempos = () => useSyncExternalStore(subscribeDeckTempo, getDeckTempos, getDeckTempos);
 
 /** One deck's key as its half of the row knows it: the track's shown key and the key shift that sounds (0 off the engine). */
 export type DeckKey = { key: string | null; shift: number };
@@ -84,7 +91,7 @@ const NO_KEY: DeckKey = { key: null, shift: 0 };
 // Each half publishes its deck's key and shift, so the other half can offer a shift and the centre cell compares sounding keys.
 let deckKeys: Record<DeckId, DeckKey> = { A: NO_KEY, B: NO_KEY };
 const keyListeners = new Set<() => void>();
-const subscribeKeys = (fn: () => void) => { keyListeners.add(fn); return () => { keyListeners.delete(fn); }; };
+export const subscribeDeckKey = (fn: () => void) => { keyListeners.add(fn); return () => { keyListeners.delete(fn); }; };
 
 export function publishDeckKey(deck: DeckId, value: DeckKey | null) {
   const next = value ?? NO_KEY;
@@ -94,7 +101,7 @@ export function publishDeckKey(deck: DeckId, value: DeckKey | null) {
   keyListeners.forEach(fn => fn());
 }
 export const getDeckKeys = () => deckKeys;
-export const useDeckKeys = () => useSyncExternalStore(subscribeKeys, getDeckKeys, getDeckKeys);
+export const useDeckKeys = () => useSyncExternalStore(subscribeDeckKey, getDeckKeys, getDeckKeys);
 
 /** The key a deck sounds in: its shown key moved by the shift, as a Camelot code; the key as it is without a shift or a wheel key. */
 export function soundingKey(key: string | null | undefined, shift: number): string | null {
@@ -108,7 +115,7 @@ export function soundingKey(key: string | null | undefined, shift: number): stri
 export type DeckClock = { time: number; playing: boolean };
 let clocks: Record<DeckId, DeckClock | null> = { A: null, B: null };
 const clockListeners = new Set<() => void>();
-const subscribeClocks = (fn: () => void) => { clockListeners.add(fn); return () => { clockListeners.delete(fn); }; };
+export const subscribeDeckClock = (fn: () => void) => { clockListeners.add(fn); return () => { clockListeners.delete(fn); }; };
 
 export function publishDeckClock(deck: DeckId, clock: DeckClock | null) {
   const was = clocks[deck];
@@ -120,5 +127,5 @@ export const getDeckClocks = () => clocks;
 /** One deck's clock: a chip that follows the other deck redraws when that deck's half publishes, never for its own. */
 export const useDeckClock = (deck: DeckId) => {
   const get = () => clocks[deck];
-  return useSyncExternalStore(subscribeClocks, get, get);
+  return useSyncExternalStore(subscribeDeckClock, get, get);
 };

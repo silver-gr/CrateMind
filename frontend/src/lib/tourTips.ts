@@ -7,8 +7,8 @@
 import type { TourAnchor, TourTarget, TourTip } from "./tour";
 
 const SET_MENU: TourAnchor = { selector: '[data-tour="set-menu"]', file: "components/SetActions.tsx", text: 'data-tour="set-menu"' };
-const FACTS_ROW: TourAnchor = { selector: "[data-deck-facts-row]", file: "components/DeckViewSlot.tsx", text: "data-deck-facts-row" };
-const FACTS_HALF: TourAnchor = { selector: "[data-deck-facts-half]", file: "components/DeckFacts.tsx", text: "data-deck-facts-half" };
+const FACTS_ROW: TourAnchor = { selector: "[data-deck-facts-row], [data-deck-spine]", file: "components/DeckViewSlot.tsx", text: "data-deck-facts-row" };
+const FACTS_HALF: TourAnchor = { selector: "[data-deck-facts-half], [data-deck-display]", file: "components/DeckFacts.tsx", text: "data-deck-facts-half" };
 const VIEW = (id: string): TourAnchor => ({
   selector: `[data-tour="view-${id}"]`, file: "components/library/LibraryViewSwitch.tsx", text: "`view-${id}`",
 });

@@ -129,7 +129,7 @@ describe("a removed track's id can be given to another file", () => {
     expect(artworkSrc(4801, null, artworkAsk(150))).toBe("/api/tracks/4801/artwork?size=300");
     // Every cover drawn for a track row passes the row's modified time.
     for (const [file, uses] of [
-      ["components/TrackTable.tsx", 1], ["components/DeckHeader.tsx", 1], ["components/MiniPlayer.tsx", 1],
+      ["components/TrackTable.tsx", 1], ["components/DeckHeader.tsx", 1], ["components/MiniPlayer.tsx", 1], ["components/DeckFacts.tsx", 1],
       ["components/ProfileEditor.tsx", 1], ["components/SetTimeline.tsx", 1], ["pages/TaggingQueue.tsx", 1],
       ["components/transitions/TransitionEditorDialog.tsx", 0],
     ] as const) {

@@ -1,4 +1,4 @@
-import { MAIN_MIN_HEIGHT, TOP_BAR_HEIGHT, deckViewHeight, type DeckViewLayout, type DeckViewMode } from "./deckView";
+import { MAIN_MIN_HEIGHT, TOP_BAR_HEIGHT, deckViewHeight, type DeckPanelShape, type DeckViewMode } from "./deckView";
 import type { DeckId } from "./player";
 import type { DeckLoad } from "./deckHistory";
 import { directionField, type EnergyDirection } from "./energyDirection";
@@ -27,7 +27,7 @@ export const NEXT_UP_HEIGHT = 46;
  * row), and only when the page keeps its least height with it. It never takes height from the lanes: in a window too short
  * for it the panel is exactly the panel without it (with the default 262 px dock and 130 px lanes, from a 908 px window).
  */
-export function nextUpFits(windowHeight: number, dockHeight: number, mode: DeckViewMode, laneHeight: number, chrome = TOP_BAR_HEIGHT, blocks = false, layout: DeckViewLayout = "lanes"): boolean {
+export function nextUpFits(windowHeight: number, dockHeight: number, mode: DeckViewMode, laneHeight: number, chrome = TOP_BAR_HEIGHT, blocks = false, layout: DeckPanelShape = "lanes"): boolean {
   if (mode !== "full" && mode !== "headers") return false;
   return windowHeight - dockHeight - chrome - MAIN_MIN_HEIGHT - deckViewHeight(mode, laneHeight, blocks, layout) >= NEXT_UP_HEIGHT;
 }

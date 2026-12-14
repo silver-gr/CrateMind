@@ -30,7 +30,7 @@ import SoftAuroraBackground from "./SoftAuroraBackground";
 import { useResizable } from "../../lib/useResizable";
 import { useTheme } from "../../lib/theme";
 import { peakLimiterWorkletUrl } from "../../lib/playbackAudio";
-import { PLAYER_DEFAULT_HEIGHT, PLAYER_MIN_HEIGHT, PLAYER_MAX_HEIGHT, DECK_DEFAULT_HEIGHT, DECK_HEIGHT_KEY, DECK_MIN_HEIGHT, DECK_MAX_HEIGHT, RAIL_TOP_MIN_COLUMN, deckDockHeight, dockSides, moveOldDeckHeight } from "../../lib/playerLayout";
+import { PLAYER_DEFAULT_HEIGHT, PLAYER_MIN_HEIGHT, PLAYER_MAX_HEIGHT, DECK_DEFAULT_HEIGHT, DECK_HEIGHT_KEY, DECK_MIN_HEIGHT, DECK_MAX_HEIGHT, DECK_DISPLAY_MIN_HEIGHT, DECK_DISPLAY_DEFAULT_HEIGHT, DECK_DISPLAY_HEIGHT_KEY, DOCK_COLUMN_MIN_WIDTH, DOCK_DISPLAY_COLUMN_MIN_WIDTH, RAIL_TOP_MIN_COLUMN, deckDockHeight, dockSides, moveOldDeckHeight } from "../../lib/playerLayout";
 import { PageLeftRailContext, PageRailContext } from "../../lib/pageRail";
 import { preferenceStorage } from "../../lib/preferenceStorage";
 import { useTwoDeck } from "../../lib/player";
@@ -69,6 +69,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const [profile] = usePref("libraryProfile");
 
   const twoDeck = useTwoDeck();
+  const [deckLayout] = usePref("deckViewLayout");
+  const tracksDock = twoDeck && deckLayout === "tracks";
   useMidiActions();
   useMaximizer();
   useMasterHostWatcher(twoDeck);
@@ -104,7 +106,15 @@ export default function AppShell({ children }: { children: ReactNode }) {
     storageKey: DECK_HEIGHT_KEY,
     reverse: true,
   });
-  const { size: chosenHeight, isDragging: isPlayerDragging, handleProps: playerHandleProps } = twoDeck ? deckMode : single;
+  const displayMode = useResizable({
+    direction: "vertical",
+    initial: DECK_DISPLAY_DEFAULT_HEIGHT,
+    min: DECK_DISPLAY_MIN_HEIGHT,
+    max: DECK_MAX_HEIGHT,
+    storageKey: DECK_DISPLAY_HEIGHT_KEY,
+    reverse: true,
+  });
+  const { size: chosenHeight, isDragging: isPlayerDragging, handleProps: playerHandleProps } = twoDeck ? (tracksDock ? displayMode : deckMode) : single;
   // Two decks: the fast rating's row adds its own height while its switch is on, so the pads under it keep their size.
   const [deckRating] = usePref("deckRating");
   const playerHeight = twoDeck ? deckDockHeight(chosenHeight, deckRating) : chosenHeight;
@@ -158,7 +168,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   // A page's left panel standing in the left column (lib/pageRail.tsx). With two decks it runs beside the dock only while the
   // dock keeps its width (dockSides), as the right panel does.
   const [leftOccupied, setLeftOccupied] = useState(false);
-  const sides = dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied);
+  const sides = dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied, tracksDock ? DOCK_DISPLAY_COLUMN_MIN_WIDTH : DOCK_COLUMN_MIN_WIDTH);
   // The right rail's content element, made once: a page portals its right panel into it from its first render (lib/pageRail.tsx).
   const [rail] = useState(() => {
     if (typeof document === "undefined") return null;

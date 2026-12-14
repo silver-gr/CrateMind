@@ -61,7 +61,7 @@ import { pickDeck } from "../lib/menus/deckMenu";
 import { useDeckMenu } from "../lib/menus/useDeckMenu";
 import { ArtistLink, artistLibraryHref } from "./ArtistLink";
 import { useNavigate } from "react-router-dom";
-import { lastSeconds, timeLeftText } from "../lib/deckFacts";
+import { DISPLAY_WIDTH, lastSeconds, timeLeftText } from "../lib/deckFacts";
 import { OverviewHover } from "./OverviewHover";
 import { DeckScrollWaveform } from "./DeckScrollWaveform";
 import { BpmOctaveButtons } from "./BpmOctaveButtons";
@@ -100,7 +100,12 @@ export default function MiniPlayer({
   handleProps,
 }: MiniPlayerProps = {}) {
   const twoDeck = useTwoDeck();
-  const dockHeight = playerDockHeight(height, twoDeck);
+  const [deckLayout] = usePref("deckViewLayout");
+  const [dockFolded] = usePref("dockCollapsed");
+  const tracksDock = twoDeck && deckLayout === "tracks";
+  const deckDisplay = tracksDock && !dockFolded;
+  const [displaySlot, setDisplaySlot] = useState<HTMLElement | null>(null);
+  const dockHeight = playerDockHeight(height, twoDeck, tracksDock);
   const [keyFormat] = usePref("keyFormat");
   const [deckRating] = usePref("deckRating");
   const { slots, eject, load } = usePlayer();
@@ -1077,12 +1082,14 @@ export default function MiniPlayer({
   const overview = <DeckOverview deck={deck} track={current} time={time} duration={duration} progress={duration > 0 ? time / duration : 0} className={whole ? "h-full w-full" : "-mx-2 h-[26px] w-[calc(100%+1rem)] shrink-0 before:pointer-events-none before:absolute before:inset-x-0 before:-top-px before:h-px before:bg-[var(--deck)] before:opacity-35"}
     drawRef={waveDrawRef} playheadRef={playheadRef} canSeek={canSeek} onSeek={seekTo} onCueSeek={jumpToCue} cues={cueState.cues} cueSlots={padLayout.slots} grid={grid} />;
   // A seek out of a loop ends it inside the engine and a rescued deck gets its loop back there, so the chip asks the engine.
-  const factsPortal = twoDeck && view.facts && createPortal(
+  const factsPortal = twoDeck && (
     <DeckFacts deck={deck} mirrored={mirrored} track={current} time={time} duration={duration} grid={grid} keyFormat={keyFormat} compact={view.mode === "compact" || whole} menu={deckMenu.menu} onArtist={openArtist} onEngine={onEngine} playing={playing}
       tempo={deckBpm != null ? deckBpm * (onEngine ? faderRate(fx) : 1) : null} pitch={onEngine ? formatPitchPercent(faderRate(fx)) : null}
-      loop={{ beats: loopBeats, on: engineRef.current?.loop != null }}>
+      loop={{ beats: loopBeats, on: engineRef.current?.loop != null }}
+      variant={deckDisplay ? "display" : "row"} slot={deckDisplay ? displaySlot : view.facts} transport={transport} status={deckStatus} lit={playing && !error}>
       {overview}
-    </DeckFacts>, view.facts);
+    </DeckFacts>
+  );
   const overviewPortal = twoDeck && whole && createPortal(
     <WholeTrackRow deck={deck} track={current} grid={grid} duration={duration} time={time} menu={deckMenu.menu}>
       {overview}
@@ -1252,14 +1259,16 @@ export default function MiniPlayer({
       </div>}
       {/* Two-deck, outer edge -> mixer: the stack (FX line, rating strip, then the pads at full size), the cover with the times over it, play and Sync on it and title and artist under it, the pitch fader.
           On a deck too narrow for a 128 px cover the times and the transport stand in a row at the top of the stack instead (DeckHeader's RIDES: one of the two is display: none). BPM, key and the overview are in the facts row under the lanes. */}
-      {twoDeck && <DeckHeader deck={deck} mirrored={mirrored} playing={playing && !error} track={current} time={time} duration={duration}
+      {twoDeck && deckDisplay && <div ref={setDisplaySlot} data-deck-display-slot style={{ width: DISPLAY_WIDTH }}
+        className={cn("flex h-full min-h-0 shrink-0", mirrored ? "order-2" : "order-3")} />}
+      {twoDeck && !deckDisplay && <DeckHeader deck={deck} mirrored={mirrored} playing={playing && !error} track={current} time={time} duration={duration}
         transport={transport} status={deckStatus} coverSize={coverSize} onArtist={openArtist} menu={deckMenu.menu} />}
       {twoDeck && <PitchStrip deck={deck} fx={fx} active={onEngine} className={cn(mirrored ? "order-1" : "order-4", deckRule(mirrored ? "right" : "left"), deckEdgeRule(mirrored ? "left" : "right"))} />}
       {/* The stack is at most 380 px, the pads' full width; the cover gives way before it does (DeckHeader). Its rows carry the deck menu, the pads their own.
           While the transport rides on the cover (a 580 px deck) the 48 px of the time row are margin: 20 px between the rows and the pads, the rest above and under. */}
       <div className={cn(twoDeck ? "@container/deckinfo flex h-full min-h-0 min-w-[150px] max-w-[380px] flex-[1_1_0%] flex-col justify-center gap-2" : "contents", twoDeck && stackRoomy && "@min-[580px]/player:gap-5", twoDeck && deckRule(mirrored ? "left" : "right"), order.pads)}>
       {twoDeck && <DeckInfo deck={deck} mirrored={mirrored} track={current} time={time} duration={duration}
-        transport={transport} status={deckStatus} rating={<DeckRatingStrip deck={deck} mirrored={mirrored} />} menu={deckMenu.menu} />}
+        transport={transport} status={deckStatus} timeRow={!deckDisplay} rating={<DeckRatingStrip deck={deck} mirrored={mirrored} />} menu={deckMenu.menu} />}
       <CuePads key={current.id} deck={deck} mirrored={mirrored} values={current} className={cn(twoDeck && "aspect-[4/3] h-auto max-h-[141px] w-full min-w-0 max-w-none flex-[0_1_auto] self-auto")} trackId={current.id} state={cueState} slots={padLayout.slots} compact={twoDeck}
         canCapture={canCapture} canSeek={canSeek} onCapture={captureCue}
         onSeek={positionMs => jumpToCue(positionMs / 1000)} onAssign={padLayout.assign}

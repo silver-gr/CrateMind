@@ -12,6 +12,9 @@ export const PLAYER_DEFAULT_HEIGHT = 170;
 export const DECK_MIN_HEIGHT = 240;
 export const DECK_MAX_HEIGHT = 340;
 export const DECK_DEFAULT_HEIGHT = 262;
+export const DECK_DISPLAY_MIN_HEIGHT = 192;
+export const DECK_DISPLAY_DEFAULT_HEIGHT = 214;
+export const DECK_DISPLAY_HEIGHT_KEY = "cm:deck-height-display";
 /** «Γρήγορη βαθμολογία στα decks»: its 28 px row and the 8 px above it. The dock is this much taller while the switch is on, so the pads keep their size. */
 export const DECK_RATING_HEIGHT = 36;
 
@@ -19,9 +22,10 @@ export const DECK_RATING_HEIGHT = 36;
 export const deckDockHeight = (chosen: number, rating: boolean) => chosen + (rating ? DECK_RATING_HEIGHT : 0);
 
 /** Old saved sizes and direct callers must respect the same dock bounds (two decks: up to the tallest dock with the rating row). */
-export function playerDockHeight(height: number, twoDeck = false): number {
+export function playerDockHeight(height: number, twoDeck = false, display = false): number {
   const [min, max, fallback] = twoDeck
-    ? [DECK_MIN_HEIGHT, DECK_MAX_HEIGHT + DECK_RATING_HEIGHT, DECK_DEFAULT_HEIGHT]
+    ? [display ? DECK_DISPLAY_MIN_HEIGHT : DECK_MIN_HEIGHT, DECK_MAX_HEIGHT + DECK_RATING_HEIGHT,
+      display ? DECK_DISPLAY_DEFAULT_HEIGHT : DECK_DEFAULT_HEIGHT]
     : [PLAYER_MIN_HEIGHT, PLAYER_MAX_HEIGHT, PLAYER_DEFAULT_HEIGHT];
   return Number.isFinite(height) ? Math.max(min, Math.min(max, height)) : fallback;
 }
@@ -58,6 +62,8 @@ export function moveOldDeckHeight(storage: { getItem(key: string): string | null
  * 1,372 px dock); the pads keep their full 380 px down to a 1,220 px dock and only then shrink.
  */
 export const DOCK_COLUMN_MIN_WIDTH = 1544;
+/** The same dock with 256 px displays in place of its 150 px covers. */
+export const DOCK_DISPLAY_COLUMN_MIN_WIDTH = 1756;
 
 /** Which side columns (the nav strip or a page's left panel, and a page's right panel) run beside the dock to the window's bottom. */
 export type DockSides = "both" | "left" | "right" | "none";
@@ -65,18 +71,18 @@ export type DockSides = "both" | "left" | "right" | "none";
 /**
  * Where the two-deck dock sits, from the page column's width and the two side columns' widths (0 when empty). The dock takes
  * the width it needs (the owner, 2026-12-05: the pads stay full size): a side column runs beside it to the window's bottom
- * only while the dock keeps DOCK_COLUMN_MIN_WIDTH without that column's width; otherwise the column ends above the dock, which
+ * only while the dock keeps its minimum width without that column's width; otherwise the column ends above the dock, which
  * spans under it. Both run down when the page column alone is that wide; else one of them, the right panel first (it holds the
  * longer content: the track editor), when the dock under the other one is that wide; else the dock spans the window. A
  * page's left panel follows the same rule as any side column (until 2026-12-05 it always ran to the bottom). One deck is not
  * laid out by this rule: its dock spans the window, beside a page's left panel (`leftPanel`), as before.
  */
-export function dockSides(columnWidth: number, leftWidth: number, rightWidth: number, twoDeck: boolean, leftPanel = false): DockSides {
+export function dockSides(columnWidth: number, leftWidth: number, rightWidth: number, twoDeck: boolean, leftPanel = false, minWidth = DOCK_COLUMN_MIN_WIDTH): DockSides {
   if (!twoDeck) return leftPanel ? "left" : "none";
   if (columnWidth <= 0) return "none";
-  if (columnWidth >= DOCK_COLUMN_MIN_WIDTH) return "both";
-  if (rightWidth > 0 && columnWidth + leftWidth >= DOCK_COLUMN_MIN_WIDTH) return "right";
-  if (leftWidth > 0 && columnWidth + rightWidth >= DOCK_COLUMN_MIN_WIDTH) return "left";
+  if (columnWidth >= minWidth) return "both";
+  if (rightWidth > 0 && columnWidth + leftWidth >= minWidth) return "right";
+  if (leftWidth > 0 && columnWidth + rightWidth >= minWidth) return "left";
   return "none";
 }
 

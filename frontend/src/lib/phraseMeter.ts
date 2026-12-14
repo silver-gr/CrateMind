@@ -2,7 +2,7 @@
 // over B): its «ΦΡΑΣΗ» press and ±1 bar arrows, a ruler of its phrase blocks in their parts' colours round one playhead line
 // (lib/phraseRuler.ts), the part it plays and the bar inside it («Εισαγωγή · 9/16»), and beside both rows whether the two decks
 // change part together. What the text shows is `buildMeter`; components/PhraseMeterStrip.tsx draws it and the rulers.
-import { MAIN_MIN_HEIGHT, TOP_BAR_HEIGHT, deckViewHeight, type DeckViewLayout, type DeckViewMode } from "./deckView";
+import { MAIN_MIN_HEIGHT, TOP_BAR_HEIGHT, deckViewHeight, type DeckPanelShape, type DeckViewMode } from "./deckView";
 import { planSync } from "./deckSync";
 import type { MixDeck } from "./mixPoint";
 import { PHRASE_FALLBACK_BARS, moveBars, phraseAligned, phraseMap, phraseMoveText, phraseSpot, phraseWhyText } from "./phraseSync";
@@ -21,7 +21,7 @@ export const RULER_DRAW_MS = 33;
 export const METER_READ_MS = 250;
 
 /** Whether the row fits: only with the lanes or their headers shown, and only when the page keeps its least height. */
-export function phraseMeterFits(windowHeight: number, dockHeight: number, mode: DeckViewMode, laneHeight: number, blocks = false, layout: DeckViewLayout = "lanes"): boolean {
+export function phraseMeterFits(windowHeight: number, dockHeight: number, mode: DeckViewMode, laneHeight: number, blocks = false, layout: DeckPanelShape = "lanes"): boolean {
   return (mode === "full" || mode === "headers")
     && windowHeight - dockHeight - TOP_BAR_HEIGHT - MAIN_MIN_HEIGHT - deckViewHeight(mode, laneHeight, blocks, layout) >= PHRASE_METER_HEIGHT;
 }

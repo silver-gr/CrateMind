@@ -22,23 +22,23 @@ export type CueState = { title: string; onCue: (() => void) | null };
 type TargetState = { label: string; onStep: (() => void) | null };
 
 /** The chip itself, from what the data side worked out (rendered by tests as it is). */
-export function MixPointView({ deck, state, cue, target, returns }: { deck: DeckId; state: MixPointState; cue: CueState; target?: TargetState; returns?: ReactNode }) {
+export function MixPointView({ deck, state, cue, target, returns, display = false }: { deck: DeckId; state: MixPointState; cue: CueState; target?: TargetState; returns?: ReactNode; display?: boolean }) {
   const press = (e: MouseEvent) => { if (!e.ctrlKey) cue.onCue?.(); };
   return (
-    <span data-mix-point role="group" aria-label={`Σημείο μίξης, Deck ${deck}`} className="flex min-w-0 items-center gap-2 @max-[460px]/facts:gap-1">
-      <span className="flex min-w-0 items-center gap-2 @max-[460px]/facts:flex-col @max-[460px]/facts:gap-0">
+    <span data-mix-point role="group" aria-label={`Σημείο μίξης, Deck ${deck}`} className={cn("flex min-w-0 items-center gap-2", !display && "@max-[460px]/facts:gap-1")}>
+      <span className={cn("flex min-w-0 items-center gap-2", !display && "@max-[460px]/facts:flex-col @max-[460px]/facts:gap-0")}>
         {"count" in state ? (
           <Tip side="bottom" text={state.title}>
             <span data-mix-point-count={state.count.tone} className="flex shrink-0 items-baseline gap-1 tabular-nums">
-              <span className="text-xs font-medium text-cm-muted @max-[840px]/facts:hidden">{state.count.lead}</span>
-              <span className={cn("font-mono text-xl font-bold leading-none @max-[460px]/facts:text-sm @max-[460px]/facts:leading-4", TONE[state.count.tone])}>{state.count.count}</span>
-              {state.count.unit && <span className="text-xs font-medium text-cm-muted @max-[460px]/facts:text-2xs @max-[460px]/facts:leading-4">{state.count.unit}</span>}
+              <span className={cn("text-xs font-medium text-cm-muted", display ? "hidden" : "@max-[840px]/facts:hidden")}>{state.count.lead}</span>
+              <span className={cn("font-mono", display ? "text-sm font-bold leading-4" : "text-xl font-bold leading-none @max-[460px]/facts:text-sm @max-[460px]/facts:leading-4", TONE[state.count.tone])}>{state.count.count}</span>
+              {state.count.unit && <span className={cn("text-xs font-medium text-cm-muted", !display && "@max-[460px]/facts:text-2xs @max-[460px]/facts:leading-4")}>{state.count.unit}</span>}
             </span>
           </Tip>
         ) : (
           <Tip side="bottom" text={state.why}>
             <span data-mix-point-why tabIndex={0} className="shrink-0 text-xs font-medium text-cm-faint focus-visible:outline-2 focus-visible:outline-cm-cyan">
-              <span className="@max-[570px]/facts:hidden">Ξεκίνα σε </span>—
+              <span className={display ? "hidden" : "@max-[570px]/facts:hidden"}>Ξεκίνα σε </span>—
             </span>
           </Tip>
         )}
@@ -46,7 +46,8 @@ export function MixPointView({ deck, state, cue, target, returns }: { deck: Deck
           <Tip side="bottom" text={`${target.label} · ${target.onStep ? "Επόμενη έξοδος" : "Δεν υπάρχει επόμενη έξοδος"}`}>
             <button type="button" data-mix-point-target aria-disabled={!target.onStep}
               onClick={e => { if (!e.ctrlKey) target.onStep?.(); }}
-              className="max-w-[7rem] truncate text-2xs font-medium text-cm-muted hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan aria-disabled:cursor-default aria-disabled:hover:text-cm-muted @max-[700px]/facts:max-w-[4rem] @max-[460px]/facts:max-w-full @max-[460px]/facts:leading-[14px]">
+              className={cn(display ? "max-w-16" : "max-w-[7rem]", "truncate text-2xs font-medium text-cm-muted hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan aria-disabled:cursor-default aria-disabled:hover:text-cm-muted",
+                display ? "@max-[256px]/display:hidden" : "@max-[700px]/facts:max-w-[4rem] @max-[460px]/facts:max-w-full @max-[460px]/facts:leading-[14px]")}>
               {target.label}
             </button>
           </Tip>
@@ -56,7 +57,7 @@ export function MixPointView({ deck, state, cue, target, returns }: { deck: Deck
         <Tip side="bottom" text={cue.title} off={!cue.onCue}>
           <button type="button" data-mix-point-cue onClick={press} disabled={!cue.onCue} title={cue.onCue ? undefined : cue.title}
             aria-label={`${cue.title}, Deck ${deck}`}
-            className={cn("shrink-0 rounded-[4px] border border-cm-line/20 px-1.5 text-2xs font-semibold leading-5 text-cm-muted transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan dark:border-white/10 @max-[500px]/facts:hidden",
+            className={cn("shrink-0 rounded-[4px] border border-cm-line/20 px-1.5 text-2xs font-semibold leading-5 text-cm-muted transition-colors focus-visible:outline-2 focus-visible:outline-cm-cyan dark:border-white/10", !display && "@max-[500px]/facts:hidden",
               cue.onCue ? "cursor-pointer hover:border-cm-line/40 hover:text-cm-text" : "cursor-not-allowed opacity-60 disabled:pointer-events-auto",
               returns && "rounded-r-none")}>
             Cue για drop
@@ -153,7 +154,7 @@ export function pressMixTarget(from: MixTarget, ...args: DeckArgs): boolean {
  * The paused deck's chip. Shown only while the other deck plays and this one holds a ready track and is paused; otherwise
  * nothing. Redraws when the playing deck's half publishes its playhead (`useDeckClock` of that deck only), so at that deck's own cadence.
  */
-export function MixPointChip({ deck, trackId, time, duration, grid }: { deck: DeckId; trackId: number; time: number; duration: number; grid: BeatGrid | null }) {
+export function MixPointChip({ deck, trackId, time, duration, grid, display = false }: { deck: DeckId; trackId: number; time: number; duration: number; grid: BeatGrid | null; display?: boolean }) {
   const outId = other(deck);
   useDeckClock(outId);
   const first = mixExitOf(usePref("mixExits")[0]);
@@ -167,16 +168,16 @@ export function MixPointChip({ deck, trackId, time, duration, grid }: { deck: De
 
   const why = (reason: Parameters<typeof mixPointWhyText>[0]) => mixPointWhyText(reason, outId, deck);
   if (transportOwnerOf(deck) !== null || transportOwnerOf(outId) !== null) {
-    return <MixPointView deck={deck} state={{ why: why("transition") }} cue={{ title: why("transition"), onCue: null }} />;
+    return <MixPointView deck={deck} display={display} state={{ why: why("transition") }} cue={{ title: why("transition"), onCue: null }} />;
   }
   const playingReason = playingWhy(outT);
-  if (playingReason) return <MixPointView deck={deck} state={{ why: why(playingReason) }} cue={{ title: why(playingReason), onCue: null }} />;
+  if (playingReason) return <MixPointView deck={deck} display={display} state={{ why: why(playingReason) }} cue={{ title: why(playingReason), onCue: null }} />;
   const outDeck: MixDeck = { grid: outT.grid, bpm: outT.bpm, position: outT.position(), duration: outT.duration, structure: outStructure };
   const inDeck: MixDeck = { grid, bpm: inT.bpm, position: time, duration, structure: inStructure };
   const own = syncSourceOf(deck), ref = syncSourceOf(outId);
   // An incoming deck on the <audio> fallback cannot Sync (MiniPlayer disables its button), so it cannot be counted as synced.
   const sync = own && ref && inT.onEngine ? planSync(own, ref) : null;
-  if (!sync?.ok) return <MixPointView deck={deck} state={{ why: why("sync") }} cue={{ title: why("sync"), onCue: null }} />;
+  if (!sync?.ok) return <MixPointView deck={deck} display={display} state={{ why: why("sync") }} cue={{ title: why("sync"), onCue: null }} />;
 
   const aim = heldMixAim(aimOf(deck, trackId, outTrackId), time);
   const plan = mixPlan(outDeck, inDeck, sync.fold, aim, first);
@@ -214,5 +215,5 @@ export function MixPointChip({ deck, trackId, time, duration, grid }: { deck: De
           return placed;
         }} />
     ) : null;
-  return <MixPointView deck={deck} state={state} cue={cue} target={targetState} returns={returns} />;
+  return <MixPointView deck={deck} display={display} state={state} cue={cue} target={targetState} returns={returns} />;
 }

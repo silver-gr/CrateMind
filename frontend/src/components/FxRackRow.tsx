@@ -141,7 +141,7 @@ const NO_RULE = "@min-[580px]/player:before:hidden";
 /** The slider beside BEATS, on two lines: hidden under a 184 px stack. */
 const BESIDE = "@max-[184px]/deckinfo:hidden";
 
-export function FxRackRow({ deck, mirrored, track }: { deck: DeckId; mirrored: boolean; track: Track }) {
+export function FxRackRow({ deck, mirrored, track, display = false }: { deck: DeckId; mirrored: boolean; track: Track; display?: boolean }) {
   const d = useFxRackDeck(deck);
   const available = useSyncExternalStore(subscribe, () => getFxRack().available, () => getFxRack().available);
   const preset = presetById(d.preset);
@@ -159,7 +159,7 @@ export function FxRackRow({ deck, mirrored, track }: { deck: DeckId; mirrored: b
   const title = !available ? UNAVAILABLE : blocked && !d.on ? NEEDS_BPM : d.releasing ? "Σβήνει στην επόμενη φράση" : FX_TITLE;
   return (
     <div role="group" aria-label={`Εφέ Deck ${deck}`}
-      className={cn("relative flex min-w-0 shrink-0 flex-col gap-2 before:pointer-events-none before:absolute before:inset-x-3 before:-top-1 before:h-px before:bg-linear-to-r before:from-transparent before:via-cm-contrast/16 before:to-transparent", NO_RULE, line.group, mirrored && line.mirrored)}>
+      className={cn("relative flex min-w-0 shrink-0 flex-col gap-2", display ? mirrored && "pr-3" : cn("before:pointer-events-none before:absolute before:inset-x-3 before:-top-1 before:h-px before:bg-linear-to-r before:from-transparent before:via-cm-contrast/16 before:to-transparent", NO_RULE), line.group, mirrored && line.mirrored)}>
       <div className={cn("flex h-8 min-w-0 items-center", line.picker)}>
         <FxRackPicker deck={deck} mirrored={mirrored} presetId={d.preset} noBpm={noBpm} disabled={!available} />
       </div>

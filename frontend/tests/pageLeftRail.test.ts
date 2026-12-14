@@ -28,7 +28,7 @@ describe("a page's left panel as the main sidebar", () => {
     // Since 2026-12-03 (the owner): wherever the nav bar stands, a page's left panel stands in the left column. How far down
     // the column runs is the dock's call since 2026-12-05 (dockSides: beside the dock only while the dock keeps its width).
     expect(shell).toContain("const leftRail = useMemo(() => (leftHost ? { host: leftHost, shown: true, occupy: setLeftOccupied } : null), [leftHost]);");
-    expect(shell).toContain("const sides = dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied);");
+    expect(shell).toContain("const sides = dockSides(widths.column, widths.left, widths.right, twoDeck, leftOccupied, tracksDock ? DOCK_DISPLAY_COLUMN_MIN_WIDTH : DOCK_COLUMN_MIN_WIDTH);");
     expect(sidebar).toContain("useLayoutEffect(() => { onPlacement?.(placement); }, [placement, onPlacement]);");
   });
 
