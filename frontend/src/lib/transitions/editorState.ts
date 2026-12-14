@@ -151,7 +151,15 @@ export function historyReducer(h: EditorHistory, a: HistoryAction): EditorHistor
   const state = editorReducer(h.state, a);
   if (state === h.state) return h;
   // Another row, or the server's Auto row: nothing before it can be gone back to.
-  if (a.type === "load" || a.type === "reset") return { state, past: [], future: [], last: null };
+  if (a.type === "reset") return { state, past: [], future: [], last: null };
+  if (a.type === "load") {
+    // The dialog reloads a clean row whenever its prop changes, and that happens right after a save, when the list
+    // re-reads the pair. That echo of our own save keeps the steps; another pair or other values start over.
+    const r = h.state.row;
+    const echo = a.row.set_id === r.set_id && a.row.from_track_id === r.from_track_id && a.row.to_track_id === r.to_track_id
+      && same(paramsOf(a.row), h.state.draft);
+    return echo ? { ...h, state, last: null } : { state, past: [], future: [], last: null };
+  }
   if (a.type === "saved") return { ...h, state, last: null };
   if (a.type === "setAnchors") {
     // The baseline gained its anchors: the earlier drafts gain the same ones, or undoing to them would read as a change.

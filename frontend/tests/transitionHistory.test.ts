@@ -93,7 +93,7 @@ describe("the transition editor's undo and redo", () => {
     let h = initHistory(row());
     for (let i = 0; i < HISTORY_MAX + 20; i++) h = historyReducer(h, { type: "tempoMatch", on: i % 2 === 1, at: i * 10_000 });
     expect(h.past).toHaveLength(HISTORY_MAX);
-    expect(canUndo(run(h, { type: "load", row: row({ id: 4 }) }))).toBe(false);
+    expect(canUndo(run(h, { type: "load", row: row({ id: 4, to_track_id: 13 }) }))).toBe(false);
     expect(canUndo(run(h, { type: "reset", row: row({ preset: "auto", persisted: false }) }))).toBe(false);
   });
 
@@ -106,6 +106,17 @@ describe("the transition editor's undo and redo", () => {
     const back = run(saved, { type: "undo" });
     expect(back.state.draft.bars).toBe(PRESETS.melt.bars);
     expect(isDirty(back.state)).toBe(true);
+  });
+
+  test("the reload that follows a save keeps the steps; another pair or other values clear them", () => {
+    const edited = run(initHistory(row()), { type: "bars", bars: 12, at: 0 });
+    const saved = run(edited, { type: "saved", row: row({ bars: 12 }), sent: edited.state.draft });
+    // The list re-reads the pair after the save and the dialog loads the same row again.
+    const echoed = run(saved, { type: "load", row: row({ bars: 12, updated_at: "2026-12-14T17:00:00" }) });
+    expect(canUndo(echoed)).toBe(true);
+    expect(run(echoed, { type: "undo" }).state.draft.bars).toBe(PRESETS.melt.bars);
+    expect(canUndo(run(saved, { type: "load", row: row({ bars: 12, to_track_id: 99 }) }))).toBe(false);
+    expect(canUndo(run(saved, { type: "load", row: row({ bars: 16 }) }))).toBe(false);
   });
 
   test("anchors frozen into the baseline reach the earlier drafts, so undoing to the start reads as clean", () => {
