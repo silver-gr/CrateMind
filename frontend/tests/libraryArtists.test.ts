@@ -73,7 +73,9 @@ test("the tab hooks latch their first load: a later enabled: false never refetch
     // `enabled` itself is never an effect dependency, so switching tabs back and forth fetches nothing.
     expect(hook).not.toMatch(/\[[^\]]*\benabled\b[^\]]*\]\);/);
   }
-  expect(readFileSync(new URL("../src/lib/useArtists.ts", import.meta.url), "utf8")).toContain("}, [started, load]);");
+  expect(readFileSync(new URL("../src/lib/useArtists.ts", import.meta.url), "utf8")).toMatch(
+    /if \(!started\) return;\s*const unsubscribe = subscribeArtistsChanged\(oneTrack, load\);\s*void load\(\);\s*return unsubscribe;\s*}, \[started, load, oneTrack\]\);/,
+  );
 });
 
 test("the counts live in the pills, and «1 κομμάτι» reads its own list in both places", () => {

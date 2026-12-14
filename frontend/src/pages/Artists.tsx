@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useCapabilities } from "../lib/capabilities";
@@ -6,7 +6,7 @@ import { getPref } from "../lib/prefs";
 import { api } from "../lib/api";
 import { TASK_RESULT_TOAST, translateJobError } from "../lib/labels";
 import { pollJob, type JobConnection } from "../lib/jobPolling";
-import { useArtists } from "../lib/useArtists";
+import { announceArtistsChanged, useArtists } from "../lib/useArtists";
 import type { ArtistStats, Job } from "../lib/types";
 import { researchAgainDialog } from "../lib/researchAgain";
 import { parseQueryChips } from "../lib/queryChips";
@@ -46,15 +46,78 @@ const PRESETS = [
 ] as const;
 
 export default function Artists() {
-  const capabilities = useCapabilities();
-  // Therapy hides the genre research (DJ-genre taxonomy); the page remounts on a profile switch.
-  const therapy = getPref("libraryProfile") === "therapy";
   // Same breakpoints as the old columns-1 / md:2 / xl:3 / 2xl:4.
   const md = useMediaQuery("(min-width: 768px)");
   const xl = useMediaQuery("(min-width: 1280px)");
   const xxl = useMediaQuery("(min-width: 1536px)");
   const columnCount = xxl ? 4 : xl ? 3 : md ? 2 : 1;
   const [params, setParams] = useSearchParams();
+  const [query, setQuery] = useState(params.get("q") ?? "");
+  const navigate = useNavigate();
+  const view = params.get("view") ?? "";
+
+  useEffect(() => {
+    setQuery(params.get("q") ?? "");
+  }, [params]);
+
+  const runQuery = (nextQ: string, nextView = view) => {
+    const next: Record<string, string> = {};
+    if (nextQ) next.q = nextQ;
+    if (nextView) next.view = nextView;
+    setParams(next);
+  };
+
+  const openLibrary = (name: string) => navigate("/library?q=" + encodeURIComponent(`artist:"${name}"`));
+
+  return <ArtistsContent query={query} setQuery={setQuery} view={view} runQuery={runQuery} columnCount={columnCount}
+    openLibrary={openLibrary} />;
+}
+
+type ArtistsBodyProps = { embedded: true; onOpenArtist: (name: string) => void } | { embedded?: false; onOpenArtist?: never };
+
+export function ArtistsBody(props: ArtistsBodyProps) {
+  return props.embedded ? <EmbeddedArtists onOpenArtist={props.onOpenArtist} /> : <Artists />;
+}
+
+function EmbeddedArtists({ onOpenArtist }: { onOpenArtist: (name: string) => void }) {
+  const [query, setQuery] = useState("");
+  const [view, setView] = useState("");
+  const [columnCount, setColumnCount] = useState(1);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width } = entry.contentRect;
+      setColumnCount(width < 700 ? 1 : width < 1100 ? 2 : width < 1500 ? 3 : 4);
+    });
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, []);
+
+  const runQuery = (nextQ: string, nextView = view) => {
+    setQuery(nextQ);
+    setView(nextView);
+  };
+
+  return <ArtistsContent embedded bodyRef={bodyRef} query={query} setQuery={setQuery} view={view} runQuery={runQuery}
+    columnCount={columnCount} openLibrary={onOpenArtist} />;
+}
+
+function ArtistsContent({ embedded, bodyRef, query, setQuery, view, runQuery, columnCount, openLibrary }: {
+  embedded?: boolean;
+  bodyRef?: Ref<HTMLDivElement>;
+  query: string;
+  setQuery: (query: string) => void;
+  view: string;
+  runQuery: (query: string, view?: string) => void;
+  columnCount: number;
+  openLibrary: (name: string) => void;
+}) {
+  const capabilities = useCapabilities();
+  // Therapy hides the genre research (DJ-genre taxonomy); the page remounts on a profile switch.
+  const therapy = getPref("libraryProfile") === "therapy";
   const [savingReview, setSavingReview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [enrichmentJob, setEnrichmentJob] = useState<Job | null>(null);
@@ -64,22 +127,16 @@ export default function Artists() {
   const [againOpen, setAgainOpen] = useState(false);
   const [againStats, setAgainStats] = useState<ArtistStats | null>(null);
   const polling = useRef<AbortController | null>(null);
-  const [query, setQuery] = useState(params.get("q") ?? "");
-  const navigate = useNavigate();
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; polling.current?.abort(); };
   }, []);
 
-  const view = params.get("view") ?? "";
-
   const { rows, loading, load } = useArtists({ enabled: true, q: query, toastOnError: true });
   const single = useArtists({ enabled: true, q: query, oneTrack: true });
-
-  useEffect(() => {
-    setQuery(params.get("q") ?? "");
-  }, [params]);
+  const loadArtists = useRef(load);
+  loadArtists.current = load;
 
   async function poll(initial: Job) {
     polling.current?.abort();
@@ -93,9 +150,9 @@ export default function Artists() {
       read: api.scanStatus,
       onJob: job => {
         setEnrichmentJob(job);
-        if (job.processed !== lastProcessed) {
+        if ((job.status === "pending" || job.status === "running") && job.processed !== lastProcessed) {
           lastProcessed = job.processed;
-          void load();
+          void loadArtists.current();
         }
       },
       onConnection: setConnection,
@@ -105,7 +162,7 @@ export default function Artists() {
     if (terminal?.status === "error") toast.error(translateJobError(terminal.error, "Αποτυχία έρευνας ειδών"), TASK_RESULT_TOAST);
     else toast.success(terminal?.message || "Ο εμπλουτισμός ολοκληρώθηκε", TASK_RESULT_TOAST);
     setBusy(false);
-    await load();
+    await announceArtistsChanged(false);
   }
 
   async function runRebuild() {
@@ -114,7 +171,7 @@ export default function Artists() {
     try {
       await api.rebuildArtists();
       toast.success("Η λίστα καλλιτεχνών ενημερώθηκε");
-      await Promise.all([load(), single.load()]);
+      await announceArtistsChanged();
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -129,7 +186,7 @@ export default function Artists() {
     setEnrichmentJob(null);
     try {
       const job = await api.enrichArtists(again ? { again: true } : {});
-      await poll(job);
+      if (mounted.current) await poll(job);
     } catch (e) {
       toast.error((e as Error).message);
       setBusy(false);
@@ -171,8 +228,8 @@ export default function Artists() {
     setSavingReview(true);
     try {
       await api.chooseArtistFinding(id, choice, genre);
-      // A one-track artist («1 κομμάτι», only a hand genre) lives in its own list: reload that one.
-      await (row ? load() : single.load());
+      // Reload the list that holds the artist in each mounted reader, including «1 κομμάτι» for a one-track artist.
+      await announceArtistsChanged(!row);
       toast.success("Η επιλογή επιβεβαιώθηκε");
     } catch (e) {
       toast.error((e as Error).message);
@@ -205,21 +262,12 @@ export default function Artists() {
     one_track: single.loaded && !single.error ? single.rows.length : null,
   };
 
-  const openLibrary = (name: string) => navigate("/library?q=" + encodeURIComponent(`artist:"${name}"`));
-
   // A right-click on a card: the artist's tracks in the Library (as «Αρχεία») and the name; the card itself is the review.
   const artistMenu = {
     entries: (name: string) => artistMenuEntries(name, {
       openTracks: () => openLibrary(name),
       copy: text => void copyText(text),
     }),
-  };
-
-  const runQuery = (nextQ: string, nextView = view) => {
-    const next: Record<string, string> = {};
-    if (nextQ) next.q = nextQ;
-    if (nextView) next.view = nextView;
-    setParams(next);
   };
 
   // Suggestions under the search: every artist's name, read once on the field's first focus (the cards are the server's
@@ -239,36 +287,40 @@ export default function Artists() {
   const refreshSuggestions = suggest.refresh;
   useEffect(() => refreshSuggestions(), [artistNames.entries, refreshSuggestions]);
 
+  const actions = (
+    <>
+      {enrichmentJob && <ArtistEnrichmentProgress job={enrichmentJob} connection={connection} />}
+      {busy && !enrichmentJob && <p role="status" className="text-xs text-cm-muted">Η εργασία βρίσκεται σε εξέλιξη…</p>}
+      <Button onClick={runRebuild} disabled={busy} variant="outline" size="sm">
+        <Wrench />
+        Ανανέωση λίστας
+      </Button>
+      {running && <Button onClick={() => void stopEnrich(running)} disabled={stopping === running.id} variant="outline" size="sm"
+        title="Καμία νέα κλήση· όσες τρέχουν τελειώνουν και κρατιούνται">
+        {stopping === running.id ? <><Loader2 className="animate-spin" />Σταματά…</> : "Διακοπή"}
+      </Button>}
+      {capabilities.artist_enrichment && !therapy && <Button onClick={() => void runEnrich()} disabled={busy} variant="outline" size="sm">
+        {busy ? <Loader2 className="animate-spin" /> : <Search />}
+        Έρευνα ειδών
+      </Button>}
+      {capabilities.artist_enrichment && !therapy && <Button onClick={() => void openAgain()} disabled={busy} variant="outline" size="sm"
+        title="Ξανά έρευνα, με το μοντέλο που έχεις ρυθμίσει, για κάθε καλλιτέχνη που δεν έχεις επιβεβαιώσει">
+        <RotateCcw />
+        Νέα έρευνα για όλους
+      </Button>}
+    </>
+  );
+
   return (
-    <div className="flex h-full flex-col">
-      <PageHeader
-        icon={UserRound}
-        title="Καλλιτέχνες"
-        subtitle={therapy ? undefined : "Ευρήματα έρευνας ειδών με πηγές από το web."}
-        actions={
-          <>
-            {enrichmentJob && <ArtistEnrichmentProgress job={enrichmentJob} connection={connection} />}
-            {busy && !enrichmentJob && <p role="status" className="text-xs text-cm-muted">Η εργασία βρίσκεται σε εξέλιξη…</p>}
-            <Button onClick={runRebuild} disabled={busy} variant="outline" size="sm">
-              <Wrench />
-              Ανανέωση λίστας
-            </Button>
-            {running && <Button onClick={() => void stopEnrich(running)} disabled={stopping === running.id} variant="outline" size="sm"
-              title="Καμία νέα κλήση· όσες τρέχουν τελειώνουν και κρατιούνται">
-              {stopping === running.id ? <><Loader2 className="animate-spin" />Σταματά…</> : "Διακοπή"}
-            </Button>}
-            {capabilities.artist_enrichment && !therapy && <Button onClick={() => void runEnrich()} disabled={busy} variant="outline" size="sm">
-              {busy ? <Loader2 className="animate-spin" /> : <Search />}
-              Έρευνα ειδών
-            </Button>}
-            {capabilities.artist_enrichment && !therapy && <Button onClick={() => void openAgain()} disabled={busy} variant="outline" size="sm"
-              title="Ξανά έρευνα, με το μοντέλο που έχεις ρυθμίσει, για κάθε καλλιτέχνη που δεν έχεις επιβεβαιώσει">
-              <RotateCcw />
-              Νέα έρευνα για όλους
-            </Button>}
-          </>
-        }
-      />
+    <div ref={bodyRef} className="flex h-full flex-col">
+      {embedded ? <div className="flex shrink-0 flex-wrap items-center gap-2 px-6 pt-3">{actions}</div> : (
+        <PageHeader
+          icon={UserRound}
+          title="Καλλιτέχνες"
+          subtitle={therapy ? undefined : "Ευρήματα έρευνας ειδών με πηγές από το web."}
+          actions={actions}
+        />
+      )}
       <div className="min-h-0 flex-1 overflow-auto px-6 py-5 scroll-fade-y">
 
         <div className="mb-4 flex gap-2">

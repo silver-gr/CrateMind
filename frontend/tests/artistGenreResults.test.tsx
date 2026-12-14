@@ -276,7 +276,7 @@ test("«1 κομμάτι»: a one-track artist takes a genre by hand and a «Δ�
   // The page hands the list its write, and reloads the list that holds the artist.
   const page = readFileSync(new URL("../src/pages/Artists.tsx", import.meta.url), "utf8");
   expect(page).toContain('onGenre={(artist, genre) => choose(artist.id, "manual", genre)}');
-  expect(page).toContain("await (row ? load() : single.load());");
+  expect(page).toContain("await announceArtistsChanged(!row);");
 });
 
 test("every placeholder card says it holds tracks without a known artist, read from the backend's flag only", () => {

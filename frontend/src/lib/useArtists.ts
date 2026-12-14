@@ -7,10 +7,33 @@ import type { ArtistProfile } from "./types";
 // Measured on a made-up library of 60,000 tracks (7,164 artists with two tracks or more, 1,838 with one).
 const ALL_ARTISTS = 0;
 
+export const ARTISTS_CHANGED = "cratemind:artists-changed";
+
+type ArtistsChange = { oneTrack?: boolean; reloads: Promise<void>[] };
+
+// Review and research writes affect only one list size. A rebuild affects both.
+export async function announceArtistsChanged(oneTrack?: boolean) {
+  const detail: ArtistsChange = { oneTrack, reloads: [] };
+  window.dispatchEvent(new CustomEvent(ARTISTS_CHANGED, { detail }));
+  await Promise.all(detail.reloads);
+}
+
+export function subscribeArtistsChanged(oneTrack: boolean, load: () => Promise<void>) {
+  const target = window;
+  const onChange = (event: Event) => {
+    const change = (event as CustomEvent<ArtistsChange>).detail;
+    if (change?.oneTrack !== undefined && change.oneTrack !== oneTrack) return;
+    const reload = load();
+    change?.reloads.push(reload);
+  };
+  target.addEventListener(ARTISTS_CHANGED, onChange);
+  return () => target.removeEventListener(ARTISTS_CHANGED, onChange);
+}
+
 /**
  * The artist list (two tracks or more; with `oneTrack`, the artists with exactly one track, «1 κομμάτι») behind the
  * «Καλλιτέχνες» page and the Library tab. The first `enabled: true` starts the load; after that the list stays until
- * unmount and reloads whenever `q` changes, whatever `enabled` does. The caller owns `q` (the hook never reads the URL).
+ * unmount and reloads when `q` or the artist catalog changes, whatever `enabled` does. The caller owns `q`.
  */
 export function useArtists({ enabled, q, toastOnError = false, oneTrack = false }: { enabled: boolean; q?: string; toastOnError?: boolean; oneTrack?: boolean }) {
   const [started, setStarted] = useState(enabled);
@@ -49,8 +72,11 @@ export function useArtists({ enabled, q, toastOnError = false, oneTrack = false 
   }, [q, toastOnError, oneTrack]);
 
   useEffect(() => {
-    if (started) void load();
-  }, [started, load]);
+    if (!started) return;
+    const unsubscribe = subscribeArtistsChanged(oneTrack, load);
+    void load();
+    return unsubscribe;
+  }, [started, load, oneTrack]);
 
   return { rows, loading, loaded, error, load };
 }
