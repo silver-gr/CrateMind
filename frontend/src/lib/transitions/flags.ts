@@ -4,10 +4,10 @@ import { barSeconds, timeAfterBars, type BeatGrid } from "../beatGrid";
 import { isCompatible, resolveKey, toCamelot, type Camelot, type KeySources } from "../camelot";
 import { texturePair } from "../tasteProfile";
 import { STRUCTURE_SURE, type StructureSection, type TrackStructure } from "../trackStructure";
-import { eqAt, filterAt, volumeAt } from "./curves";
+import { curvesAt } from "./curves";
 import type { TransitionParams } from "./types";
 
-export type FlagParams = Pick<TransitionParams, "preset" | "bars" | "volume_curve" | "eq_curve" | "filter_curve" | "loop_beats">;
+export type FlagParams = Pick<TransitionParams, "preset" | "bars" | "volume_curve" | "eq_curve" | "filter_curve" | "loop_beats" | "curve_points">;
 export interface FlagLane { grid: BeatGrid | null; structure: Pick<TrackStructure, "sections" | "quality"> | null | undefined }
 /** The window as the editor shows it: source seconds, `bars` counted on the outgoing grid, `rateIn` the incoming rate (null: 1). */
 export interface FlagWindow { outStartS: number; inStartS: number; bars: number; rateIn: number | null }
@@ -30,7 +30,7 @@ function beatsHeard(p: FlagParams, bars: number) {
   const n = Math.max(1, Math.round(bars)) * 4;
   return Array.from({ length: n }, (_, b) => {
     const u = (b + 0.5) / n;
-    const v = volumeAt(p.volume_curve, u), e = eqAt(p.eq_curve, u, 1 / n), f = filterAt(p.filter_curve, u);
+    const { volume: v, eq: e, filter: f } = curvesAt(p, u, 1 / n);
     return {
       u,
       outBass: v.out >= HEARD && e.out.lo > BAND_GONE && f.out < HPF_BASS,

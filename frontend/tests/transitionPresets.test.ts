@@ -36,7 +36,7 @@ describe("presets", () => {
     expect(Object.keys(HAND_PRESETS).sort()).toEqual(["band_by_band", "echo_out", "long_blend", "lull_drop"]);
     for (const p of ["echo_out", "long_blend", "lull_drop", "band_by_band"] as const) {
       expect(p in PRESETS).toBe(false);
-      expect(applyPreset(p, base)).toEqual({ ...base, ...HAND_PRESETS[p], preset: p });
+      expect(applyPreset(p, base)).toEqual({ ...base, ...HAND_PRESETS[p], preset: p, curve_points: null });
       expect(presetFor(applyPreset(p, base))).toBe(p);
     }
     expect(HAND_PRESETS.echo_out).toMatchObject({ volume_curve: "echo_out", bars: 16 });
@@ -48,7 +48,7 @@ describe("presets", () => {
 
   test("applyPreset keeps the anchors and tempo match and sets the preset's bars and loop", () => {
     const next = applyPreset("surge", base);
-    expect(next).toEqual({ ...base, preset: "surge", volume_curve: "overlap", eq_curve: "bass_swap_start", filter_curve: "hpf_in", bars: 4, loop_beats: 4 });
+    expect(next).toEqual({ ...base, preset: "surge", volume_curve: "overlap", eq_curve: "bass_swap_start", filter_curve: "hpf_in", bars: 4, loop_beats: 4, curve_points: null });
     expect(applyPreset("none", base)).toMatchObject({ preset: "none", bars: 0, loop_beats: null, out_anchor_s: 120.5 });
   });
 
@@ -62,6 +62,16 @@ describe("presets", () => {
     const wave = applyPreset("wave", base);
     expect(presetFor({ ...wave, volume_curve: "smooth" })).toBe("custom");
     expect(presetFor({ ...applyPreset("surge", base), loop_beats: 8 })).toBe("custom");
+  });
+
+  test("stored lines make matched names custom and choosing Auto clears the lines", () => {
+    const shaped: TransitionParams = {
+      ...applyPreset("blend", base), curve_points: { volume: { out: [[0, 1], [1, 0]] } },
+    };
+    expect(presetFor(shaped)).toBe("custom");
+    expect(applyPreset("custom", shaped).curve_points).toEqual(shaped.curve_points);
+    expect(applyPreset("blend", shaped).curve_points).toBeNull();
+    expect(applyPreset("auto", shaped).curve_points).toBeNull();
   });
 
   test("a bars change keeps the preset; zero bars is always «Χωρίς μετάβαση»", () => {

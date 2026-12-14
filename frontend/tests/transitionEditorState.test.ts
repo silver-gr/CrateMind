@@ -58,7 +58,7 @@ describe("editorReducer: dirty tracking", () => {
 describe("editorReducer: presets and parameters", () => {
   test("a named preset sets its curves, bars and loop and keeps the anchors and tempo match", () => {
     const s = run(initEditor(savedRow({ tempo_match: false })), { type: "preset", preset: "surge" });
-    expect(s.draft).toEqual({ ...PRESETS.surge, preset: "surge", out_anchor_s: 180, in_anchor_s: 8, tempo_match: false });
+    expect(s.draft).toEqual({ ...PRESETS.surge, preset: "surge", out_anchor_s: 180, in_anchor_s: 8, tempo_match: false, curve_points: null });
   });
 
   test("«Χωρίς μετάβαση» is a cut: 0 bars", () => {
@@ -70,7 +70,7 @@ describe("editorReducer: presets and parameters", () => {
   test("Auto restores the resolved parameters of an Auto row and keeps the anchors", () => {
     const s = run(initEditor(autoRow()), { type: "setAnchors", outStartS: 200, inStartS: 4 },
       { type: "preset", preset: "slam" }, { type: "preset", preset: "auto" });
-    expect(s.draft).toEqual({ ...PRESETS.blend, preset: "auto", out_anchor_s: 200, in_anchor_s: 4, tempo_match: true });
+    expect(s.draft).toEqual({ ...PRESETS.blend, preset: "auto", out_anchor_s: 200, in_anchor_s: 4, tempo_match: true, curve_points: null });
     expect(isDirty(s)).toBe(false);
   });
 
@@ -160,7 +160,7 @@ describe("editorReducer: anchors and reset", () => {
   test("reset loads the Auto row with null anchors and a clean state", () => {
     const dirty = run(initEditor(savedRow()), { type: "bars", bars: 2 });
     const s = run(dirty, { type: "reset", row: autoRow({ out_anchor_s: 99, in_anchor_s: 1 }) });
-    expect(s.draft).toEqual({ ...PRESETS.blend, preset: "auto", out_anchor_s: null, in_anchor_s: null, tempo_match: true });
+    expect(s.draft).toEqual({ ...PRESETS.blend, preset: "auto", out_anchor_s: null, in_anchor_s: null, tempo_match: true, curve_points: null });
     expect(s.row.persisted).toBe(false);
     expect(isDirty(s)).toBe(false);
     expect(s.auto).toEqual(s.draft);
@@ -196,6 +196,60 @@ describe("save payload and preview row", () => {
   test("the preview plays the unsaved draft for the same pair", () => {
     const s = run(initEditor(savedRow()), { type: "preset", preset: "slam" });
     expect(draftTransition(s)).toMatchObject({ from_track_id: 11, to_track_id: 12, set_id: 7, preset: "slam", bars: 1 });
+  });
+});
+
+describe("editorReducer: hand-shaped lines", () => {
+  const out = [[0, 0.75], [0.5, 0.5], [1, 0]] as const;
+  const inn = [[0, 0], [1, 1]] as const;
+  const filter = [[0, 0], [1, -1]] as const;
+  const bass = [[0, 0], [1, -1]] as const;
+
+  test("a shape leaves Auto for custom and saves the shape and both frozen anchors", () => {
+    const auto = run(initEditor(autoRow()), { type: "setAnchors", outStartS: 200, inStartS: 4 });
+    const edited = run(auto, { type: "curvePoints", family: "volume", side: "out", line: out });
+    expect(isDirty(edited)).toBe(true);
+    expect(edited.draft.preset).toBe("custom");
+    const body = savePayload(edited);
+    expect(body).toMatchObject({ preset: "custom", out_anchor_s: 200, in_anchor_s: 4, curve_points: { volume: { out } } });
+    const reread = savedRow({ ...body, curve_points: JSON.parse(JSON.stringify(body.curve_points)) });
+    const saved = run(edited, { type: "saved", row: reread, sent: body });
+    expect(isDirty(saved)).toBe(false);
+    expect(draftTransition(saved).curve_points).toEqual({ volume: { out } });
+    expect(run(edited, { type: "preset", preset: "auto" }).draft).toEqual(auto.draft);
+  });
+
+  test("a family selection clears its own lines even when selecting the base name, while a preset clears every line", () => {
+    const volume = { out, in: inn }, eq_lo = { out: bass }, tone = { out: filter };
+    const shape = { volume, eq_lo, filter: tone };
+    const s = initEditor(savedRow({ preset: "custom", curve_points: shape }));
+    for (const [family, patch, remaining] of [
+      ["volume", { volume_curve: s.draft.volume_curve }, { eq_lo, filter: tone }],
+      ["eq_lo", { eq_curve: s.draft.eq_curve }, { volume, filter: tone }],
+      ["filter", { filter_curve: s.draft.filter_curve }, { volume, eq_lo }],
+    ] as const) {
+      const changed = run(s, { type: "params", patch });
+      expect(changed.draft.preset).toBe("custom");
+      expect(changed.draft.curve_points).toEqual(remaining);
+      expect(changed.draft.curve_points).not.toHaveProperty(family);
+    }
+    expect(run(s, { type: "params", patch: { loop_beats: 2 } }).draft.curve_points).toEqual(shape);
+    expect(run(s, { type: "bars", bars: 4 }).draft.curve_points).toEqual(shape);
+    expect(run(s, { type: "preset", preset: "melt" }).draft.curve_points).toBeNull();
+    expect(run(s, { type: "reset", row: autoRow() }).draft.curve_points).toBeNull();
+    expect(s.draft.curve_points).toEqual(shape);
+  });
+
+  test("clearing a shape in the draft masks the saved points and omits the key in the payload", () => {
+    const before = savedRow({ preset: "custom", curve_points: { volume: { out } } });
+    const edited = run(initEditor(before), { type: "params", patch: { volume_curve: before.volume_curve } });
+    expect(edited.draft.preset).toBe("melt");
+    expect(draftTransition(edited).curve_points).toBeNull();
+    const sent = savePayload(edited);
+    expect(sent).not.toHaveProperty("curve_points");
+    const saved = run(edited, { type: "saved", row: savedRow(sent), sent });
+    expect(isDirty(saved)).toBe(false);
+    expect(saved.draft.curve_points).toBeNull();
   });
 });
 

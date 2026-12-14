@@ -61,6 +61,34 @@ describe("the transition editor's undo and redo", () => {
     expect(run(start, { type: "preset", preset: "melt", at: 0 })).toBe(start);
   });
 
+  test("two fast pointer commits are separate steps and undo returns to the clean draft", () => {
+    const start = initHistory(row());
+    const first = { type: "curvePoints", family: "volume", side: "out", line: [[0, 1], [0.5, 0.7], [1, 0]], at: 10 } as const;
+    const second = { ...first, line: [[0, 1], [0.5, 0.3], [1, 0]], at: 100 } as const;
+    const edited = run(start, first, second);
+    expect(edited.state.draft.preset).toBe("custom");
+    expect(isDirty(edited.state)).toBe(true);
+    expect(edited.past).toHaveLength(2);
+    const once = run(edited, { type: "undo" });
+    expect(once.state.draft.curve_points?.volume?.out).toEqual(first.line);
+    const twice = run(once, { type: "undo" });
+    expect(isDirty(twice.state)).toBe(false);
+    expect(twice.state.draft.curve_points).toBeNull();
+    expect(run(twice, { type: "redo" }, { type: "redo" }).state.draft).toEqual(edited.state.draft);
+  });
+
+  test("point nudges fold only within the time window and with the same fold key", () => {
+    const start = initHistory(row());
+    const first = { type: "curvePoints", family: "volume", side: "in", line: [[0, 0], [0.5, 0.4], [1, 1]], foldKey: "volume:in:1", at: 10 } as const;
+    const second = { ...first, line: [[0, 0], [0.5, 0.5], [1, 1]], at: 100 } as const;
+    const folded = run(start, first, second);
+    expect(folded.past).toHaveLength(1);
+    expect(isDirty(run(folded, { type: "undo" }).state)).toBe(false);
+    expect(run(start, first, { ...second, foldKey: "volume:in:0" }).past).toHaveLength(2);
+    expect(run(start, first, { ...second, foldKey: undefined }).past).toHaveLength(2);
+    expect(run(start, first, { ...second, at: first.at + HISTORY_FOLD_MS }).past).toHaveLength(2);
+  });
+
   test("the history is bounded, and another row or the server's Auto row empties it", () => {
     let h = initHistory(row());
     for (let i = 0; i < HISTORY_MAX + 20; i++) h = historyReducer(h, { type: "tempoMatch", on: i % 2 === 1, at: i * 10_000 });

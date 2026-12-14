@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import type { StretchDeck } from "../src/lib/audio/stretchDeck";
+import type { DeckAutomation, StretchDeck } from "../src/lib/audio/stretchDeck";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import { getFxRack, resetFxRack, selectPreset, setAmount, setAvailable } from "../src/lib/fxRack";
 import type { MediaLike } from "../src/lib/media";
@@ -9,7 +9,7 @@ import { NEUTRAL_FX, type MixerState } from "../src/lib/mixer";
 import type { DeckId } from "../src/lib/player";
 import { resetPrefs } from "../src/lib/prefs";
 import { sampleCurves } from "../src/lib/transitions/curves";
-import type { TransitionPlan } from "../src/lib/transitions/planner";
+import { planTransition, type TransitionPlan } from "../src/lib/transitions/planner";
 
 // One fake audio clock, one ordered log of every deck/mixer write, and a manual timer queue (timers are wake-ups).
 let clock = 10;
@@ -579,5 +579,71 @@ describe("«Έξοδος με echo»", () => {
     at(28); at(36.25);
     expect(await r.done).toBe("completed");
     expect(fxA()).toBe(before);
+  });
+});
+
+describe("hand-shaped transitions", () => {
+  function shapedPlan() {
+    const lane = { grid: grid2s, duration: 200, cues: [], rate: 1, onEngine: true };
+    return planTransition({ ...lane, trackId: 1 }, { ...lane, trackId: 2 }, {
+      preset: "custom", bars: 1, volume_curve: "echo_out", eq_curve: "three_band", filter_curve: "hpf_out",
+      out_anchor_s: 90, in_anchor_s: 8, loop_beats: null, tempo_match: false,
+      curve_points: {
+        volume: {
+          out: [[0, 0.875], [0.25, 0.875], [0.25, 0.125], [0.75, 0.125], [1, 0]],
+          in: [[0, 0], [0.25, 0.375], [0.75, 0.375], [1, 1]],
+        },
+        eq_lo: { in: [[0, -0.5], [0.75, -0.5], [1, 0]] },
+        filter: { in: [[0, 0.5], [0.75, 0.5], [1, 0]] },
+      },
+    });
+  }
+
+  test("schedules the sampled step and hands over with the decks at their locked levels", async () => {
+    const plan = shapedPlan();
+    const r = arm(plan);
+    const outWrites = writes("A", "auto");
+    const inWrites = writes("B", "auto");
+    expect(outWrites).toHaveLength(1);
+    expect(inWrites).toHaveLength(1);
+    const out = outWrites[0][2] as DeckAutomation;
+    const inn = inWrites[0][2] as DeckAutomation;
+    expect(r.t0).toBe(20);
+    expect(r.t1).toBe(22);
+    expect(out).toMatchObject({ at: 20, duration: 2 });
+    expect(inn).toMatchObject({ at: 20, duration: 2 });
+    expect(out.volume).toHaveLength(64);
+    // At u = 1/4 the shape drops between adjacent samples (15/63 and 16/63).
+    expect(out.volume!.slice(15, 17)).toEqual(Float32Array.of(0.875, 0.125));
+    expect(out.volume!.at(-1)).toBe(0);
+    expect(inn.volume![32]).toBe(0.375);
+    expect(inn.eq!.lo![32]).toBe(-0.5);
+    expect(inn.eq!.mid![32]).toBeCloseTo(32 / 63 - 1, 7);
+    expect(inn.filter![32]).toBe(0.5);
+    expect([inn.volume!.at(-1), inn.eq!.lo!.at(-1), inn.filter!.at(-1)]).toEqual([1, 0, 0]);
+
+    at(20);
+    at(22.25);
+    expect(await r.done).toBe("completed");
+    expect(writes("A", "pause")).toEqual([["A", "pause"]]);
+    expect(writes("B", "pause")).toEqual([]);
+    expect(writes("B", "cancel")).toEqual([["B", "cancel", "neutral", 22.25]]);
+    expect(transportOwnerOf("A")).toBeNull();
+    expect(transportOwnerOf("B")).toBeNull();
+  });
+
+  test("an abort inside the window glides the incoming deck from its shaped values to neutral", async () => {
+    const r = arm(shapedPlan());
+    at(21);
+    r.abort("stop");
+    expect(await r.done).toBe("aborted");
+    expect(writes("B", "pause")).toEqual([]);
+    expect(writes("B", "cancel")).toEqual([["B", "cancel", "hold", 21]]);
+    const glide = writes("B", "auto").at(-1)![2] as DeckAutomation;
+    expect(glide.at).toBeCloseTo(21.01, 9);
+    expect(glide.duration).toBe(2);
+    expect(glide.volume).toEqual(Float32Array.of(0.375, 1));
+    expect(glide.eq!.lo).toEqual(Float32Array.of(-0.5, 0));
+    expect(glide.filter).toEqual(Float32Array.of(0.5, 0));
   });
 });

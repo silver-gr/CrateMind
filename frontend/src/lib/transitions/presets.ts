@@ -1,4 +1,5 @@
 import table from "./presets.json";
+import { hasPoints } from "./curvePoints";
 import type { EqCurve, FilterCurve, HandPreset, LoopBeats, NamedPreset, Preset, TransitionParams, VolumeCurve } from "./types";
 
 export interface PresetSpec { volume_curve: VolumeCurve; eq_curve: EqCurve; filter_curve: FilterCurve; bars: number; loop_beats: LoopBeats | null }
@@ -25,6 +26,7 @@ const NAMED = Object.keys(SPECS) as (NamedPreset | HandPreset)[];
 
 /** The named preset whose curves + loop match (bars are free), `none` for zero bars, else `custom`. Never `auto`. */
 export function presetFor(params: TransitionParams): Preset {
+  if (hasPoints(params.curve_points)) return "custom";
   if (params.bars === 0) return "none";
   return NAMED.find(name => {
     if (name === "none") return false;
@@ -34,9 +36,10 @@ export function presetFor(params: TransitionParams): Preset {
   }) ?? "custom";
 }
 
-/** A named preset sets its curves, bars and loop and keeps anchors + tempo match. `auto`/`custom` only relabel
- *  (Auto's resolved parameters come from the server row). */
+/** A named preset sets its curves, bars and loop and keeps anchors + tempo match. Auto and named presets clear hand
+ *  shapes. Auto's resolved parameters come from the server row. */
 export function applyPreset(preset: Preset, current: TransitionParams): TransitionParams {
-  if (preset === "auto" || preset === "custom") return { ...current, preset };
-  return { ...current, ...SPECS[preset], preset };
+  if (preset === "custom") return { ...current, preset };
+  const spec = preset === "auto" ? {} : SPECS[preset];
+  return { ...current, ...spec, preset, curve_points: null };
 }

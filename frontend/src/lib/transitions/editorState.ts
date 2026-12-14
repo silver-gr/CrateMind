@@ -1,7 +1,8 @@
 // The transition editor's state (pure): the row as loaded or saved, the clean baseline, the draft being edited, and
 // Auto's resolved parameters when the row is an Auto row. <TransitionEditorDialog/> drives it with `useReducer`.
+import { lineError, normalisePoints, samePoints } from "./curvePoints";
 import { applyPreset, presetFor } from "./presets";
-import { BARS_MAX, BARS_MIN, LOOP_BEATS, type LoopBeats, type Preset, type SetTransition, type TransitionParams } from "./types";
+import { BARS_MAX, BARS_MIN, LOOP_BEATS, type CurveLine, type CurvePointKey, type LoopBeats, type Preset, type SetTransition, type TransitionParams } from "./types";
 
 export interface EditorState {
   row: SetTransition;
@@ -20,7 +21,8 @@ export type EditorAction =
   | { type: "saved"; row: SetTransition; sent: TransitionParams }
   | { type: "preset"; preset: Preset }
   /** A curve or loop change from the parameter rows; the preset follows (`presetFor`). */
-  | { type: "params"; patch: Partial<TransitionParams> }
+  | { type: "params"; patch: Partial<Omit<TransitionParams, "curve_points">> }
+  | { type: "curvePoints"; family: CurvePointKey; side: "out" | "in"; line: CurveLine; foldKey?: string }
   | { type: "bars"; bars: number }
   | { type: "window"; outStartS: number; bars: number; inStartS?: number }
   | { type: "tempoMatch"; on: boolean }
@@ -29,10 +31,12 @@ export type EditorAction =
 
 const KEYS = ["preset", "bars", "volume_curve", "eq_curve", "filter_curve", "loop_beats", "out_anchor_s", "in_anchor_s", "tempo_match"] as const;
 
-export const paramsOf = (t: TransitionParams): TransitionParams =>
-  Object.fromEntries(KEYS.map(k => [k, t[k]])) as unknown as TransitionParams;
+const baseParamsOf = (t: TransitionParams): Omit<TransitionParams, "curve_points"> =>
+  Object.fromEntries(KEYS.map(k => [k, t[k]])) as unknown as Omit<TransitionParams, "curve_points">;
+export const paramsOf = (t: TransitionParams): TransitionParams => ({ ...baseParamsOf(t), curve_points: t.curve_points ?? null });
 
-const same = (a: TransitionParams, b: TransitionParams) => KEYS.every(k => a[k] === b[k]);
+const same = (a: TransitionParams, b: TransitionParams) =>
+  KEYS.every(k => a[k] === b[k]) && samePoints(a.curve_points, b.curve_points);
 export const isDirty = (s: EditorState) => !same(s.clean, s.draft);
 
 export function initEditor(row: SetTransition): EditorState {
@@ -72,14 +76,27 @@ export function editorReducer(s: EditorState, a: EditorAction): EditorState {
         // A saved non-Auto row does not know what Auto resolves to: «Επαναφορά σε Αυτόματο» loads it from the server.
         if (!s.auto) return s;
         // A frozen intro belongs to its longer window. Let Auto place it again from the preference.
-        if (s.clean.bars !== s.auto.bars) return withDraft(s, { ...s.auto, out_anchor_s: null, in_anchor_s: null });
-        return withDraft(s, { ...s.auto, out_anchor_s: s.draft.out_anchor_s, in_anchor_s: s.draft.in_anchor_s });
+        if (s.clean.bars !== s.auto.bars) return withDraft(s, { ...s.auto, out_anchor_s: null, in_anchor_s: null, curve_points: null });
+        return withDraft(s, { ...s.auto, out_anchor_s: s.draft.out_anchor_s, in_anchor_s: s.draft.in_anchor_s, curve_points: null });
       }
       return withDraft(s, applyPreset(a.preset, s.draft));
     }
     case "params": {
-      const next = fitLoop({ ...s.draft, ...a.patch });
+      const points = s.draft.curve_points;
+      const curve_points = points ? normalisePoints({
+        ...points,
+        ...(a.patch.volume_curve !== undefined && { volume: undefined }),
+        ...(a.patch.eq_curve !== undefined && { eq_lo: undefined }),
+        ...(a.patch.filter_curve !== undefined && { filter: undefined }),
+      }) : null;
+      const next = fitLoop({ ...s.draft, ...a.patch, curve_points });
       return withDraft(s, { ...next, preset: presetFor(next) });
+    }
+    case "curvePoints": {
+      if (s.draft.bars === 0 || lineError(a.line, a.family, a.side)) return s;
+      const points = s.draft.curve_points;
+      const curve_points = { ...points, [a.family]: { ...points?.[a.family], [a.side]: a.line } };
+      return withDraft(s, { ...s.draft, preset: "custom", curve_points });
     }
     case "bars":
       if (s.draft.preset === "none") return s;
@@ -108,13 +125,13 @@ export interface EditorHistory {
   past: TransitionParams[];
   future: TransitionParams[];
   /** The last edit, to fold a run of the same kind (a scrubbed length, held arrow keys) into one step. */
-  last: { type: EditorAction["type"]; at: number } | null;
+  last: { type: EditorAction["type"]; at: number; foldKey?: string } | null;
 }
 /** `at` is the event's time in ms (from the caller: the reducer stays pure). */
 export type HistoryAction = ((EditorAction | { type: "undo" } | { type: "redo" }) & { at?: number });
 export const HISTORY_MAX = 50;
 export const HISTORY_FOLD_MS = 500;
-const EDITS: ReadonlySet<EditorAction["type"]> = new Set(["preset", "params", "bars", "window", "tempoMatch"]);
+const EDITS: ReadonlySet<EditorAction["type"]> = new Set(["preset", "params", "bars", "window", "tempoMatch", "curvePoints"]);
 
 export const initHistory = (row: SetTransition): EditorHistory => ({ state: initEditor(row), past: [], future: [], last: null });
 export const canUndo = (h: EditorHistory) => h.past.length > 0;
@@ -143,12 +160,14 @@ export function historyReducer(h: EditorHistory, a: HistoryAction): EditorHistor
   }
   if (!EDITS.has(a.type)) return { ...h, state };
   const at = a.at ?? 0;
-  const folded = h.last != null && h.last.type === a.type && at - h.last.at < HISTORY_FOLD_MS && h.past.length > 0;
+  const foldKey = a.type === "curvePoints" ? a.foldKey : undefined;
+  const folded = h.last != null && h.last.type === a.type && at - h.last.at < HISTORY_FOLD_MS && h.past.length > 0
+    && (a.type !== "curvePoints" || (foldKey !== undefined && foldKey === h.last.foldKey));
   return {
     state,
     past: folded ? h.past : [...h.past, h.state.draft].slice(-HISTORY_MAX),
     future: [],
-    last: { type: a.type, at },
+    last: { type: a.type, at, ...(foldKey !== undefined && { foldKey }) },
   };
 }
 
@@ -157,7 +176,8 @@ export function savePayload(s: EditorState, intro?: { outStartS: number; inStart
   TransitionParams & { from_track_id: number; to_track_id: number } {
   const draft = intro ? editorReducer(s, { type: "setAnchors", ...intro }).draft : s.draft;
   const preset = draft.preset === "auto" && draft.bars !== s.auto?.bars ? presetFor(draft) : draft.preset;
-  return { ...paramsOf(draft), preset, from_track_id: s.row.from_track_id, to_track_id: s.row.to_track_id };
+  const curve_points = normalisePoints(draft.curve_points);
+  return { ...baseParamsOf(draft), ...(curve_points && { curve_points }), preset, from_track_id: s.row.from_track_id, to_track_id: s.row.to_track_id };
 }
 
 /** The row the preview plays: the unsaved draft for the same pair. */

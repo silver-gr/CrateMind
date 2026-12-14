@@ -25,6 +25,13 @@ export type FilterCurve = (typeof FILTER_CURVES)[number];
 export type LoopBeats = (typeof LOOP_BEATS)[number];
 export type ReasonCode = (typeof REASON_CODES)[number];
 
+export const FAMILY_KEY = { volume: "volume", eq: "eq_lo", filter: "filter" } as const;
+export type CurvePointKey = (typeof FAMILY_KEY)[keyof typeof FAMILY_KEY];
+export type CurvePoint = readonly [u: number, v: number];
+export type CurveLine = readonly CurvePoint[];
+export type CurveShape = Partial<Record<"out" | "in", CurveLine>>;
+export type CurvePoints = Partial<Record<CurvePointKey, CurveShape>>;
+
 export interface TransitionParams {
   preset: Preset;
   bars: number;
@@ -35,6 +42,7 @@ export interface TransitionParams {
   out_anchor_s: number | null;
   in_anchor_s: number | null;
   tempo_match: boolean;
+  curve_points?: CurvePoints | null;
 }
 
 export interface SetTransition extends TransitionParams {

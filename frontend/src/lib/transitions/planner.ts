@@ -3,7 +3,7 @@
 import { barSeconds, beatPosition, snapToBar, timeAfterBars, type BeatGrid } from "../beatGrid";
 import { STRUCTURE_SURE } from "../trackStructure";
 import type { TrackCue } from "../types";
-import { sampleCurves, volumeAt, type CurveSet } from "./curves";
+import { curvesAt, sampleCurves, type CurveSet } from "./curves";
 import { echoWindow, type EchoWindow } from "./echoOut";
 import { barsForIntro, bassEntryS, structureInStart, structureOutStart, swapBar, type LaneStructure } from "./structurePlacement";
 import { BARS_MAX, BARS_MIN, type TransitionParams } from "./types";
@@ -124,7 +124,8 @@ function fitIntro(out: LaneInput, inn: LaneInput, params: TransitionParams, stru
     const bars = barsForIntro(k, params.eq_curve, params.filter_curve);
     if (bars == null) continue;
     // At an end swap k/(2·bars) is exactly the cut: these two curves still leave the intro's first half silent.
-    if (params.volume_curve === "center_cut" || params.volume_curve === "echo_out" || volumeAt(params.volume_curve, k / (2 * bars)).in <= 0) return null;
+    const namedCut = !params.curve_points?.volume?.in && (params.volume_curve === "center_cut" || params.volume_curve === "echo_out");
+    if (namedCut || curvesAt(params, k / (2 * bars), 1 / (4 * bars)).volume.in <= 0) return null;
     const reasons = [...base];
     const outStartS = outAnchor(out, outGrid, params, bars, reasons);
     const outEndS = timeAfterBars(outGrid, outStartS, bars);
@@ -220,6 +221,6 @@ export function planTransition(out: LaneInput, inn: LaneInput, params: Transitio
   return {
     kind: "mix", outStartS: fit.outStartS, outEndS: fit.outEndS, inStartS: fit.inStartS, inEndS: fit.inEndS,
     windowAudioS: fit.windowAudioS, bars: fit.bars, rateIn: fit.rateIn, rampBackBars: 8, loop, curves, reasons,
-    ...(params.volume_curve === "echo_out" && { echo: echoWindow(beat / span) }),
+    ...(params.volume_curve === "echo_out" && !params.curve_points?.volume?.out && { echo: echoWindow(beat / span) }),
   };
 }
