@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useListMotion } from "../../lib/useListMotion";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
@@ -49,6 +49,7 @@ function sortSearches(list: SavedSearch[]): SavedSearch[] {
  */
 export default function LibraryCrates({
   active,
+  bare = false,
   revision,
   onOpen,
   canSave,
@@ -57,6 +58,7 @@ export default function LibraryCrates({
   onImportedSet,
 }: {
   active: boolean;
+  bare?: boolean;
   revision: number;
   onOpen: (query: string) => void;
   canSave: boolean;
@@ -64,6 +66,7 @@ export default function LibraryCrates({
   onChanged?: () => void;
   onImportedSet: (id: number) => void;
 }) {
+  const crateList = useRef<HTMLElement>(null);
   const canAnalyze = useCapabilities().analysis;
   const [searches, setSearches] = useState<SavedSearch[]>([]);
   const [mainCrateId, setMainCrateId] = usePref("mainCrateId");
@@ -162,7 +165,7 @@ export default function LibraryCrates({
       edit: openEdit,
       analyze: canAnalyze ? openAnalyze : undefined,
       exportRekordbox: crate => void exportForRekordbox({ crate_ids: [crate.id] }),
-      remove: focusCrateDelete,
+      remove: crate => { if (crateList.current) focusCrateDelete(crate, crateList.current); },
     }),
   };
 
@@ -170,15 +173,15 @@ export default function LibraryCrates({
   const unpinned = searches.filter((s) => !s.pinned);
 
   return (
-    <section id="library-crates" aria-label="Crates" className="relative flex min-h-0 min-w-0 flex-col">
+    <section ref={crateList} id={bare ? undefined : "library-crates"} aria-label="Crates" className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       <div data-tour="library-crates" className="panel-head-edge flex shrink-0 items-center justify-between border-b-0 px-3 py-1.5">
         {/* The list under this head starts under a cap that is round at both ends (as «Καλλιτέχνες» and «Φίλτρα»). */}
         <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-full h-4 rounded-t-2xl border-x border-t border-cm-border" />
-        <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+        {!bare && <h2 className="flex items-center gap-1.5 text-sm font-semibold">
           <Boxes aria-hidden="true" className="size-4 shrink-0 text-cm-muted" />
           Crates
-        </h2>
-        <Button type="button" size="xs" variant="ghost" className="text-cm-muted hover:text-cm-text"
+        </h2>}
+        <Button type="button" size="xs" variant="ghost" className="ml-auto text-cm-muted hover:text-cm-text"
           aria-label="Εισαγωγή M3U8 ή M3U ως set ή crate" onClick={() => setImporting(true)}>
           <Upload aria-hidden /> Εισαγωγή M3U8
         </Button>

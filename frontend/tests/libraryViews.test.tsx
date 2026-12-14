@@ -194,14 +194,14 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   expect(library).not.toContain("setParams({");
   // The one-time links share one edit to the current address. Search and view changes edit it independently.
   expect(library.match(/const next = new URLSearchParams\(current\);/g)).toHaveLength(3);
-  expect(library).toMatch(/if \(isLibraryDrawerPart\(drawerParam\)\) setDrawer\(drawerParam\);[\s\S]*?next\.delete\("tab"\);\s*next\.delete\("panel"\);\s*next\.delete\("track"\);\s*next\.delete\("drawer"\);\s*next\.delete\("show"\);\s*if \(reveal\) \{ next\.delete\("view"\); next\.delete\("section"\); \}\s*return next;\s*\}, \{ replace: true \}\);/);
+  expect(library).toMatch(/if \(isLibraryDrawerPart\(drawerParam\)\) openPageDrawer\(drawerParam\);[\s\S]*?next\.delete\("tab"\);\s*next\.delete\("panel"\);\s*next\.delete\("track"\);\s*next\.delete\("drawer"\);\s*next\.delete\("pane"\);\s*next\.delete\("show"\);\s*if \(reveal\) \{ next\.delete\("view"\); next\.delete\("section"\); \}\s*return next;\s*\}, \{ replace: true \}\);/);
   // «Εμφάνιση στη συλλογή» (`?track=N&show=1`): the table comes back, scrolls to the row and lights it for a moment.
   expect(library).toContain("if (reveal) setRevealing({ id, stale: null });");
   expect(library).toContain("tableRef.current?.scrollToIndex(index);\n      setFlash({ id: revealing.id });");
   expect(library).toContain("flashId={flash?.id ?? null}");
   expect(read("../src/components/TrackTable.tsx")).toContain('flashId === t.id && "cm-row-flash"');
   // A search keeps a view that reads it; from one that ignores it, and from a view's own link, the table comes back.
-  expect(library).toContain("const runQuery = (q: string) => startQuery(() => setParams(searchParams(q, viewUsesQuery)));");
+  expect(library).toContain("const runQuery = useCallback((q: string) => startQuery(() => setParams(searchParams(q, viewUsesQuery))),");
   expect(library).toContain("const queryFromView = useCallback((q: string) => setParams(searchParams(q, false)), [setParams, searchParams]);");
   expect(library).toContain('if (!keepView) { next.delete("view"); next.delete("section"); }');
   expect(library).toContain('if (id === "table") next.delete("view"); else next.set("view", id);');

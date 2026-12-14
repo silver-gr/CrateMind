@@ -125,7 +125,7 @@ describe("the Library's wiring", () => {
     expect(library).toContain("{splitLabels.noRoom}</p>");
     // The rating part carries the running mix's bar too (2026-12-12), so it is a fragment beside the queue.
     expect(library).toMatch(/\{splitPart === "tag" \? <>\s*<TaggingQueue embedded shown=\{tagShown\} \/>[\s\S]*?<SplitMixControls shown=\{tagShown\} \/>\s*<\/> : \(\s*<SetSplitColumn room=\{splitShown \? room : null\}/);
-    expect(library).toContain('<SplitMixControls shown={!splitShown} layout="row"');
+    expect(library).toContain('<SplitMixControls shown={!splitShown || paneLayout.covered} layout="row"');
     expect(library).toContain('columnSet={columnSet}');
     expect(library).toContain('const columnSet = splitShown ? "split" : "main";');
   });
@@ -158,7 +158,7 @@ describe("the Library's wiring", () => {
     expect(library).toContain("observer?.observe(pageRef.current!);");
     expect(library).toContain("for (const box of [bar, actions, table, zone]) observer.observe(box);");
     expect(library).toContain('<div ref={actionBox} className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">');
-    expect(library).toMatch(/useEffect\(\(\) => \{\s*if \(splitPref && !tagShown\) focusBrowseList\(splitShown && inView \? "library-set" : "library"\);\s*\}, \[splitPref, splitShown, inView, tagShown\]\);/);
+    expect(library).toMatch(/useEffect\(\(\) => \{\s*if \(splitPref && !tagShown\) focusBrowseList\(splitShown && inView && !paneLayout.covered \? "library-set" : "library"\);\s*\}, \[splitPref, splitShown, inView, tagShown, paneLayout.covered\]\);/);
   });
   test("every drawer slides out of the views bar's edge and blurs the table and the pane beside it (the owner, 2026-12-14)", () => {
     // «Προτάσεις», «Παρόμοιος ήχος» and the two part drawers (one mapped element). Until 2026-12-14 a drawer opened at
@@ -197,8 +197,8 @@ describe("the set column", () => {
     expect(column).not.toContain("onBridge");
   });
   test("its own browse list without a Load hold, and a drop that ignores its own rows", () => {
-    const browse = column.slice(column.indexOf('useBrowseList("library-set"'), column.indexOf("}, selectedTrackId);"));
-    expect(browse).toContain("room !== null && loaded");
+    const browse = column.slice(column.indexOf('useBrowseList("library-set"'), column.indexOf("// A set row dragged"));
+    expect(browse).toMatch(/room !== null && loaded && !covered \? editor.rows.map\(r => r.track\) : \[\][\s\S]*?\}, selectedTrackId, !covered\);/);
     expect(browse).not.toContain("addToSet");
     expect(column).toContain('useTrackDrop(track => void onDropTrack(track), { ignoreSource: "set" })');
     expect(read("../src/components/library/SetPicker.tsx")).toMatch(/<Button[^>]*size="sm"/);
@@ -233,7 +233,7 @@ describe("the set column", () => {
     expect(column).toContain('const headTarget = loaded ? activeSetId : "empty";');
     expect(column).toMatch(/<ActionContextMenu menu=\{\{ entries: target => target === headTarget \? splitSetMenuEntries\(\{\s*\.\.\.actions, rename: \(\) => \{ renameAfterMenu\.current = activeSet \?\? null; \},\s*\}\) : \[\] \}\} pick=\{\(\) => headTarget\}/);
     expect(column).toMatch(/onCloseAutoFocus=\{event => \{[\s\S]*?event\.preventDefault\(\);\s*setRenaming\(current => current \?\? target\);/);
-    expect(column).toContain("<SetSplitActions tools={splitSetTools(actions)} menu={splitSetMenuEntries(actions)} toggles={null}");
+    expect(column).toContain("<SetSplitActions tools={splitSetTools(actions)} menu={splitSetMenuEntries(actions)} toggles={<>");
     expect(column).toContain("[GIG_MENU]: gigPrepButton");
     expect(column).toContain("menuTriggerRef={menuTrigger}");
   });

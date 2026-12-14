@@ -20,8 +20,10 @@ describe("right panels are their cards", () => {
     expect(library).toContain('wide ? "glass-strong rounded-2xl" : "panel-head-edge"');
     expect(library).toContain('wide ? "min-h-0 flex-1 overflow-y-auto" : "p-4"');
     expect(library).not.toContain("border-l bg-cm-bg/30");
-    // The crate cards now live in their own left-panel scroller.
-    expect(library).not.toContain("<LibraryCrates");
+    // The crate cards live in their own scrollers outside the inspector.
+    const inspector = library.slice(library.indexOf('<PageRail inline={!wide}>'), library.indexOf("</PageRail>"));
+    expect(inspector).toContain("data-library-track-column");
+    expect(inspector).not.toContain("<LibraryCrates");
     const crates = read("../components/library/LibraryCrates.tsx");
     expect(crates).toMatch(/panel-head-edge[\s\S]*scroll-fade-y[\s\S]*<CrateCard/);
     // The «Set» tab starts directly with the set cards.

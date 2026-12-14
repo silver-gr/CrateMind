@@ -25,6 +25,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import ActiveSetPanel from "../components/library/ActiveSetPanel";
+import LibraryCrates from "../components/library/LibraryCrates";
 import { LibraryDrawer } from "../components/library/LibraryDrawer";
 import { StatusPanel } from "../components/library/StatusPanel";
 import { CONTINUE_DRAWER_WIDTH, ContinuePanel } from "../components/library/ContinuePanel";
@@ -82,8 +83,9 @@ import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
 import SetSplitColumn from "../components/library/SetSplitColumn";
 import { SplitMixControls } from "../components/library/SplitMixControls";
 import LibrarySplitColumn from "../components/library/LibrarySplitColumn";
+import SetPaneDrawer from "../components/library/SetPaneDrawer";
 import TaggingQueuePage from "./TaggingQueue";
-import { panelToFold, SPLIT_PARTS, splitRoom } from "../lib/librarySplit";
+import { isPaneDrawerId, panelToFold, SPLIT_PARTS, splitRoom, type PaneDrawerId, type PaneDrawerSpec, type PaneLayout } from "../lib/librarySplit";
 import { useSessionPlays } from "../lib/useSessionPlays";
 import { useAuditionAt } from "../lib/auditionAt";
 import { useSoundSort } from "../lib/useSoundSort";
@@ -106,6 +108,7 @@ import { LIBRARY_COLUMNS, columnLabel, type LibraryColumnId } from "../lib/table
 import type { DJSet, SearchMembership, SoundCloudSummary, SoundCloudTrackDetail, Track } from "../lib/types";
 
 type SidebarTab = "track" | "sets";
+type PageDrawerId = "flow" | "sound" | LibraryDrawerPart;
 type SearchMode = "closed" | "open" | "filters-dismissed";
 
 export function libraryPresetsOpen(toolbarTab: LibraryToolbarTab | null, searchMode: SearchMode): boolean {
@@ -172,7 +175,13 @@ export default function Library() {
     const initial = params.get("tab");
     return initial === "sets" ? "sets" : "track";
   });
-  const [drawer, setDrawer] = useState<"flow" | "sound" | LibraryDrawerPart | null>(null);
+  const [drawer, setDrawer] = useState<PageDrawerId | null>(null);
+  const [paneDrawer, setPaneDrawer] = useState<PaneDrawerId | null>(null);
+  const [paneLayout, setPaneLayout] = useState<PaneLayout>({ mode: null, covered: false });
+  const [drawerHost, setDrawerHost] = useState<HTMLDivElement | null>(null);
+  const [cratesMounted, setCratesMounted] = useState(false);
+  const paneDrawerRef = useRef(paneDrawer);
+  paneDrawerRef.current = paneDrawer;
   const [crateRevision, setCrateRevision] = useState(0);
   const [pinRevision, setPinRevision] = useState(0);
   // «Ομαδοποίηση»: the persisted choice; a failed first crate fetch falls back to «Καμία» here only.
@@ -302,6 +311,39 @@ export default function Library() {
   // Under `lg` the panel overlays the table rather than taking width from it, so it stays in the page there.
   const panelStatic = useMediaQuery(LIBRARY_PANEL_STATIC_QUERY);
   const pageRef = useRef<HTMLDivElement>(null);
+  const closePane = useCallback(() => {
+    const focusedDrawer = document.activeElement?.closest<HTMLElement>("[data-set-pane-drawer]");
+    if (focusedDrawer && pageRef.current?.contains(focusedDrawer)) {
+      const toggle = pageRef.current.querySelector<HTMLButtonElement>(`button[aria-controls="${focusedDrawer.id}"]`);
+      toggle?.focus({ preventScroll: true });
+      if (document.activeElement !== toggle) {
+        viewsBar.current?.querySelector<HTMLButtonElement>('[data-library-part-toggle="set"]')?.focus({ preventScroll: true });
+      }
+    }
+    setPaneDrawer(null);
+  }, []);
+  const openPane = useCallback((id: PaneDrawerId, keep: "left" | "right" | null = null) => {
+    setKeep(keep);
+    if (getPref("librarySplitPart") !== "set") setPref("librarySplitPart", "set");
+    if (!getPref("librarySplit")) setPref("librarySplit", true);
+    setDrawer(null);
+    if (id === "crates") setCratesMounted(true);
+    setPaneDrawer(id);
+  }, []);
+  const togglePane = useCallback((id: PaneDrawerId) => {
+    if (paneDrawerRef.current === id) closePane();
+    else openPane(id);
+  }, [closePane, openPane]);
+  const openPageDrawer = useCallback((id: PageDrawerId) => {
+    closePane();
+    setDrawer(id);
+  }, [closePane]);
+  useEffect(() => {
+    if (!splitPref || splitPart !== "set") {
+      setPaneDrawer(null);
+      setCratesMounted(false);
+    }
+  }, [splitPref, splitPart]);
   const [wide, setWide] = useState(true);
   // The width available to the page and its rails while the split is on (0 = off or not measured yet).
   const [available, setAvailable] = useState(0);
@@ -607,7 +649,8 @@ export default function Library() {
   /* A new search renders the whole page again (and the table's rows, from the cached blank list at once): in a
      transition, so the old rows stay on screen dimmed and the search shows its spinner from the click on (the owner,
      2026-12-12: clearing the search or picking a preset "seems stuck" without them). `loading` then covers the fetch. */
-  const runQuery = (q: string) => startQuery(() => setParams(searchParams(q, viewUsesQuery)));
+  const runQuery = useCallback((q: string) => startQuery(() => setParams(searchParams(q, viewUsesQuery))),
+    [setParams, searchParams, viewUsesQuery]);
   // A view's own link into the list: the search runs and the table comes back.
   const queryFromView = useCallback((q: string) => setParams(searchParams(q, false)), [setParams, searchParams]);
   // The switcher: only `view` changes (and the names view's `section` goes when it is left), so the search stays.
@@ -676,9 +719,10 @@ export default function Library() {
   const panelParam = params.get("panel");
   const trackParam = params.get("track");
   const drawerParam = params.get("drawer");
+  const paneParam = params.get("pane");
   const showParam = params.get("show");
   useEffect(() => {
-    if (tabParam === null && panelParam === null && trackParam === null && drawerParam === null && showParam === null) return;
+    if (tabParam === null && panelParam === null && trackParam === null && drawerParam === null && paneParam === null && showParam === null) return;
     if (tabParam === "sets") { setKeep("right"); setTab("sets"); setPref("libraryInspectorHidden", false); }
     const panelTab = isLibraryPanelTab(panelParam) ? panelParam : tabParam === "crates" ? "crates" : null;
     if (panelTab) {
@@ -686,10 +730,15 @@ export default function Library() {
       setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: true, tab: panelTab });
     }
     const id = Number(trackParam);
-    if (Number.isInteger(id) && id > 0) { setKeep("right"); setPref("libraryInspectorHidden", false); selectFromUser(id); }
-    if (isLibraryDrawerPart(drawerParam)) setDrawer(drawerParam);
+    const linkedTrack = Number.isInteger(id) && id > 0;
+    if (linkedTrack) { setKeep("right"); setPref("libraryInspectorHidden", false); selectFromUser(id); }
+    if (isPaneDrawerId(paneParam) && (paneParam === "crates" || paneParam === "analysis")) {
+      const keep = linkedTrack || (!panelTab && tabParam === "sets") ? "right" : panelTab ? "left" : null;
+      openPane(paneParam, keep);
+    }
+    if (isLibraryDrawerPart(drawerParam)) openPageDrawer(drawerParam);
     // «Εμφάνιση στη συλλογή» (`&show=1`): the table comes back in place of a view, and `revealing` waits for the row.
-    const reveal = showParam !== null && Number.isInteger(id) && id > 0;
+    const reveal = showParam !== null && linkedTrack;
     if (reveal) setRevealing({ id, stale: null });
     setParams(current => {
       const next = new URLSearchParams(current);
@@ -697,11 +746,12 @@ export default function Library() {
       next.delete("panel");
       next.delete("track");
       next.delete("drawer");
+      next.delete("pane");
       next.delete("show");
       if (reveal) { next.delete("view"); next.delete("section"); }
       return next;
     }, { replace: true });
-  }, [tabParam, panelParam, trackParam, drawerParam, showParam, setParams, selectFromUser]);
+  }, [tabParam, panelParam, trackParam, drawerParam, paneParam, showParam, setParams, selectFromUser, openPane, openPageDrawer]);
 
   // The open track, with its profile, for the command palette's «ενέργεια 4» when no deck plays (lib/openTrack.ts).
   useEffect(() => {
@@ -893,10 +943,10 @@ export default function Library() {
     if (await stableAddToSet(activeSetId, track.id)) toast.success(`Προστέθηκε «${track.title || track.file_name}» στο set`);
   }, [activeSetId, setsState, stableAddToSet]);
 
-  function saveCrate() {
+  const saveCrate = useCallback(() => {
     setNameInput(query.slice(0, 40));
     setNameDialog({ kind: "crate", query });
-  }
+  }, [query]);
 
   async function saveNamedAction(event: React.FormEvent) {
     event.preventDefault();
@@ -975,8 +1025,8 @@ export default function Library() {
   // The split: the controller's knob takes the set's list while a view hides the table, and the table's otherwise
   // (also when the set column is hidden for want of room). With the split off nothing changes.
   useEffect(() => {
-    if (splitPref && !tagShown) focusBrowseList(splitShown && inView ? "library-set" : "library");
-  }, [splitPref, splitShown, inView, tagShown]);
+    if (splitPref && !tagShown) focusBrowseList(splitShown && inView && !paneLayout.covered ? "library-set" : "library");
+  }, [splitPref, splitShown, inView, tagShown, paneLayout.covered]);
   useEffect(() => { if (splitShown && splitPart === "set") refreshSets(); }, [splitShown, splitPart, refreshSets]);
   // The Library part's place on screen while split: the bulk bar centres on it.
   const partRef = useRef<HTMLDivElement>(null);
@@ -1059,7 +1109,7 @@ export default function Library() {
     sets,
     onSetCreated: refreshSets,
     edit: track => selectFromUser(track.id),
-    flowFinder: isDj ? track => { selectFromUser(track.id); setDrawer("flow"); } : undefined,
+    flowFinder: isDj ? track => { selectFromUser(track.id); openPageDrawer("flow"); } : undefined,
     openArtist,
     artistFiltered: artist => facetTokenActive(appliedQuery, "artist", artist),
     editingTrackId: selected?.track.id,
@@ -1136,7 +1186,10 @@ export default function Library() {
   const historyMenu = useMemo(() => mapMenu(trackMenu, (track: Track): TrackMenuSubject => ({ kind: "ref", id: track.id })), [trackMenu]);
 
   const chips = query.trim() ? parseQueryChips(query, facets) : [];
-  const toggleDrawer = (next: NonNullable<typeof drawer>) => setDrawer(current => (current === next ? null : next));
+  function toggleDrawer(next: PageDrawerId) {
+    if (drawer === next) setDrawer(null);
+    else openPageDrawer(next);
+  }
   function togglePart(part: LibraryPartToggle) {
     if (part === "status" || part === "continue") toggleDrawer(part);
     else if (getPref("librarySplit") && part === getPref("librarySplitPart")) toggleSplit();
@@ -1417,8 +1470,38 @@ export default function Library() {
   // it, which the drawer's scrim dims and blurs (the owner, 2026-12-14); `drawerWidth` leaves `room` px of the page clear.
   const drawerWidth = (px: number, room = 48) => `min(${px}px, calc(100% - ${room}px))`;
 
+  const crateProps = useMemo(() => ({
+    revision: crateRevision,
+    onOpen: runQuery,
+    canSave: Boolean(query.trim()),
+    onSave: saveCrate,
+    onChanged: () => { bumpMembership(); setPinRevision(r => r + 1); },
+    onImportedSet: (id: number) => { chooseActiveSet(id); refreshSets(); },
+  }), [crateRevision, runQuery, query, saveCrate, bumpMembership, chooseActiveSet, refreshSets]);
+  const selectFromSetPanel = useCallback((id: number) => {
+    void select(id);
+    const i = view.findIndex(t => t.id === id);
+    if (i >= 0 && !inView) tableRef.current?.scrollToIndex(i);
+  }, [select, view, inView]);
+  const selectedTrack = selected?.track ?? null;
+  const paneDrawers = useMemo<PaneDrawerSpec[]>(() => [
+    { id: "crates", keepMounted: true, body: <LibraryCrates bare active={paneDrawer === "crates"} {...crateProps} /> },
+    { id: "analysis", body: (
+      <div className="scroll-fade-y cm-no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+        <ActiveSetPanel shown sets={sets} setsState={setsState} onRetrySets={refreshSets} activeSetId={activeSetId}
+          onCreateSet={newSetForCrate} selectedTrack={selectedTrack} onOpenTrack={selectFromSetPanel} />
+      </div>
+    ) },
+  ], [paneDrawer, crateProps, sets, setsState, refreshSets, activeSetId, newSetForCrate, selectedTrack, selectFromSetPanel]);
+
   return (
     <>
+      {/* Keep the open drawer through the hide commit so the host can move its focus back before it goes away. */}
+      {drawerHost && (splitShown || paneLayout.mode !== null) && createPortal(paneDrawers.map(({ id, keepMounted, body }) => {
+        const open = paneDrawer === id && paneLayout.mode !== null;
+        if (!open && !(keepMounted && cratesMounted)) return null;
+        return <SetPaneDrawer key={id} id={id} open={open} mode={paneLayout.mode ?? "overlay"} onClose={closePane}>{body}</SetPaneDrawer>;
+      }), drawerHost)}
       {duplicateDialog}
       {trackMenuDialogs}
       {removal.dialog}
@@ -1453,14 +1536,7 @@ export default function Library() {
           trackMenu={historyMenu}
           returnFocus={() => suggest.inputRef.current}
           cratesSets={{
-            crates: {
-              revision: crateRevision,
-              onOpen: runQuery,
-              canSave: Boolean(query.trim()),
-              onSave: saveCrate,
-              onChanged: () => { bumpMembership(); setPinRevision(r => r + 1); },
-              onImportedSet: id => { chooseActiveSet(id); refreshSets(); },
-            },
+            crates: crateProps,
             activeSetId,
             onSelectSet: chooseActiveSet,
             onCreateSet: newSetForCrate,
@@ -1515,9 +1591,8 @@ export default function Library() {
           <Kbd>J ↓</Kbd><Kbd>K ↑</Kbd> πλοήγηση
         </span>}
         {floatLayer}
-        {/* The running mix's bar when no split shows (the owner, 2026-12-12: "if no split then display it in the one main
-            container"): at the bottom left, beside the floating buttons, lifted over the bulk bar while it shows. */}
-        <SplitMixControls shown={!splitShown} layout="row"
+        {/* The running mix's bar moves here when the split is hidden or its list is covered. */}
+        <SplitMixControls shown={!splitShown || paneLayout.covered} layout="row"
           style={{ bottom: `calc(${12 + (bulkShown ? bulkHeight + 8 : 0)}px + ${NAV_RISE})` }} />
         {bulkBar}
         </div>
@@ -1535,7 +1610,8 @@ export default function Library() {
           <SetSplitColumn room={splitShown ? room : null} sets={sets} setsState={setsState} activeSetId={activeSetId}
             onActiveSetChange={chooseActiveSet} onSetUpsert={upsertSet} onRetrySets={refreshSets} onSetsChanged={onSetsChanged}
             trackMenu={trackMenu} selectedTrackId={selected?.track.id} onOpenTrack={selectFromUser}
-            addToSet={stableAddToSet} onDropTrack={dropOnSet} />
+            addToSet={stableAddToSet} onDropTrack={dropOnSet} paneDrawer={paneDrawer} onPaneDrawer={togglePane}
+            drawerHost={setDrawerHost} onPaneLayout={setPaneLayout} />
         )}
       </LibrarySplitColumn>}
 
@@ -1619,12 +1695,8 @@ export default function Library() {
               onRetrySets={refreshSets}
               activeSetId={activeSetId}
               onCreateSet={newSetForCrate}
-              selectedTrack={selected?.track ?? null}
-              onOpenTrack={id => {
-                void select(id);
-                const i = view.findIndex(t => t.id === id);
-                if (i >= 0 && !inView) tableRef.current?.scrollToIndex(i);
-              }}
+              selectedTrack={selectedTrack}
+              onOpenTrack={selectFromSetPanel}
             />
           </TabsContent>
         </aside>

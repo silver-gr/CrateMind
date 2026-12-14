@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { X } from "../../lib/icons";
 import type { AppIcon as LucideIcon } from "../../lib/icons";
 
-const EASE_DRAWER = [0.32, 0.72, 0, 1] as const; // --ease-drawer
+export const EASE_DRAWER = [0.32, 0.72, 0, 1] as const; // --ease-drawer
 
 /** The scrim of the app's dialogs (components/ui/dialog.tsx), here over the Library's table and the pane beside it. */
 export const DRAWER_SCRIM = "bg-cm-bg/55 backdrop-blur-[3px]";

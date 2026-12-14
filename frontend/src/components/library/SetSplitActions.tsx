@@ -1,6 +1,7 @@
 import { useRef, type ReactNode, type Ref } from "react";
 import { cn } from "../../lib/cn";
 import { ChevronDown, Pencil } from "../../lib/icons";
+import { SET_PANE_DRAWERS, setPaneDrawerId, type PaneDrawerId } from "../../lib/librarySplit";
 import type { MenuEntry } from "../../lib/menus/entries";
 import type { SplitSetTool } from "../../lib/menus/setMenu";
 import { BarIcon, useIconPlay } from "../layout/BarIcons";
@@ -16,6 +17,27 @@ const TOOL_FROM = {
 const MENU_LABEL = "Ενέργειες set";
 
 type Action = Extract<MenuEntry, { type: "item" | "sub" }>;
+
+export function SetPaneToggle({ id, label, open, disabled, onToggle }: {
+  id: PaneDrawerId;
+  label: string;
+  open: boolean;
+  disabled?: boolean;
+  onToggle: (id: PaneDrawerId) => void;
+}) {
+  const { icon: Icon } = SET_PANE_DRAWERS[id];
+  return (
+    <Tip text={label} side="bottom">
+      <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => onToggle(id)}
+        aria-label={label} aria-expanded={open} aria-controls={setPaneDrawerId(id)}
+        className={cn(CONTROL, "w-8 px-0 has-[>svg]:px-0 @min-[44rem]/set-rows:w-auto @min-[44rem]/set-rows:has-[>svg]:px-2.5",
+          "aria-expanded:border-cm-cyan/30 aria-expanded:bg-cm-cyan/10 aria-expanded:text-cm-cyan aria-expanded:hover:text-cm-cyan")}>
+        <Icon aria-hidden="true" />
+        <span className="hidden @min-[44rem]/set-rows:inline">{label}</span>
+      </Button>
+    </Tip>
+  );
+}
 
 function SetSplitTool({ entry, from, buttonRef }: { entry: Action; from: SplitSetTool["from"]; buttonRef?: Ref<HTMLButtonElement> }) {
   const { icon, label, disabled } = entry;

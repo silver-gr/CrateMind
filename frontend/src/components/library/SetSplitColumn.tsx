@@ -20,7 +20,7 @@ import { deleteSetAndCleanUp, duplicateSetById } from "../../lib/setActions";
 import { SET_EXPORTS, splitSetMenuEntries, splitSetTools, type SetExportFormat } from "../../lib/menus/setMenu";
 import { SplitMixControls } from "./SplitMixControls";
 import SetPicker from "./SetPicker";
-import SetSplitActions from "./SetSplitActions";
+import SetSplitActions, { SetPaneToggle } from "./SetSplitActions";
 import { SetRenameField, type SetRenameHandle } from "../ManageSetsList";
 import GigPrepDialog from "../GigPrepDialog";
 import DeleteSetDialog from "../DeleteSetDialog";
@@ -40,14 +40,14 @@ import { cn } from "../../lib/cn";
 import { ListMusic } from "../../lib/icons";
 import type { MenuSource } from "../../lib/menus/entries";
 import type { TrackMenuSubject } from "../../lib/menus/useTrackMenu";
-import { SPLIT_EMPTY_HINT } from "../../lib/librarySplit";
+import { SET_PANE_DRAWERS, SPLIT_EMPTY_HINT, paneDrawerMode, type PaneDrawerId, type PaneLayout } from "../../lib/librarySplit";
 import type { DJSet, SetTrackRow, Track } from "../../lib/types";
 
 const NO_ROWS: SetTrackRow[] = [];
 
 function SetSplitColumn({
   room, sets, setsState, activeSetId, onActiveSetChange, onRetrySets, onSetsChanged, trackMenu, selectedTrackId,
-  onOpenTrack, addToSet, onDropTrack, onSetUpsert,
+  onOpenTrack, addToSet, onDropTrack, onSetUpsert, paneDrawer, onPaneDrawer, drawerHost, onPaneLayout,
 }: {
   /** The most the column may take; null while the split has no room, and the column is then hidden (still mounted). */
   room: number | null;
@@ -63,6 +63,10 @@ function SetSplitColumn({
   onOpenTrack: (id: number) => void;
   addToSet: (setId: number, trackId: number) => Promise<boolean>;
   onDropTrack: (track: Track) => Promise<void> | void;
+  paneDrawer: PaneDrawerId | null;
+  onPaneDrawer: (id: PaneDrawerId) => void;
+  drawerHost: (el: HTMLDivElement | null) => void;
+  onPaneLayout: (layout: PaneLayout) => void;
 }) {
   const editor = useSetEditor(activeSetId, { followOutsideWrites: true });
   const { play, playingTrackId, slots } = usePlayer();
@@ -111,11 +115,55 @@ function SetSplitColumn({
   }, [renameOverride, sets]);
   const clockPlan = planFor(setClocks, loaded ? activeSetId : null);
   const clockDrift = useSetClockDrift(loaded ? editor.rows : NO_ROWS, clockPlan);
-  // Controller browse: the set's rows, a list of its own beside the table's; a hidden column offers none. No Load hold.
+  const listBox = useRef<HTMLDivElement>(null);
+  const [listBoxWidth, setListBoxWidth] = useState(0);
+  const shown = room !== null;
+  useLayoutEffect(() => {
+    const box = listBox.current;
+    if (room === null) {
+      setListBoxWidth(0);
+      return;
+    }
+    if (!box) return;
+    const measure = () => setListBoxWidth(box.offsetWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box, { box: "border-box" });
+    return () => observer.disconnect();
+  }, [room]);
+  const drawerWidth = paneDrawer ? SET_PANE_DRAWERS[paneDrawer].width : undefined;
+  const mode = shown && listBoxWidth > 0 && drawerWidth !== undefined ? paneDrawerMode(listBoxWidth, drawerWidth) : null;
+  const covered = mode === "overlay";
+  const paddingLeft = mode === "column" ? drawerWidth : undefined;
+  useLayoutEffect(() => {
+    const box = listBox.current;
+    if (!box) return;
+    // WebKit can keep stale container queries when only the padding changes. Refresh as TopBar does.
+    box.style.containerType = "normal";
+    void box.offsetWidth;
+    box.style.containerType = "";
+  }, [paddingLeft]);
+  useLayoutEffect(() => {
+    onPaneLayout({ mode, covered });
+    return () => onPaneLayout({ mode: null, covered: false });
+  }, [mode, covered, onPaneLayout]);
+  useLayoutEffect(() => {
+    const box = listBox.current;
+    if (!shown || !box) return;
+    return () => {
+      // The pane is hiding or unmounting. Move focus before its host goes away with the drawer still inside.
+      const drawer = document.activeElement?.closest("[data-set-pane-drawer]");
+      if (drawer && box.contains(drawer)) {
+        document.querySelector<HTMLButtonElement>('[data-library-part-toggle="set"]')?.focus({ preventScroll: true });
+      }
+    };
+  }, [shown]);
+  // Controller browse has no Load hold. The covered list also drops out of focus cycling.
   const setBrowse = useBrowseList("library-set", {
-    rows: () => (room !== null && loaded ? editor.rows.map(r => r.track) : []),
+    rows: () => (room !== null && loaded && !covered ? editor.rows.map(r => r.track) : []),
     onCursor: t => onOpenTrack(t.id),
-  }, selectedTrackId);
+  }, selectedTrackId, !covered);
   // A set row dragged within the column is no drop here (it would add itself again); a deck still takes it.
   const { over, handlers } = useTrackDrop(track => void onDropTrack(track), { ignoreSource: "set" });
 
@@ -286,9 +334,9 @@ function SetSplitColumn({
   }
 
   return (
-    <div {...handlers}
+    <div {...(covered ? { onDragLeave: handlers.onDragLeave } : handlers)}
       className={cn("@container/set-rows relative flex min-h-0 flex-1 flex-col",
-        over && "bg-cm-cyan/5 ring-2 ring-inset ring-cm-cyan/50")}>
+        over && !covered && "bg-cm-cyan/5 ring-2 ring-inset ring-cm-cyan/50")}>
       {room !== null && (
         <ActionContextMenu menu={{ entries: target => target === headTarget ? splitSetMenuEntries({
           ...actions, rename: () => { renameAfterMenu.current = activeSet ?? null; },
@@ -311,7 +359,11 @@ function SetSplitColumn({
               restoreActionFocus(button);
             }}
             className="cm-page-header panel-head-edge flex shrink-0 flex-col gap-y-1.5 rounded-t-2xl bg-cm-bg px-4 pt-3.5 pb-4">
-            <SetSplitActions tools={splitSetTools(actions)} menu={splitSetMenuEntries(actions)} toggles={null}
+            <SetSplitActions tools={splitSetTools(actions)} menu={splitSetMenuEntries(actions)} toggles={<>
+              <SetPaneToggle id="crates" label="Crates" open={paneDrawer === "crates"} onToggle={onPaneDrawer} />
+              <SetPaneToggle id="analysis" label="Ανάλυση" open={paneDrawer === "analysis"} onToggle={onPaneDrawer}
+                disabled={activeSetId === null && paneDrawer !== "analysis"} />
+            </>}
               toolRefs={{ "Αυτόματο set…": autoSetButton, "Βελτίωση σειράς…": reorderButton, [GIG_MENU]: gigPrepButton }}
               menuTriggerRef={menuTrigger}
               selector={renaming && renaming.id === activeSetId ? (
@@ -333,10 +385,14 @@ function SetSplitColumn({
           </div>
         </ActionContextMenu>
       )}
-      <div className="relative flex min-h-0 flex-1 flex-col [&_.scroll-fade-y]:[scrollbar-width:none] [&_.scroll-fade-y::-webkit-scrollbar]:hidden">
-        {body}
-        <SplitMixControls shown={room !== null} editor={editor} activeSetId={activeSetId}
-          onActiveSetChange={onActiveSetChange} mixButton={mixButton} />
+      <div ref={listBox} style={{ paddingLeft }}
+        className="@container/set-rows relative flex min-h-0 flex-1 flex-col [&_.scroll-fade-y]:[scrollbar-width:none] [&_.scroll-fade-y::-webkit-scrollbar]:hidden">
+        <div inert={covered} className="relative flex min-h-0 flex-1 flex-col">
+          {body}
+          <SplitMixControls shown={room !== null && !covered} editor={editor} activeSetId={activeSetId}
+            onActiveSetChange={onActiveSetChange} mixButton={mixButton} />
+        </div>
+        <div ref={drawerHost} data-pane-drawer-host className="pointer-events-none absolute inset-0 z-40 overflow-hidden" />
       </div>
       <DeleteSetDialog target={deleting} busy={deleteBusy} onCancel={() => setDeleting(null)} onConfirm={() => { void confirmDelete(); }}
         onCloseAutoFocus={event => {

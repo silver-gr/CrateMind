@@ -45,10 +45,10 @@ export const crateDeleteLabel = (name: string) => `Διαγραφή: ${name}`;
  * «Διαγραφή crate…» deletes nothing: it moves the focus to the crate card's trash button, which acts only when held
  * for a second (v1.0 audit, should 22: the menu deleted on one click while the card asked for a hold).
  */
-export function focusCrateDelete(crate: SavedSearch): void {
+export function focusCrateDelete(crate: SavedSearch, root: ParentNode): void {
   window.setTimeout(() => {
     const label = crateDeleteLabel(crate.name);
-    const button = [...document.querySelectorAll<HTMLElement>("button[aria-label]")].find(b => b.getAttribute("aria-label") === label);
+    const button = [...root.querySelectorAll<HTMLElement>("button[aria-label]")].find(b => b.getAttribute("aria-label") === label);
     button?.scrollIntoView({ block: "nearest" });
     button?.focus({ focusVisible: true } as FocusOptions);
   }, MENU_CLOSE_MS);

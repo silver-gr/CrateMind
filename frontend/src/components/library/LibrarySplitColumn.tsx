@@ -36,7 +36,7 @@ export default function LibrarySplitColumn({ room, part, children }: {
           stood right on the mixer and cut the parts' fading lists off there. */}
       <span aria-hidden data-library-split-frame className="pointer-events-none absolute inset-0 z-20 rounded-t-2xl border border-b-0 border-cm-border" />
       <ResizeHandle orientation="vertical" isDragging={isDragging} ariaLabel={`Αλλαγή πλάτους ${name}`}
-        collapse={{ side: "left", shortcut: SPLIT_KEY }} className="absolute inset-y-0 -left-1.5 z-30" {...handleProps} />
+        collapse={{ side: "left", shortcut: SPLIT_KEY }} className="absolute inset-y-0 -left-1.5 z-50" {...handleProps} />
       {children}
     </section>
   );

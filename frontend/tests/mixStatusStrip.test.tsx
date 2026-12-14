@@ -93,7 +93,7 @@ describe("the mix inside the set split (2026-12-12)", () => {
     expect(controls).toContain('{...editGlyph.hover} onClick={() => { editGlyph.play(); editor.editTransition(pair); }}');
     expect(controls).toContain("onClick={skippable ? () => { skipGlyph.play(); skipToTransition(); } : undefined}");
     const split = readFileSync(new URL("../src/components/library/SetSplitColumn.tsx", import.meta.url), "utf8");
-    expect(split).toContain("<SplitMixControls shown={room !== null} editor={editor} activeSetId={activeSetId}");
+    expect(split).toContain("<SplitMixControls shown={room !== null && !covered} editor={editor} activeSetId={activeSetId}");
   });
 
   test("Automix and the other list mixes use the split's line too, with «Συνέχεια με προτάσεις» and «Διακοπή»", () => {

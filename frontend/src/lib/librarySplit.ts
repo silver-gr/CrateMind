@@ -1,7 +1,8 @@
 // The Library split (pages/Library.tsx, components/library/LibrarySplitColumn.tsx): the widths, the
 // room rule and labels, and the part that currently has room to show.
 
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
+import { Boxes, ChartLine, HistoryIcon, UserRound, type AppIcon } from "./icons";
 
 export type LibrarySplitPart = "set" | "tag";
 
@@ -30,6 +31,29 @@ export const SET_SPLIT_MIN = 470;
 export const SET_SPLIT_DEFAULT = 980;
 export const SET_SPLIT_MAX = 1600;
 export const SPLIT_WIDTH_KEY = "cm:library-split-width";
+
+export type PaneDrawerId = "crates" | "analysis" | "artists" | "history";
+export const SET_PANE_DRAWERS: Record<PaneDrawerId, { title: string; icon: AppIcon; width: number | "fill" }> = {
+  crates: { title: "Crates", icon: Boxes, width: 336 },
+  analysis: { title: "Ανάλυση set", icon: ChartLine, width: 336 },
+  artists: { title: "Καλλιτέχνες", icon: UserRound, width: "fill" },
+  history: { title: "Ιστορικό", icon: HistoryIcon, width: "fill" },
+};
+export type PaneDrawerSpec = { id: PaneDrawerId; keepMounted?: boolean; body: ReactNode };
+export type PaneDrawerMode = "column" | "overlay";
+export type PaneLayout = { mode: PaneDrawerMode | null; covered: boolean };
+
+export function paneDrawerMode(listWidth: number, width: number | "fill"): PaneDrawerMode {
+  return typeof width === "number" && listWidth >= width + SET_SPLIT_MIN ? "column" : "overlay";
+}
+
+export function setPaneDrawerId(id: PaneDrawerId): string {
+  return `library-pane-${id}-drawer`;
+}
+
+export function isPaneDrawerId(value: string | null): value is PaneDrawerId {
+  return value !== null && Object.prototype.hasOwnProperty.call(SET_PANE_DRAWERS, value);
+}
 
 /**
  * The most the set column may take of a page column `pageWidth` px wide, or null when the split has no room (or the
