@@ -189,6 +189,12 @@ Conflict resolutions that were applied:
 
 Where the result departs from the skills' checklist, on purpose: the 11 px floor (they say 12), 14 px panel radii (they say about 10), and mono kept for deck readouts and for BPM and key in rows (they say tabular figures in the sans). The last one is unfinished business, not a principle: moving row numerics to the sans is a reasonable next step.
 
+### 2.8 Component building blocks
+
+- **Radix** (`radix-ui`), wrapped once in `frontend/src/components/ui/` in the shadcn manner, with `cmdk` for the command palette and `@tanstack/react-virtual` for long lists.
+- **Why not React Aria or React Spectrum** (reviewed 2026-12-14; the owner's call): React Aria (Apache-2.0, fine with GPL-3) is a strong set of accessible primitives, but beside Radix it would be a second set of building blocks, with two ways of handling focus, overlays and keys to keep in step. React Spectrum is Adobe's styled kit and brings Adobe's look, which fights Quiet Void.
+- **The one piece worth borrowing,** only if it is ever needed: React Aria's drag-and-drop hooks, which work by keyboard and screen reader as well as by pointer (Enter picks an item up, Tab moves between the drop targets, Enter drops, Escape cancels). Take those hooks alone; dialogs, menus and tooltips stay on Radix.
+
 ---
 
 ## Part 3. Traps found, so they are not found again
