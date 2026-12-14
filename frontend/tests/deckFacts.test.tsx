@@ -192,7 +192,7 @@ describe("the facts live inside the deck", () => {
   const player = read("../src/components/MiniPlayer.tsx");
   test("MiniPlayer portals its half into its own slot, as a sibling of the lane's portal and before the deck's root", () => {
     expect(player).toMatch(/const factsPortal = twoDeck && view\.facts && createPortal\(\s*<DeckFacts deck=\{deck\} mirrored=\{mirrored\}/);
-    expect(player).toMatch(/<DeckOverview deck=\{deck\}[\s\S]{0,400}onSeek=\{seekTo\}[\s\S]{0,200}<\/DeckFacts>, view\.facts\);/);
+    expect(player).toMatch(/const overview = <DeckOverview deck=\{deck\}[\s\S]{0,430}onSeek=\{seekTo\}[^\n]*\/>;[\s\S]*?const factsPortal = [\s\S]*?\{overview\}\s*<\/DeckFacts>, view\.facts\);/);
     // Fixed places in the fragment in both deck modes: the deck's root (and its <audio>) never moves, so it never remounts.
     expect(player).toMatch(/<>\s*\{lanePortal\}\s*\{factsPortal\}\s*<div\s/);
   });

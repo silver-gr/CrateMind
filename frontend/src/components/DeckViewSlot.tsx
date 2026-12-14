@@ -6,7 +6,11 @@ import NextUpStrip from "./NextUpStrip";
 import PhraseMeterStrip from "./PhraseMeterStrip";
 import { PHRASE_METER_HEIGHT, PHRASE_METER_LABEL, phraseMeterFits } from "../lib/phraseMeter";
 import { useResizable } from "../lib/useResizable";
-import { TOP_BAR_HEIGHT, WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, deckViewHeight, deckViewMode, fittedWaveHeight, setDeckView } from "../lib/deckView";
+import {
+  TOP_BAR_HEIGHT, TRACKS_LANE_DEFAULT, TRACKS_LANE_KEY, TRACKS_METER_MIN_ROW,
+  WAVE_DEFAULT_HEIGHT, WAVE_MAX_HEIGHT, WAVE_MIN_HEIGHT, WHOLE_CHIPS_HEIGHT, WHOLE_WAVE_HEIGHT,
+  deckViewHeight, deckViewMode, fittedWaveHeight, setDeckView,
+} from "../lib/deckView";
 import { usePref } from "../lib/prefs";
 import { quantizeLabel } from "../lib/quantize";
 import { NEXT_UP_HEIGHT, nextUpFits } from "../lib/nextUp";
@@ -46,25 +50,27 @@ function SpineToggle({ label, pressed, fits = true, onClick, icon: Icon, tipSide
 }
 
 /**
- * Two-deck panel under the top bar, right of the sidebar (`top`), or between the page and the dock (`bottom`), laid out like djay: both scrolling lanes stacked edge
- * to edge in one screen (dark glass in Night Void, white glass in Solar Void) with a shared playhead, then the facts row: each deck's
- * numbers and overview, mirrored around a centre cell with the key relation, the Sync state and the fold and view toggles. It only provides
- * the slots: each MiniPlayer portals its own lane and its own half of the facts row, so no media is owned here.
+ * Two-deck panel under the top bar or above the dock. MiniPlayer portals each deck's view into its slots.
+ * The scrolling lanes stack above the facts row, or sit side by side below it with whole tracks above it.
  * Reports its height through `onHeight` so the shell can fold it into --cm-player-height and the Toaster.
- * Folded (`deckViewCollapsed`), the lanes go (mode "headers", so the waveforms unmount) and the facts row stays.
+ * Folded (`deckViewCollapsed`), the scrolling lanes unmount and the facts and overviews stay.
  */
 export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockHeight: number; onHeight: (px: number) => void; position: "top" | "bottom" }) {
   // At the bottom the handle is on the top edge (drag up grows); at the top it is on the bottom edge (drag down grows).
-  const wave = useResizable({ direction: "vertical", initial: WAVE_DEFAULT_HEIGHT, min: WAVE_MIN_HEIGHT, max: WAVE_MAX_HEIGHT, storageKey: "cm:deck-wave-height", reverse: position === "bottom" });
+  const stackedWave = useResizable({ direction: "vertical", initial: WAVE_DEFAULT_HEIGHT, min: WAVE_MIN_HEIGHT, max: WAVE_MAX_HEIGHT, storageKey: "cm:deck-wave-height", reverse: position === "bottom" });
+  const tracksWave = useResizable({ direction: "vertical", initial: TRACKS_LANE_DEFAULT, min: WAVE_MIN_HEIGHT, max: WAVE_MAX_HEIGHT, storageKey: TRACKS_LANE_KEY, reverse: position === "bottom" });
+  const [layout] = usePref("deckViewLayout");
+  const tracks = layout === "tracks";
+  const wave = tracks ? tracksWave : stackedWave;
   const [collapsed, setCollapsed] = usePref("deckViewCollapsed");
   const [translucent, setTranslucent] = usePref("waveformTranslucent");
   const [strongGrid, setStrongGrid] = usePref("waveformStrongGrid");
   const [quantize, setQuantize] = usePref("quantize");
   const [playhead] = usePref("waveformPlayhead");
-  // «Γραμμή φράσεων»: 16 px under each deck's seek overview, in modes full and headers.
+  // «Γραμμή φράσεων»: a separate row under each deck's seek overview in the stacked layout.
   const [blocksOn] = usePref("overviewBlocks");
-  const blocks = blocksOn === true;
-  const [windowHeight, setWindowHeight] = useState(() => window.innerHeight);
+  const blocks = blocksOn === true && layout !== "tracks";
+  const [windowHeight, setWindowHeight] = useState(() => typeof window === "undefined" ? 0 : window.innerHeight);
   useEffect(() => {
     const onResize = () => setWindowHeight(window.innerHeight);
     window.addEventListener("resize", onResize);
@@ -75,17 +81,23 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const waveB = useCallback((el: HTMLElement | null) => setDeckView({ waveB: el }), []);
   const factsA = useCallback((el: HTMLElement | null) => setDeckView({ factsA: el }), []);
   const factsB = useCallback((el: HTMLElement | null) => setDeckView({ factsB: el }), []);
+  const overviewA = useCallback((el: HTMLElement | null) => setDeckView({ overviewA: el }), []);
+  const overviewB = useCallback((el: HTMLElement | null) => setDeckView({ overviewB: el }), []);
   // A short window shows smaller lanes than the stored height before it folds them away.
-  const laneHeight = fittedWaveHeight(windowHeight, dockHeight, wave.size, TOP_BAR_HEIGHT, blocks);
-  const fit = deckViewMode(windowHeight, dockHeight, laneHeight, TOP_BAR_HEIGHT, blocks);
+  const laneHeight = fittedWaveHeight(windowHeight, dockHeight, wave.size, TOP_BAR_HEIGHT, blocks, layout);
+  const fit = deckViewMode(windowHeight, dockHeight, laneHeight, TOP_BAR_HEIGHT, blocks, layout);
   const mode = collapsed && fit === "full" ? "headers" : fit;
+  const hidden = mode === "hidden";
+  const [width, setWidth] = useState(0);
   // «Προτάσεις επόμενου track στα decks»: a row under the facts row, only where the page keeps its height with it (never from the lanes).
   const [nextUpOn, setNextUp] = usePref("deckNextUp");
-  // «Μετρητής φράσεων»: its row stands first under the facts row; next-up then needs room for both.
+  // The meter only adds height when it is a strip, above next-up.
   const [meterOn, setMeter] = usePref("phraseMeter");
-  const meter = meterOn && phraseMeterFits(windowHeight, dockHeight, mode, laneHeight, blocks);
-  const nextUp = nextUpOn && nextUpFits(windowHeight, dockHeight, mode, laneHeight, TOP_BAR_HEIGHT + (meter ? PHRASE_METER_HEIGHT : 0), blocks);
-  const height = deckViewHeight(mode, laneHeight, blocks) + (nextUp ? NEXT_UP_HEIGHT : 0) + (meter ? PHRASE_METER_HEIGHT : 0);
+  const meterInRow = tracks && mode === "full" && width >= TRACKS_METER_MIN_ROW;
+  const meter = meterOn && (meterInRow || phraseMeterFits(windowHeight, dockHeight, mode, laneHeight, blocks, layout));
+  const meterStrip = meter && !meterInRow;
+  const nextUp = nextUpOn && nextUpFits(windowHeight, dockHeight, mode, laneHeight, TOP_BAR_HEIGHT + (meterStrip ? PHRASE_METER_HEIGHT : 0), blocks, layout);
+  const height = deckViewHeight(mode, laneHeight, blocks, layout) + (nextUp ? NEXT_UP_HEIGHT : 0) + (meterStrip ? PHRASE_METER_HEIGHT : 0);
   useEffect(() => { onHeight(height); }, [height, onHeight]);
   useEffect(() => { setDeckView({ mode }); }, [mode]);
   // Only the mode here: when «deckViewPosition» changes, this (old) panel's cleanup runs after the new panel's ref callbacks,
@@ -94,25 +106,48 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
 
   // On top, the panel tells the Mac app's see-through its shape, so the whole background stops at its rounded corners.
   const panelRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => (position === "top" ? watchDeckPanelShape(panelRef.current) : undefined), [position, mode]);
-  if (mode === "hidden") return null;
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (hidden || layout !== "tracks" || !panel || typeof ResizeObserver === "undefined") return;
+    setWidth(panel.getBoundingClientRect().width);
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [hidden, layout]);
+  useLayoutEffect(() => (position === "top" ? watchDeckPanelShape(panelRef.current) : undefined), [position, mode, layout]);
+  if (hidden) return null;
 
   // Both lanes must keep identical widths so their px per beat match (viewPxPerSec uses the lane width): the rail, chip and empty grid are
   // absolutely positioned overlays and never take layout width. The empty placeholder hides once the deck portals its waveform in.
-  const lane = (deck: "A" | "B") => (
+  const lane = (deck: "A" | "B", single = false) => (
     <div ref={deck === "A" ? waveA : waveB} data-deck-lane={deck} style={{ ...deckVar(deck), height: `${laneHeight}px` }}
-      className={cn("cm-deck-lane relative overflow-hidden [&:has(>[data-deck-scroll-waveform])>[data-deck-empty]]:hidden", deck === "B" && "shadow-[inset_0_1px_0_var(--cm-wave-seam)]")}>
+      className={cn("cm-deck-lane relative overflow-hidden [&:has(>[data-deck-scroll-waveform])>[data-deck-empty]]:hidden",
+        single && "flex-1 basis-0 min-w-0", !single && deck === "B" && "shadow-[inset_0_1px_0_var(--cm-wave-seam)]")}>
       {/* The lane's rail: a slim straight bar in the deck's colour on the straight part of the left edge, as a list's
           current row has (the owner, 2026-12-04: the 3 px glowing bracket that ran round the corner into a tapering tail
           looked off against the hairline on the right). Its glow is back on the slim bar, for the owner to compare
           with the build without it (his ask, later the same day): his call which stays. */}
-      <span aria-hidden data-deck-lane-rail className={cn("pointer-events-none absolute left-0 z-10 w-[2px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]", deck === "A" ? "bottom-0 top-4 rounded-t-full" : "bottom-4 top-0 rounded-b-full")} />
+      {single ? <span aria-hidden data-deck-lane-rail className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[2px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]" />
+        : <span aria-hidden data-deck-lane-rail className={cn("pointer-events-none absolute left-0 z-10 w-[2px] bg-[var(--deck)] shadow-[0_0_10px_var(--deck)]", deck === "A" ? "bottom-0 top-4 rounded-t-full" : "bottom-4 top-0 rounded-b-full")} />}
       {/* The seam between the two lanes is lane A's bottom edge, in deck A's colour and as quiet as the facts row's top line. */}
-      {deck === "A" && <span aria-hidden data-deck-lane-seam className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-px bg-[var(--deck)] opacity-60" />}
+      {!single && deck === "A" && <span aria-hidden data-deck-lane-seam className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-px bg-[var(--deck)] opacity-60" />}
       {/* The letters sit at the seam between the lanes (A's at its bottom, B's at its top), away from the facts row's own letter under lane B. */}
-      <span aria-hidden className={cn("pointer-events-none absolute left-2 z-10 flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-black/45 px-1 font-mono text-xs font-bold leading-none text-[var(--deck)] ring-1 ring-inset ring-[color-mix(in_oklch,var(--deck)_50%,transparent)] light:bg-[var(--deck)] light:text-black/85 light:ring-black/15", deck === "A" ? "bottom-1" : "top-1")}>{deck}</span>
+      {single ? <span aria-hidden className="pointer-events-none absolute top-1 left-2 z-10 flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-black/45 px-1 font-mono text-xs font-bold leading-none text-[var(--deck)] ring-1 ring-inset ring-[color-mix(in_oklch,var(--deck)_50%,transparent)] light:bg-[var(--deck)] light:text-black/85 light:ring-black/15">{deck}</span>
+        : <span aria-hidden className={cn("pointer-events-none absolute left-2 z-10 flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-black/45 px-1 font-mono text-xs font-bold leading-none text-[var(--deck)] ring-1 ring-inset ring-[color-mix(in_oklch,var(--deck)_50%,transparent)] light:bg-[var(--deck)] light:text-black/85 light:ring-black/15", deck === "A" ? "bottom-1" : "top-1")}>{deck}</span>}
       {/* Ghost beat grid only: the dock already says the deck is empty. */}
       <span aria-hidden data-deck-empty className="cm-deck-lane-empty pointer-events-none absolute inset-0" />
+      {single && <>
+        <span aria-hidden className="pointer-events-none absolute top-0 z-20 -translate-x-1/2 border-x-[5px] border-t-[6px] border-x-transparent border-t-[var(--cm-playhead)]" style={{ left: `${playheadShare(playhead) * 100}%` }} />
+        <span aria-hidden className="pointer-events-none absolute bottom-0 z-20 -translate-x-1/2 border-x-[5px] border-b-[6px] border-x-transparent border-b-[var(--cm-playhead)]" style={{ left: `${playheadShare(playhead) * 100}%` }} />
+      </>}
+    </div>
+  );
+
+  const wholeSlot = (deck: "A" | "B") => (
+    <div ref={deck === "A" ? overviewA : overviewB} data-deck-whole={deck}
+      style={{ height: WHOLE_CHIPS_HEIGHT + WHOLE_WAVE_HEIGHT, ...deckVar(deck) }}
+      className="relative [&:has([data-whole-track])>[data-whole-empty]]:hidden">
+      <span data-whole-empty className="absolute inset-0 grid place-items-center"><FactsLetter deck={deck} /></span>
     </div>
   );
 
@@ -122,7 +157,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   // It is a size container, so a narrow half drops items by its own width. An empty deck shows its letter alone.
   const facts = (deck: "A" | "B") => (
     <div ref={deck === "A" ? factsA : factsB} data-deck-facts={deck} style={factsVar(deck)}
-      className={cn("@container/facts relative flex min-w-0 flex-1 px-[11px] py-[2px] [&:has(>[data-deck-facts-half])>[data-deck-facts-empty]]:hidden", factsGlass, "overflow-hidden", deck === "A" ? "rounded-l-2xl" : "rounded-r-2xl")}>
+      className={cn("@container/facts relative flex min-w-0 flex-1 px-[11px] py-[2px] [&:has(>[data-deck-facts-half])>[data-deck-facts-empty]]:hidden", factsGlass, "overflow-hidden", deck === "A" ? "rounded-l-2xl" : "rounded-r-2xl", tracks && "items-center")}>
       {/* The outer end's frame: one rounded line in the deck's colour (3 px at the end, 2 px along the bottom, 1 px along the
           top, which for deck B is lane B's bottom edge), dimmed so the row does not stand out beside a side panel. Deck B's
           mirrors deck A's (the owner, 2026-12-04): its square end drew two square corners and a brighter square where its
@@ -191,17 +226,18 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
     </div>
   );
 
-  // Same order in both positions: screen, then the facts row.
+  const ground = translucent ? "bg-[var(--cm-wave-bg-translucent)]" : "bg-[var(--cm-wave-bg)]";
+  const hairline = "pointer-events-none absolute inset-0 z-20 rounded-2xl ring-1 ring-inset ring-cm-border-hi";
   return (
-    <div ref={panelRef} data-deck-view-panel style={{ height: `${height}px` }}
+    <div ref={panelRef} data-deck-view-panel data-deck-view-layout={layout} style={{ height: `${height}px` }}
       className={cn("relative z-20 flex shrink-0 flex-col", position === "top" ? "shadow-[0_10px_24px_-12px_oklch(0_0_0/0.45)]" : "shadow-[0_-10px_24px_-12px_oklch(0_0_0/0.45)]")}>
       {mode === "full" && (
         <ResizeHandle orientation="horizontal" isDragging={wave.isDragging} ariaLabel="Αλλαγή ύψους κυματομορφών"
           className={cn("absolute inset-x-0 z-30", position === "top" ? "-bottom-1.5" : "-top-1.5")} {...wave.handleProps} />
       )}
-      {mode === "full" && (
+      {!tracks && mode === "full" && (
         // «Διαφανές πάνελ κυματομορφών» only ever affects this screen, which exists only in full mode, where its toggle is visible.
-        <div data-deck-screen data-screen-solid={translucent ? undefined : ""} className={cn("relative shrink-0 overflow-hidden rounded-2xl", translucent ? "bg-[var(--cm-wave-bg-translucent)]" : "bg-[var(--cm-wave-bg)]")}>
+        <div data-deck-screen data-screen-solid={translucent ? undefined : ""} key="screen" className={cn("relative shrink-0 overflow-hidden rounded-2xl", ground)}>
           {lane("A")}
           {lane("B")}
           {/* Top edge and both top corners: the side panels' frame hairline (the owner, 2026-12-04), so the three boxes under
@@ -216,12 +252,32 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
           <span aria-hidden className="pointer-events-none absolute bottom-0 z-20 -translate-x-1/2 border-x-[5px] border-b-[6px] border-x-transparent border-b-[var(--cm-playhead)]" style={{ left: `${playheadShare(playhead) * 100}%` }} />
         </div>
       )}
+      {tracks && (mode === "full" || mode === "headers") && (
+        <div data-deck-screen data-screen-solid={translucent ? undefined : ""} key="whole" className={cn("relative shrink-0 overflow-hidden rounded-2xl", ground)}>
+          {wholeSlot("A")}
+          {wholeSlot("B")}
+          <span aria-hidden className={hairline} />
+        </div>
+      )}
       <div data-deck-facts-row className="flex min-h-0 flex-1">
         {facts("A")}
         {centre}
         {facts("B")}
       </div>
-      {meter && <PhraseMeterStrip />}
+      {tracks && mode === "full" && (
+        <div data-deck-lanes-row data-screen-solid={translucent ? undefined : ""} style={{ height: laneHeight }}
+          className={cn("relative flex shrink-0 gap-2 overflow-hidden rounded-2xl", ground)}>
+          {lane("A", true)}
+          {meter && meterInRow && (
+            <div className="w-[34%] min-w-[520px] max-w-[640px] shrink-0">
+              <PhraseMeterStrip fill />
+            </div>
+          )}
+          {lane("B", true)}
+          <span aria-hidden className={hairline} />
+        </div>
+      )}
+      {meterStrip && <PhraseMeterStrip />}
       {nextUp && <NextUpStrip />}
     </div>
   );

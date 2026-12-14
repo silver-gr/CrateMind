@@ -26,10 +26,10 @@ describe("where the row stands", () => {
   test("off by default, mounted only by DeckViewSlot, before the next-up strip and counted in its height", () => {
     expect(DEFAULT_PREFS.phraseMeter).toBe(false);
     const slot = source("components/DeckViewSlot.tsx");
-    expect(slot).toContain("const meter = meterOn && phraseMeterFits(");
-    expect(slot).toContain("(meter ? PHRASE_METER_HEIGHT : 0)");
-    expect(slot.indexOf("{meter && <PhraseMeterStrip />}")).toBeGreaterThan(-1);
-    expect(slot.indexOf("{meter && <PhraseMeterStrip />}")).toBeLessThan(slot.indexOf("{nextUp && <NextUpStrip />}"));
+    expect(slot).toContain("const meter = meterOn && (meterInRow || phraseMeterFits(");
+    expect(slot).toContain("(meterStrip ? PHRASE_METER_HEIGHT : 0)");
+    expect(slot.indexOf("{meterStrip && <PhraseMeterStrip />}")).toBeGreaterThan(-1);
+    expect(slot.indexOf("{meterStrip && <PhraseMeterStrip />}")).toBeLessThan(slot.indexOf("{nextUp && <NextUpStrip />}"));
     for (const file of ["components/MiniPlayer.tsx", "components/DeckFacts.tsx", "components/DeckDock.tsx", "components/layout/AppShell.tsx"]) {
       expect(source(file)).not.toContain("PhraseMeterStrip");
     }

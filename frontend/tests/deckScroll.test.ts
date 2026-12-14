@@ -345,12 +345,12 @@ describe('bar labels', () => {
 
 describe('deck view store', () => {
   const el = (name: string) => ({ name }) as unknown as HTMLElement;
-  const reset = () => setDeckView({ waveA: null, waveB: null, factsA: null, factsB: null, mode: 'hidden' });
+  const reset = () => setDeckView({ waveA: null, waveB: null, factsA: null, factsB: null, overviewA: null, overviewB: null, mode: 'hidden' });
   test('each deck sees its own lane slot and its own facts slot', () => {
     const elA = el('waveA'), factsA = el('factsA'), factsB = el('factsB');
     setDeckView({ waveA: elA, factsA, factsB, mode: 'full' });
-    expect(getDeckSlots('A')).toEqual({ wave: elA, facts: factsA, mode: 'full' });
-    expect(getDeckSlots('B')).toEqual({ wave: null, facts: factsB, mode: 'full' });
+    expect(getDeckSlots('A')).toEqual({ wave: elA, facts: factsA, overview: null, mode: 'full' });
+    expect(getDeckSlots('B')).toEqual({ wave: null, facts: factsB, overview: null, mode: 'full' });
     reset();
   });
   test("a change to deck A's facts slot keeps deck B's snapshot identity; each ref clears only its own slot", () => {

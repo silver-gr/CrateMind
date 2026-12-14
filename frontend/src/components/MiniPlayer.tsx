@@ -55,6 +55,7 @@ import { DeckElectricEdge } from "./DeckElectricEdge";
 import { DeckHeader, DeckInfo, DeckOverview, deckEdgeRule, deckRule } from "./DeckHeader";
 import { DeckRatingStrip } from "./DeckRatingStrip";
 import { DeckFacts } from "./DeckFacts";
+import { WholeTrackRow } from "./WholeTrackRow";
 import { ActionContextMenu } from "./ui/context-menu";
 import { pickDeck } from "../lib/menus/deckMenu";
 import { useDeckMenu } from "../lib/menus/useDeckMenu";
@@ -1058,8 +1059,9 @@ export default function MiniPlayer({
   // Play and Sync, in reading order: over the cover on a wide deck, in the stack's time row on a narrow one (DeckHeader).
   const transport = <>{playButton}{syncButton}</>;
   // Two-deck panel: this deck's scrolling lane goes into its lane of the shared screen.
+  const whole = view.overview != null;
   const lanePortal = twoDeck && view.wave && view.mode === "full" && createPortal(
-    <DeckScrollWaveform className="absolute inset-0" edge={deck === "A" ? "top" : "bottom"} trackId={current.id} revision={current.modified_time} bpm={bpm ?? null}
+    <DeckScrollWaveform className="absolute inset-0" edge={whole || deck === "A" ? "top" : "bottom"} trackId={current.id} revision={current.modified_time} bpm={bpm ?? null}
       grid={grid} cues={cueState.cues} cueSlots={padLayout.slots} drawRef={deckDrawRef} eqDeck={deck} eqEngine={engineRef} onScrub={jogBy} onScrubHold={jogHold} onSeek={seekTo} durationS={current.duration}
       getPlayback={() => {
         const a = mediaRef.current;
@@ -1072,14 +1074,19 @@ export default function MiniPlayer({
       }} />, view.wave);
   // This deck's half of the facts row under the lanes (numbers over its overview), into its own slot: a sibling of the lane's portal.
   // A quiet line in the deck's colour sets the overview apart from the numbers above it; the overview runs from rail to rail.
+  const overview = <DeckOverview deck={deck} track={current} time={time} duration={duration} progress={duration > 0 ? time / duration : 0} className={whole ? "h-full w-full" : "-mx-2 h-[26px] w-[calc(100%+1rem)] shrink-0 before:pointer-events-none before:absolute before:inset-x-0 before:-top-px before:h-px before:bg-[var(--deck)] before:opacity-35"}
+    drawRef={waveDrawRef} playheadRef={playheadRef} canSeek={canSeek} onSeek={seekTo} onCueSeek={jumpToCue} cues={cueState.cues} cueSlots={padLayout.slots} grid={grid} />;
   // A seek out of a loop ends it inside the engine and a rescued deck gets its loop back there, so the chip asks the engine.
   const factsPortal = twoDeck && view.facts && createPortal(
-    <DeckFacts deck={deck} mirrored={mirrored} track={current} time={time} duration={duration} grid={grid} keyFormat={keyFormat} compact={view.mode === "compact"} menu={deckMenu.menu} onArtist={openArtist} onEngine={onEngine} playing={playing}
+    <DeckFacts deck={deck} mirrored={mirrored} track={current} time={time} duration={duration} grid={grid} keyFormat={keyFormat} compact={view.mode === "compact" || whole} menu={deckMenu.menu} onArtist={openArtist} onEngine={onEngine} playing={playing}
       tempo={deckBpm != null ? deckBpm * (onEngine ? faderRate(fx) : 1) : null} pitch={onEngine ? formatPitchPercent(faderRate(fx)) : null}
       loop={{ beats: loopBeats, on: engineRef.current?.loop != null }}>
-      <DeckOverview deck={deck} track={current} time={time} duration={duration} progress={duration > 0 ? time / duration : 0} className="-mx-2 h-[26px] w-[calc(100%+1rem)] shrink-0 before:pointer-events-none before:absolute before:inset-x-0 before:-top-px before:h-px before:bg-[var(--deck)] before:opacity-35"
-        drawRef={waveDrawRef} playheadRef={playheadRef} canSeek={canSeek} onSeek={seekTo} onCueSeek={jumpToCue} cues={cueState.cues} cueSlots={padLayout.slots} grid={grid} />
+      {overview}
     </DeckFacts>, view.facts);
+  const overviewPortal = twoDeck && whole && createPortal(
+    <WholeTrackRow deck={deck} track={current} grid={grid} duration={duration} time={time} menu={deckMenu.menu}>
+      {overview}
+    </WholeTrackRow>, view.overview!);
 
   function toggle() {
     const a = mediaRef.current;
@@ -1263,6 +1270,7 @@ export default function MiniPlayer({
       </div>
     </div>
     {deckMenu.dialogs}
+    {overviewPortal}
     </>
   );
 }

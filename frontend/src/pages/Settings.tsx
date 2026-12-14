@@ -11,6 +11,7 @@ import { NowPlayingSettings } from "../components/NowPlayingSettings";
 import { OscOutSettings } from "../components/OscOutSettings";
 import BackgroundPicker from "../components/backgrounds/BackgroundPicker";
 import { FactsPartSetting, WaveformStructureSettings } from "../components/WaveformStructureSettings";
+import { DeckLayoutSettings } from "../components/DeckLayoutSettings";
 import { MilkdropSettings } from "../components/MilkdropSettings";
 import { SeeThroughSettings } from "../components/SeeThroughSettings";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -608,6 +609,7 @@ export default function Settings() {
                   options={[{ value: "top", label: "Πάνω" }, { value: "bottom", label: "Κάτω, πάνω από τα decks" }]}
                 />
               </SettingRow>
+              <DeckLayoutSettings />
               <WaveformStructureSettings />
             </SettingsCard>
             <MilkdropSettings />

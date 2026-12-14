@@ -98,7 +98,7 @@ describe("waveform panel toggles", () => {
     expect(slot).not.toContain("data-deck-info-slot"); // each deck's info lives in the dock
     expect(source("components/MiniPlayer.tsx")).toMatch(/twoDeck && <DeckHeader[\s\S]{0,400}coverSize=\{coverSize\}/);
     expect(slot).toContain("[&:has(>[data-deck-scroll-waveform])>[data-deck-empty]]:hidden");
-    expect(source("components/MiniPlayer.tsx")).toMatch(/edge=\{deck === "A" \? "top" : "bottom"\}/);
+    expect(source("components/MiniPlayer.tsx")).toMatch(/edge=\{whole \|\| deck === "A" \? "top" : "bottom"\}/);
   });
   test("pad number digits are black on the dark screen and white on the white Solar Void screen, where the pads keep their deep hues", () => {
     expect(wave).toContain('ctx.fillStyle = L.light ? "#ffffff" : "#000000";');

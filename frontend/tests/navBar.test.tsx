@@ -215,7 +215,7 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(css).toContain("--cm-deck-c: var(--cm-deck-r, 0px);");
     // The panel reports its shape only on top (at the bottom it stands on see-through ground), and takes it back.
     const panel = read("../src/components/DeckViewSlot.tsx");
-    expect(panel).toContain('useLayoutEffect(() => (position === "top" ? watchDeckPanelShape(panelRef.current) : undefined), [position, mode]);');
+    expect(panel).toContain('useLayoutEffect(() => (position === "top" ? watchDeckPanelShape(panelRef.current) : undefined), [position, mode, layout]);');
     expect(panel).toContain('"relative shrink-0 overflow-hidden rounded-2xl"');
     expect(panel).toContain('"overflow-hidden", deck === "A" ? "rounded-l-2xl" : "rounded-r-2xl"');
     expect(hook).toContain('root.setProperty("--cm-deck-mid", px(screen ? screen.getBoundingClientRect().bottom : box.top));');

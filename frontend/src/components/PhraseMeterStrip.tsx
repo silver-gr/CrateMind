@@ -100,12 +100,12 @@ function DeckRow({ deck, side, ruler, onSync, onNudge }: { deck: DeckId; side: M
 }
 
 /** The panel as a view (pure: tests render it). A refused button keeps no `disabled`: its click shows the reason. */
-export function PhraseMeterView({ view, share = 0.5, ruler, onSync, onNudge }: {
-  view: MeterView; share?: number; ruler?: (deck: DeckId) => (el: HTMLCanvasElement | null) => void;
+export function PhraseMeterView({ view, share = 0.5, ruler, onSync, onNudge, fill }: {
+  view: MeterView; share?: number; ruler?: (deck: DeckId) => (el: HTMLCanvasElement | null) => void; fill?: boolean;
 } & Handlers) {
   return (
-    <div data-phrase-meter role="region" aria-label="Μετρητής φράσεων" className="h-[52px] shrink-0 pt-1">
-      <div data-phrase-box className="grid h-full grid-cols-[auto_minmax(0,1fr)_auto_64px] grid-rows-[21px_21px] gap-x-2.5 gap-y-1 rounded-2xl border border-cm-border bg-cm-bg-2/35 px-[10px] backdrop-blur-xl dark:bg-cm-bg-2/50">
+    <div data-phrase-meter role="region" aria-label="Μετρητής φράσεων" className={fill ? "h-full shrink-0" : "h-[52px] shrink-0 pt-1"}>
+      <div data-phrase-box className={cn("grid h-full grid-cols-[auto_minmax(0,1fr)_auto_64px] grid-rows-[21px_21px] gap-x-2.5 gap-y-1 rounded-2xl border border-cm-border bg-cm-bg-2/35 px-[10px] backdrop-blur-xl dark:bg-cm-bg-2/50", fill && "content-center")}>
         <DeckRow deck="A" side={view.A} ruler={ruler?.("A")} onSync={onSync} onNudge={onNudge} />
         <DeckRow deck="B" side={view.B} ruler={ruler?.("B")} onSync={onSync} onNudge={onNudge} />
         <span aria-hidden data-phrase-playhead className="pointer-events-none relative z-10 col-start-2 row-span-2 row-start-1">
@@ -199,7 +199,7 @@ function standKey(io: PhraseIo): string {
  * rulers are drawn then when a deck moved or the text changed, 30 times a second while a deck plays, and after a resize, a
  * theme change or a new playhead share.
  */
-export default function PhraseMeterStrip() {
+export default function PhraseMeterStrip({ fill }: { fill?: boolean }) {
   const io = useMemo(() => keptStructureIo(), []);
   const [theme] = useTheme();
   const [playhead] = usePref("waveformPlayhead");
@@ -247,5 +247,5 @@ export default function PhraseMeterStrip() {
   // A Control-click (the Mac's right-click) never presses.
   const onSync = (deck: DeckId, e: MouseEvent) => { if (e.ctrlKey) return; phraseSyncPress(deck, { quietSuccess: true }); tick(); };
   const onNudge = (deck: DeckId, bars: 1 | -1, e: MouseEvent) => { if (e.ctrlKey) return; phraseNudgePress(deck, bars); tick(); };
-  return <PhraseMeterView view={view} share={share} ruler={deck => rulers[deck]} onSync={onSync} onNudge={onNudge} />;
+  return <PhraseMeterView view={view} share={share} ruler={deck => rulers[deck]} onSync={onSync} onNudge={onNudge} fill={fill} />;
 }

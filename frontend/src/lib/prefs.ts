@@ -17,6 +17,7 @@ import type { LibrarySplitPart } from "./librarySplit";
 import { SEE_THROUGH_DEFAULTS, normalizeSeeThrough, type SeeThroughLevels } from "./seeThroughLevels";
 import type { IntroLeadEntry } from "./transitions/introLead";
 import type { MixExit } from "./mixPoint";
+import { deckViewLayoutOf, type DeckViewLayout } from "./deckView";
 
 export type LibraryProfile = "dj" | "therapy";
 /** One deck's saved effect: preset id, amount 0..1, and BEATS indexes by preset id (non-default entries only). */
@@ -62,6 +63,7 @@ export interface Prefs {
   waveformTranslucent: boolean; // deck waveform panels partly see-through («Διαφανές πάνελ κυματομορφών»)
   seeThrough: SeeThroughLevels; // Settings › «Εμφάνιση» › «Διαφάνεια»: how much each surface lets through, in percent (lib/seeThroughLevels.ts)
   deckViewPosition: "top" | "bottom"; // two-deck waveform panel: under the title bar, or above the dock
+  deckViewLayout: DeckViewLayout;
   navBarPosition: "right" | "left" | "bottom"; // where the folded sidebar's bar of icons with captions stands (lib/navBar.ts)
   navBarAutoHide: boolean; // that bar hides by itself and comes when the pointer rests at its edge
   dockCollapsed: boolean; // bottom deck dock folded to a thin strip (decks stay mounted and keep playing)
@@ -175,6 +177,7 @@ export const DEFAULT_PREFS: Prefs = {
   waveformTranslucent: false,
   seeThrough: SEE_THROUGH_DEFAULTS,
   deckViewPosition: "top",
+  deckViewLayout: "lanes",
   navBarPosition: "left",
   navBarAutoHide: false,
   dockCollapsed: false,
@@ -343,6 +346,7 @@ function read(): Prefs {
       visualsMilkdropOrder: stored?.visualsMilkdropOrder === "folder" ? "folder" : "random",
       visualsMilkdropName: stored?.visualsMilkdropName === true,
       librarySplit: stored?.librarySplit === true,
+      deckViewLayout: deckViewLayoutOf(stored?.deckViewLayout),
       seeThrough: normalizeSeeThrough(stored?.seeThrough),
       librarySplitPart: stored?.librarySplitPart === "tag" ? "tag" : "set",
     };
