@@ -1,12 +1,12 @@
-// The real-drop rule (the owner, 2026-12-12): the bass coming back is «Drop» only after 8 bars or more without bass, or
-// after a build-up; a shorter stop is the groove going on («Groove»). The first bass is a drop only after a build-up.
-// Measured against djay Pro 6 on 57 tracks: .omc/research/structure-v5-vs-djay-2026-12-12/.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { nextRealDrop } from "../src/lib/jumpPads";
+import type { BeatGrid } from "../src/lib/beatGrid";
+import { nextRealDrop, partJumps } from "../src/lib/jumpPads";
+import { incomingDrop } from "../src/lib/mixPoint";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
 import {
-  REAL_DROP_GAP_BEATS, dropGapBeatsFrom, getDropGapBeats, mixPoints, realDrops, sectionNames, sectionParts, setDropGapBeats,
+  DEFAULT_CUE_RULES, REAL_DROP_GAP_BEATS, cueSuggestions, deckCueCandidates, dropGapBeatsFrom, getDropGapBeats, ghostPads, mapBlocks,
+  mixPoints, realDrops, sectionKinds, sectionMarks, sectionNames, sectionParts, setDropGapBeats, structureDuration,
   type StructureSection,
 } from "../src/lib/trackStructure";
 
@@ -62,6 +62,74 @@ describe("which returns are drops", () => {
     setDropGapBeats(7);
     expect(getDropGapBeats()).toBe(REAL_DROP_GAP_BEATS);
     expect(DEFAULT_PREFS.dropGapBars).toBe("8");
+  });
+});
+
+describe("which starts are eligible for detection against the legacy 8-bar rule", () => {
+  type EntranceVector = { name: string; sections: StructureSection[]; candidates: number[] };
+  const vectors: EntranceVector[] = JSON.parse(readFileSync(new URL("../../backend/tests/fixtures/twins/entrance_candidates.json", import.meta.url), "utf8"));
+  test("there are shared vectors", () => expect(vectors.length).toBeGreaterThan(0));
+  for (const { name, sections, candidates } of vectors) {
+    test(name, () => {
+      const drops = realDrops(sections, 32);
+      expect(sectionKinds(sections).flatMap((kind, i) => kind === "main" && !drops[i] ? [i] : [])).toEqual(candidates);
+    });
+  }
+});
+
+describe("measured drop entrances", () => {
+  test("a marked first bass and a marked 3-bar return count with either gap preference", () => {
+    const marked = { entrance_drop: true };
+    const sections = lay([
+      [8, false], [32, true, undefined, marked], [3, false], [16, true, undefined, marked],
+      [4, false], [16, true], [8, false], [16, true],
+    ]);
+    expect(realDrops(sections, 16)).toEqual([false, true, false, true, false, true, false, true]);
+    expect(realDrops(sections, 32)).toEqual([false, true, false, true, false, false, false, true]);
+  });
+
+  test("only a literal true on a main part can add a drop", () => {
+    const marked = { entrance_drop: true };
+    const sections = lay([[8, false, undefined, marked], [8, true, "buildup", marked], [32, true],
+      [3, false, undefined, marked], [16, true, undefined, { role: "drop", entrance_drop: false }], [8, false, undefined, marked]]);
+    expect(realDrops(sections)).toEqual([false, false, true, false, false, false]);
+    for (const invalid of ["true", 1, null]) {
+      const mainWithInvalidMark = { ...sections[4], entrance_drop: invalid as unknown as boolean };
+      expect(realDrops([...sections.slice(0, 4), mainWithInvalidMark, sections[5]])).toEqual([false, false, true, false, false, false]);
+    }
+  });
+
+  const legacy = lay([[8, false], [32, true, undefined, { role: "groove" }], [3, false], [16, true, undefined, { role: "drop" }], [8, false]]);
+  const marked = legacy.map((s, i) => i === 1 || i === 3 ? { ...s, entrance_drop: true } : s);
+  const [first, later] = [legacy[1].start_s, legacy[3].start_s];
+  const duration = structureDuration(legacy);
+  const grid: BeatGrid = { kind: "straight", anchor: 0, period: BEAT, estimated: false, overridden: false, source: "cratemind" };
+  const structure = { quality: 0.9, sections: marked, anchors: [first, later], phrases: [first, later] };
+
+  test("the map, mix points and deck jumps use the mark at the existing start", () => {
+    expect(sectionNames(marked)).toEqual(["Εισαγωγή", "Drop", "Break", "Drop", "Κλείσιμο"]);
+    const shown = mapBlocks(marked, duration);
+    expect(shown.map(b => b.kind)).toEqual(["intro", "drop", "break", "drop", "outro"]);
+    const positions = (sections: StructureSection[]) => mapBlocks(sections, duration).map(b => [b.start_s, b.beats, b.left, b.width]);
+    expect(positions(marked)).toEqual(positions(legacy));
+    expect(sectionMarks(marked).filter(m => m.text.startsWith("Drop ·")).map(m => m.time_s)).toEqual([first, later]);
+    const focalPoints = mixPoints(marked);
+    expect(focalPoints.map(p => p.time_s)).toEqual(mixPoints(legacy).map(p => p.time_s));
+    expect(focalPoints.find(p => p.time_s === later)?.label).toBe("Drop");
+    expect(nextRealDrop(marked, 0, duration)).toBe(first);
+    expect(nextRealDrop(marked, first + 1, duration)).toBe(later);
+    expect(incomingDrop(structure, grid, first + 1)).toEqual({ time: later, kind: "drop" });
+    expect(partJumps(marked, grid, 120, first + 1, duration)).toEqual(partJumps(legacy, grid, 120, first + 1, duration));
+  });
+
+  test("a short stop cannot fit the 8-bar pre-drop cue, and an on-drop suggestion respects a saved pad", () => {
+    expect(cueSuggestions(structure, grid, duration)).toEqual(cueSuggestions({ ...structure, sections: legacy }, grid, duration));
+    expect(deckCueCandidates(structure, grid, duration, DEFAULT_CUE_RULES)?.entries).toEqual([]);
+    const suggestions = deckCueCandidates(structure, grid, duration, { ...DEFAULT_CUE_RULES, preDropBars: 0 })!.entries;
+    expect(suggestions.map(s => s.time_s)).toEqual([first, later]);
+    const slots = Object.freeze([null, null, null, null, null, null, 73, null]);
+    const saved = Object.freeze({ id: 73, position_ms: first * 1000 });
+    expect(ghostPads(suggestions, slots, [saved], true)).toEqual([{ ...suggestions[1], slot: 0 }, null, null, null, null, null, null, null]);
   });
 });
 

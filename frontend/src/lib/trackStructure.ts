@@ -7,7 +7,7 @@ export type StructureChangeKind = "high_up" | "high_down" | "mid_up" | "mid_down
 export type StructureRole = "drop" | "groove" | "breakdown" | "buildup";
 export type StructureChange = { start_s: number; offset_beats: number; kind: StructureChangeKind; role?: StructureRole };
 /** A measured bass build-up has kind "buildup" since version 4. Only this kind affects mix timing. */
-export type StructureSection = { start_s: number; beats: number; bass: boolean; level: number; kind?: string; changes?: StructureChange[]; role?: StructureRole };
+export type StructureSection = { start_s: number; beats: number; bass: boolean; level: number; kind?: string; changes?: StructureChange[]; role?: StructureRole; entrance_drop?: boolean };
 export type TrackStructure = {
   track_id: number; version: number; quality: number;
   sections: StructureSection[];
@@ -27,11 +27,12 @@ export type BaseSectionKind = "intro" | "buildup" | "main" | "break" | "outro";
 export type SectionKind = BaseSectionKind | "drop" | "groove" | "breakdown";
 export const ROLE_LABELS: Record<StructureRole, string> = { drop: "Drop", groove: "Groove", breakdown: "Breakdown", buildup: "Build-up" };
 export const SECTION_LABELS: Record<BaseSectionKind, string> = { intro: "Εισαγωγή", buildup: "Build-up", main: "Κύριο μέρος", break: "Break", outro: "Κλείσιμο" };
-/** A main part the bass returns in after a build-up, or after a long enough stop (`realDrops`). */
+/** A main part named as a drop by `realDrops`. */
 export const DROP_LABEL = "Drop";
 
-/** Beats without bass a return needs to be a drop: 8 bars (the owner's, 2026-12-12; a shorter stop is a groove going on). */
+/** Default threshold when the bass pause by itself makes a return a drop (8 bars). */
 export const REAL_DROP_GAP_BEATS = 32;
+const USE_ENTRANCE_DROPS = true; // Set false to use the gap and build-up rules alone.
 let dropGapBeats = REAL_DROP_GAP_BEATS;
 /** «Drop μετά από παύση μπάσου»: "4" bars, else 8. */
 export const dropGapBeatsFrom = (bars: unknown): number => (bars === "4" ? 16 : REAL_DROP_GAP_BEATS);
@@ -41,7 +42,7 @@ export const getDropGapBeats = (): number => dropGapBeats;
 
 /**
  * What each section is: a build-up as the backend marked it, any other bass the main part, and the rest from where it
- * sits (no bass before the first bass is the intro, after the last the outro). So the first "main" is the first drop.
+ * sits (no bass before the first bass is the intro, after the last the outro).
  */
 export function sectionKinds(sections: readonly StructureSection[]): BaseSectionKind[] {
   const first = sections.findIndex(s => s.bass);
@@ -50,17 +51,15 @@ export function sectionKinds(sections: readonly StructureSection[]): BaseSection
 }
 
 /**
- * Which sections are real drops: a main part the bass returns in after a build-up (a build-up section, or a part shown as
- * «Build-up» since the last bass, so a build-up and a short pause before the drop count), or (not the first main part)
- * after `gapBeats` or more without bass. A shorter stop is the groove going on. A build-up ends a no-bass stretch: only
- * the sections since the last bass count toward the gap.
+ * A main part is a drop when the detector marks its entrance, when a build-up led into it (even through a short pause),
+ * or when the bass returns after at least `gapBeats` without bass. Only the sections since the last bass count toward the gap.
  */
 export function realDrops(sections: readonly StructureSection[], gapBeats: number = dropGapBeats): boolean[] {
   const kinds = sectionKinds(sections);
   let gap = 0, seen = false, built = false;
   return sections.map((s, i) => {
     if (kinds[i] === "main") {
-      const drop = built || (seen && gap >= gapBeats);
+      const drop = (USE_ENTRANCE_DROPS && s.entrance_drop === true) || built || (seen && gap >= gapBeats);
       seen = true; gap = 0; built = false;
       return drop;
     }

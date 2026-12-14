@@ -107,7 +107,7 @@ export function CueRulesSettings() {
         <ChoiceGroup ariaLabel="Προτάσεις στα pads 6-7" value={cuePadsFollowOf(cuePadsFollow)} onChange={setFollow}
           options={[{ value: "deck", label: "Ακολουθούν το deck" }, { value: "longest", label: "Το μεγαλύτερο break" }]} />
       </SettingRow>
-      <SettingRow label="Drop μετά από παύση μπάσου" help="Πόσα bars χωρίς μπάσο πρέπει να περάσουν για να λέγεται «Drop» η επιστροφή του· μια μικρότερη παύση είναι «Groove». Μετά από build-up είναι πάντα «Drop». Ισχύει για τα tracks που φορτώνονται από εδώ και πέρα.">
+      <SettingRow label="Drop μετά από παύση μπάσου" help="Πόσα bars παύσης αρκούν για να φανεί η επιστροφή του μπάσου ως «Drop». Με μικρότερη παύση φαίνεται ως «Groove», εκτός αν προηγήθηκε build-up ή η ανάλυση εντόπισε drop στην είσοδο. Ισχύει για τα tracks που φορτώνονται από εδώ και πέρα.">
         <ChoiceGroup ariaLabel="Drop μετά από παύση μπάσου" value={dropGapBars === "4" ? "4" : "8"} onChange={setDropGap}
           options={[{ value: "4", label: "4 bars" }, { value: "8", label: "8 bars" }]} />
       </SettingRow>

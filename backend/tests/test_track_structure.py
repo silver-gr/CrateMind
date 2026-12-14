@@ -1,5 +1,6 @@
 """Sections and phrase lines from the low end (services/track_structure.py), on hand-built features."""
 import numpy as np
+import pytest
 
 from app.services import beatgrid_detect, track_structure
 from app.services.track_structure import PHRASE_BEATS, detect_structure, structure_from_beats
@@ -507,7 +508,8 @@ def test_fold_beats_keeps_the_bar_line():
     assert same is not None and np.allclose(same, times) and down == 3
 
 
-def test_structure_routes_serve_stored_rows_only(client):
+@pytest.mark.parametrize("version, entrance", [(5, {}), (track_structure.VERSION, {"entrance_drop": True})])
+def test_structure_routes_serve_stored_rows_only(client, version, entrance):
     import json
 
     from sqlmodel import Session
@@ -516,7 +518,7 @@ def test_structure_routes_serve_stored_rows_only(client):
     from app.models import Track, TrackStructure
 
     data = {"sections": [{"start_s": 0.25, "beats": 32, "bass": False, "level": 0.4}, {"start_s": 7.107, "beats": 16, "bass": True, "level": 0.7, "kind": "buildup"},
-                         {"start_s": 13.964, "beats": 96, "bass": True, "level": 1.0}],
+                         {"start_s": 13.964, "beats": 96, "bass": True, "level": 1.0, **entrance}],
             "anchors": [13.964], "phrases": [0.25, 13.964, 27.679]}
     with Session(get_engine(), expire_on_commit=False) as session:
         tracks = [Track(absolute_path=f"/x/{name}.mp3", file_name=f"{name}.mp3", duration=100.0) for name in ("phrased", "empty", "new")]
@@ -524,11 +526,11 @@ def test_structure_routes_serve_stored_rows_only(client):
             session.add(track)
         session.commit()
         phrased, empty, new = (track.id for track in tracks)
-        session.add(TrackStructure(track_id=phrased, version=track_structure.VERSION, quality=0.9, data=json.dumps(data)))
+        session.add(TrackStructure(track_id=phrased, version=version, quality=0.9, data=json.dumps(data)))
         session.add(TrackStructure(track_id=empty, version=track_structure.VERSION))      # measured: nothing to read
         session.commit()
 
-    assert client.get(f"/api/tracks/{phrased}/structure").json() == {"track_id": phrased, "version": track_structure.VERSION, "quality": 0.9, **data}
+    assert client.get(f"/api/tracks/{phrased}/structure").json() == {"track_id": phrased, "version": version, "quality": 0.9, **data}
     for missing in (empty, new, 999_999):
         assert client.get(f"/api/tracks/{missing}/structure").status_code == 404
     many = client.get(f"/api/tracks/structures?ids={phrased},{empty},{new},999999")

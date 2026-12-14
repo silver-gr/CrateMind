@@ -29,6 +29,8 @@ Method (measured on real tracks, see docs/TRACK_STRUCTURE.md):
 
 9. Inside the resulting sections, mark persistent changes of midrange, treble and rhythm on the
    bar line. These are detail for the maps and decks. They never restart the count.
+10. With a confident grid and bar line, mark bass sections whose entrances have drop evidence.
+    The marker leaves the sections and the phrase count as measured above.
 
 The beats are the track's real beats: a grid in the wrong tempo octave is folded first (`fold_beats`),
 so 32 beats are 8 real bars. A global phrase grid does not hold (the phrase shifts inside tracks), and
@@ -45,7 +47,7 @@ from .beatgrid_detect import FPS, _FRAME0_S, _ONSET_LEAD_S
 from .structure_changes import Change, arrange, beat_power
 from .tempo import SAME_TEMPO, positive_bpm
 
-VERSION = 5                      # TrackStructure.version: bump when the method changes
+VERSION = 6                      # TrackStructure.version: bump when the method changes
 PHRASE_BEATS = 32                # 8 bars
 MIN_QUALITY = 0.7                # below this the low end does not split into loud and quiet (one bell curve gives 0.64)
 _MIN_BEATS = 64
@@ -83,6 +85,7 @@ class Section:
     kind: str = ""               # BUILD_UP: bass that leads into the drop (the section after it); rows before version 4 have none
     changes: tuple[Change, ...] = ()
     role: str = ""               # version 5 display role, independent of bass and kind
+    entrance_drop: bool = False  # version 6 evidence at the start of this section
 
 
 @dataclass(frozen=True)
@@ -323,13 +326,16 @@ def _build_ups(on: np.ndarray, low: np.ndarray, quiet: np.ndarray, moves: np.nda
 
 
 def structure_from_beats(per_beat: np.ndarray, times: np.ndarray, downbeat: Optional[int] = None,
-                         swing: Optional[np.ndarray] = None, *, power: Optional[np.ndarray] = None) -> Optional[Structure]:
+                         swing: Optional[np.ndarray] = None, *, power: Optional[np.ndarray] = None,
+                         grid_confidence: Optional[float] = None,
+                         downbeat_confidence: Optional[float] = None) -> Optional[Structure]:
     """`per_beat`: band energies per beat (bands x beats, from the lowest band up). `times`: when each
     of those beats starts, in seconds. `downbeat`: the index of a beat on the grid's bar line (it may
     lie outside the beats); without it no anchor moves. `swing`: how far the energy moves inside each
     beat, for 0-120 Hz and for 120-250 Hz (2 x beats); without it every loud beat is bass and nothing
     is read from the mid-bass. `power` holds the sixteenths from `beat_power` for changes within each
-    section. None when the track has no bass on/off structure to read."""
+    section. The grid and automatic downbeat confidence enable classifying drops at section
+    entrances. None when the track has no bass on/off structure to read."""
     n = per_beat.shape[1]
     if n < _MIN_BEATS or len(times) != n:
         return None
@@ -418,11 +424,18 @@ def structure_from_beats(per_beat: np.ndarray, times: np.ndarray, downbeat: Opti
         lines += [k for k in range(a + PHRASE_BEATS, nxt, PHRASE_BEATS) if nxt - k >= _LATE_LINE and k < n]
         if nxt < n:
             lines.append(nxt)
-    return Structure(
+    structure = Structure(
         quality=round(quality, 3), sections=sections,
         anchors=tuple(round(float(times[a]), 3) for a in anchors),
         phrases=tuple(round(float(times[k]), 3) for k in lines),
         fills=tuple(Fill(start_s=round(float(times[a]), 3), beats=b - a) for a, b in sorted(set(fills))))
+    if (downbeat is not None and swing is not None and power is not None
+            and grid_confidence is not None and downbeat_confidence is not None):
+        from .drop_entrances import mark_entrances
+
+        return mark_entrances(structure, per_beat, times, downbeat, swing, power, grid_confidence, downbeat_confidence,
+                              bounds=bounds, anchors=anchors, phrases=lines, fills=fills)
+    return structure
 
 
 def _swing(bands: np.ndarray, edges: np.ndarray) -> np.ndarray:
@@ -441,7 +454,9 @@ def _swing(bands: np.ndarray, edges: np.ndarray) -> np.ndarray:
     return np.vstack(out)
 
 
-def detect_structure(bands: np.ndarray, beat_times: np.ndarray, downbeat: Optional[int] = None) -> Optional[Structure]:
+def detect_structure(bands: np.ndarray, beat_times: np.ndarray, downbeat: Optional[int] = None, *,
+                     grid_confidence: Optional[float] = None,
+                     downbeat_confidence: Optional[float] = None) -> Optional[Structure]:
     """The structure of a track from its per-frame band energies (`beatgrid_detect.spectral`) and the
     beat times of its grid, in seconds. `downbeat`: the index in `beat_times` of a beat on the bar line."""
     times = np.asarray(beat_times, dtype=float)
@@ -456,4 +471,5 @@ def detect_structure(bands: np.ndarray, beat_times: np.ndarray, downbeat: Option
     c = np.concatenate([np.zeros((bands.shape[0], 1)), np.cumsum(bands, axis=1)], axis=1)
     per_beat = (c[:, edges[1:]] - c[:, edges[:-1]]) / np.maximum(1, edges[1:] - edges[:-1])
     power = beat_power(bands, edges) if downbeat is not None and len(bands) == 8 else None
-    return structure_from_beats(per_beat, times[:-1], downbeat, _swing(bands, edges), power=power)
+    return structure_from_beats(per_beat, times[:-1], downbeat, _swing(bands, edges), power=power,
+                                grid_confidence=grid_confidence, downbeat_confidence=downbeat_confidence)

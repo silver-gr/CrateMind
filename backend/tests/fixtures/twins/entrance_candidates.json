@@ -1,0 +1,53 @@
+[
+  {
+    "name": "an opening main with no build-up is eligible after even a long intro",
+    "sections": [
+      {"start_s": 0, "beats": 64, "bass": false, "level": 0.3},
+      {"start_s": 32, "beats": 64, "bass": true, "level": 0.8, "role": "groove"}
+    ],
+    "candidates": [1]
+  },
+  {
+    "name": "a 31-beat stop is eligible and a 32-beat stop already counts as a drop",
+    "sections": [
+      {"start_s": 0, "beats": 64, "bass": true, "level": 0.8, "role": "groove"},
+      {"start_s": 32, "beats": 31, "bass": false, "level": 0.3},
+      {"start_s": 47.5, "beats": 64, "bass": true, "level": 0.8, "role": "drop"},
+      {"start_s": 79.5, "beats": 16, "bass": false, "level": 0.3},
+      {"start_s": 87.5, "beats": 16, "bass": false, "level": 0.3},
+      {"start_s": 95.5, "beats": 72, "bass": true, "level": 0.8, "role": "drop"}
+    ],
+    "candidates": [0, 2]
+  },
+  {
+    "name": "a measured build-up still counts through a short pause before the first main",
+    "sections": [
+      {"start_s": 0, "beats": 32, "bass": true, "level": 0.5, "kind": "buildup", "role": "buildup"},
+      {"start_s": 16, "beats": 8, "bass": false, "level": 0.3},
+      {"start_s": 20, "beats": 64, "bass": true, "level": 0.8, "role": "drop"},
+      {"start_s": 52, "beats": 12, "bass": false, "level": 0.3},
+      {"start_s": 58, "beats": 64, "bass": true, "level": 0.8, "role": "drop"}
+    ],
+    "candidates": [4]
+  },
+  {
+    "name": "a non-main build-up role or change already makes the return a drop",
+    "sections": [
+      {"start_s": 0, "beats": 64, "bass": true, "level": 0.8, "role": "groove"},
+      {"start_s": 32, "beats": 12, "bass": false, "level": 0.3, "role": "buildup"},
+      {"start_s": 38, "beats": 64, "bass": true, "level": 0.8, "role": "drop"},
+      {"start_s": 70, "beats": 12, "bass": false, "level": 0.3, "changes": [{"start_s": 72, "offset_beats": 4, "kind": "high_up", "role": "buildup"}]},
+      {"start_s": 76, "beats": 64, "bass": true, "level": 0.8, "role": "drop"}
+    ],
+    "candidates": [0]
+  },
+  {
+    "name": "a build-up change inside a main never makes its next short return a legacy drop",
+    "sections": [
+      {"start_s": 0, "beats": 64, "bass": true, "level": 0.8, "role": "groove", "changes": [{"start_s": 24, "offset_beats": 48, "kind": "high_up", "role": "buildup"}]},
+      {"start_s": 32, "beats": 12, "bass": false, "level": 0.3},
+      {"start_s": 38, "beats": 64, "bass": true, "level": 0.8, "role": "drop"}
+    ],
+    "candidates": [0, 2]
+  }
+]

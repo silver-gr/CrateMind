@@ -131,12 +131,13 @@ def test_storage_and_both_reads_keep_roles_but_omit_missing_fields(client):
         _store_structure(db, tid, _measured(power))
         db.commit()
     data = client.get(f"/api/tracks/{tid}/structure").json()
-    assert data["version"] == 5
+    assert data["version"] == ts.VERSION
     intro, groove, outro = data["sections"]
     assert intro["changes"] == [{"start_s": 6.4, "offset_beats": 16, "kind": "high_up"}]
     assert groove["role"] == "groove"
     assert [c["role"] for c in groove["changes"]] == ["breakdown", "drop"]
     assert "role" not in outro and "changes" not in outro
+    assert all("entrance_drop" not in section for section in data["sections"])
     assert client.get(f"/api/tracks/structures?ids={tid}").json()[str(tid)]["sections"] == data["sections"]
 
 

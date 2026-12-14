@@ -1,12 +1,15 @@
 """The beat-grid phase of analyze_all (grid and the structure along it) and which grid the deck is
 served. Hermetic: detection is stubbed, so no audio is decoded."""
+import json
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import numpy as np
 import pytest
 from sqlmodel import Session, select
 
-from app.models import Track, TrackBeatgrid, TrackStructure
+from app.models import Track, TrackBeatgrid, TrackSound, TrackStructure
+from app.services import analysis_pending, sound_features
 from app.services import audio_analysis as aa
 from app.services import beatgrid_detect as bd
 from app.services import track_structure as ts
@@ -134,7 +137,6 @@ def _structure(db, track):
 
 
 def test_a_new_grid_stores_its_structure_with_it(db, grid_calls):
-    import json
     phrased, plain = Track(absolute_path="/phrased.wav", analyzed_at=datetime.now(UTC)), Track(absolute_path="/plain.wav", analyzed_at=datetime.now(UTC))
     db.add(phrased); db.add(plain); db.commit()
     result = aa.analyze_all(db, only_unprocessed=True, local_only=True)
@@ -158,7 +160,8 @@ def test_a_stored_grid_only_gets_its_structure(db, monkeypatch):
     monkeypatch.setattr(aa, "_sound_targets", lambda *a, **k: [])
     calls = []
 
-    def structure_for(path, bpm, anchor_s, beats, confidence, downbeat, track_bpm):
+    def structure_for(path, bpm, anchor_s, beats, confidence, downbeat, track_bpm, *, downbeat_confidence):
+        assert downbeat_confidence == 0.6
         calls.append((path, bpm, anchor_s, None if beats is None else [round(float(b), 2) for b in beats], confidence, downbeat))
         if "broken" in path:
             raise RuntimeError("decode failed")
@@ -208,7 +211,7 @@ def test_a_failed_structure_keeps_the_grid_and_is_read_again_next_run(db, monkey
     monkeypatch.setattr(aa, "analyze_file", lambda path, **_: aa.AnalysisResult(bpm=140.0, key="A minor"))
     monkeypatch.setattr(aa, "decode_audio", lambda *a, **k: np.zeros(bd.SAMPLE_RATE * 40, np.float32))
     monkeypatch.setattr(bd, "detect_with_bands", lambda audio, hint: (GRID, np.zeros((8, 100))))
-    monkeypatch.setattr(ts, "detect_structure", lambda bands, times, downbeat=None: (_ for _ in ()).throw(RuntimeError("boom")))
+    monkeypatch.setattr(ts, "detect_structure", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
     track = Track(absolute_path="/a.wav", duration=40.0, analyzed_at=datetime.now(UTC))
     db.add(track); db.commit()
     result = aa.analyze_all(db, only_unprocessed=True, local_only=True)
@@ -220,7 +223,7 @@ def test_a_failed_structure_keeps_the_grid_and_is_read_again_next_run(db, monkey
     assert _structure(db, track) is None
     monkeypatch.setattr(bd, "detect_with_bands", lambda *a: pytest.fail("the grid is stored"))
     monkeypatch.setattr(bd, "band_energies", lambda audio: np.zeros((8, 100)))
-    monkeypatch.setattr(ts, "detect_structure", lambda bands, times, downbeat=None: STRUCTURE)
+    monkeypatch.setattr(ts, "detect_structure", lambda *a, **k: STRUCTURE)
     assert aa.analyze_all(db, only_unprocessed=True, local_only=True)["structures"] == 1
     assert _structure(db, track).quality == 0.9
 
@@ -240,8 +243,6 @@ def test_a_stored_grid_gives_the_same_beats_as_the_fresh_one(db):
 
 
 def test_phrase_lines_are_served_only_with_cratemind_s_own_grid(client):
-    import json
-
     from app.db import get_engine
     with Session(get_engine(), expire_on_commit=False) as session:
         track = Track(absolute_path="/x/a.mp3", file_name="a.mp3", duration=100.0)
@@ -275,6 +276,65 @@ def _bass_frames(beat_s: float, seconds: float, first: float = 0.25) -> np.ndarr
     beat = (t - first) / beat_s
     bass = ((beat >= 32) & (beat < 160)) | (beat >= 192)
     return np.vstack([np.where(bass, 5.0, 0.5), np.full((7, n_frames), 2.0)])
+
+
+def test_fresh_and_reused_grids_classify_entrances_with_automatic_confidence(db, monkeypatch):
+    from app.services import drop_entrances
+
+    seconds = 120
+    bands = _bass_frames(0.4, seconds)
+    grid = replace(GRID, bpm=150.0)
+    decodes = []
+    scores = []
+
+    def decode(path, **kwargs):
+        decodes.append(path)
+        return np.zeros(bd.SAMPLE_RATE * seconds, np.float32)
+
+    def mark(structure, per_beat, times, downbeat, swing, power, grid_confidence, downbeat_confidence, *,
+             bounds, anchors, phrases, fills):
+        scores.append((grid_confidence, downbeat_confidence))
+        intro, first, *rest = structure.sections
+        assert first.bass and not intro.bass
+        assert downbeat == 0 and list(bounds[:4]) == [0, 32, 160, 192]
+        assert anchors == [32, 192] and phrases[:3] == [0, 32, 64] and fills == []
+        return replace(structure, sections=(intro, replace(first, entrance_drop=True), *rest))
+
+    monkeypatch.setattr(aa, "decode_audio", decode)
+    monkeypatch.setattr(bd, "detect_with_bands", lambda audio, hint: (grid, bands))
+    monkeypatch.setattr(bd, "band_energies", lambda audio: bands)
+    monkeypatch.setattr(drop_entrances, "mark_entrances", mark)
+    stamp = datetime(2026, 11, 14, tzinfo=UTC)
+    track = Track(absolute_path="/phrased.wav", analyzed_at=stamp, loudness_measured_at=stamp,
+                  quality_measured_at=stamp, quality_method=analysis_pending.QUALITY_METHOD)
+    db.add(track)
+    db.flush()
+    db.add(TrackSound(track_id=track.id, method=sound_features.METHOD))
+    db.commit()
+
+    result = aa.detect_grids(db, [track.id])
+    assert (result["grids"], result["structures"]) == (1, 1)
+    row = _structure(db, track)
+    fresh = row.data
+    grid_stamp = _own(db, track).imported_at
+    assert row.version == ts.VERSION
+    assert [section.get("entrance_drop") for section in json.loads(fresh)["sections"]] == [None, True, None, None]
+    assert analysis_pending.pending(db) == {"new": 0, "outdated": 0}
+
+    row.version, row.data, row.quality = ts.VERSION - 1, None, None
+    db.add(row)
+    db.commit()
+    assert analysis_pending.pending(db) == {"new": 0, "outdated": 1}
+    targets = aa._grid_targets(db, force=False, track_ids=None, limit=None)
+    assert targets == [track.id]
+    monkeypatch.setattr(bd, "detect_with_bands", lambda *a: pytest.fail("the scored grid is current"))
+    result = aa.detect_grids(db, targets)
+    assert (result["grids"], result["structures"]) == (0, 1)
+    assert (_structure(db, track).version, _structure(db, track).data) == (ts.VERSION, fresh)
+    assert _own(db, track).imported_at == grid_stamp
+    assert decodes == [track.absolute_path] * 2
+    assert scores == [(grid.confidence, grid.downbeat_confidence)] * 2
+    assert analysis_pending.pending(db) == {"new": 0, "outdated": 0}
 
 
 @pytest.mark.parametrize("grid_bpm", [300.0, 75.0])      # stored at double, or at half, a 150 BPM track's tempo
@@ -321,14 +381,13 @@ def test_a_beat_list_half_the_tempo_is_not_doubled_and_is_not_picked_again(db):
 def test_pressing_half_or_double_re_reads_the_structure_only(db, monkeypatch):
     """The structure records the tempo it was measured at; a ×½ / ×2 since makes «μόνο νέα» read it again
     along the folded beats, without measuring the grid again."""
-    from dataclasses import replace
-
     monkeypatch.setattr(aa, "analyze_file", lambda path, **_: aa.AnalysisResult(bpm=140.0, key="A minor"))
     monkeypatch.setattr(aa, "_grid_for", lambda *a: pytest.fail("the grid is current"))
     monkeypatch.setattr(aa, "_sound_targets", lambda *a, **k: [])
     calls = []
 
-    def structure_for(path, bpm, anchor_s, beats, confidence, downbeat, track_bpm):
+    def structure_for(path, bpm, anchor_s, beats, confidence, downbeat, track_bpm, *, downbeat_confidence):
+        assert downbeat_confidence == 0.6
         calls.append(track_bpm)
         return replace(STRUCTURE, bpm=round(bpm * ts.tempo_factor(bpm, track_bpm), 2))
 
@@ -347,7 +406,6 @@ def test_pressing_half_or_double_re_reads_the_structure_only(db, monkeypatch):
     db.add(track); db.commit()
     aa.analyze_all(db, only_unprocessed=True, local_only=True)
     assert calls == [140.0, 70.0]
-    import json
     assert json.loads(_structure(db, track).data)["bpm"] == 70.0
     assert _own(db, track).imported_at.replace(tzinfo=UTC) == stamp     # the grid is not touched
     aa.analyze_all(db, only_unprocessed=True, local_only=True)
@@ -622,7 +680,7 @@ def test_the_stored_octave_chooses_the_grid_and_the_hint_folds_the_structure(mon
     seen = {}
     monkeypatch.setattr(aa, "decode_audio", lambda *a, **k: np.zeros(bd.SAMPLE_RATE * 40, np.float32))
     monkeypatch.setattr(bd, "detect_with_bands", lambda audio, hint: seen.update(detector=hint) or (GRID, np.ones((4, 10))))
-    monkeypatch.setattr(aa, "_structure_of", lambda *a: seen.update(structure=a[-1]) or STRUCTURE)
+    monkeypatch.setattr(aa, "_structure_of", lambda *a, **k: seen.update(structure=a[-1]) or STRUCTURE)
     assert aa._grid_for("/doubled.wav", 40.0, 280.0, 140.0) == (GRID, STRUCTURE)
     assert seen == {"detector": 140.0, "structure": 280.0}
     assert aa._grid_for("/fresh.wav", 40.0, 280.0) == (GRID, STRUCTURE)

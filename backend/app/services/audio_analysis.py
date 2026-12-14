@@ -809,7 +809,8 @@ def _beat_times(bpm: float, anchor_s: float, beats: Optional[np.ndarray], second
 
 def _structure_of(bands: Optional[np.ndarray], bpm: Optional[float], anchor_s: Optional[float],
                   beats: Optional[np.ndarray], confidence: Optional[float], seconds: float,
-                  downbeat: Optional[int], track_bpm: Optional[float]) -> Optional[track_structure.Structure]:
+                  downbeat: Optional[int], track_bpm: Optional[float], *,
+                  downbeat_confidence: Optional[float] = None) -> Optional[track_structure.Structure]:
     """The structure along a grid, only for a grid a deck would be served (confident, with an anchor).
     `downbeat`: a beat list's first downbeat (a steady grid's anchor is one). `track_bpm`: the track's
     resolved BPM; a grid an octave off it is folded onto it first, as the deck folds it, so a phrase
@@ -819,7 +820,8 @@ def _structure_of(bands: Optional[np.ndarray], bpm: Optional[float], anchor_s: O
     factor = _structure_factor(bpm, track_bpm, beats is not None)
     times, down = track_structure.fold_beats(_beat_times(bpm, anchor_s, beats, seconds),
                                              0 if beats is None else int(downbeat or 0), factor)
-    structure = track_structure.detect_structure(bands, times, down)
+    structure = track_structure.detect_structure(bands, times, down, grid_confidence=confidence,
+                                                 downbeat_confidence=downbeat_confidence)
     return None if structure is None else replace(structure, bpm=round(bpm * factor, 2))
 
 
@@ -840,18 +842,21 @@ def _grid_for(path: str, duration: float | None, hint_bpm: float | None, octave_
     try:
         # The hint folds onto the new grid exactly as the resolved BPM will once the grid is stored.
         return grid, _structure_of(bands, grid.bpm, grid.anchor_s, beats, grid.confidence,
-                                   audio.size / beatgrid_detect.SAMPLE_RATE, grid.first_downbeat_index, hint_bpm)
+                                   audio.size / beatgrid_detect.SAMPLE_RATE, grid.first_downbeat_index, hint_bpm,
+                                   downbeat_confidence=grid.downbeat_confidence)
     except Exception as exc:  # noqa: BLE001  the grid is good without it
         return grid, exc
 
 
 def _structure_for(path: str, bpm: float, anchor_s: float, beats: Optional[np.ndarray], confidence: float,
-                   downbeat: Optional[int], track_bpm: Optional[float]) -> Optional[track_structure.Structure]:
+                   downbeat: Optional[int], track_bpm: Optional[float], *,
+                   downbeat_confidence: Optional[float] = None) -> Optional[track_structure.Structure]:
     """The structure of a file whose grid is already stored (read-only decode; the grid is not
     measured again). Runs on a pool thread."""
     audio = decode_audio(path, seconds=beatgrid_detect.MAX_SECONDS + 1, lead_in=mp3_timing.lead_in_shift(path))
     return _structure_of(beatgrid_detect.band_energies(audio), bpm, anchor_s, beats, confidence,
-                         audio.size / beatgrid_detect.SAMPLE_RATE, downbeat, track_bpm)
+                         audio.size / beatgrid_detect.SAMPLE_RATE, downbeat, track_bpm,
+                         downbeat_confidence=downbeat_confidence)
 
 
 def _store_grid(session, track_id: int, grid: Optional[beatgrid_detect.GridResult]) -> None:
@@ -890,7 +895,7 @@ def _store_structure(session, track_id: int, structure: Optional[track_structure
         row = TrackStructure(track_id=track_id, version=track_structure.VERSION)
 
     def compact(fields: list[tuple[str, object]]) -> dict:
-        return {k: v for k, v in fields if k not in ("kind", "changes", "role") or v}
+        return {k: v for k, v in fields if k not in ("kind", "changes", "role", "entrance_drop") or v}
 
     row.version = track_structure.VERSION
     row.quality = structure.quality if structure else None
@@ -938,7 +943,7 @@ def detect_grids(session, track_ids: list[int], *, force: bool = False, job=None
             else:
                 beats = None if row.beats is None else np.frombuffer(row.beats, dtype="<f4").astype(float)
                 futures[ex.submit(after_decks(_structure_for), path, row.bpm, row.anchor_s, beats, row.confidence,
-                                  row.first_downbeat_index, effective_bpm(t))] = (t.id, False)
+                                  row.first_downbeat_index, effective_bpm(t), downbeat_confidence=row.downbeat_confidence)] = (t.id, False)
         settled = len(tracks) - len(futures)                # tracks that needed no decode are done already
         if job is not None:
             job.processed = done + settled
