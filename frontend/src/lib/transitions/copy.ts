@@ -122,6 +122,13 @@ export const EDITOR_COPY = {
 export const CURVE_EDIT_COPY = {
   hint: "Πάτα πάνω στη φωτεινή γραμμή για νέο σημείο σε bar ή μισό bar· σύρε ένα σημείο πάνω-κάτω για την τιμή του και δεξιά-αριστερά ανά μισό bar· διπλό κλικ το σβήνει.",
   notPlayable: "Το παράθυρο δεν χωράει με αυτή τη διάρκεια: άλλαξε τη διάρκεια για να σχεδιάσεις.",
+  // The right-click menu on a line: a point's removal, then the shapes it can insert over one bar.
+  removePoint: "Αφαίρεση σημείου",
+  insertShape: "Εισαγωγή σχήματος",
+  triangle: "Τρίγωνο",
+  rampUp: "Ράμπα προς τα πάνω",
+  rampDown: "Ράμπα προς τα κάτω",
+  square: "Τετράγωνο",
 } as const;
 
 /** «Χρονισμός από τη δομή»: the switch, its per-pair hint and the two lane markers. */

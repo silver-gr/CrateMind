@@ -118,6 +118,13 @@ describe("transition copy", () => {
     }
     expect(CURVE_EDIT_COPY.notPlayable).toBe("Το παράθυρο δεν χωράει με αυτή τη διάρκεια: άλλαξε τη διάρκεια για να σχεδιάσεις.");
   });
+
+  test("the right-click menu on a curve names its entries in Greek", () => {
+    expect(CURVE_EDIT_COPY.removePoint).toBe("Αφαίρεση σημείου");
+    expect(CURVE_EDIT_COPY.insertShape).toBe("Εισαγωγή σχήματος");
+    expect([CURVE_EDIT_COPY.triangle, CURVE_EDIT_COPY.rampUp, CURVE_EDIT_COPY.rampDown, CURVE_EDIT_COPY.square])
+      .toEqual(["Τρίγωνο", "Ράμπα προς τα πάνω", "Ράμπα προς τα κάτω", "Τετράγωνο"]);
+  });
 });
 
 describe("«Χρονισμός από τη δομή»: the per-pair hint", () => {

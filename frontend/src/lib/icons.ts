@@ -171,6 +171,11 @@ export {
   IconZoomIn as ZoomIn,
   IconZoomOut as ZoomOut,
   IconZoomReset as ZoomReset,
+  // The shapes «Εισαγωγή σχήματος» inserts on a transition curve.
+  IconTriangle as ShapeTriangle,
+  IconTrendingUp2 as ShapeRampUp,
+  IconTrendingDown2 as ShapeRampDown,
+  IconWaveSquare as ShapeSquare,
 } from "@tabler/icons-react";
 /** The type of an icon component from this module (and of our own in lib/panelIcons.tsx). */
 export type AppIcon = typeof import("@tabler/icons-react").IconX;

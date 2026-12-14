@@ -3,9 +3,12 @@ import { readFileSync } from "node:fs";
 import { buildBeatGrid, type BeatGrid } from "../src/lib/beatGrid";
 import { laneLabelGeometry } from "../src/lib/deckScroll";
 import {
-  addOnLine, BAND_INNER_CLEAR, curveBands, curveHit, escapeStep, halfBarUs, hitLines, levelOf, moveCurve, pointLabel, pointXY, pressCurve, releaseCurve,
-  removePoint, samplesLine, valueOf, type CurveEdit, type CurveGeo, type CurveGesture, type CurveHit, type HitLine,
+  addOnLine, BAND_INNER_CLEAR, curveBands, curveHit, curveMenu, escapeStep, halfBarUs, hitLines, insertShape, levelOf, moveCurve, pointLabel, pointXY,
+  pressCurve, releaseCurve, removePoint, samplesLine, shapeStart, SHAPE_KINDS, valueOf, type CurveEdit, type CurveGeo, type CurveGesture, type CurveHit,
+  type CurveMenuAction, type HitLine, type ShapeKind,
 } from "../src/lib/transitions/curveEdit";
+import { CURVE_EDIT_COPY } from "../src/lib/transitions/copy";
+import { pointsAt } from "../src/lib/transitions/curvePoints";
 import { lineError, POINTS_MAX } from "../src/lib/transitions/curvePoints";
 import { sampleCurves, seedLine } from "../src/lib/transitions/curves";
 import { LANE_GAP } from "../src/lib/transitions/dualWaveform";
@@ -411,7 +414,9 @@ describe("source pins of the stage and the dialog", () => {
     const effects = (source: string) => source.match(/^  use(?:Layout)?Effect\(\(\) => (?:\{\n[\s\S]*?^  }.*|[^\n]*)/gm) ?? [];
     for (const effect of effects(waveform)) expect(effect).not.toContain("onCurveChange");
     for (const effect of effects(dialog)) expect(effect).not.toContain("onCurveChange");
-    expect(waveform.match(/\.onCurveChange\?\.\(/g)?.length).toBe(3);
+    // Double-click, Delete and the release of a drag, plus (Stage 4) the right-click menu's entries.
+    expect(waveform.match(/\.onCurveChange\?\.\(/g)?.length).toBe(4);
+    expect(body("curveMenuAct")).toContain("P.onCurveChange?.(hit.family, hit.side, line);");
   });
 
   test("the dialog redraws the curves when points change and shapes all three families", () => {
@@ -445,5 +450,216 @@ describe("source pins of the stage and the dialog", () => {
       const dashed = at("out", u, sample, "eq_lo");
       expect(hitAt(dashed.x, dashed.y)).toEqual({ kind: "body" });
     }
+  });
+});
+
+describe("«Εισαγωγή σχήματος»: shapes over one bar (Stage 4)", () => {
+  const four = halves(4); // half-bar lines every 0.125
+  const shape = (line: CurveLine, kind: ShapeKind, u: number, family: "volume" | "eq" | "filter", side: "out" | "in", halfBars = four) =>
+    insertShape(line, kind, shapeStart(u, halfBars), halfBars, family, side);
+  const valid = (line: CurveLine | null, key: "volume" | "eq_lo" | "filter", side: "out" | "in") => {
+    expect(line).not.toBeNull();
+    expect(lineError(line, key, side)).toBeNull();
+  };
+
+  test("the bar starts on the half-bar line nearest the click, moved left so it fits", () => {
+    expect(shapeStart(0.3, four)).toBe(2);
+    expect(shapeStart(0.05, four)).toBe(0);
+    expect(shapeStart(0.7, four)).toBe(6);
+    expect(shapeStart(0.98, four)).toBe(6);
+    expect(shapeStart(1, four)).toBe(6);
+    expect(shapeStart(0.9, halves(1))).toBe(0);
+    expect(shapeStart(0.5, [0, 1])).toBe(-1);
+    expect(shapeStart(0.5, [])).toBe(-1);
+  });
+
+  // A top line (the EQ's bass at 0 dB), a bottom line (the filter fully LP) and a middle line (no filter), one bar
+  // from the half-bar line at 0.25: the shape moves half the drawn height down from the upper half, up from the lower.
+  test.each([
+    ["top", [[0, 0], [1, 0]], "eq", {
+      triangle: [[0, 0], [0.25, 0], [0.375, -0.5], [0.5, 0], [1, 0]],
+      rampUp: [[0, 0], [0.25, 0], [0.25, -0.5], [0.5, 0], [1, 0]],
+      rampDown: [[0, 0], [0.25, 0], [0.5, -0.5], [0.5, 0], [1, 0]],
+      square: [[0, 0], [0.25, 0], [0.25, -0.5], [0.5, -0.5], [0.5, 0], [1, 0]],
+    }],
+    ["bottom", [[0, -1], [1, -1]], "filter", {
+      triangle: [[0, -1], [0.25, -1], [0.375, 0], [0.5, -1], [1, -1]],
+      rampUp: [[0, -1], [0.25, -1], [0.5, 0], [0.5, -1], [1, -1]],
+      rampDown: [[0, -1], [0.25, -1], [0.25, 0], [0.5, -1], [1, -1]],
+      square: [[0, -1], [0.25, -1], [0.25, 0], [0.5, 0], [0.5, -1], [1, -1]],
+    }],
+    ["middle", [[0, 0], [1, 0]], "filter", {
+      triangle: [[0, 0], [0.25, 0], [0.375, -1], [0.5, 0], [1, 0]],
+      rampUp: [[0, 0], [0.25, 0], [0.25, -1], [0.5, 0], [1, 0]],
+      rampDown: [[0, 0], [0.25, 0], [0.5, -1], [0.5, 0], [1, 0]],
+      square: [[0, 0], [0.25, 0], [0.25, -1], [0.5, -1], [0.5, 0], [1, 0]],
+    }],
+  ] as const)("on a %s line", (_, line, family, expected) => {
+    const key = family === "eq" ? "eq_lo" : family;
+    for (const kind of SHAPE_KINDS) {
+      const got = shape(line, kind, 0.3, family, "out");
+      expect(got).toEqual(expected[kind]);
+      valid(got, key, "out");
+    }
+  });
+
+  test("a middle volume line: −6 dB goes down to silence", () => {
+    expect(shape([[0, 0.5], [0.5, 0.5], [1, 0]], "triangle", 0.3, "volume", "out"))
+      .toEqual([[0, 0.5], [0.25, 0.5], [0.375, 0], [0.5, 0.5], [1, 0]]);
+  });
+
+  test("at the window's start the shape's value is the line's start: never two points at 0", () => {
+    const top: CurveLine = [[0, 0], [1, 0]];
+    expect(shape(top, "triangle", 0.05, "eq", "out")).toEqual([[0, 0], [0.125, -0.5], [0.25, 0], [1, 0]]);
+    expect(shape(top, "rampUp", 0.05, "eq", "out")).toEqual([[0, -0.5], [0.25, 0], [1, 0]]);
+    expect(shape(top, "square", 0.05, "eq", "out")).toEqual([[0, -0.5], [0.25, -0.5], [0.25, 0], [1, 0]]);
+    for (const kind of SHAPE_KINDS) valid(shape(top, kind, 0, "eq", "out"), "eq_lo", "out");
+  });
+
+  test("at the window's end the shape's value is the line's end where it is not locked", () => {
+    const top: CurveLine = [[0, 0], [1, 0]];
+    expect(shape(top, "rampDown", 0.98, "eq", "out")).toEqual([[0, 0], [0.75, 0], [1, -0.5]]);
+    expect(shape(top, "square", 0.98, "eq", "out")).toEqual([[0, 0], [0.75, 0], [0.75, -0.5], [1, -0.5]]);
+    expect(shape(top, "triangle", 0.98, "eq", "out")).toEqual([[0, 0], [0.75, 0], [0.875, -0.5], [1, 0]]);
+  });
+
+  test("a locked end keeps its value: the shape's end steps back to it on the last line", () => {
+    // The incoming volume ends at 1, the outgoing at 0 (D3).
+    const fadeIn: CurveLine = [[0, 0], [1, 1]];
+    expect(shape(fadeIn, "rampUp", 0.9, "volume", "in")).toEqual([[0, 0], [0.75, 0.75], [0.75, 0.25], [1, 0.75], [1, 1]]);
+    expect(shape(fadeIn, "square", 0.9, "volume", "in")).toEqual([[0, 0], [0.75, 0.75], [0.75, 0.25], [1, 0.25], [1, 1]]);
+    expect(shape(fadeIn, "triangle", 0.9, "volume", "in")).toEqual([[0, 0], [0.75, 0.75], [0.875, 0.25], [1, 0.75], [1, 1]]);
+    expect(shape(fadeIn, "rampDown", 0.9, "volume", "in")).toEqual([[0, 0], [0.75, 0.75], [1, 0.25], [1, 1]]);
+    const fadeOut: CurveLine = [[0, 1], [1, 0]];
+    expect(shape(fadeOut, "rampDown", 0.9, "volume", "out")).toEqual([[0, 1], [0.75, 0.25], [0.75, 0.75], [1, 0.25], [1, 0]]);
+    // An incoming bass line ending at 0 dB: the square's dip steps back to it.
+    // (Its level where the bar starts is the middle, so the square goes down, to −26 dB and the kill.)
+    expect(shape([[0, -1], [0.5, -1], [1, 0]], "square", 0.9, "eq", "in")).toEqual([[0, -1], [0.5, -1], [0.75, -0.5], [0.75, -1], [1, -1], [1, 0]]);
+    for (const kind of SHAPE_KINDS) {
+      valid(shape(fadeIn, kind, 0.9, "volume", "in"), "volume", "in");
+      valid(shape(fadeOut, kind, 0.9, "volume", "out"), "volume", "out");
+    }
+  });
+
+  test("every point inside the bar is replaced; outside it the line plays exactly as before", () => {
+    const busy: CurveLine = [[0, 0], [0.25, -0.2], [0.3, -0.4], [0.375, -0.4], [0.375, -0.9], [0.5, -0.6], [0.6, -0.1], [1, 0]];
+    expect(shape(busy, "square", 0.27, "eq", "out")).toEqual([[0, 0], [0.25, -0.2], [0.25, -0.7], [0.5, -0.7], [0.5, -0.6], [0.6, -0.1], [1, 0]]);
+    // A step where the bar starts: the base is the value coming in (its earlier point); a step where it ends: the line
+    // goes on from its later point.
+    const stepped: CurveLine = [[0, 0], [0.25, -0.2], [0.25, -0.8], [0.5, -0.8], [0.5, -0.3], [1, -0.3]];
+    expect(shape(stepped, "triangle", 0.3, "eq", "out")).toEqual([[0, 0], [0.25, -0.2], [0.375, -0.7], [0.5, -0.2], [0.5, -0.3], [1, -0.3]]);
+    // A slope through the bar: the ends join it where it was.
+    const slope: CurveLine = [[0, 0], [1, -1]];
+    const got = shape(slope, "rampUp", 0.3, "eq", "out")!;
+    expect(got).toEqual([[0, 0], [0.25, -0.25], [0.25, -0.75], [0.5, -0.25], [0.5, -0.5], [1, -1]]);
+    for (let u = 0; u <= 1.0001; u += 1 / 64) {
+      if (u < 0.25 || u >= 0.5) expect(pointsAt(got, u)).toBeCloseTo(pointsAt(slope, u), 9);
+    }
+  });
+
+  test("a 1-bar window takes the whole window", () => {
+    const one = halves(1);
+    expect(shape([[0, 0], [1, 0]], "triangle", 0.8, "eq", "out", one)).toEqual([[0, 0], [0.5, -0.5], [1, 0]]);
+    expect(shape([[0, 0], [1, 0]], "square", 0.2, "eq", "out", one)).toEqual([[0, -0.5], [1, -0.5]]);
+    expect(shape([[0, 0], [1, 1]], "square", 0.5, "volume", "in", one)).toEqual([[0, 0.5], [1, 0.5], [1, 1]]);
+    expect(shape([[0, 0], [1, 1]], "rampDown", 0.5, "volume", "in", one)).toEqual([[0, 0.5], [1, 0], [1, 1]]);
+  });
+
+  test("no bar, a start off the lines or a result that is not a valid line: nothing", () => {
+    const top: CurveLine = [[0, 0], [1, 0]];
+    expect(insertShape(top, "square", -1, four, "eq", "out")).toBeNull();
+    expect(insertShape(top, "square", 7, four, "eq", "out")).toBeNull();
+    expect(insertShape(top, "square", 0.5, four, "eq", "out")).toBeNull();
+    expect(insertShape(top, "square", 0, [0, 1], "eq", "out")).toBeNull();
+    // One point short of POINTS_MAX, all of them after the first bar: a square there replaces one point with three.
+    const crowded: CurveLine = [[0, 0], ...Array.from({ length: POINTS_MAX - 3 }, (_, i): [number, number] => [0.5 + (i + 1) / 256, -0.5]), [1, 0]];
+    expect(crowded.length).toBe(POINTS_MAX - 1);
+    expect(lineError(crowded, "eq_lo", "out")).toBeNull();
+    expect(insertShape(crowded, "square", 0, halves(32), "eq", "out")).toBeNull();
+    // One point fewer and the square fits exactly.
+    const roomy = [...crowded.slice(0, 1), ...crowded.slice(2)];
+    expect(insertShape(roomy, "square", 0, halves(32), "eq", "out")).toHaveLength(POINTS_MAX);
+  });
+
+  test("every shape on every seeded line of a named preset is a valid line", () => {
+    const params = { volume_curve: "fade_cut", eq_curve: "bass_swap_center", filter_curve: "hpf_out" } as const;
+    for (const [family, key] of [["volume", "volume"], ["eq", "eq_lo"], ["filter", "filter"]] as const) {
+      for (const side of ["out", "in"] as const) {
+        const seed = seedLine(key, side, params, 0.25, four);
+        for (const kind of SHAPE_KINDS) for (const u of [0, 0.3, 0.55, 1]) {
+          const got = shape(seed, kind, u, family, side);
+          if (got) expect(lineError(got, key, side)).toBeNull();
+        }
+      }
+    }
+  });
+});
+
+describe("curveMenu: what a right-click offers", () => {
+  const ramp: CurveLine = [[0, 1], [0.5, 0.5], [1, 0]];
+  const shapes = [CURVE_EDIT_COPY.insertShape, CURVE_EDIT_COPY.triangle, CURVE_EDIT_COPY.rampUp, CURVE_EDIT_COPY.rampDown, CURVE_EDIT_COPY.square];
+  const labels = (hit: CurveHit, line: CurveLine | null = ramp) => curveMenu(hit, line, () => {}).map(e => ("label" in e ? e.label : e.type));
+
+  test("a point that is not an end: «Αφαίρεση σημείου», a separator, then the shapes", () => {
+    expect(labels({ kind: "point", family: "volume", side: "out", index: 1 })).toEqual([CURVE_EDIT_COPY.removePoint, "separator", ...shapes]);
+  });
+
+  test("an end point, a locked end and a line: the shapes only", () => {
+    expect(labels({ kind: "point", family: "volume", side: "out", index: 0 })).toEqual(shapes);
+    expect(labels({ kind: "point", family: "volume", side: "out", index: 2 })).toEqual(shapes);
+    expect(labels({ kind: "line", family: "volume", side: "out", u: 0.3 })).toEqual(shapes);
+  });
+
+  test("a window edge, the body, empty lane or no line: no menu", () => {
+    expect(labels({ kind: "edge", edge: "start" })).toEqual([]);
+    expect(labels({ kind: "body" })).toEqual([]);
+    expect(labels(null)).toEqual([]);
+    expect(labels({ kind: "line", family: "volume", side: "out", u: 0.3 }, null)).toEqual([]);
+  });
+
+  test("the shapes carry icons under a label; each entry asks for its own action", () => {
+    const asked: CurveMenuAction[] = [];
+    const entries = curveMenu({ kind: "point", family: "eq", side: "out", index: 1 }, [[0, 0], [0.5, -0.5], [1, 0]], a => asked.push(a));
+    expect(entries[2]).toEqual({ type: "label", label: "Εισαγωγή σχήματος" });
+    for (const entry of entries) {
+      if (entry.type !== "item") continue;
+      expect(entry.icon).toBeDefined();
+      entry.onSelect();
+    }
+    expect(asked).toEqual([
+      { kind: "remove" }, { kind: "shape", shape: "triangle" }, { kind: "shape", shape: "rampUp" }, { kind: "shape", shape: "rampDown" }, { kind: "shape", shape: "square" },
+    ]);
+  });
+});
+
+describe("source pins of the right-click menu", () => {
+  const waveform = src("components/transitions/TransitionWaveform.tsx");
+
+  test("the wrap sits inside ActionContextMenu with no row selector, and only with an edit", () => {
+    expect(waveform).toContain("<ActionContextMenu pick={pickCurveMenu} menu={props.edit ? curveMenuSource : undefined}");
+    // The menu closes onto the lanes: with focus left on the page, ⌘Z after an inserted shape reached nothing.
+    expect(waveform).toContain("onCloseAutoFocus={e => { e.preventDefault(); wrap.current?.focus({ preventScroll: true }); }}>");
+    expect(waveform).not.toMatch(/<ActionContextMenu[^>]*rowSelector/);
+    expect(waveform).toContain("onContextMenu={onCurveContextMenu}");
+    expect(waveform.indexOf("<ActionContextMenu")).toBeLessThan(waveform.indexOf("ref={wrap}"));
+    expect(waveform.indexOf("</ActionContextMenu>")).toBeGreaterThan(waveform.indexOf("<canvas ref={canvas}"));
+    expect(waveform.slice(waveform.indexOf("</ActionContextMenu>")).trimStart()).toMatch(/^<\/ActionContextMenu>\s*\{slots\?\.play && <div data-stage-play/);
+  });
+
+  test("the menu code stands between lanes() and onKeyDown(), never after «Over the whole stage»", () => {
+    const from = waveform.indexOf("  function lanes()"), to = waveform.indexOf("  function onKeyDown(");
+    for (const name of ["  function onCurveContextMenu(", "  function pickCurveMenu(", "  function curveMenuAct(", "  const curveMenuSource"]) {
+      const at = waveform.indexOf(name);
+      expect(at).toBeGreaterThan(from);
+      expect(at).toBeLessThan(to);
+    }
+  });
+
+  test("a right-click never presses: the press handler still refuses every button but the first and a Control-press", () => {
+    const menu = waveform.slice(waveform.indexOf("  function onCurveContextMenu("), waveform.indexOf("  function pickCurveMenu("));
+    expect(menu).toContain('pointerType === ""');
+    expect(menu).not.toContain("pressCurve(");
+    expect(menu).not.toContain("setPointerCapture");
+    expect(menu).not.toContain("onCurveChange");
   });
 });

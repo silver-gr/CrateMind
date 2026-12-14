@@ -3,7 +3,10 @@
 // (`TransitionWaveform.tsx`) resolves every pointer event through `curveHit` and runs one point's gesture through
 // `pressCurve` → `moveCurve` → `releaseCurve`; the dialog owns the state and asks `escapeStep` what Escape does next.
 import { timeAfterBars, type BeatGrid } from "../beatGrid";
+import { ShapeRampDown, ShapeRampUp, ShapeSquare, ShapeTriangle, Trash2, type AppIcon } from "../icons";
+import { SEPARATOR, tidy, type MenuEntry } from "../menus/entries";
 import { eqDb, filterParams, lowKillHz } from "../mixer";
+import { CURVE_EDIT_COPY } from "./copy";
 import { lineError, lockedEnd, pointsAt, POINTS_MAX } from "./curvePoints";
 import { curveLevel, DRAG_THRESHOLD_PX, hitTestWindow, LANE_GAP } from "./dualWaveform";
 import { PLAY_SIZE } from "./editorLayout";
@@ -291,6 +294,82 @@ export function releaseCurve(g: CurveGesture): { line: CurveLine | null; select:
   const line = g.moved ? g.line : g.base;
   const valid = !lineError(line, FAMILY_KEY[g.family], g.side);
   return { line: valid && !sameLine(line, g.origin) ? line : null, select: { side: g.side, index: g.index } };
+}
+
+/** The shapes the right-click menu inserts over one bar. A sine is left out: on half-bar lines a one-bar sine is a
+ *  triangle (curved segments are Later). */
+export type ShapeKind = "triangle" | "rampUp" | "rampDown" | "square";
+export const SHAPE_KINDS: readonly ShapeKind[] = ["triangle", "rampUp", "rampDown", "square"];
+const SHAPE_ICON: Record<ShapeKind, AppIcon> = { triangle: ShapeTriangle, rampUp: ShapeRampUp, rampDown: ShapeRampDown, square: ShapeSquare };
+
+/** The half-bar line a shape starts on: the one nearest `u`, moved left so one bar fits (a 1-bar window: its start).
+ *  −1 when the window holds no whole bar. */
+export function shapeStart(u: number, halfBars: readonly number[]): number {
+  const last = halfBars.length - 1;
+  if (last < 2) return -1;
+  let k = 0;
+  for (let i = 1; i <= last; i++) if (Math.abs(halfBars[i] - u) < Math.abs(halfBars[k] - u)) k = i;
+  return Math.min(k, last - 2);
+}
+
+/** The value a line comes in with at `u` (the earlier point of a step there). */
+function leftLimit(line: CurveLine, u: number): number {
+  const i = line.findIndex(p => p[0] >= u);
+  if (i < 0) return line[line.length - 1][1];
+  if (i === 0 || line[i][0] === u) return line[i][1];
+  const [au, av] = line[i - 1], [bu, bv] = line[i];
+  return av + (bv - av) * ((u - au) / (bu - au));
+}
+
+/**
+ * A shape over the bar from half-bar line `k0` (two half-bars). `base` is the line's level where the bar starts (its
+ * left limit, or its first point at 0); `shifted` is half the drawn height away from it: down from the upper half (the
+ * middle included), up from the lower. Triangle: base, `shifted` on the middle line, base. Ramp up: the lower of the two
+ * rising to the higher; ramp down the other way. Square: `shifted` held across the bar. Every point in the bar is
+ * replaced and each end joins the line's own level with a step only where they differ; at 0 the shape's value is the
+ * line's start (never two points at 0), at 1 it is the line's end, unless the end is locked: then the locked value
+ * follows it as a step. Null when the bar does not fit, nothing would change or the result is not a valid line.
+ */
+export function insertShape(line: CurveLine, kind: ShapeKind, k0: number, halfBars: readonly number[], family: CurveFamily,
+  side: CurveSide): CurveLine | null {
+  if (line.length < 2 || !Number.isInteger(k0) || k0 < 0 || k0 + 2 >= halfBars.length) return null;
+  const key = FAMILY_KEY[family];
+  const ua = halfBars[k0], um = halfBars[k0 + 1], ub = halfBars[k0 + 2];
+  const base = round6(ua === 0 ? line[0][1] : leftLimit(line, ua));
+  const level = levelOf(key, base);
+  const shifted = round6(valueOf(key, level >= 0.5 ? level - 0.5 : level + 0.5));
+  const lo = Math.min(base, shifted), hi = Math.max(base, shifted);
+  const shape: CurveLine = kind === "triangle" ? [[ua, base], [um, shifted], [ub, base]]
+    : kind === "rampUp" ? [[ua, lo], [ub, hi]]
+    : kind === "rampDown" ? [[ua, hi], [ub, lo]]
+    : [[ua, shifted], [ub, shifted]];
+  const first = shape[0][1], end = shape[shape.length - 1][1];
+  const next: CurvePoint[] = line.filter(p => p[0] < ua);
+  if (ua > 0 && base !== first) next.push([ua, base]);
+  next.push(...shape);
+  const locked = ub === 1 ? lockedEnd(key, side) : null;
+  const own = ub === 1 ? locked : round6(pointsAt(line, ub));
+  if (own != null && own !== end) next.push([ub, own]);
+  next.push(...line.filter(p => p[0] > ub));
+  return lineError(next, key, side) || sameLine(next, line) ? null : next;
+}
+
+/** What a right-click menu entry asks for. */
+export type CurveMenuAction = { kind: "remove" } | { kind: "shape"; shape: ShapeKind };
+/** What a right-click on a curve found: the hit, its line when the menu opened and the click's place in the window. */
+export interface CurveMenuTarget { hit: Extract<CurveHit, { kind: "point" | "line" }>; line: CurveLine; u: number }
+
+/** The right-click menu on a curve: «Αφαίρεση σημείου» on a point that is not an end, a separator, then «Εισαγωγή
+ *  σχήματος» and its four shapes. A window edge, the body or empty lane has no menu (empty). `line` is the hit's line. */
+export function curveMenu(hit: CurveHit, line: CurveLine | null, act: (action: CurveMenuAction) => void): MenuEntry[] {
+  if ((hit?.kind !== "point" && hit?.kind !== "line") || !line) return [];
+  const removable = hit.kind === "point" && removePoint(line, hit.index, FAMILY_KEY[hit.family], hit.side) != null;
+  return tidy([
+    removable && { type: "item", label: CURVE_EDIT_COPY.removePoint, icon: Trash2, onSelect: () => act({ kind: "remove" }) },
+    removable && SEPARATOR,
+    { type: "label", label: CURVE_EDIT_COPY.insertShape },
+    ...SHAPE_KINDS.map((shape): MenuEntry => ({ type: "item", label: CURVE_EDIT_COPY[shape], icon: SHAPE_ICON[shape], onSelect: () => act({ kind: "shape", shape }) })),
+  ]);
 }
 
 /** Greek comma and a true minus, with rounded zero unsigned. */

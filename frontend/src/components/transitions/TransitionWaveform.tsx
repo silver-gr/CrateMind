@@ -11,9 +11,12 @@ import { SECTION_COLOR } from "../../lib/sectionSpans";
 import { isPhraseTime, type SectionKind } from "../../lib/trackStructure";
 import { CURVE_EDIT_COPY } from "../../lib/transitions/copy";
 import {
-  curveBands, curveHit, editingShown, hitLines, moveCurve, pointLabel, pointXY, pressCurve, releaseCurve, removePoint, samplesLine,
-  type CurveBands, type CurveEdit, type CurveFamily, type CurveGeo, type CurveGesture, type CurveHit, type CurveSelection, type CurveSide,
+  curveBands, curveHit, curveMenu, editingShown, hitLines, insertShape, moveCurve, pointLabel, pointXY, pressCurve, releaseCurve, removePoint, samplesLine,
+  shapeStart, type CurveBands, type CurveEdit, type CurveFamily, type CurveGeo, type CurveGesture, type CurveHit, type CurveMenuAction,
+  type CurveMenuTarget, type CurveSelection, type CurveSide,
 } from "../../lib/transitions/curveEdit";
+import type { MenuSource } from "../../lib/menus/entries";
+import { ActionContextMenu } from "../ui/context-menu";
 import type { CurveSet, Lane } from "../../lib/transitions/curves";
 import { PLAY_SIZE } from "../../lib/transitions/editorLayout";
 import { lanePartRects, type LaneLabelExclusions } from "../../lib/transitions/laneParts";
@@ -857,7 +860,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
   }
 
   function onLeave() {
-    if (drag.current || curveDrag.current) return;
+    if (drag.current || curveDrag.current || curveMenuOpen.current) return;
     const redraw = hover.current != null || hoverPoint.current != null;
     hover.current = null;
     hoverPoint.current = null;
@@ -977,6 +980,55 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     return true;
   }
 
+  /** What a right-click on a curve found, kept by the wrap's own `onContextMenu` for `pick` (taken once). */
+  const curveMenuAt = useRef<CurveMenuTarget | null>(null);
+  /** The curve menu is open: the lit line stays lit while the pointer is over the menu. */
+  const curveMenuOpen = useRef(false);
+
+  /** A right-click never starts a gesture: it runs before the menu's own handler, resolves the hit, lights its line and
+   *  keeps what the menu will act on. Nothing is kept (so no menu) for a keyboard menu, a running drag, empty lane, an
+   *  edge, the body, a window under 80 px or one that cannot take points, or a line of a family not lit yet. */
+  function onCurveContextMenu(e: MouseEvent<HTMLDivElement>) {
+    curveMenuAt.current = null;
+    const E = live.current.props.edit;
+    if (!E || (e.nativeEvent as globalThis.PointerEvent).pointerType === "" || curveDrag.current || drag.current) return;
+    const x = localX(e), geo = curveGeoNow();
+    const hit = curveHitAt(x, localY(e), geo);
+    if (hit?.kind !== "point" && hit?.kind !== "line") return;
+    light(hit.family);
+    if (!E.playable || !editingShown(geo) || hit.family !== E.family || !E.lines) return;
+    curveMenuAt.current = { hit, line: E.lines[hit.side], u: Math.min(1, Math.max(0, (x - geo.x0) / (geo.x1 - geo.x0))) };
+  }
+
+  function pickCurveMenu(): CurveMenuTarget | null {
+    const target = curveMenuAt.current;
+    curveMenuAt.current = null;
+    return target;
+  }
+
+  /** A menu entry: one `curvePoints` commit (one undo step), on the line as it was when the menu opened. */
+  function curveMenuAct(t: CurveMenuTarget, action: CurveMenuAction) {
+    const P = live.current.props, E = P.edit, { hit } = t;
+    if (!E?.playable) return;
+    const line = action.kind === "shape" ? insertShape(t.line, action.shape, shapeStart(t.u, E.halfBars), E.halfBars, hit.family, hit.side)
+      : hit.kind === "point" ? removePoint(t.line, hit.index, FAMILY_KEY[hit.family], hit.side) : null;
+    if (!line) return;
+    hoverPoint.current = null;
+    P.onCurveChange?.(hit.family, hit.side, line);
+    P.onCurveSelect?.(null);
+  }
+
+  const curveMenuSource: MenuSource<CurveMenuTarget> = {
+    entries: t => curveMenu(t.hit, t.line, action => curveMenuAct(t, action)),
+    onOpenChange: open => {
+      curveMenuOpen.current = open;
+      if (open) return;
+      hoverPoint.current = null;
+      light(null);
+      stableDraw();
+    },
+  };
+
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (drag.current) return;
     const P = live.current.props;
@@ -1036,6 +1088,9 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       className="@container/stage relative shrink-0 select-none overflow-hidden rounded-lg bg-black/80 text-cm-text ring-1 ring-white/10 dark:bg-black/40"
       style={{ height: stageHeight(laneHeight) }}
     >
+      {/* The menu closes onto the lanes, not onto the page: ⌘Z right after an inserted shape must reach the dialog. */}
+      <ActionContextMenu pick={pickCurveMenu} menu={props.edit ? curveMenuSource : undefined}
+        onCloseAutoFocus={e => { e.preventDefault(); wrap.current?.focus({ preventScroll: true }); }}>
       <div
         ref={wrap}
         role="group"
@@ -1052,6 +1107,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
         onPointerCancel={e => endDrag(e, true)}
         onPointerLeave={onLeave}
         onDoubleClick={onDoubleClick}
+        onContextMenu={onCurveContextMenu}
         onKeyDown={e => { if (!onCurveDelete(e)) onKeyDown(e); }}
       >
         <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden="true" />
@@ -1060,6 +1116,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
           {props.edit?.family && props.edit.editable.includes(props.edit.family) ? ` ${CURVE_EDIT_COPY.hint}` : null}
         </span>
       </div>
+      </ActionContextMenu>
       {slots?.play && <div data-stage-play className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2" style={{ top: laneHeight + LANE_GAP / 2 }}>{slots.play}</div>}
       {slots?.outCorner && <div data-lane-corner="out" className="absolute top-1.5 right-1.5">{slots.outCorner}</div>}
       {slots?.inStart && <div data-lane-corner="in-start" className="absolute left-1.5" style={{ bottom: STRIP_HEIGHT + 6 }}>{slots.inStart}</div>}
