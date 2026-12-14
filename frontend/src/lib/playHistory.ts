@@ -13,6 +13,8 @@ export const MAX_TICK_MS = 5_000;
 export const AUDIBLE_GAIN = 0.01;
 /** Fired after a play is logged or its end is written; the history page refreshes on it. */
 export const PLAY_LOGGED = "cratemind:play-logged";
+/** Fired after a successful history deletion; the detail is the list of play ids. */
+export const PLAYS_DELETED = "cratemind:plays-deleted";
 
 /** One deck at one tick: the slot's track/token and the registry's view of the media element. */
 export type DeckSample = {

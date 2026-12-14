@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "./api";
 import { BPM_UPDATED, type BpmUpdatedDetail } from "./bpmUpdates";
-import { PLAY_LOGGED, applyBpmToPlays, defaultTitle, groupSessions, mergePlays, playStartMs, tracksLabel, type PlaySession } from "./playHistory";
+import { PLAY_LOGGED, PLAYS_DELETED, applyBpmToPlays, defaultTitle, groupSessions, mergePlays, playStartMs, tracksLabel, type PlaySession } from "./playHistory";
 import type { PlayHistoryEntry } from "./types";
 import { sessionPlaysChanged } from "./useSessionPlays";
 
@@ -11,7 +11,7 @@ import { sessionPlaysChanged } from "./useSessionPlays";
  * The play history list shared by the «Ιστορικό» page and the Library tab. The first `enabled: true` starts the load
  * once; after that the rows, the `PLAY_LOGGED` refresh and the first-page `hasMore` live until unmount.
  */
-export function usePlayHistoryList({ enabled }: { enabled: boolean }) {
+export function usePlayHistoryList({ enabled, offerSetLink = true }: { enabled: boolean; offerSetLink?: boolean }) {
   const navigate = useNavigate();
   const [started, setStarted] = useState(enabled);
   if (enabled && !started) setStarted(true);
@@ -20,7 +20,7 @@ export function usePlayHistoryList({ enabled }: { enabled: boolean }) {
   const [failed, setFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [busy, setBusy] = useState(false);
-  // Rows deleted here: a refresh that started before the delete must not bring them back.
+  // Deletions in either reader also apply to refreshes and older pages still in flight.
   const deletedRef = useRef(new Set<number>());
   const refreshRef = useRef<(() => void) | null>(null);
 
@@ -42,14 +42,24 @@ export function usePlayHistoryList({ enabled }: { enabled: boolean }) {
     return () => { active = false; refreshRef.current = null; window.removeEventListener(PLAY_LOGGED, refresh); };
   }, [started]);
 
-  // A «×½ / ×2» from a row's menu (or a deck) shows on the rows at once.
+  // Row changes in another list or a deck show here at once.
   useEffect(() => {
+    const onDeleted = (e: Event) => {
+      const { detail: ids } = e as CustomEvent<number[]>;
+      if (!ids?.length) return;
+      ids.forEach(id => deletedRef.current.add(id));
+      setPlays(loaded => loaded?.filter(play => !deletedRef.current.has(play.id)) ?? null);
+    };
     const onBpm = (e: Event) => {
       const detail = (e as CustomEvent<BpmUpdatedDetail>).detail;
       if (detail) setPlays(loaded => loaded && applyBpmToPlays(loaded, detail));
     };
+    window.addEventListener(PLAYS_DELETED, onDeleted);
     window.addEventListener(BPM_UPDATED, onBpm);
-    return () => window.removeEventListener(BPM_UPDATED, onBpm);
+    return () => {
+      window.removeEventListener(PLAYS_DELETED, onDeleted);
+      window.removeEventListener(BPM_UPDATED, onBpm);
+    };
   }, []);
 
   const sessions = useMemo(() => groupSessions(plays ?? []), [plays]);
@@ -62,7 +72,8 @@ export function usePlayHistoryList({ enabled }: { enabled: boolean }) {
     setLoadingMore(true);
     try {
       const page = await api.historyList(oldest?.id);
-      setPlays(loaded => mergePlays(loaded ?? [], page.plays));
+      const fresh = page.plays.filter(play => !deletedRef.current.has(play.id));
+      setPlays(loaded => mergePlays(loaded ?? [], fresh));
       setHasMore(page.has_more);
     } catch {
       toast.error("Δεν φορτώθηκαν παλιότερα");
@@ -76,10 +87,8 @@ export function usePlayHistoryList({ enabled }: { enabled: boolean }) {
     setBusy(true);
     try {
       await api.historyDeletePlays(ids);
+      window.dispatchEvent(new CustomEvent(PLAYS_DELETED, { detail: ids }));
       sessionPlaysChanged();
-      const gone = new Set(ids);
-      ids.forEach(id => deletedRef.current.add(id));
-      setPlays(loaded => loaded?.filter(play => !gone.has(play.id)) ?? null);
       toast.success(message);
       return true;
     } catch {
@@ -96,9 +105,9 @@ export function usePlayHistoryList({ enabled }: { enabled: boolean }) {
     setBusy(true);
     try {
       const { set_id, track_count } = await api.historySaveSet(session.plays.map(play => play.id), title);
-      toast.success(`Αποθηκεύτηκε το set «${title}» (${tracksLabel(track_count)})`, {
+      toast.success(`Αποθηκεύτηκε το set «${title}» (${tracksLabel(track_count)})`, offerSetLink ? {
         action: { label: "Άνοιγμα στο Χτίσιμο set", onClick: () => navigate(`/sets?id=${set_id}`) },
-      });
+      } : undefined);
       return true;
     } catch {
       toast.error("Το set δεν αποθηκεύτηκε");

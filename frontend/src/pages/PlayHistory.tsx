@@ -35,10 +35,10 @@ export const SESSION_DELETE_HINT = "Κράτα πατημένο για διαγ�
 /** The context menu holds the focus until it has closed; the delete button takes it after that. */
 const MENU_CLOSE_MS = 300;
 
-export default function PlayHistory() {
+export function PlayHistoryBody({ embedded, onSetSaved }: { embedded: boolean; onSetSaved?(): void }) {
   const { playRouted } = usePlayer();
   const [keyFormat] = usePref("keyFormat");
-  const { plays, sessions, hasMore, failed, loadingMore, busy, loadOlder, remove: removePlays, saveAsSet } = usePlayHistoryList({ enabled: true });
+  const { plays, sessions, hasMore, failed, loadingMore, busy, loadOlder, remove: removePlays, saveAsSet } = usePlayHistoryList({ enabled: true, offerSetLink: !embedded });
   const [selectedKey, setSelectedKey] = useState<number | null>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
   // «Αναφορά ηχογράφησης»: the recordings of the export folder, read once per visit; a failed read offers none.
@@ -58,6 +58,7 @@ export default function PlayHistory() {
   // While older pages remain, the oldest loaded session may be cut at the page boundary.
   const partial = hasMore && selected === sessions[sessions.length - 1];
   const sessionRecordings = selected ? overlapping(recordings, selected.startMs, selected.endMs) : [];
+  const saveSession = async (session: PlaySession) => { if (await saveAsSet(session)) onSetSaved?.(); };
 
   async function remove(ids: number[], message: string) {
     // Keep the selection on what is left of the selected session (decided before the list changes).
@@ -82,24 +83,35 @@ export default function PlayHistory() {
     entries: (session: PlaySession) => sessionMenuEntries({
       partial: hasMore && session === sessions[sessions.length - 1],
       busy,
-      saveAsSet: () => void saveAsSet(session),
+      saveAsSet: () => void saveSession(session),
       remove: () => { setSelectedKey(session.key); window.setTimeout(() => deleteButton.current?.focus(), MENU_CLOSE_MS); },
     }),
   };
 
+  const recordingReview = <>{sessionRecordings.length > 0 && (
+    <Button type="button" size="sm" variant="soft" data-recording-review onClick={() => setReviewOpen(true)}>
+      <RecordingReport />Αναφορά ηχογράφησης
+    </Button>
+  )}</>;
+
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className={embedded ? "@container/history flex h-full min-h-0 min-w-0 flex-col" : "flex h-full min-h-0 flex-col"}>
       {trackMenuDialogs}
       <RecordingReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} files={sessionRecordings} />
-      <PageHeader icon={HistoryIcon} title="Ιστορικό" count={plays ? playsLabel(plays.length, hasMore) : null}
+      {embedded ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-2.5">
+          <Button size="sm" variant="outline" onClick={() => openSetVideo()}><Movie aria-hidden="true" /> Πακέτο για YouTube…</Button>
+          {recordingReview}
+        </div>
+      ) : <PageHeader icon={HistoryIcon} title="Ιστορικό" count={plays ? playsLabel(plays.length, hasMore) : null}
         subtitle="Ό,τι ακούστηκε πραγματικά στα decks, ομαδοποιημένο σε sessions (νέο session μετά από 30′ σιωπής)."
         actions={<Button size="sm" variant="outline" data-tour="youtube-pack" onClick={() => openSetVideo()}><Movie aria-hidden="true" /> Πακέτο για YouTube…</Button>}
-        className="px-4 sm:px-6" />
+        className="px-4 sm:px-6" />}
       {plays === null && !failed ? <LoadingLine label="Φόρτωση ιστορικού…" className="py-8" />
         : failed && plays === null ? (
-          <div className="p-4 sm:p-6"><EmptyState icon={HistoryIcon} title="Δεν φορτώθηκε το ιστορικό">Δοκίμασε ξανά σε λίγο.</EmptyState></div>
+          <div className={embedded ? "p-4" : "p-4 sm:p-6"}><EmptyState icon={HistoryIcon} title="Δεν φορτώθηκε το ιστορικό">Δοκίμασε ξανά σε λίγο.</EmptyState></div>
         ) : !selected ? (
-          <div className="p-4 sm:p-6">
+          <div className={embedded ? "p-4" : "p-4 sm:p-6"}>
             {/* Nothing played yet: in an empty library the first thing to do is to add music. */}
             <EmptyLibraryGate>
               <EmptyState icon={HistoryIcon} title="Κανένα κομμάτι ακόμα">
@@ -113,11 +125,15 @@ export default function PlayHistory() {
             )}
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+          <div className={embedded ? "flex min-h-0 flex-1 flex-col overflow-hidden @min-[60rem]/history:flex-row"
+            : "flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden"}>
             <ActionContextMenu menu={sessionMenu} rowSelector="[data-session-key]" pick={row => sessions.find(s => s.key === Number(row.dataset.sessionKey))}>
             {/* The sessions are a full-height panel like the Library's left panel: a hairline and a fading scroll. */}
-            <nav aria-label="Sessions" className="flex shrink-0 flex-col border-b border-cm-border bg-cm-bg-2/40 lg:min-h-0 lg:w-72 lg:border-r lg:border-b-0">
-              <div className="scroll-fade-y px-3 pt-4 pb-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-24">
+            <nav aria-label="Sessions" className={embedded
+              ? "flex min-h-0 max-h-[40%] shrink-0 flex-col border-b border-cm-border bg-cm-bg-2/40 @min-[60rem]/history:max-h-none @min-[60rem]/history:w-72 @min-[60rem]/history:border-r @min-[60rem]/history:border-b-0"
+              : "flex shrink-0 flex-col border-b border-cm-border bg-cm-bg-2/40 lg:min-h-0 lg:w-72 lg:border-r lg:border-b-0"}>
+              <div className={embedded ? "scroll-fade-y min-h-0 flex-1 cm-no-scrollbar overflow-y-auto overscroll-contain px-3 pt-4 pb-4"
+                : "scroll-fade-y px-3 pt-4 pb-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-24"}>
               <SessionList sessions={sessions} selectedKey={selected.key} onSelect={setSelectedKey} />
               {hasMore && (
                 <Button type="button" size="sm" variant="ghost" className="mt-2 w-full" disabled={loadingMore} onClick={() => void loadOlder()}>
@@ -128,8 +144,11 @@ export default function PlayHistory() {
             </nav>
             </ActionContextMenu>
 
-            <section aria-label="Session" className="flex min-w-0 flex-1 flex-col lg:min-h-0">
-              <div className="panel-head-edge flex shrink-0 flex-wrap items-center gap-3 px-4 py-2.5 sm:px-6">
+            <section aria-label="Session" className={embedded
+              ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain @min-[60rem]/history:overflow-hidden"
+              : "flex min-w-0 flex-1 flex-col lg:min-h-0"}>
+              <div className={embedded ? "panel-head-edge flex shrink-0 flex-wrap items-center gap-3 px-4 py-2.5"
+                : "panel-head-edge flex shrink-0 flex-wrap items-center gap-3 px-4 py-2.5 sm:px-6"}>
                 <div className="min-w-0 flex-1">
                   <h2 className="text-base font-semibold text-cm-text">{dayLabel(selected.startMs)}</h2>
                   <p className="text-sm text-cm-muted tabular-nums">
@@ -137,12 +156,8 @@ export default function PlayHistory() {
                   </p>
                 </div>
                 {partial && <span className="w-full text-xs text-cm-muted">Φόρτωσε παλιότερα για όλο το session.</span>}
-                {sessionRecordings.length > 0 && (
-                  <Button type="button" size="sm" variant="soft" data-recording-review onClick={() => setReviewOpen(true)}>
-                    <RecordingReport />Αναφορά ηχογράφησης
-                  </Button>
-                )}
-                <Button type="button" size="sm" variant="soft" disabled={busy || partial} onClick={() => void saveAsSet(selected)}>
+                {!embedded && recordingReview}
+                <Button type="button" size="sm" variant="soft" disabled={busy || partial} onClick={() => void saveSession(selected)}>
                   <ListMusic />Αποθήκευση ως set
                 </Button>
                 <HoldButton key={selected.key} ref={deleteButton} size="sm" variant="ghost" disabled={busy || partial}
@@ -152,7 +167,7 @@ export default function PlayHistory() {
                 </HoldButton>
               </div>
 
-              <div className="scroll-fade-y px-4 pt-2 pb-4 sm:px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-24">
+              <HistoryTrackScroll embedded={embedded}>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-sm">
                   <thead>
@@ -200,12 +215,22 @@ export default function PlayHistory() {
                   </ActionContextMenu>
                 </table>
               </div>
-              </div>
+              </HistoryTrackScroll>
             </section>
           </div>
         )}
     </div>
   );
+}
+
+export default function PlayHistory() {
+  return <PlayHistoryBody embedded={false} />;
+}
+
+function HistoryTrackScroll({ embedded, children }: { embedded: boolean; children: ReactNode }) {
+  return embedded
+    ? <div className="scroll-fade-y shrink-0 px-4 pt-2 pb-4 @min-[60rem]/history:min-h-0 @min-[60rem]/history:flex-1 @min-[60rem]/history:overflow-y-auto @min-[60rem]/history:overscroll-contain">{children}</div>
+    : <div className="scroll-fade-y px-4 pt-2 pb-4 sm:px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-24">{children}</div>;
 }
 
 /** One day's sessions: a deleted session fades out and the ones under it slide up. */
