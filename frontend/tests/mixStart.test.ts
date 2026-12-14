@@ -203,6 +203,33 @@ describe("Set Builder wiring", () => {
     expect(src).not.toContain("api.getSetTransitions(id).catch(() => [])");
   });
 
+  test("a live save patches only its open set's pair after the reload effect, without notifying the mix again", () => {
+    const reloadListener = hook.indexOf('window.addEventListener("cratemind:set-transition"');
+    const rowListener = hook.indexOf('window.addEventListener("cratemind:set-transition-row"');
+    const effect = hook.lastIndexOf("useEffect(() => {", rowListener);
+    expect(effect).toBeGreaterThan(reloadListener);
+    const patch = hook.slice(effect, hook.indexOf("}, []);", rowListener));
+    expect(patch).toContain("if (detail == null || detail.set_id !== activeSetId.current) return;");
+    expect(patch).toContain("++transitionVersion.current;");
+    expect(patch).toContain("const key = pairKey(detail.from_track_id, detail.to_track_id);");
+    expect(patch).toContain("setTransitions(current => ({ ...current, [key]: detail }));");
+    expect(patch).toContain('window.removeEventListener("cratemind:set-transition-row", patch)');
+    expect(patch).not.toMatch(/afterSetMutation|loadSet|api\./);
+  });
+
+  test("the editor event checks its transition request number before replacing rows or notifying the mix", () => {
+    const reload = hook.slice(hook.indexOf("const reload ="), hook.indexOf('window.addEventListener("cratemind:set-transition"'));
+    expect(reload).toContain("const request = ++transitionVersion.current;");
+    const check = reload.indexOf("if (activeSetId.current !== id || request !== transitionVersion.current) return;");
+    expect(check).toBeGreaterThan(reload.indexOf("api.getSetTransitions(id).then(list =>"));
+    expect(reload.indexOf("setTransitions(transitionsByPair(list))")).toBeGreaterThan(check);
+    expect(reload.indexOf("afterSetMutation({ ok: true")).toBeGreaterThan(check);
+    expect(hook).toContain("const transitionRequest = ++transitionVersion.current;");
+    expect(hook).toContain("const nextTransitions = transitionRequest === transitionVersion.current ? fetchedTransitions : null;");
+    expect(hook).toContain("if (nextTransitions) setTransitions(transitionsByPair(nextTransitions));");
+    expect(hook).toContain("return { tracks: data.tracks.map(row => row.track), transitions: nextTransitions };");
+  });
+
   test("the pill's ▶ asks for a second press while a set mix runs", () => {
     const start = hook.indexOf("function previewTransition(");
     expect(hook.slice(start, hook.indexOf("\n  }\n", start))).toContain("shouldRequireSecondPress(slots, deckIsPlaying, setTrackIds, getMixSession())");

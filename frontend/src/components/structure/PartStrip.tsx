@@ -61,6 +61,8 @@ function bracketValueText({ kind, atS }: StripBracket, chips: readonly PartChip[
   return `${name}${chip.bars > 0 ? ` ${chip.bars}` : ""} · ${time}`;
 }
 
+const DRAG_PX = 4;
+
 function MovableBracket({ bracket, edges, chips, duration, dense, callbacks }: {
   bracket: StripBracket; edges: readonly number[]; chips: readonly PartChip[]; duration: number; dense: boolean; callbacks: Callbacks;
 }) {
@@ -72,7 +74,7 @@ function MovableBracket({ bracket, edges, chips, duration, dense, callbacks }: {
     const press = drag.current;
     if (!press || press.id !== event.pointerId) return null;
     const dx = event.clientX - press.x;
-    return dx === 0 ? press.startS : snapEdge(edges, press.startS + dx * press.secondsPerPx);
+    return Math.abs(dx) < DRAG_PX ? press.startS : snapEdge(edges, press.startS + dx * press.secondsPerPx);
   };
   const drop = (event: PointerEvent<HTMLDivElement>) => {
     if (drag.current?.id !== event.pointerId) return;

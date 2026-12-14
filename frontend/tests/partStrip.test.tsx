@@ -246,6 +246,14 @@ test("the strip reads current callback refs and leaves context menus to the host
   expect(source).not.toMatch(/contextmenu|text-\[|text-legend/i);
 });
 
+test("the bracket target holds its press position for movement under four pixels in either direction", () => {
+  const source = readFileSync(resolve(src, modulePath), "utf8");
+  expect(source).toContain("const DRAG_PX = 4;");
+  const target = source.slice(source.indexOf("const target ="), source.indexOf("const drop ="));
+  expect(target).toContain("const dx = event.clientX - press.x;");
+  expect(target).toContain("Math.abs(dx) < DRAG_PX ? press.startS : snapEdge(edges, press.startS + dx * press.secondsPerPx)");
+});
+
 // Use the bundler's import scanner so mixed type/value imports, re-exports and dynamic imports
 // are followed, while type-only references never enter the walk.
 const transpilers = {

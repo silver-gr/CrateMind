@@ -40,6 +40,7 @@ export function useSetEditor(setId: number | null, { followOutsideWrites = false
   const activeSetId = useRef(setId);
   activeSetId.current = setId;
   const loadVersion = useRef(0);
+  const transitionVersion = useRef(0);
   const [analysis, setAnalysis] = useState<SetAnalysis | null>(null);
   // The transition editor's pair, by its outgoing row's index.
   const [editorIndex, setEditorIndex] = useState<number | null>(null);
@@ -53,7 +54,7 @@ export function useSetEditor(setId: number | null, { followOutsideWrites = false
   const { load, slots, deckIsPlaying } = usePlayer();
   const previewPress = useRef(createSecondPress());
 
-  /** `transitions` is null when only the transitions fetch failed: callers keep the ones they have. */
+  /** `transitions` is null when that fetch failed or was superseded: callers keep the ones they have. */
   const loadSet = useCallback(async (id: number): Promise<{ tracks: Track[]; transitions: SetTransition[] | null } | null> => {
     if (activeSetId.current !== id) return null;
     const version = ++loadVersion.current;
@@ -62,12 +63,14 @@ export function useSetEditor(setId: number | null, { followOutsideWrites = false
     if (activeSetId.current !== id || version !== loadVersion.current) return null;
     setRows(data.tracks);
     setLoadedSetId(id);
-    const [nextAnalysis, notes, nextTransitions, nextElsewhere] = await Promise.all([
+    const transitionRequest = ++transitionVersion.current;
+    const [nextAnalysis, notes, fetchedTransitions, nextElsewhere] = await Promise.all([
       // Pills are an overlay: a failed transitions fetch must not fail the set load.
       api.setAnalysis(id), api.listAllPairNotes(), api.getSetTransitions(id).catch(() => null),
       api.getSetTransitionsElsewhere(id).catch(() => []),
     ]);
     if (activeSetId.current !== id || version !== loadVersion.current) return null;
+    const nextTransitions = transitionRequest === transitionVersion.current ? fetchedTransitions : null;
     setAnalysis(nextAnalysis);
     setAnalysisRows(data.tracks);
     setPairNotes(newestPairNotes(notes)); // newest note per ordered pair wins
@@ -81,8 +84,9 @@ export function useSetEditor(setId: number | null, { followOutsideWrites = false
     const reload = () => {
       const id = activeSetId.current;
       if (id === null) return;
+      const request = ++transitionVersion.current;
       api.getSetTransitions(id).then(list => {
-        if (activeSetId.current !== id) return;
+        if (activeSetId.current !== id || request !== transitionVersion.current) return;
         setTransitions(transitionsByPair(list));
         // A running mix of this set plays the saved (or reset) transition from its next pair on.
         afterSetMutation({ ok: true, setId: id, tracks: rowsRef.current.map(row => row.track), transitions: list });
@@ -90,6 +94,19 @@ export function useSetEditor(setId: number | null, { followOutsideWrites = false
     };
     window.addEventListener("cratemind:set-transition", reload);
     return () => window.removeEventListener("cratemind:set-transition", reload);
+  }, []);
+
+  // A live drag has already patched the running queue. Apply just its row to the open set.
+  useEffect(() => {
+    const patch = (e: Event) => {
+      const detail = (e as CustomEvent<SetTransition>).detail;
+      if (detail == null || detail.set_id !== activeSetId.current) return;
+      ++transitionVersion.current;
+      const key = pairKey(detail.from_track_id, detail.to_track_id);
+      setTransitions(current => ({ ...current, [key]: detail }));
+    };
+    window.addEventListener("cratemind:set-transition-row", patch);
+    return () => window.removeEventListener("cratemind:set-transition-row", patch);
   }, []);
 
   // A profile write that names its fields (this page's energy meter, a deck, a pad bank, an undo) shows in the rows at once.
