@@ -169,7 +169,7 @@ Tags, cues, profiles, sets, play history, analysis/provider state, canonical dec
 
 ## Locations, recovery and rollback
 
-Tauri supplies an app-owned data root. Python alone owns `active.json`, the active `datasets/<generation>/` pair and `exchange-state.json`. Per-device settings live in `desktop-config.json` and `preferences.json`. Media caches are scoped to the active generation. Bundled resources are read-only inputs.
+Tauri supplies an app-owned data root. Python alone owns `active.json`, the active `datasets/<generation>/` pair and `exchange-state.json`. Per-device settings live in `desktop-config.json` and `preferences.json`. Each launch, before the page can save anything, copies `preferences.json` byte for byte into `backups/preferences/preferences-<UTC stamp>.json` when it differs from the newest copy, keeping the newest 30 (`desktop_runtime/preferences.keep_preferences_copy`; a failed copy is logged and never stops the launch); to go back to one, quit the app and copy it over `preferences.json`. Media caches are scoped to the active generation. Bundled resources are read-only inputs.
 
 The exchange directory retains immutable archives, previews and interrupted publication records. Normal archive retention is ten; the active baseline and conflict archives are protected. Generation directories are retained for rollback. Low-space errors preserve existing data. Do not manually replace active DB/WAL files or edit snapshot lineage to silence a conflict.
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+import sys
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -309,6 +310,14 @@ def backup_on_launch() -> Path | None:
     started = time.perf_counter()
     root = Path(_settings.backup_path).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
+    if _settings.dataset_root:
+        # The settings beside the dataset, copied at every launch that finds them changed (a bundle follows the
+        # databases only). A failed copy is logged and never keeps the library from opening.
+        from .desktop_runtime.preferences import keep_preferences_copy
+        try:
+            keep_preferences_copy(Path(_settings.dataset_root).expanduser(), root)
+        except OSError as exc:
+            print(f"CrateMind preferences copy failed: {type(exc).__name__}", file=sys.stderr, flush=True)
     timings: dict = {}
     with backup_root_lock(root):
         reason, bundle = _launch_skip_reason(root, _settings.db_file)

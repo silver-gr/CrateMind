@@ -5,17 +5,26 @@ import json
 import os
 import tempfile
 import threading
+from datetime import UTC, datetime
 from pathlib import Path
 
 _lock = threading.RLock()
 
+# Launch copies of preferences.json kept in <backups>/preferences/ (about 12 KB each). Not the bundles' 1 to 7:
+# a copy is taken at every launch that finds the file changed, so a few relaunches must not push out a good one.
+PREFERENCE_COPIES = 30
+
 
 def atomic_json(path: Path, value: dict) -> None:
+    atomic_bytes(path, json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8"))
+
+
+def atomic_bytes(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, staging = tempfile.mkstemp(prefix="." + path.name, dir=path.parent)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump(value, stream, ensure_ascii=False, indent=2, allow_nan=False)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(staging, path)
@@ -23,6 +32,28 @@ def atomic_json(path: Path, value: dict) -> None:
         _sync_directory(path.parent)
     finally:
         Path(staging).unlink(missing_ok=True)
+
+
+def keep_preferences_copy(root: Path, backups: Path, keep: int = PREFERENCE_COPIES) -> Path | None:
+    """At launch, before the page can save anything: copy `root`/preferences.json, byte for byte, into
+    `backups`/preferences/ when it differs from the newest copy there, and keep the newest `keep`. None without
+    the file. (2026-12-14: a startup race saved the defaults over the settings, and no copy of them existed.)"""
+    source = root / "preferences.json"
+    with _lock:
+        if not source.is_file():
+            return None
+        data = source.read_bytes()
+    folder = backups / "preferences"
+    copies = sorted(folder.glob("preferences-*.json")) if folder.is_dir() else []
+    if copies and copies[-1].read_bytes() == data:
+        newest = copies[-1]
+    else:
+        newest = folder / f"preferences-{datetime.now(UTC).strftime('%Y%m%dT%H%M%S%fZ')}.json"
+        atomic_bytes(newest, data)
+        copies.append(newest)
+    for old in copies[:-max(1, keep)]:
+        old.unlink(missing_ok=True)
+    return newest
 
 
 def read_preferences(root: Path) -> dict[str, str]:
