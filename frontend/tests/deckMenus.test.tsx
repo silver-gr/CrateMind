@@ -274,7 +274,7 @@ describe("cue pad menu", () => {
     select(find(entries, "Cue στο τρέχον σημείο"));
     expect(calls).toEqual([{ name: "assign", args: [7] }, { name: "capture", args: [] }]);
     const none = find(cuePadMenuEntries(padContext({ cues: [] })), "Ανάθεση αποθηκευμένου cue");
-    expect(none.type === "sub" && labels(none.entries)).toEqual(["Δεν υπάρχουν αποθηκευμένα cues."]);
+    expect(none).toMatchObject({ type: "sub", disabled: true, entries: [] });
   });
 
   test("a suggested (ghost) pad offers jump and keep first", () => {

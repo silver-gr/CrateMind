@@ -51,7 +51,7 @@ describe("the ProjectM background", () => {
   });
 
   test("«Μόνο όταν παίζει μουσική»: it stays through a gap between tracks, fades, then goes; off, it always shows", () => {
-    expect(DEFAULT_PREFS.backgroundOnlyPlaying).toBe(false);
+    expect(DEFAULT_PREFS.backgroundOnlyPlaying).toBe(true);
     expect(musicStages(false, false)).toEqual([[0, "on"]]);
     expect(musicStages(true, true)).toEqual([[0, "on"]]);
     expect(musicStages(true, false)).toEqual([[MUSIC_HOLD_MS, "leaving"], [MUSIC_HOLD_MS + MUSIC_FADE_MS, "off"]]);

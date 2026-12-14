@@ -46,10 +46,8 @@ export function cuePadMenuEntries(ctx: CuePadMenuContext): MenuEntry[] {
     SEPARATOR,
     { type: "item", icon: Crosshair, label: "Cue στο τρέχον σημείο", disabled: !!captureReason, reason: captureReason, onSelect: ctx.capture },
     {
-      type: "sub", icon: Plus, label: "Ανάθεση αποθηκευμένου cue",
-      entries: ctx.cues.length
-        ? ctx.cues.map((cue): MenuEntry => ({ type: "item", label: cue.label, onSelect: () => ctx.assign(cue.id) }))
-        : [{ type: "label", label: "Δεν υπάρχουν αποθηκευμένα cues." }],
+      type: "sub", icon: Plus, label: "Ανάθεση αποθηκευμένου cue", disabled: !ctx.cues.length,
+      entries: ctx.cues.map((cue): MenuEntry => ({ type: "item", label: cue.label, onSelect: () => ctx.assign(cue.id) })),
     },
     settings,
   ]);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { cn } from "../lib/cn";
 import { padBankMenuEntries, type PadTrackValues } from "../lib/bankPads";
 import { cuePadMenuEntries } from "../lib/menus/cuePadMenu";
@@ -61,6 +61,7 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
   const create = (index: number) => { setPendingSlot(index); Promise.resolve(onCreate(index)).finally(() => setPendingSlot(null)); };
   const keep = onKeep && ((index: number) => { setEditing(null); setPendingSlot(index); onKeep(index).finally(() => setPendingSlot(null)); });
   const openEditor = (index: number | null, deleting = false) => { setConfirmDelete(deleting); setEditing(index); };
+  const grid = useRef<HTMLDivElement>(null);
   // The same actions as the pad, its settings icon and its editor; a right-click never presses the pad.
   const padMenu: MenuSource<number> = {
     entries: index => {
@@ -76,8 +77,10 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
         settings: () => openEditor(index),
         deleteCue: () => openEditor(index, true),
       });
-      // The other pad banks, for a deck without the controller at hand.
-      return deck ? [...entries, SEPARATOR, { type: "sub", icon: LayoutGrid, label: "Ομάδα pads", entries: padBankMenuEntries(bank, next => setPadBank(deck, next)) }] : entries;
+      // The other pad banks, only where the bank rail beside the pads is hidden (a pad box under 180 px): the rail's
+      // four buttons do the same, so with it on screen the menu does not repeat them (the owner's, 2026-12-14).
+      const railShown = !!grid.current?.closest("[data-cue-pad-bank]")?.querySelector("[data-pad-bank-switch]")?.getClientRects().length;
+      return deck && !railShown ? [...entries, SEPARATOR, { type: "sub", icon: LayoutGrid, label: "Ομάδα pads", entries: padBankMenuEntries(bank, next => setPadBank(deck, next)) }] : entries;
     },
   };
   // Any other bank shows what its pads do instead of the cues; the cue bank below is untouched by it.
@@ -85,7 +88,7 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
   return (
     <PadBox deck={deck} bank="cue" mirrored={mirrored} className={className}>
       <ActionContextMenu rowSelector="[data-cue-number]" pick={row => Number(row.dataset.cueNumber) - 1} menu={padMenu}>
-      <div className={PAD_GRID} role="group" aria-label="Cue pads 1–8">
+      <div ref={grid} className={PAD_GRID} role="group" aria-label="Cue pads 1–8">
         {slots.map((_, index) => {
           const { cue, ghost, pending } = padAt(index);
           // A cue's own name, shown on the pad face in place of its millisecond line. A part's start suggested on an empty

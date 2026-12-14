@@ -167,7 +167,7 @@ export const DEFAULT_PREFS: Prefs = {
   maximizerCeilingDb: -1,
   recordingFormat: "wav",
   background: "quiet",
-  backgroundOnlyPlaying: false,
+  backgroundOnlyPlaying: true,
   waveformZoomBars: 8,
   waveformPalette: "theme",
   waveformStrongGrid: false,
