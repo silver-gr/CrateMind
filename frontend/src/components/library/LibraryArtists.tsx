@@ -28,8 +28,8 @@ import { Tip } from "../ui/tooltip";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cm-cyan/60";
 
-/** «1 καλλιτέχνης», «12 καλλιτέχνες». */
-const artistsLabel = (n: number) => `${n.toLocaleString("el-GR")} ${n === 1 ? "καλλιτέχνης" : "καλλιτέχνες"}`;
+/** «1 καλλιτέχνης», «12 καλλιτέχνες», the number in bold as the chips' counts are (the owner, 2026-12-14). */
+const artistsLabel = (n: number) => <><span className="font-bold">{n.toLocaleString("el-GR")}</span> {n === 1 ? "καλλιτέχνης" : "καλλιτέχνες"}</>;
 
 /** Pointer clicks drop focus so Space/J/K keep reaching the player (keyboard activation keeps it). */
 function blurAfterPointer(event: MouseEvent<HTMLElement>) {
