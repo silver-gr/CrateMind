@@ -101,7 +101,18 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
   const osReduce = useReducedMotion();
   const [theme] = useTheme();
   const [zoom, setZoom] = useState(() => clampViewBars(view.bars));
-  useEffect(() => { setZoom(clampViewBars(view.bars)); }, [view.bars]);
+  /** The zoom as of the last event, so several wheel events between two renders add up. */
+  const zoomNow = useRef(zoom);
+  useEffect(() => { const next = clampViewBars(view.bars); zoomNow.current = next; setZoom(next); }, [view.bars]);
+  /** A zoom of the user's own goes to the parent in the same event (the overview's viewport follows it), so the two
+   *  values change in one render. Reported from an effect, a render later, a fast pinch left the stage and the parent
+   *  one step out of phase and they swapped values without end (React error #185, 2026-12-14). */
+  function userZoom(next: number) {
+    if (next === zoomNow.current) return;
+    zoomNow.current = next;
+    setZoom(next);
+    live.current.props.onZoomChange?.(next);
+  }
   const outDetail = useDetail(out.trackId, out.revision);
   const inDetail = useDetail(inn.trackId, inn.revision);
 
@@ -120,11 +131,6 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
 
   const live = useRef({ props, zoom, outDetail, inDetail, palette, strongGrid, theme, reduce: !!osReduce || prefReduce });
   live.current = { props, zoom, outDetail, inDetail, palette, strongGrid, theme, reduce: !!osReduce || prefReduce };
-  // A zoom of the user's own (not one the view prop set) goes to the parent, so the overview's viewport follows it.
-  useEffect(() => {
-    const P = live.current.props;
-    if (zoom !== clampViewBars(P.view.bars)) P.onZoomChange?.(zoom);
-  }, [zoom]);
 
   function color(name: string): string {
     let v = colors.current.get(name);
@@ -613,13 +619,13 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       e.preventDefault();
       if (e.ctrlKey) {
         const delta = e.deltaY || e.deltaX;
-        setZoom(z => clampViewBars(z * Math.exp(delta * 0.002)));
+        userZoom(clampViewBars(zoomNow.current * Math.exp(delta * 0.002)));
         return;
       }
       if (e.shiftKey) {
         const px = knobWheelPx(e);
         const step = wheelGate(gesture, px, e.timeStamp, WHEEL_GAP_MS, WHEEL_PX);
-        if (step) setZoom(z => zoomStep(z, step));
+        if (step) userZoom(zoomStep(zoomNow.current, step));
         return;
       }
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;

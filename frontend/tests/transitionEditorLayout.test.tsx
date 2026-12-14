@@ -115,6 +115,15 @@ describe("zoom", () => {
     expect(VIEW_MAX_BARS).toBe(ZOOM_MAX_BARS);
   });
 
+  test("the stage reports its own zoom in the event, never from an effect", () => {
+    // Two effects (the prop into the state, the state back to the parent) swapped values without end after a fast
+    // pinch: React error #185 in the installed app, 2026-12-14. No DOM renderer runs effects in this suite, so the
+    // source is pinned.
+    expect(waveform).not.toMatch(/useEffect\(\(\) => \{[^}]*onZoomChange/);
+    expect(waveform).toContain("live.current.props.onZoomChange?.(next)");
+    expect(waveform).not.toMatch(/setZoom\(z =>/);
+  });
+
   test("wheelGate: a gesture steps at once, then once per 50 px of travel, keeping the rest", () => {
     const g: WheelGesture = { at: -Infinity, travel: 0 };
     expect(wheelGate(g, 4, 1000, 160, 50)).toBe(1);
