@@ -112,9 +112,11 @@ function PhrasePlace({ spot, place }: { spot: BlockSpot; place: NonNullable<Retu
 /**
  * The centre cell's two lines, under the playhead: whether the two keys mix («KEY ✓ 8A · 9A», only the mark is coloured), then
  * which deck follows the other while a Sync lock holds («B ακολουθεί A», in the follower's colour), else how far apart the
- * two tempos are («Δ 1.1 BPM»). Each line is left out while a deck has nothing to compare.
+ * two tempos are («Δ 1.1 BPM»). Each line is left out while a deck has nothing to compare. `large`: the lines on their own
+ * between the cell's corner buttons and its bottom row, in the 12 px type (the row with «Γραμμή φράσεων» is 82 px tall,
+ * the owner, 2026-12-14: "we have space unused"); otherwise 10 px, the first line between the corner buttons.
  */
-export function FactsCentre() {
+export function FactsCentre({ large = false }: { large?: boolean }) {
   const follower = useSyncLock();
   const tempos = useDeckTempos();
   const decks = useDeckKeys();
@@ -123,9 +125,10 @@ export function FactsCentre() {
   const keys = keyRelation(soundingKey(decks.A.key, decks.A.shift), soundingKey(decks.B.key, decks.B.shift));
   const gap = tempoGapText(tempos.A, tempos.B);
   return (
-    // The mono's spaces drawn 4 px wide (6 before), so the widest pair, «KEY ✕ 12A · 11B», keeps clear of «Q» and the settings
+    // The mono's spaces drawn 2 px narrower, so the widest pair, «KEY ✕ 12A · 11B», keeps clear of «Q» and the settings
     // button in the corners beside it (the owner, 2026-12-14).
-    <div className="grid h-[30px] grid-rows-[18px_12px] place-items-center whitespace-nowrap font-mono text-legend font-bold leading-none [word-spacing:-2px]">
+    <div className={cn("grid h-[30px] place-items-center whitespace-nowrap font-mono font-bold leading-none [word-spacing:-2px]",
+      large ? "grid-rows-[16px_14px] text-xs" : "grid-rows-[18px_12px] text-legend")}>
       {keys && (
         <Tip side="bottom" text={keys.fit ? "Τα δύο keys ταιριάζουν" : "Τα δύο keys δεν ταιριάζουν"}>
         <span className="row-start-1 text-cm-text/85">

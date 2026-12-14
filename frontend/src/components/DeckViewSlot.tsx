@@ -141,6 +141,8 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   // Between the two decks' inner rails it is a cell of its own: the same glass with the backdrop's colours pushed up.
   // Its buttons' tooltips open away from the lanes: under the row when the screen is on top, over it when at the bottom.
   const tipSide = position === "top" ? "bottom" : "top";
+  // The facts row holds «Γραμμή φράσεων» under the overviews in these modes, 22 px taller (lib/deckView.ts deckViewHeight).
+  const tallFacts = blocks && mode !== "compact";
   const foldLabel = collapsed ? "Εμφάνιση κυματομορφών" : "Απόκρυψη κυματομορφών";
   const centre = (
     <div data-deck-spine onPointerDown={e => e.stopPropagation()}
@@ -161,9 +163,11 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
               aria-label={quantizeLabel(quantize)} onClick={() => setQuantize(!quantize)}>Q</button>
           </Tip>
         )}
-        <div className="col-start-2 row-start-1"><FactsCentre /></div>
+        {/* With «Γραμμή φράσεων» the row is 22 px taller: the KEY and BPM lines leave the corners' row for the middle, larger. */}
+        <div className="col-start-2 row-start-1">{!tallFacts && <FactsCentre />}</div>
         {mode === "full" && <WaveViewMenu tipSide={tipSide} buttonClass={spineBtn} />}
       </div>
+      {tallFacts && <div className="my-auto w-full"><FactsCentre large /></div>}
       {mode !== "compact" && (
         <div className="mt-auto grid w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-x-1">
           {mode === "full" && (
