@@ -77,13 +77,13 @@ import { cn } from "../lib/cn";
 import { ANALYSIS_FINISHED, BPM_UPDATED, applyBpmFields, queryFollowsUpdate, type BpmUpdatedDetail } from "../lib/bpmUpdates";
 import { sortTracks, type SortKey } from "../lib/trackSort";
 import { hasSortToken, librarySideBySide, totalDurationLabel } from "../lib/libraryExtras";
-import { INSPECTOR_WIDTH, PageLeftRail, PageRail, PageRailContext, useLeftRailShown } from "../lib/pageRail";
+import { INSPECTOR_WIDTH, LEFT_PANEL_WIDTH, PageLeftRail, PageRail, PageRailContext, useLeftRailShown } from "../lib/pageRail";
 import { RIGHT_PANEL_KEY, usePagePanel } from "../lib/pagePanels";
 import SetSplitColumn from "../components/library/SetSplitColumn";
 import { SplitMixControls } from "../components/library/SplitMixControls";
 import LibrarySplitColumn from "../components/library/LibrarySplitColumn";
 import TaggingQueuePage from "./TaggingQueue";
-import { SPLIT_PARTS, splitRoom } from "../lib/librarySplit";
+import { panelToFold, SPLIT_PARTS, splitRoom } from "../lib/librarySplit";
 import { useSessionPlays } from "../lib/useSessionPlays";
 import { useAuditionAt } from "../lib/auditionAt";
 import { useSoundSort } from "../lib/useSoundSort";
@@ -282,53 +282,84 @@ export default function Library() {
   });
   // The top bar's buttons show and hide the two panels; the inspector's state is a preference like the side panel's.
   const [inspectorHidden, setInspectorHidden] = usePref("libraryInspectorHidden");
-  // The left panel's top-bar button wears the open tab's glyph and names it in its
-  // tooltip («Απόκρυψη ιστορικού»), so both follow the tab.
-  const openTab = LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab);
-  usePagePanel("left", LIBRARY_SIDE_PANEL_TITLE, openTab?.panelName ?? "φίλτρων", facetPanel.open,
-    () => { const now = getPref("libraryFacetPanel"); setPref("libraryFacetPanel", { ...now, open: !now.open }); },
-    openTab?.icon);
-  usePagePanel("right", "Track και Set", "στοιχείων track", !inspectorHidden, () => setInspectorHidden(!inspectorHidden));
   const [splitPref] = usePref("librarySplit");
   const [splitPart] = usePref("librarySplitPart");
   const splitLabels = SPLIT_PARTS[splitPart];
-  const toggleSplit = useCallback(() => setPref("librarySplit", !getPref("librarySplit")), []);
+  const [keep, setKeep] = useState<"left" | "right" | null>(null);
+  const toggleSplit = useCallback(() => {
+    const opening = !getPref("librarySplit");
+    if (opening) setKeep(null);
+    setPref("librarySplit", opening);
+  }, []);
   usePagePanel("split", splitLabels.title, splitLabels.name, splitPref, toggleSplit, SplitView);
 
   // Wide enough, the inspector sits beside the table in the shell's right rail (so beside a dock in the page column it runs to
   // the window's bottom, as in Set Builder); narrower, it stacks under the table in the page. The page's own width leaves out a
   // railed inspector, so the switch point stays where it was while the inspector lived in the page. The same holds for the left
   // panel, which takes the shell's left column while no sidebar column is shown and the page is wide.
-  const railAvailable = useContext(PageRailContext) !== null;
+  const rightRail = useContext(PageRailContext);
   const leftRailShown = useLeftRailShown();
   // Under `lg` the panel overlays the table rather than taking width from it, so it stays in the page there.
   const panelStatic = useMediaQuery(LIBRARY_PANEL_STATIC_QUERY);
   const pageRef = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(true);
-  // The page column's width while the split is on (0 = not measured yet, and always 0 with the split off, so the page
-  // renders no more often than before).
-  const [pageWidth, setPageWidth] = useState(0);
+  // The width available to the page and its rails while the split is on (0 = off or not measured yet).
+  const [available, setAvailable] = useState(0);
+  const [leftWidth, setLeftWidth] = useState(LEFT_PANEL_WIDTH);
+  const [leftRailBorder, setLeftRailBorder] = useState(0);
   const leftRailed = leftRailShown && wide && panelStatic;
   useLayoutEffect(() => {
     const el = pageRef.current;
     if (!el) return;
-    // Read from the layout, never a stored width: during an inspector drag a stored one is a frame behind the new width.
+    const leftRail = document.getElementById("library-facet-panel")?.closest<HTMLElement>("[data-page-left-rail]");
+    // Measure the page and the space the rails occupy together. A fold transfers width from the rail to the page.
     const update = () => {
-      const left = document.getElementById("library-facet-panel");
-      const leftOut = left?.closest("[data-page-left-rail]") ? left.getBoundingClientRect().width : 0;
-      const width = el.getBoundingClientRect().width + leftOut;
-      setWide(railed => librarySideBySide(width, rightPanelWidth, railAvailable && railed));
-      setPageWidth(splitPref ? Math.round(el.getBoundingClientRect().width) : 0);
+      const leftOut = leftRail?.getBoundingClientRect().width ?? 0;
+      const track = rightRail?.querySelector("[data-library-track-column]");
+      const rightOut = track?.getBoundingClientRect().width ?? 0;
+      const pageAndLeft = el.getBoundingClientRect().width + leftOut;
+      setWide(librarySideBySide(pageAndLeft, rightOut, Boolean(track)));
+      setAvailable(splitPref ? Math.round(pageAndLeft + rightOut) : 0);
+      // The left rail's border takes space with the panel, including when a stored width is about to be restored.
+      const border = splitPref && leftRail ? getComputedStyle(leftRail) : null;
+      setLeftRailBorder(border ? parseFloat(border.borderLeftWidth) + parseFloat(border.borderRightWidth) : 0);
     };
     update(); // before the first paint, so the inspector never starts in the wrong place
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
     observer.observe(el);
+    if (leftRail) observer.observe(leftRail);
+    if (rightRail) observer.observe(rightRail);
     return () => observer.disconnect();
-  }, [rightPanelWidth, railAvailable, leftRailShown, splitPref]);
+  }, [leftRailed, rightRail, splitPref]);
+  const prefLeft = facetPanel.open && leftRailed ? leftWidth + leftRailBorder : null;
+  const prefRight = !inspectorHidden && wide ? rightPanelWidth : null;
+  const folded = splitPref && available > 0 ? panelToFold({ available, left: prefLeft, right: prefRight, keep }) : null;
+  const leftFolded = folded === "left" || folded === "both";
+  const trackFolded = folded === "right" || folded === "both";
+  const leftShown = facetPanel.open && !leftFolded;
+  const trackShown = !inspectorHidden && !trackFolded;
+  const pageWidth = available - (leftShown ? prefLeft ?? 0 : 0) - (trackShown ? prefRight ?? 0 : 0);
   const room = splitRoom(pageWidth);
   const splitShown = splitPref && wide && room !== null;
   const tagShown = splitShown && splitPart === "tag";
+
+  // The left button wears its open tab's glyph and name. Both buttons explain a temporary fold.
+  const openTab = LIBRARY_PANEL_TAB_LABELS.find(item => item.value === facetPanel.tab);
+  const leftName = openTab?.panelName ?? "φίλτρων";
+  const trackName = "στοιχείων track";
+  const foldedName = (name: string) => `${name} · κρύφτηκε για να χωρέσει η στήλη ${splitLabels.name}`;
+  usePagePanel("left", LIBRARY_SIDE_PANEL_TITLE, leftFolded ? foldedName(leftName) : leftName, leftShown, () => {
+    if (leftFolded) { setKeep("left"); return; }
+    const now = getPref("libraryFacetPanel");
+    if (!now.open) setKeep("left");
+    setPref("libraryFacetPanel", { ...now, open: !now.open });
+  }, openTab?.icon);
+  usePagePanel("right", "Track και Set", trackFolded ? foldedName(trackName) : trackName, trackShown, () => {
+    if (trackFolded) { setKeep("right"); return; }
+    if (inspectorHidden) setKeep("right");
+    setInspectorHidden(!inspectorHidden);
+  });
 
   const listRequest = useRef<AbortController | null>(null);
   const listMounted = useRef(false);
@@ -648,11 +679,14 @@ export default function Library() {
   const showParam = params.get("show");
   useEffect(() => {
     if (tabParam === null && panelParam === null && trackParam === null && drawerParam === null && showParam === null) return;
-    if (tabParam === "sets") { setTab("sets"); setPref("libraryInspectorHidden", false); }
+    if (tabParam === "sets") { setKeep("right"); setTab("sets"); setPref("libraryInspectorHidden", false); }
     const panelTab = isLibraryPanelTab(panelParam) ? panelParam : tabParam === "crates" ? "crates" : null;
-    if (panelTab) setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: true, tab: panelTab });
+    if (panelTab) {
+      setKeep("left");
+      setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: true, tab: panelTab });
+    }
     const id = Number(trackParam);
-    if (Number.isInteger(id) && id > 0) { setPref("libraryInspectorHidden", false); selectFromUser(id); }
+    if (Number.isInteger(id) && id > 0) { setKeep("right"); setPref("libraryInspectorHidden", false); selectFromUser(id); }
     if (isLibraryDrawerPart(drawerParam)) setDrawer(drawerParam);
     // «Εμφάνιση στη συλλογή» (`&show=1`): the table comes back in place of a view, and `revealing` waits for the row.
     const reveal = showParam !== null && Number.isInteger(id) && id > 0;
@@ -882,6 +916,7 @@ export default function Library() {
         await api.createSearch(name, nameDialog.query);
         setCrateRevision(r => r + 1);
         bumpMembership();
+        setKeep("left");
         setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: true, tab: "crates" });
         toast.success(`Δημιουργήθηκε το crate "${name}"`);
       }
@@ -1397,15 +1432,16 @@ export default function Library() {
           {!inView && !listFailed && total === null && !loading && <ReadFailure message="Το σύνολο των κομματιών είναι άγνωστο."
             onRetry={() => void load(appliedQuery)} />}
           {!inView && cut && !listFailed && <p role="note" data-list-cut className="mt-2 text-xs leading-5 text-cm-muted">{cutNotice(tracks.length, total, appliedQuery)}</p>}
-          {splitPref && !splitShown && pageWidth > 0 && <p role="note" data-split-no-room className="mt-2 text-xs leading-5 text-cm-muted">{splitLabels.noRoom}</p>}
+          {splitPref && !splitShown && available > 0 && <p role="note" data-split-no-room className="mt-2 text-xs leading-5 text-cm-muted">{splitLabels.noRoom}</p>}
         </div>
         {/* The stacked table leaves room for the four fixed parts and one full view button. */}
         <div className={cn("relative flex", wide ? "min-h-0 flex-1" : "h-[min(55dvh,28rem)] min-h-56")}>
         {/* Without a sidebar column and side by side: in the shell's left column, from under the top bar down. */}
-        <PageLeftRail inline={!leftRailed} empty={!facetPanel.open}>
+        <PageLeftRail inline={!leftRailed} empty={!leftShown}>
         <LibrarySidePanel
           railed={leftRailed}
-          open={facetPanel.open}
+          open={leftShown}
+          onWidth={setLeftWidth}
           tab={facetPanel.tab}
           draft={query}
           applied={appliedQuery}
@@ -1506,6 +1542,7 @@ export default function Library() {
       {/* side by side: in the shell's right rail, so beside a dock in the page column it runs to the window's bottom */}
       <PageRail inline={!wide}>
       <Tabs
+        data-library-track-column
         value={tab}
         onValueChange={value => setTab(value as SidebarTab)}
         style={{ "--library-sidebar-width": `${rightPanelWidth}px` } as CSSProperties}
@@ -1513,7 +1550,7 @@ export default function Library() {
         // tabs are a card of their own that stays put above the scrolling ones.
         className={cn("relative min-w-0 shrink-0 border-cm-border", wide
           ? "h-full w-[var(--library-sidebar-width)] gap-3"
-          : "gap-0 border-t", inspectorHidden && "hidden")}
+          : "gap-0 border-t", !trackShown && "hidden")}
       >
         <ResizeHandle
           orientation="vertical"
@@ -1576,7 +1613,7 @@ export default function Library() {
           <TabsContent value="sets" forceMount className="data-[state=inactive]:hidden">
             {/* The active set's panel is its own cards, as Set Builder's right panel. */}
             <ActiveSetPanel
-              shown={tab === "sets" && !inspectorHidden}
+              shown={tab === "sets" && trackShown}
               sets={sets}
               setsState={setsState}
               onRetrySets={refreshSets}

@@ -60,10 +60,14 @@ describe("a page's left panel as the main sidebar", () => {
 
   test("the Library rails its side panel only side by side and where the panel is static (lg); narrower it stays in the page", () => {
     expect(library).toContain("const leftRailed = leftRailShown && wide && panelStatic;");
-    expect(library).toContain("<PageLeftRail inline={!leftRailed} empty={!facetPanel.open}>");
+    expect(library).toContain("<PageLeftRail inline={!leftRailed} empty={!leftShown}>");
     expect(library).toContain("railed={leftRailed}");
+    expect(library).toMatch(/<LibrarySidePanel\s+railed=\{leftRailed\}\s+open=\{leftShown\}\s+onWidth=\{setLeftWidth\}/);
+    expect(panel).toContain("useLayoutEffect(() => onWidth(size), [onWidth, size]);");
     // The 896 px switch counts a railed left panel back into the page, so the panel's move never flips the layout.
-    expect(library).toContain('const leftOut = left?.closest("[data-page-left-rail]") ? left.getBoundingClientRect().width : 0;');
+    expect(library).toContain('const leftRail = document.getElementById("library-facet-panel")?.closest<HTMLElement>("[data-page-left-rail]");');
+    expect(library).toContain("const leftOut = leftRail?.getBoundingClientRect().width ?? 0;");
+    expect(library).toContain("setWide(librarySideBySide(pageAndLeft, rightOut, Boolean(track)));");
     // In the column the panel is static at its own width, keeps its handle, and Escape (an overlay's close) leaves it alone.
     expect(panel).toContain('? "relative w-[var(--library-panel-width)] bg-cm-bg-2/40"');
     expect(panel).toContain('railed ? "flex" : "hidden lg:flex"');

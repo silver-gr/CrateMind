@@ -40,6 +40,19 @@ export function splitRoom(pageWidth: number): number | null {
   return Math.min(SET_SPLIT_MAX, pageWidth - LIBRARY_SPLIT_MIN);
 }
 
+/** Side widths are null when the side takes no room. A side the user asked for takes priority over the split. */
+export function panelToFold({ available, left, right, keep }: {
+  available: number;
+  left: number | null;
+  right: number | null;
+  keep: "left" | "right" | null;
+}): "left" | "right" | "both" | null {
+  if (splitRoom(available - (left ?? 0) - (right ?? 0)) !== null) return null;
+  if (left !== null && keep !== "left" && splitRoom(available - (right ?? 0)) !== null) return "left";
+  if (right !== null && keep !== "right" && splitRoom(available - (left ?? 0)) !== null) return "right";
+  return keep === null && splitRoom(available) !== null ? "both" : null;
+}
+
 /** The set column's width: the stored one, given way to the room there is (never under `SET_SPLIT_MIN`). */
 export function splitWidth(stored: number, room: number): number {
   return Math.max(SET_SPLIT_MIN, Math.min(stored, room));

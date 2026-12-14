@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, type ComponentProps, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, type ComponentProps, type CSSProperties } from "react";
 import { LEFT_PANEL_KEY } from "../../lib/pagePanels";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { FacetFilterPanel } from "../FacetFilterPanel";
@@ -36,10 +36,11 @@ const STATIC_QUERY = LIBRARY_PANEL_STATIC_QUERY;
  * It owns the aside, its width and resize handle, and the tab row; each tab owns its header, padding and
  * scrolling list. Tabs stay mounted (closed too); a tab is `active` only while it shows.
  */
-export function LibrarySidePanel({ railed = false, open, tab, draft, applied, onApply, onOpenArtist, onClearArtists, selectedId, onSelect, onSetSaved, trackMenu, returnFocus, cratesSets }: {
+export function LibrarySidePanel({ railed = false, open, onWidth, tab, draft, applied, onApply, onOpenArtist, onClearArtists, selectedId, onSelect, onSetSaved, trackMenu, returnFocus, cratesSets }: {
   /** In the shell's left column (no sidebar column shown): static at its own width, from under the top bar down. */
   railed?: boolean;
   open: boolean;
+  onWidth(px: number): void;
   tab: LibraryPanelTab;
   draft: string;
   applied: string;
@@ -66,6 +67,7 @@ export function LibrarySidePanel({ railed = false, open, tab, draft, applied, on
     // A click on the handle hides the panel; a drag resizes it.
     onClick: () => setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: false }),
   });
+  useLayoutEffect(() => onWidth(size), [onWidth, size]);
 
   // Overlay only: Escape closes the panel unless something else (a menu, a select, a dialog or drawer) owns it.
   const onEscape = useEffectEvent((event: KeyboardEvent) => {

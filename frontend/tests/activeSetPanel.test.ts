@@ -45,7 +45,7 @@ test("the tab starts with cards, while the split owns the picker, stats, action 
 
 test("the Library mounts it for the «Set» tab and loads it only while the tab shows", () => {
   expect(library).toContain('{ value: "sets", label: "Set", icon: ListMusic }');
-  expect(library).toContain('shown={tab === "sets" && !inspectorHidden}');
+  expect(library).toContain('shown={tab === "sets" && trackShown}');
   expect(library).not.toContain("LibrarySets");
   expect(library).not.toContain("data-sets-head");
   expect(panel).not.toContain("createPortal");

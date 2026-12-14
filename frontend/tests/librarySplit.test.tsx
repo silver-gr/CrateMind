@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolveActiveSet, type SetsState } from "../src/lib/activeSet";
-import { LIBRARY_SPLIT_MIN, SET_SPLIT_DEFAULT, SET_SPLIT_MAX, SET_SPLIT_MIN, SPLIT_EMPTY_HINT, splitRoom, splitWidth } from "../src/lib/librarySplit";
+import { LIBRARY_SPLIT_MIN, SET_SPLIT_DEFAULT, SET_SPLIT_MAX, SET_SPLIT_MIN, SPLIT_EMPTY_HINT, panelToFold, splitRoom, splitWidth } from "../src/lib/librarySplit";
 import { LIBRARY_COLUMNS, SPLIT_DEFAULT_COLUMNS } from "../src/lib/tablePreferences";
 import type { DJSet } from "../src/lib/types";
 
@@ -66,17 +66,50 @@ describe("«Ενεργό set δίπλα στα Αρχεία»: widths and room",
   });
 });
 
+describe("panelToFold", () => {
+  const narrow = { available: 1440 - 80, left: 270, right: 330, keep: null };
+  const widePanels = { ...narrow, left: 440, right: 500 };
+
+  test("folds the left panel first and gives the requested side priority", () => {
+    expect(panelToFold(narrow)).toBe("left");
+    expect(panelToFold({ ...narrow, keep: "left" })).toBe("right");
+    expect(panelToFold({ ...narrow, keep: "right" })).toBe("left");
+  });
+
+  test("folds both panels only when necessary and neither is requested", () => {
+    expect(panelToFold(widePanels)).toBe("both");
+    expect(panelToFold({ ...widePanels, keep: "left" })).toBeNull();
+    expect(panelToFold({ ...widePanels, keep: "right" })).toBeNull();
+  });
+
+  test("leaves both panels visible when there is room and respects manually hidden panels", () => {
+    expect(panelToFold({ ...narrow, available: 1920 - 80 })).toBeNull();
+    expect(panelToFold({ ...narrow, available: 2300 - 80 })).toBeNull();
+    expect(panelToFold({ ...narrow, right: null })).toBeNull();
+    expect(panelToFold({ ...narrow, left: null })).toBeNull();
+    expect(panelToFold({ ...widePanels, left: null })).toBe("right");
+    expect(panelToFold({ ...widePanels, right: null })).toBe("left");
+  });
+
+  test("accepts exactly the split minimum and keeps the no-room path below it", () => {
+    const min = LIBRARY_SPLIT_MIN + SET_SPLIT_MIN;
+    expect(panelToFold({ ...widePanels, available: min })).toBe("both");
+    expect(panelToFold({ ...widePanels, available: min - 1 })).toBeNull();
+    expect(panelToFold({ ...narrow, available: min + narrow.left + narrow.right })).toBeNull();
+  });
+});
+
 describe("the Library's wiring", () => {
   const library = read("../src/pages/Library.tsx");
-  test("the toggle, the measured page width and the column's place", () => {
-    expect(library).toContain('const toggleSplit = useCallback(() => setPref("librarySplit", !getPref("librarySplit")), []);');
+  test("the toggle, the measured available width and the column's place", () => {
+    expect(library).toMatch(/const toggleSplit = useCallback\(\(\) => \{\s*const opening = !getPref\("librarySplit"\);\s*if \(opening\) setKeep\(null\);\s*setPref\("librarySplit", opening\);\s*\}, \[\]\);/);
     expect(library).toContain('const splitLabels = SPLIT_PARTS[splitPart];');
     expect(library).toContain('usePagePanel("split", splitLabels.title, splitLabels.name, splitPref, toggleSplit, SplitView);');
     expect(library).toContain('else if (getPref("librarySplit") && part === getPref("librarySplitPart")) toggleSplit();');
     expect(library).toMatch(/if \(part !== getPref\("librarySplitPart"\)\) setPref\("librarySplitPart", part\);\s*if \(!getPref\("librarySplit"\)\) toggleSplit\(\);/);
-    expect(library).toContain("const [pageWidth, setPageWidth] = useState(0);");
-    expect(library).toContain("setPageWidth(splitPref ? Math.round(el.getBoundingClientRect().width) : 0);");
-    expect(library).toContain("}, [rightPanelWidth, railAvailable, leftRailShown, splitPref]);");
+    expect(library).toContain("const [available, setAvailable] = useState(0);");
+    expect(library).toMatch(/const update = \(\) => \{\s*const leftOut = leftRail\?\.getBoundingClientRect\(\)\.width \?\? 0;\s*const track = rightRail\?\.querySelector\("\[data-library-track-column\]"\);\s*const rightOut = track\?\.getBoundingClientRect\(\)\.width \?\? 0;\s*const pageAndLeft = el\.getBoundingClientRect\(\)\.width \+ leftOut;[^}]+setAvailable\(splitPref \? Math\.round\(pageAndLeft \+ rightOut\) : 0\);/);
+    expect(library).toContain("}, [leftRailed, rightRail, splitPref]);");
     const part = library.indexOf("data-library-part"), column = library.indexOf("{splitPref && <LibrarySplitColumn room={splitShown ? room : null} part={splitPart}>");
     const rail = library.indexOf("<PageRail inline={!wide}>");
     expect(part).toBeGreaterThan(0);
@@ -88,13 +121,28 @@ describe("the Library's wiring", () => {
       expect(library.indexOf(marker, part)).toBeLessThan(column);
     }
     expect(library).toContain('splitShown && "@container/library")}');
-    expect(library).toContain('{splitPref && !splitShown && pageWidth > 0 && <p role="note" data-split-no-room');
+    expect(library).toContain('{splitPref && !splitShown && available > 0 && <p role="note" data-split-no-room');
     expect(library).toContain("{splitLabels.noRoom}</p>");
     // The rating part carries the running mix's bar too (2026-12-12), so it is a fragment beside the queue.
     expect(library).toMatch(/\{splitPart === "tag" \? <>\s*<TaggingQueue embedded shown=\{tagShown\} \/>[\s\S]*?<SplitMixControls shown=\{tagShown\} \/>\s*<\/> : \(\s*<SetSplitColumn room=\{splitShown \? room : null\}/);
     expect(library).toContain('<SplitMixControls shown={!splitShown} layout="row"');
     expect(library).toContain('columnSet={columnSet}');
     expect(library).toContain('const columnSet = splitShown ? "split" : "main";');
+  });
+  test("the fold is derived in render and its restore branches write no preferences", () => {
+    const measurementEnd = library.indexOf("}, [leftRailed, rightRail, splitPref]);");
+    const renderFold = library.slice(measurementEnd, library.indexOf("const listRequest"));
+    expect(library.match(/\bpanelToFold\(/g)).toHaveLength(1);
+    expect(renderFold).toContain("const prefLeft = facetPanel.open && leftRailed ? leftWidth + leftRailBorder : null;");
+    expect(renderFold).toContain("const prefRight = !inspectorHidden && wide ? rightPanelWidth : null;");
+    expect(renderFold).toContain("const folded = splitPref && available > 0 ? panelToFold({ available, left: prefLeft, right: prefRight, keep }) : null;");
+    expect(renderFold).toContain("const leftShown = facetPanel.open && !leftFolded;");
+    expect(renderFold).toContain("const trackShown = !inspectorHidden && !trackFolded;");
+    expect(renderFold).toContain("const pageWidth = available - (leftShown ? prefLeft ?? 0 : 0) - (trackShown ? prefRight ?? 0 : 0);");
+    expect(renderFold).toMatch(/const room = splitRoom\(pageWidth\);\s*const splitShown = splitPref && wide && room !== null;/);
+    expect(renderFold.split("// The left button")[0]).not.toMatch(/setPref|setInspectorHidden|useEffect|useLayoutEffect|useRef/);
+    expect(renderFold).toMatch(/leftShown, \(\) => \{\s*if \(leftFolded\) \{ setKeep\("left"\); return; \}/);
+    expect(renderFold).toMatch(/trackShown, \(\) => \{\s*if \(trackFolded\) \{ setKeep\("right"\); return; \}/);
   });
   test("every prop the memo'd column takes is stable", () => {
     expect(library).toContain("addToSet={stableAddToSet}");
