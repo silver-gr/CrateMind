@@ -172,7 +172,6 @@ describe("the bar over the title strip", () => {
       '!right.clock && "hidden")}>{clock}</span>',
       '{right.panelRight && <PagePanelBarToggle side="split" />}',
       '{right.panelRight && <PagePanelBarToggle side="right" />}',
-      '{navRight && <NavBarToggle side="right" />}',
     ].map(mark => right.indexOf(mark));
     expect(order.every(index => index > -1)).toBe(true);
     expect([...order].sort((x, y) => x - y)).toEqual(order);
@@ -195,7 +194,7 @@ describe("the bar over the title strip", () => {
   test("the right group shows what fits beside the centre, and gives way clock, search, settings, background, theme", () => {
     // The bar's own sizes: 28 px icon buttons, 7.5 px gaps (gap-1.5), the clock's 5 px margin on each side.
     expect(RIGHT_GROUP).toEqual({ icon: 28, gap: 7.5, clockMargin: 5, clearance: 12 });
-    const base = { panel: true, nav: false, clock: 60, windows: false, update: 0 };
+    const base = { panel: true, clock: 60, windows: false, update: 0 };
     const full = rightGroupWidth(RIGHT_GROUP_ALL, base);
     // Search, theme, background, settings and the panel button; the clock with its two margins.
     expect(full).toBe(28 * 5 + 70 + 5 * 7.5);
@@ -217,17 +216,12 @@ describe("the bar over the title strip", () => {
     // On Windows it moves to the left buttons only when even it would reach REC.
     expect(rightGroup({ ...base, windows: true, room: 28 })).toEqual(only("panelRight"));
     expect(rightGroup({ ...base, windows: true, room: 27 })).toEqual(only());
-    // The nav bar's button on the right is one more item that never goes.
-    const nav = { ...base, nav: true };
-    expect(rightGroupWidth(RIGHT_GROUP_ALL, nav)).toBe(full + 35.5);
-    expect(rightGroup({ ...nav, room: full })).toEqual(only("panelRight", "search", "settings", "background", "theme"));
-    expect(rightGroup({ ...nav, windows: true, room: 63 })).toEqual(only());
     // No right panel on the page: nothing to move, and the others still give way in order.
     expect(rightGroup({ ...base, panel: false, windows: true, room: 0 })).toEqual(only("panelRight"));
-    expect(rightGroupWidth(only("panelRight"), { panel: false, nav: false, clock: 60, update: 0 })).toBe(0);
+    expect(rightGroupWidth(only("panelRight"), { panel: false, clock: 60, update: 0 })).toBe(0);
   });
   test("the right update takes its measured width and gap and gives way just before the panels", () => {
-    const base = { panel: true, nav: false, clock: 60, windows: true, update: 88 };
+    const base = { panel: true, clock: 60, windows: true, update: 88 };
     const full = rightGroupWidth(RIGHT_GROUP_ALL, base);
     expect(full).toBe(28 * 5 + 70 + 88 + 6 * 7.5);
     expect(rightGroup({ ...base, room: full })).toEqual(RIGHT_GROUP_ALL);
@@ -238,7 +232,7 @@ describe("the bar over the title strip", () => {
     expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, update: 53 })).toBe(full - 35);
   });
   test("the split's button counts in the right group before the right panel's, and moves with it on Windows", () => {
-    const base = { panel: true, nav: false, clock: 60, windows: false, update: 0 };
+    const base = { panel: true, clock: 60, windows: false, update: 0 };
     expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, split: true })).toBe(rightGroupWidth(RIGHT_GROUP_ALL, base) + 28 + 7.5);
     expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, split: false })).toBe(rightGroupWidth(RIGHT_GROUP_ALL, base));
     // A page with the split and no right panel can still move it to the left on Windows.
@@ -268,12 +262,12 @@ describe("the bar over the title strip", () => {
     expect(bar).toContain('<div ref={centre} className="relative flex items-center">');
     expect(bar).toContain('<div ref={rec} className="absolute inset-y-0 left-full ml-[6px] flex items-center gap-[6px]">');
   });
-  test("the panel buttons: the nav bar's at the bar's end of the top bar, the page's left panel after the corner, its right panel first on the right", () => {
+  test("the panel buttons: the page's left panel after the corner, its right panel at the right edge, and none for the nav bar", () => {
     const row = bar.slice(bar.indexOf('<div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]"'));
-    const sidebarButton = row.indexOf('{!navRight && <NavBarToggle side="left" />}');
     const left = row.indexOf('<PagePanelBarToggle side="left" />');
-    expect(sidebarButton).toBeGreaterThan(-1);
-    expect(left).toBeGreaterThan(sidebarButton);
+    expect(left).toBeGreaterThan(-1);
+    // The nav bar's own button stood before it until 2026-12-14 (the owner removed it; Cmd+B is the left panel's).
+    expect(bar).not.toMatch(/NavBarToggle|navRight|navBarToggleLabel|Μπάρα πλοήγησης/);
     // The panel buttons stand beside the traffic lights and the wordmark after them (the owner, 2026-12-04: the
     // wordmark first "does not look good"); its echoes trail to the right, away from the buttons.
     const wordmark = row.indexOf("data-top-bar-wordmark");
@@ -302,13 +296,10 @@ describe("the bar over the title strip", () => {
     const right = row.slice(row.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.indexOf('{right.panelRight && <PagePanelBarToggle side="right" />}')).toBeGreaterThan(-1);
     expect(right.indexOf('{right.panelRight && <PagePanelBarToggle side="right" />}')).toBeGreaterThan(right.indexOf("<SettingsBarButton"));
-    // A page without a panel shows no button for it; the nav bar's is always there, on one side or the other.
-    expect(bar).toContain('const navRight = navPosition === "right";');
+    // A page without a panel shows no button for it.
     expect(bar).toContain("if (!panel) return null;");
     // They take the pointer back like every bar button (24 px, the shared panel button), and say their state.
-    expect(bar.match(/className="pointer-events-auto" \/>/g)).toHaveLength(1);
     expect(bar).toContain('className={cn("pointer-events-auto", className)} />');
-    expect(bar).toContain('icon={Compass} title="Μπάρα πλοήγησης" label={navBarToggleLabel(hidden)} pressed={!hidden}');
     expect(bar).toContain("title={panel.title} label={panelToggleLabel(panel.name, panel.shown)} pressed={panel.shown}");
     expect(read("../src/components/ui/PanelToggle.tsx")).toMatch(/export const panelToggleButton = "flex size-\[28px\] shrink-0 /);
   });
@@ -330,11 +321,11 @@ describe("the bar over the title strip", () => {
     expect(bar).toContain('const windows = host === "custom";');
   });
   test("the panel buttons never drop out as the window narrows: a hidden panel takes no room, so they are how it comes back", () => {
-    const toggles = bar.slice(bar.indexOf("function NavBarToggle"), bar.indexOf("/**\n * The top bar, in every host"));
+    const toggles = bar.slice(bar.indexOf("function PagePanelBarToggle"), bar.indexOf("/**\n * The top bar, in every host"));
     expect(toggles.length).toBeGreaterThan(100);
     expect(toggles).not.toContain("topbar:hidden");
     expect(toggles).not.toContain("topbar:sr-only");
-    for (const use of ['<NavBarToggle side="left" />', '<NavBarToggle side="right" />', '<PagePanelBarToggle side="left" />', '{right.panelRight && <PagePanelBarToggle side="right" />}']) expect(bar).toContain(use);
+    for (const use of ['<PagePanelBarToggle side="left" />', '{right.panelRight && <PagePanelBarToggle side="right" />}']) expect(bar).toContain(use);
     // The right panel's two places split on one flag, so exactly one shows.
     expect(bar.match(/PagePanelBarToggle side="right"/g)).toHaveLength(2);
     expect(bar).toContain('{windows && !right.panelRight && <PagePanelBarToggle side="right" />}');

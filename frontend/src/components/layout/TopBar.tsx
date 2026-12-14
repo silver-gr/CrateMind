@@ -5,7 +5,7 @@ import { ANALYSIS_FINISHED, followAnalysisJob } from "../../lib/bpmUpdates";
 import { useCapabilities } from "../../lib/capabilities";
 import { cn } from "../../lib/cn";
 import { isDesktopRuntime } from "../../lib/desktopRuntime";
-import { AudioWaveform, Compass, DjController, Download } from "../../lib/icons";
+import { AudioWaveform, DjController, Download } from "../../lib/icons";
 import { TRACKS_REMOVED } from "../../lib/libraryRemoval";
 import { updateAnnouncement, updateChipText, upgrade, useAppUpdate, type UpdateState } from "../../lib/appUpdate";
 import { usePref } from "../../lib/prefs";
@@ -27,8 +27,7 @@ import { BarIcon, useIconPlay } from "./BarIcons";
 import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
 import { visualsOpen } from "../../lib/visuals";
-import { RIGHT_PANEL_KEY, SPLIT_KEY, isRightPanelShortcut, isSplitShortcut, pagePanelsSnapshot, panelToggleLabel, togglePagePanel, usePagePanels, type PanelSide } from "../../lib/pagePanels";
-import { navBarShortcutText, navBarToggleLabel, toggleNavBar, useNavBarHidden } from "../../lib/navBarState";
+import { LEFT_PANEL_KEY, RIGHT_PANEL_KEY, SPLIT_KEY, isLeftPanelShortcut, isRightPanelShortcut, isSplitShortcut, pagePanelsSnapshot, panelToggleLabel, togglePagePanel, usePagePanels, type PanelSide } from "../../lib/pagePanels";
 import EchoText from "../ui/EchoText";
 import { PanelToggle } from "../ui/PanelToggle";
 import { Tip } from "../ui/tooltip";
@@ -239,15 +238,14 @@ export const AUTOMIX_WORD = "@max-[1250px]/topbar:hidden";
  */
 export const RIGHT_GROUP = { icon: 28, gap: 7.5, clockMargin: 5, clearance: 12 } as const;
 /** `split`: the Library's «Ενεργό set δίπλα στα Αρχεία» button, which stands right before the right panel's and moves with it. */
-export type RightGroupInput = { room: number; panel: boolean; nav: boolean; clock: number; update: number; windows: boolean; split?: boolean };
+export type RightGroupInput = { room: number; panel: boolean; clock: number; update: number; windows: boolean; split?: boolean };
 export type RightGroup = { panelRight: boolean; search: boolean; settings: boolean; background: boolean; theme: boolean; clock: boolean; update: boolean };
 export const RIGHT_GROUP_ALL: RightGroup = { panelRight: true, search: true, settings: true, background: true, theme: true, clock: true, update: true };
 const RIGHT_GROUP_KEYS = ["panelRight", "search", "settings", "background", "theme", "clock", "update"] as const;
 
-export function rightGroupWidth(group: RightGroup, { panel, nav, clock, split, update }: Omit<RightGroupInput, "room" | "windows">): number {
+export function rightGroupWidth(group: RightGroup, { panel, clock, split, update }: Omit<RightGroupInput, "room" | "windows">): number {
   const widths = [group.update && update > 0 && update, group.search && RIGHT_GROUP.icon, group.theme && RIGHT_GROUP.icon, group.background && RIGHT_GROUP.icon, group.settings && RIGHT_GROUP.icon,
-    group.clock && clock > 0 && clock + 2 * RIGHT_GROUP.clockMargin, split && group.panelRight && RIGHT_GROUP.icon, panel && group.panelRight && RIGHT_GROUP.icon,
-    nav && RIGHT_GROUP.icon].filter((w): w is number => typeof w === "number");
+    group.clock && clock > 0 && clock + 2 * RIGHT_GROUP.clockMargin, split && group.panelRight && RIGHT_GROUP.icon, panel && group.panelRight && RIGHT_GROUP.icon].filter((w): w is number => typeof w === "number");
   return widths.reduce((sum, w) => sum + w, 0) + Math.max(0, widths.length - 1) * RIGHT_GROUP.gap;
 }
 
@@ -270,7 +268,7 @@ export function rightGroup(input: RightGroupInput): RightGroup {
  */
 function useRightGroup(content: RefObject<HTMLDivElement | null>, centre: RefObject<HTMLDivElement | null>,
   rec: RefObject<HTMLDivElement | null>, clockEl: RefObject<HTMLSpanElement | null>,
-  { panel, nav, windows, split, clock }: { panel: boolean; nav: boolean; windows: boolean; split: boolean; clock: boolean }) {
+  { panel, windows, split, clock }: { panel: boolean; windows: boolean; split: boolean; clock: boolean }) {
   const [group, setGroup] = useState<RightGroup>(RIGHT_GROUP_ALL);
   const clockWidth = useRef(0);
   const updateEl = useRef<HTMLButtonElement | null>(null);
@@ -295,7 +293,7 @@ function useRightGroup(content: RefObject<HTMLDivElement | null>, centre: RefObj
     if (inRow && windows && panel && !group.panelRight) room += RIGHT_GROUP.icon + RIGHT_GROUP.gap;
     if (inRow && windows && split && !group.panelRight) room += RIGHT_GROUP.icon + RIGHT_GROUP.gap;
     const next = rightGroup({
-      room, clock: clock ? clockWidth.current : 0, update: updateEl.current ? updateWidth.current : 0, panel, nav, windows, split,
+      room, clock: clock ? clockWidth.current : 0, update: updateEl.current ? updateWidth.current : 0, panel, windows, split,
     });
     setGroup(now => (RIGHT_GROUP_KEYS.every(key => now[key] === next[key]) ? now : next));
   };
@@ -414,24 +412,31 @@ export function UpdateChip({ state, windows = false, short = false, hidden = fal
   );
 }
 
-/**
- * The nav bar's button: always there, at the bar's own end of the top bar (first after the corner, or last on the right
- * while the bar stands on the right). Pressed while the bar shows; the same toggle as Cmd+B. Its glyph is its own (a
- * compass), since the side's panel glyph beside a page panel's button reads as the same button twice.
- */
-function NavBarToggle({ side }: { side: "left" | "right" }) {
-  const hidden = useNavBarHidden();
-  return <PanelToggle side={side} icon={Compass} title="Μπάρα πλοήγησης" label={navBarToggleLabel(hidden)} pressed={!hidden}
-    shortcut={navBarShortcutText(isMacPlatform())} onToggle={toggleNavBar} className="pointer-events-auto" />;
-}
-
 /** The open page's panel on that side: nothing on a page without one. */
 function PagePanelBarToggle({ side, className }: { side: PanelSide; className?: string }) {
   const panel = usePagePanels()[side];
   if (!panel) return null;
   return <PanelToggle side={side} icon={panel.icon} title={panel.title} label={panelToggleLabel(panel.name, panel.shown)} pressed={panel.shown}
-    shortcut={side === "right" ? RIGHT_PANEL_KEY : side === "split" ? SPLIT_KEY : undefined}
+    shortcut={side === "right" ? RIGHT_PANEL_KEY : side === "split" ? SPLIT_KEY : LEFT_PANEL_KEY}
     onToggle={() => togglePagePanel(side)} className={cn("pointer-events-auto", className)} />;
+}
+
+/**
+ * Cmd+B (Mac) / Ctrl+B shows and hides the open page's left panel (the Library's), in text fields too: the app has no rich
+ * text, so no field wants the key for bold. On a page without one the key is left alone, and so it is while a dialog or
+ * menu is open. The nav bar's key until 2026-12-14.
+ */
+function useLeftPanelShortcut() {
+  useEffect(() => {
+    const mac = isMacPlatform();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !isLeftPanelShortcut(event, mac) || hasOpenSurface() || visualsOpen() || !pagePanelsSnapshot().left) return;
+      event.preventDefault();
+      togglePagePanel("left");
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
 }
 
 /**
@@ -482,6 +487,7 @@ function useSplitShortcut() {
  * (`traffic_light_position` in native/src-tauri/src/lib.rs).
  */
 export default function TopBar() {
+  useLeftPanelShortcut();
   useRightPanelShortcut();
   useSplitShortcut();
   const host = useMarker();
@@ -513,10 +519,7 @@ export default function TopBar() {
   const updateLeft = updating && !job;
   const wordmark = waiting !== null ? WAITING_TIERS.wordmark : WORDMARK_TIERS;
   const clock = useClock();
-  // The bar's button stands at the bar's end of the top bar; on the right it is one more fixed item of the right group.
-  const [navPosition] = usePref("navBarPosition");
   const [reduceMotion] = usePref("reduceMotion");
-  const navRight = navPosition === "right";
   const centre = useRef<HTMLDivElement>(null);
   const rec = useRef<HTMLDivElement>(null);
   const clockEl = useRef<HTMLSpanElement>(null);
@@ -526,7 +529,7 @@ export default function TopBar() {
   // The clock only while the window fills the screen (the owner, 2026-12-11: "only show it when window is full-screened"),
   // where the system's own clock is out of sight. The Mac shell marks that; Windows and the web runner have no mark.
   const fullscreen = host === "fullscreen";
-  const { group: right, updateRef } = useRightGroup(content, centre, rec, clockEl, { panel: rightPanel, nav: navRight, windows, split: splitPanel, clock: fullscreen });
+  const { group: right, updateRef } = useRightGroup(content, centre, rec, clockEl, { panel: rightPanel, windows, split: splitPanel, clock: fullscreen });
   return (
     <div data-top-bar className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[var(--cm-titlebar-height)] select-none">
       {/* The bar's content is laid out at its real size: 1.25 times the old 32 px strip's, through Tailwind's spacing unit
@@ -535,7 +538,6 @@ export default function TopBar() {
           (fixed 2026-12-02). This box is the size container; its width is the window's less the padding, so every breakpoint
           below is in window pixels. The corner paddings are the macOS traffic lights (94) and the Windows caption buttons (150). */}
       <div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]", mac ? "pl-[94px] pr-3" : host === "custom" ? "pl-3 pr-[150px]" : "px-3")} ref={content}>
-        {!navRight && <NavBarToggle side="left" />}
         <PagePanelBarToggle side="left" />
         {/* Windows, when the right panel's button would reach REC on the right (between the 150 px caption corner and the
             centre; a press there would arm REC's stop): it stands here instead (`rightGroup`). */}
@@ -615,7 +617,6 @@ export default function TopBar() {
           {fullscreen && <span ref={clockEl} data-top-bar-clock className={cn("mx-1 whitespace-nowrap font-mono text-xs font-medium tabular-nums text-cm-muted", !right.clock && "hidden")}>{clock}</span>}
           {right.panelRight && <PagePanelBarToggle side="split" />}
           {right.panelRight && <PagePanelBarToggle side="right" />}
-          {navRight && <NavBarToggle side="right" />}
         </div>
       </div>
     </div>

@@ -7,8 +7,7 @@ import { TipKeys, TipWithKey } from "../src/components/ui/KeyboardHint";
 import { keyStep } from "../src/components/ui/ScrubField";
 import { SmartChip } from "../src/components/ui/SmartChip";
 import { mayOpen, Tip, Tooltip, TooltipBubble, TooltipProvider } from "../src/components/ui/tooltip";
-import { isNavBarShortcut, navBarShortcutText } from "../src/lib/navBarState";
-import { isRightPanelShortcut, isSplitShortcut, rightPanelShortcutText, splitShortcutText } from "../src/lib/pagePanels";
+import { isLeftPanelShortcut, isRightPanelShortcut, isSplitShortcut, leftPanelShortcutText, rightPanelShortcutText, splitShortcutText } from "../src/lib/pagePanels";
 import { isSettingsShortcut } from "../src/lib/settingsWindow";
 import { tagKeyAction } from "../src/lib/tagKeys";
 import { EDITOR_COPY } from "../src/lib/transitions/copy";
@@ -55,15 +54,14 @@ test("the tooltip's keys keep each word, glyph, and alternative distinct", () =>
   expect(renderToStaticMarkup(<TipWithKey>Βοήθεια</TipWithKey>)).toBe("Βοήθεια");
 });
 
-test("the top-bar, nav-bar and panel tips show the shortcuts accepted by their handlers", () => {
+test("the top-bar and panel tips show the shortcuts accepted by their handlers", () => {
   const topBar = read("components/layout/TopBar.tsx");
   const controls = read("components/layout/AppearanceControls.tsx");
   const nav = read("components/layout/NavBar.tsx");
-  expect(topBar).toContain("shortcut={navBarShortcutText(isMacPlatform())}");
-  expect(topBar).toContain('shortcut={side === "right" ? RIGHT_PANEL_KEY : side === "split" ? SPLIT_KEY : undefined}');
+  expect(topBar).toContain('shortcut={side === "right" ? RIGHT_PANEL_KEY : side === "split" ? SPLIT_KEY : LEFT_PANEL_KEY}');
   expect(topBar).toMatch(/isRightPanelShortcut\(event, mac\)[^\n]*\n[^}]*togglePagePanel\("right"\)/);
   expect(topBar).toMatch(/isSplitShortcut\(event, mac\)[^\n]*\n[^}]*togglePagePanel\("split"\)/);
-  expect(read("components/layout/Sidebar.tsx")).toMatch(/isNavBarShortcut\(event, mac\)[^\n]*\n[^}]*toggleNavBar\(\)/);
+  expect(topBar).toMatch(/isLeftPanelShortcut\(event, mac\)[^\n]*\n[^}]*togglePagePanel\("left"\)/);
   expect(read("components/ui/PanelToggle.tsx")).toContain("<TipWithKey shortcut={shortcut}>{label}</TipWithKey>");
   expect(read("components/ui/ResizeHandle.tsx")).toContain("<TipWithKey shortcut={collapse.shortcut}>{HANDLE_CLICK_TIP}</TipWithKey>");
   expect(read("components/CommandPalette.tsx")).toContain('(e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k"');
@@ -77,8 +75,8 @@ test("the top-bar, nav-bar and panel tips show the shortcuts accepted by their h
   for (const mac of [true, false]) {
     const mod = { metaKey: mac, ctrlKey: !mac, altKey: false, shiftKey: false };
     const prefix = mac ? "⌘" : "Ctrl+";
-    expect(navBarShortcutText(mac)).toBe(`${prefix}B`);
-    expect(isNavBarShortcut({ ...mod, key: "β", code: "KeyB" }, mac)).toBe(true);
+    expect(leftPanelShortcutText(mac)).toBe(`${prefix}B`);
+    expect(isLeftPanelShortcut({ ...mod, key: "β", code: "KeyB" }, mac)).toBe(true);
     expect(rightPanelShortcutText(mac)).toBe(`${prefix}.`);
     expect(isRightPanelShortcut({ ...mod, key: ".", code: "Period" }, mac)).toBe(true);
     expect(splitShortcutText(mac)).toBe(`${prefix}\\`);

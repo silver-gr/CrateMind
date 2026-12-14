@@ -66,6 +66,21 @@ export function usePagePanel(side: PanelSide, title: string, name: string, shown
 
 type KeyLike = { key: string; code?: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; repeat?: boolean };
 
+/**
+ * Cmd+B on a Mac, Ctrl+B elsewhere: shows or hides the open page's left panel (`code` keeps it on the B key under a Greek
+ * layout, where the key types «β»). Until 2026-12-14 the key showed and hid the nav bar; the owner gave it to the left
+ * panel, and the nav bar's top-bar button went with it.
+ */
+export function isLeftPanelShortcut(event: KeyLike, mac: boolean): boolean {
+  if (event.repeat || event.altKey || event.shiftKey) return false;
+  if (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) return false;
+  return event.code === "KeyB" || (event.code === undefined && event.key.toLowerCase() === "b");
+}
+
+/** The left panel's shortcut as the tooltips and the shortcuts sheet show it. */
+export const leftPanelShortcutText = (mac: boolean) => (mac ? "⌘B" : "Ctrl+B");
+export const LEFT_PANEL_KEY = leftPanelShortcutText(isMacPlatform());
+
 /** Cmd+. on a Mac, Ctrl+. elsewhere: shows or hides the open page's right panel (`code` keeps it on the full-stop key). */
 export function isRightPanelShortcut(event: KeyLike, mac: boolean): boolean {
   if (event.repeat || event.altKey || event.shiftKey) return false;

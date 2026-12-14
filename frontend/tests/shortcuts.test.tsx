@@ -11,12 +11,13 @@ import { queueShortcuts } from "../src/lib/tagKeys";
 
 const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 const panels = {
+  left: { title: "Φίλτρα", name: "φίλτρων", shown: true },
   right: { title: "Track και Set", name: "στοιχείων track", shown: true },
   split: { title: "Ενεργό set δίπλα στα Αρχεία", name: "του ενεργού set", shown: false },
 };
 const sectionsFor = (over: Partial<ShortcutsContext> = {}) => shortcutSections({
   pathname: "/library", search: "", profile: "dj", mac: true, option: "Option",
-  hasDeckTrack: false, shownSplit: null, cratesShown: false, panels: { right: null, split: null }, ...over,
+  hasDeckTrack: false, shownSplit: null, cratesShown: false, panels: { left: null, right: null, split: null }, ...over,
 });
 const rows = (section: ReturnType<typeof sectionsFor>[number]) => section.groups.flatMap(group => group.rows);
 const keys = (section: ReturnType<typeof sectionsFor>[number]) => rows(section).map(row => row.keys);
@@ -27,7 +28,7 @@ const render = (over: Partial<ShortcutsContext>) => renderToStaticMarkup(
 test("the Library table lists navigation and the toggles for its registered panels", () => {
   const [here, global] = sectionsFor({ panels });
   expect(here.title).toBe("Εδώ: Αρχεία");
-  expect(keys(here)).toEqual([["J"], ["K"], ["⌘", "."], ["⌘", "\\"]]);
+  expect(keys(here)).toEqual([["J"], ["K"], ["⌘", "B"], ["⌘", "."], ["⌘", "\\"]]);
   expect(rows(here).at(-1)?.label).toBe(panels.split.title);
   expect(global.title).toBe("Παντού");
   expect(keys(global)).not.toContainEqual(["⌘", "."]);
@@ -39,7 +40,7 @@ test("each available Library view keeps its own name and drops the table's J/K",
     for (const view of libraryViews(profile)) {
       const [here] = sectionsFor({ search: `?view=${view.id}`, profile, panels });
       expect(here.title).toBe(`Εδώ: ${view.label}`);
-      const panelKeys = [["⌘", "."], ["⌘", "\\"]];
+      const panelKeys = [["⌘", "B"], ["⌘", "."], ["⌘", "\\"]];
       expect(keys(here)).toEqual(view.id === "key"
         ? [["←", "→"], ["↑", "↓"], ["Home", "End"], ["Enter", "Space"], ...panelKeys]
         : panelKeys);
@@ -66,13 +67,13 @@ test("the tagging table supplies the rows for both profiles and placements", () 
   }
   const configuredButHidden = { ...panels, split: { title: "Χαρακτηρισμός tracks δίπλα στα Αρχεία", name: "της Αξιολόγησης", shown: true } };
   const [hidden] = sectionsFor({ panels: configuredButHidden });
-  expect(keys(hidden)).toEqual([["J"], ["K"], ["⌘", "."], ["⌘", "\\"]]);
+  expect(keys(hidden)).toEqual([["J"], ["K"], ["⌘", "B"], ["⌘", "."], ["⌘", "\\"]]);
   expect(hidden.title).toBe("Εδώ: Αρχεία");
 });
 
 test("the split's focused handle and set controls appear only for the relevant context", () => {
   const [setSplit] = sectionsFor({ shownSplit: "set", panels });
-  expect(keys(setSplit)).toEqual([["J"], ["K"], ["←", "→"], ["Home", "End"], ["Enter"], ["↑", "↓"], ["F2"], ["⌘", "."], ["⌘", "\\"]]);
+  expect(keys(setSplit)).toEqual([["J"], ["K"], ["←", "→"], ["Home", "End"], ["Enter"], ["↑", "↓"], ["F2"], ["⌘", "B"], ["⌘", "."], ["⌘", "\\"]]);
   const [sets] = sectionsFor({ pathname: "/sets", panels: { right: { ...panels.right, name: "επιλεγμένου set" }, split: null } });
   expect(sets.title).toBe("Εδώ: Χτίσιμο set");
   expect(keys(sets)).toEqual([["↑", "↓"], ["F2"], ["⌘", "."]]);
@@ -149,15 +150,15 @@ test("the shell keeps one instant dialog and the shortcuts window participates i
 test("the handwritten global and panel shortcuts still match their handlers", () => {
   const [hereMac, globalMac] = sectionsFor({ panels });
   const [hereOther, globalOther] = sectionsFor({ panels, mac: false });
-  expect(keys(globalMac)).toEqual([["⌘", "K"], ["⌘", ","], ["⌘", "B"], ["⌘", "⇧", "O"], ["?"], ["Esc"]]);
-  expect(keys(globalOther)).toEqual([["Ctrl", "K"], ["Ctrl", ","], ["Ctrl", "B"], ["Ctrl", "Shift", "O"], ["?"], ["Esc"]]);
-  expect(keys(hereMac).slice(-2)).toEqual([["⌘", "."], ["⌘", "\\"]]);
-  expect(keys(hereOther).slice(-2)).toEqual([["Ctrl", "."], ["Ctrl", "\\"]]);
+  expect(keys(globalMac)).toEqual([["⌘", "K"], ["⌘", ","], ["⌘", "⇧", "O"], ["?"], ["Esc"]]);
+  expect(keys(globalOther)).toEqual([["Ctrl", "K"], ["Ctrl", ","], ["Ctrl", "Shift", "O"], ["?"], ["Esc"]]);
+  expect(keys(hereMac).slice(-3)).toEqual([["⌘", "B"], ["⌘", "."], ["⌘", "\\"]]);
+  expect(keys(hereOther).slice(-3)).toEqual([["Ctrl", "B"], ["Ctrl", "."], ["Ctrl", "\\"]]);
   expect(source("components/CommandPalette.tsx")).toContain('(e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k"');
   const platformModifier = "if (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) return false;";
   for (const [component, functionName, handlerFile, keyCheck] of [
     ["components/SettingsDialog.tsx", "isSettingsShortcut", "lib/settingsWindow.ts", 'event.key === "," || event.code === "Comma"'],
-    ["components/layout/Sidebar.tsx", "isNavBarShortcut", "lib/navBarState.ts", 'event.code === "KeyB"'],
+    ["components/layout/TopBar.tsx", "isLeftPanelShortcut", "lib/pagePanels.ts", 'event.code === "KeyB"'],
     ["components/layout/TopBar.tsx", "isRightPanelShortcut", "lib/pagePanels.ts", 'event.code === "Period"'],
     ["components/layout/TopBar.tsx", "isSplitShortcut", "lib/pagePanels.ts", 'event.code === "Backslash"'],
     ["components/visuals/VisualsMode.tsx", "isVisualsShortcut", "lib/visuals.ts", 'event.code === "KeyO"'],

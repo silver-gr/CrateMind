@@ -58,13 +58,12 @@ describe("the navigation bar is the only navigation", () => {
     expect(bar).not.toMatch(/onExpand|PanelLeft|BrandMark|logo-mark|MetallicPaint/);
   });
 
-  test("one flag shows and hides the bar for every control: the top bar's button, Cmd+B and Set Builder's focus", () => {
-    // A key of its own: the old sidebar's `cm:sidebar-collapsed` said "1" while the bar was showing.
-    expect(state).toContain('export const NAV_BAR_HIDDEN_KEY = "cm:nav-bar-hidden";');
+  test("one flag hides the bar, and only Set Builder's focus sets it (the top bar's button and Cmd+B went on 2026-12-14)", () => {
+    expect(state).toContain("let hidden = false;");
     expect(state).not.toContain('"cm:sidebar-collapsed"');
     expect(sidebar).toContain("const hidden = useNavBarHidden();");
-    expect(sidebar).toContain("toggleNavBar();");
-    expect(read("../src/components/layout/TopBar.tsx")).toContain("onToggle={toggleNavBar}");
+    expect(sidebar).not.toContain("toggleNavBar");
+    expect(read("../src/components/layout/TopBar.tsx")).not.toContain("toggleNavBar");
     expect(read("../src/pages/SetBuilder.tsx")).toContain("setNavBarHidden(on);");
   });
 

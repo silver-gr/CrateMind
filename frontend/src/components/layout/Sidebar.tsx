@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import { useLocation } from "react-router-dom";
-import { isMacPlatform } from "../../lib/settingsWindow";
-import { isNavBarShortcut, toggleNavBar, useNavBarHidden } from "../../lib/navBarState";
+import { useNavBarHidden } from "../../lib/navBarState";
 import { NAV_BAR_BOTTOM_CLEARANCE, navPlacement, type NavPlacement } from "../../lib/navBar";
 import NavBar from "./NavBar";
 import { useCapabilities, visibleNavGroups } from "../../lib/capabilities";
@@ -12,8 +11,6 @@ import { libraryViews } from "../../lib/libraryViews";
 import { cn } from "../../lib/cn";
 import MetallicPaint from "../ui/MetallicPaint";
 import { useTheme } from "../../lib/theme";
-import { hasOpenSurface } from "../../lib/keyboardGuard";
-import { visualsOpen } from "../../lib/visuals";
 import {
   CloudDownload,
   FileAudio,
@@ -143,22 +140,9 @@ export default function Sidebar({ onPlacement }: { onPlacement?: (placement: Nav
   // (lib/nativeMenu.ts).
   useNativeMenuScreens(menuScreens(groups, libraryViews(profile)));
 
-  // One flag shows and hides the bar (lib/navBarState.ts): the top bar's button, Cmd+B and Set Builder's «Εστίαση στο set».
+  // One flag hides the bar (lib/navBarState.ts): only Set Builder's «Εστίαση στο set» sets it, while that page is open, since
+  // the top bar's button went and Cmd+B became the left panel's key (2026-12-14).
   const hidden = useNavBarHidden();
-  const mac = isMacPlatform();
-
-  // Cmd+B (Mac) / Ctrl+B shows and hides it, in text fields too: the app has no rich text, so no field wants the key for
-  // bold. No native menu item owns it (native/src-tauri/src/lib.rs), so the page handles it in every host. Not while a dialog
-  // or menu is open (Settings included): a floating bar would paint over the modal's backdrop and take its clicks.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || !isNavBarShortcut(event, mac) || hasOpenSurface() || visualsOpen()) return;
-      event.preventDefault();
-      toggleNavBar();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [mac]);
 
   const [navPosition] = usePref("navBarPosition");
   const [navAutoHide] = usePref("navBarAutoHide");

@@ -2,8 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Keys, shortcutKeys } from "../src/components/ui/KeyboardHint";
-import { navBarShortcutText } from "../src/lib/navBarState";
-import { rightPanelShortcutText } from "../src/lib/pagePanels";
+import { leftPanelShortcutText, rightPanelShortcutText } from "../src/lib/pagePanels";
 
 const caps = (html: string) => [...html.matchAll(/<kbd[^>]*>([^<]*)<\/kbd>/g)].map(match => match[1]);
 
@@ -17,7 +16,7 @@ test("a shortcut is one cap per key, never a modifier and a letter in one cap", 
   expect(shortcutKeys("Esc")).toEqual(["Esc"]);
   expect(shortcutKeys("J ↓")).toEqual(["J ↓"]);
   // Every shortcut text the app builds splits into more than one cap.
-  for (const mac of [true, false]) for (const text of [navBarShortcutText(mac), rightPanelShortcutText(mac)]) {
+  for (const mac of [true, false]) for (const text of [leftPanelShortcutText(mac), rightPanelShortcutText(mac)]) {
     expect(shortcutKeys(text).length).toBe(2);
     expect(caps(renderToStaticMarkup(<Keys combo={text} />))).toEqual(shortcutKeys(text));
   }

@@ -1,8 +1,7 @@
 import { shortcutKeys } from "../components/ui/KeyboardHint";
 import { SPLIT_PARTS, type LibrarySplitPart } from "./librarySplit";
 import { libraryView, libraryViews } from "./libraryViews";
-import { navBarShortcutText } from "./navBarState";
-import { rightPanelShortcutText, splitShortcutText, type PagePanels } from "./pagePanels";
+import { leftPanelShortcutText, rightPanelShortcutText, splitShortcutText, type PagePanels } from "./pagePanels";
 import { PREP_KEYS, type PrepAction } from "./prepQueue";
 import type { LibraryProfile } from "./prefs";
 import { cuePadKeysEnabled, queueShortcuts, type ShortcutSection } from "./tagKeys";
@@ -23,7 +22,7 @@ export type ShortcutsContext = {
   hasDeckTrack: boolean;
   shownSplit: LibrarySplitPart | null;
   cratesShown: boolean;
-  panels: Pick<PagePanels, "right" | "split">;
+  panels: Pick<PagePanels, "left" | "right" | "split">;
 };
 
 const PAGE_LABELS: Readonly<Record<string, string>> = {
@@ -126,6 +125,7 @@ export function shortcutSections(context: ShortcutsContext): ShortcutsSection[] 
   }
 
   const panelRows: Row[] = [];
+  if (panels.left) panelRows.push(combo(leftPanelShortcutText(mac), `Εμφάνιση / απόκρυψη ${panels.left.name}`));
   if (panels.right) panelRows.push(combo(rightPanelShortcutText(mac), `Εμφάνιση / απόκρυψη ${panels.right.name}`));
   if (panels.split) panelRows.push(combo(splitShortcutText(mac), panels.split.title));
   if (panelRows.length) here.push({ section: "Πλαϊνά panel", rows: panelRows });
@@ -137,7 +137,6 @@ export function shortcutSections(context: ShortcutsContext): ShortcutsSection[] 
       { section: "Αναζήτηση και πλοήγηση", rows: [
         combo(`${command}K`, "Παλέτα εντολών"),
         combo(`${command},`, "Ρυθμίσεις"),
-        combo(navBarShortcutText(mac), "Εμφάνιση / απόκρυψη μπάρας πλοήγησης"),
       ] },
       { section: "Παράθυρα", rows: [
         combo(visualsShortcutText(mac), "Οπτικά σε όλο το παράθυρο"),

@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, type ComponentProps, type CSSProperties } from "react";
+import { LEFT_PANEL_KEY } from "../../lib/pagePanels";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { FacetFilterPanel } from "../FacetFilterPanel";
 import { ResizeHandle } from "../ui/ResizeHandle";
@@ -126,7 +127,7 @@ export function LibrarySidePanel({ railed = false, open, tab, draft, applied, on
         isDragging={isDragging}
         ariaLabel="Αλλαγή πλάτους πλαϊνής στήλης"
         className={cn("absolute inset-y-0 -right-1.5 z-30", railed ? "flex" : "hidden lg:flex")}
-        collapse={{ side: "right" }}
+        collapse={{ side: "right", shortcut: LEFT_PANEL_KEY }}
         {...handleProps}
       />
     </aside>

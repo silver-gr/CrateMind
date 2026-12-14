@@ -450,6 +450,8 @@ export default function SetBuilder() {
     setAnalysisFolded(on);
     setNavBarHidden(on);
   }, [setAnalysisFolded]);
+  // No other page can show the bar again (its top-bar button and key went on 2026-12-14), so it comes back with the page's close.
+  useEffect(() => () => setNavBarHidden(false), []);
   // The top bar's button shows and hides the panel (a hidden panel takes no room: it comes back from there).
   usePagePanel("right", "Επιλεγμένο set", "επιλεγμένου set", !analysisFolded, () => setAnalysisFolded(!analysisFolded));
   // A portrait phone starts focused so the set list gets the whole width.

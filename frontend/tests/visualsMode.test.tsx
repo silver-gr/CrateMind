@@ -236,7 +236,6 @@ describe("the wiring (read from source)", () => {
     // Keys: the decks' (earlier in the window's capture phase) still act; the page's shortcuts never do.
     expect(mode).toContain("root.current?.contains(event.target))) event.stopPropagation()");
     expect(src("components/visuals/VisualsLayer.tsx")).toContain("onKeyDown={event => event.stopPropagation()}");
-    expect(src("components/layout/Sidebar.tsx")).toContain("hasOpenSurface() || visualsOpen()");
     expect(src("components/layout/TopBar.tsx")).toContain("hasOpenSurface() || visualsOpen()");
     // A window of the app or a menu item's page would open behind the mode (and its full screen).
     // Only a window that opens while the mode is open: the palette's close is still unreported at the mode's first render.

@@ -10,8 +10,8 @@ export interface ResizeHandleProps extends HTMLAttributes<HTMLDivElement> {
   ariaLabel?: string;
   /**
    * A side panel's handle: a click folds the panel and a drag resizes it (the press is told apart in useResizable's `onClick`).
-   * The tooltip then says both and the right-click reset, on the side given, with the shortcut when the panel has one (the
-   * app sidebar's Cmd+B, a page's right panel's Cmd+.).
+   * The tooltip then says both and the right-click reset, on the side given, with the shortcut when the panel has one (a
+   * page's left panel's Cmd+B, its right panel's Cmd+.).
    */
   collapse?: { side: "left" | "right"; shortcut?: string };
 }

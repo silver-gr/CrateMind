@@ -2,18 +2,18 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { CLICK_SLOP_PX, pressIsClick } from "../src/lib/useResizable";
 import { claimPagePanel, pagePanelsSnapshot, panelToggleLabel, reportPagePanel, togglePagePanel } from "../src/lib/pagePanels";
-import { isNavBarShortcut, navBarShortcutText, navBarToggleLabel } from "../src/lib/navBarState";
 import { HANDLE_CLICK_TIP, HANDLE_DRAG_TIP, HANDLE_RESET_TIP } from "../src/components/ui/ResizeHandle";
-import { isRightPanelShortcut, rightPanelShortcutText } from "../src/lib/pagePanels";
+import { isLeftPanelShortcut, isRightPanelShortcut, leftPanelShortcutText, rightPanelShortcutText } from "../src/lib/pagePanels";
 import { shortcutSections } from "../src/lib/shortcuts";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
-const key = (over: Partial<Parameters<typeof isNavBarShortcut>[0]>) =>
+const key = (over: Partial<Parameters<typeof isLeftPanelShortcut>[0]>) =>
   ({ key: "b", code: "KeyB", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, ...over });
 const shortcutRows = (mac: boolean) => shortcutSections({
   pathname: "/library", search: "", profile: "dj", mac, option: mac ? "Option" : "Alt",
   hasDeckTrack: false, shownSplit: null, cratesShown: false,
   panels: {
+    left: { title: "Φίλτρα", name: "φίλτρων", shown: true },
     right: { title: "Track και Set", name: "στοιχείων track", shown: true },
     split: { title: "Ενεργό set δίπλα στα Αρχεία", name: "του ενεργού set", shown: false },
   },
@@ -48,7 +48,8 @@ describe("a resize handle's press: a click folds the panel, a drag resizes it", 
     expect(handle).toContain('import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";');
     expect(handle).toContain('title={collapse ? undefined : "Σύρετε για αλλαγή μεγέθους · διπλό ή δεξί κλικ για επαναφορά"}');
     expect(handle).toContain("<Tooltip open={isDragging ? false : undefined}>");
-    // The nav bar has no handle (it is not resized), so no handle names Cmd+B any more.
+    // Cmd+B is the Library's left panel's since 2026-12-14, and its handle says so.
+    expect(read("../src/components/library/LibrarySidePanel.tsx")).toContain('collapse={{ side: "right", shortcut: LEFT_PANEL_KEY }}');
     const users = ["../src/components/library/LibrarySidePanel.tsx", "../src/pages/Library.tsx", "../src/pages/SetBuilder.tsx", "../src/pages/TaggingQueue.tsx"];
     const withShortcut = users.filter(path => /collapse=\{\{ side: "(left|right)", shortcut \}\}/.test(read(path)));
     expect(withShortcut).toEqual([]);
@@ -70,36 +71,47 @@ describe("a resize handle's press: a click folds the panel, a drag resizes it", 
   });
 });
 
-describe("Cmd+B shows and hides the nav bar", () => {
+describe("Cmd+B shows and hides the page's left panel (the nav bar's key until 2026-12-14)", () => {
   test("Cmd+B on a Mac, Ctrl+B elsewhere, on the B key whatever the layout types", () => {
-    expect(isNavBarShortcut(key({ metaKey: true }), true)).toBe(true);
-    expect(isNavBarShortcut(key({ ctrlKey: true }), false)).toBe(true);
-    expect(isNavBarShortcut(key({ metaKey: true, key: "β" }), true)).toBe(true); // Greek layout
-    expect(isNavBarShortcut({ key: "B", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)).toBe(true);
+    expect(isLeftPanelShortcut(key({ metaKey: true }), true)).toBe(true);
+    expect(isLeftPanelShortcut(key({ ctrlKey: true }), false)).toBe(true);
+    expect(isLeftPanelShortcut(key({ metaKey: true, key: "β" }), true)).toBe(true); // Greek layout
+    expect(isLeftPanelShortcut({ key: "B", metaKey: true, ctrlKey: false, altKey: false, shiftKey: false }, true)).toBe(true);
     // The other platform's modifier, both, or none.
-    expect(isNavBarShortcut(key({ ctrlKey: true }), true)).toBe(false);
-    expect(isNavBarShortcut(key({ metaKey: true }), false)).toBe(false);
-    expect(isNavBarShortcut(key({ metaKey: true, ctrlKey: true }), true)).toBe(false);
-    expect(isNavBarShortcut(key({}), true)).toBe(false);
+    expect(isLeftPanelShortcut(key({ ctrlKey: true }), true)).toBe(false);
+    expect(isLeftPanelShortcut(key({ metaKey: true }), false)).toBe(false);
+    expect(isLeftPanelShortcut(key({ metaKey: true, ctrlKey: true }), true)).toBe(false);
+    expect(isLeftPanelShortcut(key({}), true)).toBe(false);
     // Shift, Alt, a held key, another key.
-    expect(isNavBarShortcut(key({ metaKey: true, shiftKey: true }), true)).toBe(false);
-    expect(isNavBarShortcut(key({ metaKey: true, altKey: true }), true)).toBe(false);
-    expect(isNavBarShortcut(key({ metaKey: true, repeat: true }), true)).toBe(false);
-    expect(isNavBarShortcut(key({ metaKey: true, key: "v", code: "KeyV" }), true)).toBe(false);
+    expect(isLeftPanelShortcut(key({ metaKey: true, shiftKey: true }), true)).toBe(false);
+    expect(isLeftPanelShortcut(key({ metaKey: true, altKey: true }), true)).toBe(false);
+    expect(isLeftPanelShortcut(key({ metaKey: true, repeat: true }), true)).toBe(false);
+    expect(isLeftPanelShortcut(key({ metaKey: true, key: "v", code: "KeyV" }), true)).toBe(false);
   });
-  test("it does nothing while a dialog or menu is open, so the floating bar never lands over Settings' backdrop", () => {
-    const sidebar = read("../src/components/layout/Sidebar.tsx");
-    expect(sidebar).toContain("if (event.defaultPrevented || !isNavBarShortcut(event, mac) || hasOpenSurface() || visualsOpen()) return;");
-    expect(sidebar).toContain('import { hasOpenSurface } from "../../lib/keyboardGuard";');
+  test("it does nothing on a page without a left panel, nor while a dialog, a menu or «Οπτικά» is open", () => {
+    const topBar = read("../src/components/layout/TopBar.tsx");
+    expect(topBar).toContain("if (event.defaultPrevented || !isLeftPanelShortcut(event, mac) || hasOpenSurface() || visualsOpen() || !pagePanelsSnapshot().left) return;");
+    expect(topBar).toMatch(/isLeftPanelShortcut\(event, mac\)[^\n]*\n\s*event\.preventDefault\(\);\n\s*togglePagePanel\("left"\);/);
+    expect(topBar).toContain("  useLeftPanelShortcut();\n");
+  });
+  test("the nav bar keeps no key and no top-bar button, and nothing stores it as hidden", () => {
+    const state = read("../src/lib/navBarState.ts");
+    const code = state.slice(state.indexOf("import "));
+    expect(code).not.toMatch(/Shortcut|toggleNavBar|preferenceStorage|cm:nav-bar-hidden/);
+    expect(read("../src/components/layout/Sidebar.tsx")).not.toMatch(/keydown|toggleNavBar/);
+    expect(read("../src/components/layout/TopBar.tsx")).not.toMatch(/NavBarToggle|navBarState|navBarPosition/);
+    // Set Builder's «Εστίαση στο set» is the one thing that hides the bar, and the page's close shows it again.
+    const sets = read("../src/pages/SetBuilder.tsx");
+    expect(sets).toContain("setNavBarHidden(on);");
+    expect(sets).toContain("useEffect(() => () => setNavBarHidden(false), []);");
   });
   test("the tooltips and the shortcuts sheet show it", () => {
-    expect(navBarShortcutText(true)).toBe("⌘B");
-    expect(navBarShortcutText(false)).toBe("Ctrl+B");
-    expect(navBarToggleLabel(false)).toBe("Απόκρυψη μπάρας πλοήγησης");
-    expect(navBarToggleLabel(true)).toBe("Εμφάνιση μπάρας πλοήγησης");
-    for (const mac of [true, false]) expect(shortcutRows(mac)).toContainEqual({
-      keys: [mac ? "⌘" : "Ctrl", "B"], label: "Εμφάνιση / απόκρυψη μπάρας πλοήγησης",
-    });
+    expect(leftPanelShortcutText(true)).toBe("⌘B");
+    expect(leftPanelShortcutText(false)).toBe("Ctrl+B");
+    for (const mac of [true, false]) {
+      expect(shortcutRows(mac)).toContainEqual({ keys: [mac ? "⌘" : "Ctrl", "B"], label: "Εμφάνιση / απόκρυψη φίλτρων" });
+      expect(shortcutRows(mac).map(row => row.label)).not.toContain("Εμφάνιση / απόκρυψη μπάρας πλοήγησης");
+    }
   });
 });
 
@@ -200,7 +212,7 @@ describe("the right panel's shortcut", () => {
     const bar = read("../src/components/layout/TopBar.tsx");
     expect(bar).toContain("if (event.defaultPrevented || !isRightPanelShortcut(event, mac) || hasOpenSurface() || visualsOpen() || !pagePanelsSnapshot().right) return;");
     expect(bar).toMatch(/event\.preventDefault\(\);\s*togglePagePanel\("right"\);/);
-    expect(bar).toMatch(/export default function TopBar\(\) \{\s*useRightPanelShortcut\(\);/);
+    expect(bar).toMatch(/export default function TopBar\(\) \{\s*useLeftPanelShortcut\(\);\s*useRightPanelShortcut\(\);/);
     // No native menu item owns the key, so the page sees it in every host.
     expect(read("../../native/src-tauri/src/lib.rs")).not.toMatch(/CmdOrCtrl\+\./);
     for (const mac of [true, false]) expect(shortcutRows(mac)).toContainEqual({
