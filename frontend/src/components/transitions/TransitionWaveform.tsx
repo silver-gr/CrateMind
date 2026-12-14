@@ -12,10 +12,10 @@ import { PLAY_SIZE } from "../../lib/transitions/editorLayout";
 import { phraseBars } from "../../lib/transitions/structurePlacement";
 import type { LoopBeats } from "../../lib/transitions/types";
 import {
-  audioToSource, audioToX, clampViewBars, curveLevel, curvePolyline, DRAG_THRESHOLD_PX, hitTestWindow, LANE_GAP,
-  laneBeats, laneColumns, markLabelPlacement, nudgeInLane, nudgeInLaneBar, playheadXs, rubberband, snapWindow, sourceToAudio, stageHeight, stepBars, stepBeat, STRIP_HEIGHT,
-  viewGeometry, WAVEFORM_COPY, wheelGate, windowAudioS, windowDescription, xToAudio, zoomStep,
-  type LaneMap, type LaneSpec, type ViewGeometry, type WheelGesture, type WindowHit, type WindowState,
+  applyWheel, audioToSource, audioToX, curveLevel, curvePolyline, DRAG_THRESHOLD_PX, editorLabelEvery, GRID_BAR_EVERY, gridDensity, hitTestWindow, LANE_GAP,
+  laneBeats, laneColumns, markLabelPlacement, NARROW_WINDOW_PX, nudgeInLane, nudgeInLaneBar, playheadXs, rubberband, snapWindow, sourceToAudio,
+  stageHeight, stepBars, stepBeat, STRIP_HEIGHT, viewGeometry, WAVEFORM_COPY, wheelGate, windowAudioS, windowDescription, xToAudio,
+  type LaneMap, type LaneSpec, type TransitionView, type ViewGeometry, type WheelAction, type WheelGesture, type WindowHit, type WindowState,
 } from "../../lib/transitions/dualWaveform";
 import { knobWheelPx, WHEEL_GAP_MS, WHEEL_PX } from "../ui/Knob";
 
@@ -28,8 +28,11 @@ export interface TransitionWaveformProps {
   in: LaneSpec;
   window: { outStartS: number; bars: number };
   laneHeight: number;
-  /** Centre of the view in audio seconds (0 = window start) and the zoom the view opens at. */
-  view: { centerAudioS: number; bars: number };
+  /** The rendered zoom and centre in audio seconds (0 = window start). */
+  view: TransitionView;
+  maxBars: number;
+  pairCentre: number;
+  windowCentre: number;
   curves: CurveSet | null;
   loopBeats: LoopBeats | null;
   /** Source positions of both decks during a preview (null when idle); read on every `drawRef` frame. */
@@ -38,13 +41,11 @@ export interface TransitionWaveformProps {
   drawRef: MutableRefObject<(() => void) | null>;
   /**
    * A committed window change (drag release, keyboard). Controlled: the parent applies it, moving `out.anchorS` to
-   * `outStartS` and `in.anchorS` to `inStartS` (when given). The same handler also receives an `onViewChange` that
+   * `outStartS` and `in.anchorS` to `inStartS` (when given). The stage also reports a view that
    * keeps the waveforms where they were on screen while the axis origin moves with the window.
    */
   onWindowChange(next: { outStartS: number; bars: number; inStartS?: number }): void;
-  onViewChange(centerAudioS: number): void;
-  /** Shift+wheel or a pinch zoomed the view to this many bars (the overview's viewport follows it). */
-  onZoomChange?(bars: number): void;
+  onViewChange(view: TransitionView): void;
   /** Click (no drag): seek the outgoing deck to this source second. */
   onSeek?(outS: number): void;
   /** The length a drag of the window's edge would give, while it runs; null once it ends. */
@@ -104,19 +105,8 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
   const [prefReduce] = usePref("reduceMotion");
   const osReduce = useReducedMotion();
   const [theme] = useTheme();
-  const [zoom, setZoom] = useState(() => clampViewBars(view.bars));
-  /** The zoom as of the last event, so several wheel events between two renders add up. */
-  const zoomNow = useRef(zoom);
-  useEffect(() => { const next = clampViewBars(view.bars); zoomNow.current = next; setZoom(next); }, [view.bars]);
-  /** A zoom of the user's own goes to the parent in the same event (the overview's viewport follows it), so the two
-   *  values change in one render. Reported from an effect, a render later, a fast pinch left the stage and the parent
-   *  one step out of phase and they swapped values without end (React error #185, 2026-12-14). */
-  function userZoom(next: number) {
-    if (next === zoomNow.current) return;
-    zoomNow.current = next;
-    setZoom(next);
-    live.current.props.onZoomChange?.(next);
-  }
+  const viewNow = useRef(view);
+  const wheelReports = useRef<TransitionView[]>([]);
   const outDetail = useDetail(out.trackId, out.revision);
   const inDetail = useDetail(inn.trackId, inn.revision);
 
@@ -133,8 +123,29 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
   const colors = useRef(new Map<string, string>());
   useEffect(() => { colors.current.clear(); }, [theme]);
 
-  const live = useRef({ props, zoom, outDetail, inDetail, palette, strongGrid, theme, reduce: !!osReduce || prefReduce });
-  live.current = { props, zoom, outDetail, inDetail, palette, strongGrid, theme, reduce: !!osReduce || prefReduce };
+  const live = useRef({ props, outDetail, inDetail, palette, strongGrid, theme, reduce: !!osReduce || prefReduce });
+  live.current = { props, outDetail, inDetail, palette, strongGrid, theme, reduce: !!osReduce || prefReduce };
+
+  useLayoutEffect(() => {
+    const rendered = live.current.props.view;
+    // The dialog can render an earlier wheel report after a newer event has already advanced the ref.
+    if (wheelReports.current.includes(rendered)) return;
+    viewNow.current = rendered;
+    wheelReports.current = [];
+  }, [view.bars, view.centerAudioS]);
+
+  /** Report in the wheel event only. Reporting from an effect caused the fast-pinch loop (React #185). */
+  function reportWheel(action: WheelAction) {
+    const P = live.current.props;
+    const now = viewNow.current;
+    const next = applyWheel(now, action, { max: P.maxBars, pairCentre: P.pairCentre, windowCentre: P.windowCentre });
+    if (next === now) return;
+    viewNow.current = next;
+    const reports = wheelReports.current;
+    reports.push(next);
+    if (reports.length > 16) reports.shift();
+    P.onViewChange(next);
+  }
 
   function color(name: string): string {
     let v = colors.current.get(name);
@@ -161,10 +172,10 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     return { outMap, inMap, winStart, winEnd };
   }
 
-  function geom(): ViewGeometry {
+  function geom(eventView?: TransitionView): ViewGeometry {
     const P = live.current.props;
     const barAudio = barSeconds(P.out.grid, P.out.anchorS) / (P.out.rate > 0 ? P.out.rate : 1);
-    return viewGeometry({ centerAudioS: P.view.centerAudioS, bars: live.current.zoom }, barAudio, size.current.w);
+    return viewGeometry(eventView ?? P.view, barAudio, size.current.w);
   }
 
   /** The bands change with the app window, independently of the transition window. */
@@ -212,7 +223,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
         ctx.fillRect(x, half - rh, 1, 2 * rh);
       }
     }
-    drawGrid(ctx, spec, map, g, W, H, which === "out" ? "top" : "bottom");
+    drawGrid(ctx, spec, map, g, H, which === "out" ? "top" : "bottom");
     drawMarks(ctx, spec, map, g, W, H, which === "out" ? "bottom" : "top", top);
     return c;
   }
@@ -251,7 +262,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     ctx.globalAlpha = 1;
   }
 
-  function drawGrid(ctx: CanvasRenderingContext2D, spec: LaneSpec, map: LaneMap, g: ViewGeometry, W: number, H: number, labelAt: "top" | "bottom") {
+  function drawGrid(ctx: CanvasRenderingContext2D, spec: LaneSpec, map: LaneMap, g: ViewGeometry, H: number, labelAt: "top" | "bottom") {
     const { w, dpr } = size.current;
     const grid = spec.grid;
     const dim = grid.estimated && !grid.overridden ? 0.7 : 1;
@@ -259,22 +270,28 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     const ls = style.label;
     const barColor = color(GRID_BAR_COLOR);
     const halo = Math.max(1, Math.round(dpr));
+    const barPx = barSeconds(grid, audioToSource(map, g.centerAudioS)) / map.rate * g.pxPerSec;
+    const density = gridDensity(barPx);
+    const labelEvery = editorLabelEvery(barPx);
     ctx.font = `${ls.weight} ${Math.round(ls.size * dpr)}px ui-monospace, monospace`;
     ctx.textBaseline = "top";
     // The measured phrase lines on their bars, exactly where the planner snaps a structure window.
     const phrases = phraseBars(grid);
     for (const b of laneBeats({ grid, ...map }, xToAudio(g, 0), xToAudio(g, w))) {
-      if (b.time < 0 || b.time > spec.duration) continue;
+      if (b.time < 0 || b.time > spec.duration || (!b.downbeat && density !== "beats")) continue;
       const x = Math.round(audioToX(g, b.audio) * dpr);
-      const line = b.downbeat ? (isPhraseTime(phrases, b.time, 0.01) ? style.phrase : style.bar) : style.beat;
-      const lw = Math.max(1, Math.round(line.width * dpr));
-      ctx.globalAlpha = line.halo * dim;
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(x - (lw >> 1) - halo, 0, lw + 2 * halo, H);
-      ctx.globalAlpha = line.alpha * dim;
-      ctx.fillStyle = b.downbeat ? barColor : GRID_BEAT_COLOR;
-      ctx.fillRect(x - (lw >> 1), 0, lw, H);
-      if (b.bar != null) {
+      const phrase = b.downbeat && isPhraseTime(phrases, b.time, 0.01);
+      if (phrase || density === "beats" || (b.bar != null && (b.bar - 1) % GRID_BAR_EVERY[density] === 0)) {
+        const line = phrase ? style.phrase : b.downbeat ? style.bar : style.beat;
+        const lw = Math.max(1, Math.round(line.width * dpr));
+        ctx.globalAlpha = line.halo * dim;
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(x - (lw >> 1) - halo, 0, lw + 2 * halo, H);
+        ctx.globalAlpha = line.alpha * dim;
+        ctx.fillStyle = b.downbeat ? barColor : GRID_BEAT_COLOR;
+        ctx.fillRect(x - (lw >> 1), 0, lw, H);
+      }
+      if (b.bar != null && (b.bar - 1) % labelEvery === 0) {
         const label = String(b.bar);
         const pad = Math.round(2 * dpr);
         const tx = x + Math.round(3 * dpr);
@@ -388,6 +405,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       ctx.fillRect(dir > 0 ? px - lw / 2 : px + lw / 2 - tick, 0, tick, lw);
       ctx.fillRect(dir > 0 ? px - lw / 2 : px + lw / 2 - tick, bottom - lw, tick, lw);
       if (P.slots?.play && Math.abs(x - g.width / 2) <= PLAY_HALF_WITH_PADDING + HANDLE_W / 2) continue;
+      if (x1 - x0 < NARROW_WINDOW_PX) continue;
       const gy = (ly.out.bottom + ly.in.top) / 2 - HANDLE_H / 2;
       ctx.beginPath();
       ctx.roundRect((x - HANDLE_W / 2) * dpr, gy * dpr, HANDLE_W * dpr, HANDLE_H * dpr, 3 * dpr);
@@ -461,7 +479,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     pending.current = ws;
     const changed = Math.abs(ws.outStartS - P.window.outStartS) > 1e-9 || ws.bars !== P.window.bars || Math.abs(ws.inStartS - P.in.anchorS) > 1e-9;
     if (changed) P.onWindowChange({ outStartS: ws.outStartS, bars: ws.bars, inStartS: ws.inStartS });
-    if (Math.abs(center - P.view.centerAudioS) > 1e-9) P.onViewChange(center);
+    if (Math.abs(center - P.view.centerAudioS) > 1e-9) P.onViewChange({ bars: P.view.bars, centerAudioS: center });
     if (!changed) pending.current = null;
     stableDraw();
   }
@@ -626,7 +644,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
 
   // Over the whole stage (its corner controls and strip too): the wheel pans; Shift + wheel steps the zoom by √2 as the
   // decks' knobs step (one step when a gesture starts, then one per 50 px of travel); Ctrl + wheel (a trackpad pinch)
-  // zooms smoothly. Zoom is 2..32 bars around the centre. Non-passive so the dialog does not scroll.
+  // zooms smoothly. Non-passive so the dialog does not scroll.
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
@@ -635,19 +653,18 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       e.preventDefault();
       if (e.ctrlKey) {
         const delta = e.deltaY || e.deltaX;
-        userZoom(clampViewBars(zoomNow.current * Math.exp(delta * 0.002)));
+        reportWheel({ kind: "factor", by: Math.exp(delta * 0.002) });
         return;
       }
       if (e.shiftKey) {
         const px = knobWheelPx(e);
         const step = wheelGate(gesture, px, e.timeStamp, WHEEL_GAP_MS, WHEEL_PX);
-        if (step) userZoom(zoomStep(zoomNow.current, step));
+        if (step) reportWheel({ kind: "step", dir: step });
         return;
       }
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       if (!d) return;
-      const P = live.current.props;
-      P.onViewChange(P.view.centerAudioS + d / geom().pxPerSec);
+      reportWheel({ kind: "pan", audioS: d / geom(viewNow.current).pxPerSec });
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);

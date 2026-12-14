@@ -7,6 +7,7 @@
 import type { DetailWaveform } from "../detailWaveform";
 import { sampleBands } from "../deckScroll";
 import { barIndexAt, barSeconds, beatsInRange, snapToBar, timeAfterBars, type BeatGrid, type GridBeat } from "../beatGrid";
+import { CONTROL_COPY } from "./copy";
 import { BARS_MAX, BARS_MIN } from "./types";
 
 /** One lane of the editor: which track, its grid and how its source seconds map onto the audio axis. */
@@ -18,11 +19,13 @@ export interface LaneSpec {
 export type LaneMap = Pick<LaneSpec, "anchorS" | "rate">;
 export type LaneBounds = Pick<LaneSpec, "grid" | "duration" | "rate">;
 export interface WindowState { outStartS: number; bars: number; inStartS: number }
+export interface TransitionView { bars: number; centerAudioS: number }
 
 export const EDGE_HIT_PX = 10;
+export const NARROW_WINDOW_PX = 40;
 export const DRAG_THRESHOLD_PX = 4;
 export const VIEW_MIN_BARS = 2;
-export const VIEW_MAX_BARS = 32;
+export const VIEW_MAX_FLOOR = 32;
 export const BAR_STEPS = [1, 2, 4, 8, 16, 32] as const;
 
 /** CSS px between the outgoing (top) and incoming (bottom) lanes; the grips and preview sit on its centre. */
@@ -46,14 +49,75 @@ export function markLabelPlacement(lineX: number, gap: number, width: number,
   return null;
 }
 
-/** The view's zoom, 2..32 bars of the outgoing lane; not a number is 8. */
-export const clampViewBars = (bars: number): number =>
-  Number.isFinite(bars) ? Math.min(VIEW_MAX_BARS, Math.max(VIEW_MIN_BARS, bars)) : 8;
+/** Enough outgoing bars to show the entire pair, rounded up to keep both ends in view. */
+export function viewMaxBars(pairSpan: number, barAudioS: number): number {
+  const bars = Math.ceil(pairSpan / barAudioS);
+  return Number.isFinite(bars) && barAudioS > 0 ? Math.max(VIEW_MAX_FLOOR, bars) : VIEW_MAX_FLOOR;
+}
+
+/** The view's zoom, 2..max bars of the outgoing lane. */
+export const clampViewBars = (bars: number, max: number): number => clamp(Number.isNaN(bars) ? 8 : bars, VIEW_MIN_BARS, max);
+
+export function fitView(view: TransitionView, max: number, pairCentre: number): TransitionView {
+  const bars = clampViewBars(view.bars, max);
+  const centerAudioS = bars === max ? pairCentre : view.centerAudioS;
+  // Keep the original report when fitting changes neither field, so the stage can recognise it by identity.
+  return bars === view.bars && centerAudioS === view.centerAudioS ? view : { bars, centerAudioS };
+}
 
 /** One zoom step: √2, so two steps halve or double the view. `dir` 1 shows more bars (zoom out), -1 fewer. Rounded to
  *  a millionth, so eight steps from 32 land on 2 exactly and the ends' buttons turn off. */
 export const ZOOM_STEP = Math.SQRT2;
-export const zoomStep = (bars: number, dir: 1 | -1): number => clampViewBars(Math.round(bars * ZOOM_STEP ** dir * 1e6) / 1e6);
+export const zoomStep = (bars: number, dir: 1 | -1, max: number): number =>
+  clampViewBars(Math.round(bars * ZOOM_STEP ** dir * 1e6) / 1e6, max);
+
+interface ViewLimits { max: number; pairCentre: number; windowCentre: number }
+export type WheelAction = { kind: "factor"; by: number } | { kind: "step"; dir: 1 | -1 } | { kind: "pan"; audioS: number };
+
+/** The first zoom in from the whole pair puts the transition back in the middle. */
+export function zoomView(now: TransitionView, bars: number, { max, pairCentre, windowCentre }: ViewLimits): TransitionView {
+  const nextBars = clampViewBars(bars, max);
+  if (nextBars === now.bars) return fitView(now, max, pairCentre);
+  const centerAudioS = now.bars === max && nextBars < max ? windowCentre : now.centerAudioS;
+  return fitView({ bars: nextBars, centerAudioS }, max, pairCentre);
+}
+
+export function applyWheel(now: TransitionView, action: WheelAction, limits: ViewLimits): TransitionView {
+  if (action.kind === "pan") {
+    if (now.bars === limits.max || action.audioS === 0) return now;
+    return fitView({ bars: now.bars, centerAudioS: now.centerAudioS + action.audioS }, limits.max, limits.pairCentre);
+  }
+  const bars = action.kind === "factor" ? now.bars * action.by : zoomStep(now.bars, action.dir, limits.max);
+  return zoomView(now, bars, limits);
+}
+
+/** The editor's log slider runs from the whole pair (0) to 2 bars (1). */
+export const viewZoomToSlider = (bars: number, max: number) => Math.log(max / clampViewBars(bars, max)) / Math.log(max / VIEW_MIN_BARS);
+export const sliderToViewZoom = (s: number, max: number) =>
+  clampViewBars(max * (VIEW_MIN_BARS / max) ** clamp01(s), max);
+
+export function viewZoomText(bars: number, max: number): string {
+  const zoom = clampViewBars(bars, max);
+  if (zoom === max) return `${CONTROL_COPY.zoomAll} · ${barsLabel(max)}`;
+  const rounded = Math.round(zoom * 10) / 10;
+  return `${String(rounded).replace(".", ",")} bars`;
+}
+
+/**
+ * Which grid lines a lane draws, from a bar's width in CSS pixels (independent of the canvas's device pixel ratio):
+ * every beat, every bar, every 4th bar, then every 16th. A line with its halo is 3 px wide, so lines stay at least
+ * 10 px apart (20 px once they are 4 bars apart): closer than that they hide the waveform behind a fence. The measured
+ * phrase lines are drawn at every density.
+ */
+export const gridDensity = (barPx: number) => barPx >= 24 ? "beats" : barPx >= 10 ? "bars" : barPx >= 5 ? "fours" : "sixteens";
+/** The bar-line stride of each density, in bars. */
+export const GRID_BAR_EVERY = { beats: 1, bars: 1, fours: 4, sixteens: 16 } as const;
+
+/** Label every bar when it fits, then every 4, 8, 16, … bars with at least 34 px between labels. */
+export function editorLabelEvery(barPx: number): number {
+  if (!(barPx > 0) || barPx >= 34) return 1;
+  return 2 ** Math.max(2, Math.ceil(Math.log2(34 / barPx)));
+}
 
 /** A wheel gesture for Shift + wheel zoom: the time of its last event and the travel not yet stepped. */
 export interface WheelGesture { at: number; travel: number }
@@ -96,7 +160,7 @@ export const audioToSource = (lane: LaneMap, audioS: number) => lane.anchorS + a
 export interface ViewGeometry { centerAudioS: number; width: number; pxPerSec: number }
 
 /** `bars` bars of the outgoing lane (each `barAudioS` audio seconds) fill `width` CSS px, centred on `centerAudioS`. */
-export function viewGeometry(view: { centerAudioS: number; bars: number }, barAudioS: number, width: number): ViewGeometry {
+export function viewGeometry(view: TransitionView, barAudioS: number, width: number): ViewGeometry {
   const span = Math.max(1, view.bars) * (Number.isFinite(barAudioS) && barAudioS > 0 ? barAudioS : 2);
   return { centerAudioS: view.centerAudioS, width, pxPerSec: Math.max(1, width) / span };
 }
@@ -138,8 +202,9 @@ export function curvePolyline(levels: ArrayLike<number>, x0: number, x1: number,
 
 export type WindowHit = "start" | "end" | "body" | null;
 
-/** Which part of the window bracket [x0, x1] is under `x`; the edges take ±`edge` px and the nearer one wins. */
+/** Narrow brackets have a 40 px body target. Wider brackets keep the usual ±`edge` px edge targets. */
 export function hitTestWindow(x: number, x0: number, x1: number, edge = EDGE_HIT_PX): WindowHit {
+  if (x1 - x0 < NARROW_WINDOW_PX) return Math.abs(x - (x0 + x1) / 2) <= NARROW_WINDOW_PX / 2 ? "body" : null;
   const d0 = Math.abs(x - x0), d1 = Math.abs(x - x1);
   if (d0 <= edge || d1 <= edge) return d0 <= d1 ? "start" : "end";
   return x > x0 && x < x1 ? "body" : null;

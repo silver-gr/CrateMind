@@ -20,7 +20,10 @@ import { useDownbeat } from "../../lib/trackDownbeat";
 import { useTrackStructure } from "../../lib/trackStructureStore";
 import { CONTROL_COPY, EDITOR_COPY, MIX_COPY, STRUCTURE_COPY, flagChips, stretchChip, structureHint } from "../../lib/transitions/copy";
 import { sampleCurves } from "../../lib/transitions/curves";
-import { LANE_GAP, nudgeInLane, nudgeInLaneBar, snapWindow, stageHeight, stepBeat, windowAudioS, VIEW_MAX_BARS, type LaneSpec, type WindowState } from "../../lib/transitions/dualWaveform";
+import {
+  fitView, LANE_GAP, nudgeInLane, nudgeInLaneBar, snapWindow, stageHeight, stepBeat, viewMaxBars, windowAudioS, zoomView,
+  type LaneSpec, type TransitionView, type WindowState,
+} from "../../lib/transitions/dualWaveform";
 import { BAND_GAP, BAND_HEIGHT, EDITOR_MAX_WIDTH, EDITOR_TOP, OPTIONS_WIDTH, OVERVIEW_GAP, OVERVIEW_HEIGHT, PLAY_SIZE, editorFit } from "../../lib/transitions/editorLayout";
 import { draftTransition, editorReducer, initEditor, isDirty, savePayload } from "../../lib/transitions/editorState";
 import { transitionFlags } from "../../lib/transitions/flags";
@@ -37,7 +40,7 @@ import { KeyBadge } from "../ui/KeyBadge";
 import { Kbd, TipWithKey } from "../ui/KeyboardHint";
 import { Tip } from "../ui/tooltip";
 import { DurationPicker, EntryNudges, IntroLead, TempoMatch, TransitionWarnings, WindowNudges, ZoomControls, formatRate } from "./TransitionLength";
-import { TAG_SHARE, TransitionOverview, overviewTagDims } from "./TransitionOverview";
+import { TAG_SHARE, TransitionOverview, overviewLayout, overviewTagDims } from "./TransitionOverview";
 import { TransitionParams } from "./TransitionParams";
 import { TransitionPresets } from "./TransitionPresets";
 import { TransitionStructureTiming } from "./TransitionStructureTiming";
@@ -198,14 +201,15 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     return span > 0 ? sampleCurves(p, 128, beatOf(grids.out, outStartS) / span) : null;
   }, [grids?.out, cut, outStartS, bars, p.volume_curve, p.eq_curve, p.filter_curve]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The zoomed view: opens at twice the window, centred on it; the waveform pans and zooms it from there.
-  const [viewState, setViewState] = useState<{ centerAudioS: number; bars: number } | null>(null);
-  const view = viewState ?? {
-    centerAudioS: grids ? windowAudioS(grids.out, outStartS, bars, 1) / 2 : 0,
-    bars: Math.min(VIEW_MAX_BARS, Math.max(4, bars * 2)),
-  };
-  const setCenter = useCallback((centerAudioS: number) => setViewState(v => ({ bars: v?.bars ?? view.bars, centerAudioS })), [view.bars]);
-  const setZoom = useCallback((zoomBars: number) => setViewState(v => ({ centerAudioS: v?.centerAudioS ?? view.centerAudioS, bars: zoomBars })), [view.centerAudioS]);
+  // The view opens at twice the window. Its widest setting fits the pair on the same axis as the overview.
+  const [viewState, setViewState] = useState<TransitionView | null>(null);
+  const { t0, t1 } = lanes ? overviewLayout(lanes.out, lanes.in) : { t0: 0, t1: 0 };
+  const maxBars = viewMaxBars(t1 - t0, grids ? barSeconds(grids.out, outStartS) : 0);
+  const pairCentre = (t0 + t1) / 2;
+  const windowCentre = grids ? windowAudioS(grids.out, outStartS, bars, 1) / 2 : 0;
+  const opening = { bars: Math.min(maxBars, bars * 2), centerAudioS: windowCentre };
+  const view = fitView(viewState ?? opening, maxBars, pairCentre);
+  const zoomTo = (zoomBars: number) => setViewState(zoomView(view, zoomBars, { max: maxBars, pairCentre, windowCentre }));
 
   /** Freeze the planner's window into the draft before the first window edit, as part of the baseline. */
   const ensureAnchors = () => {
@@ -219,7 +223,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     const next = snapWindow(w, { grid: grids.out, duration: out.duration, rate: 1 }, { grid: grids.in, duration: inn.duration, rate: rateIn ?? 1 }, unit);
     ensureAnchors();
     // The axis origin follows the window: shift the view so the waveforms stay put and the window moves.
-    if (next.outStartS !== outStartS) setCenter(view.centerAudioS - (next.outStartS - outStartS));
+    if (next.outStartS !== outStartS) setViewState({ bars: view.bars, centerAudioS: view.centerAudioS - (next.outStartS - outStartS) });
     dispatch({ type: "window", ...next });
   };
   const setBars = (n: number) => {
@@ -417,7 +421,8 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
           <div className={cn("flex min-h-0 flex-1 flex-col px-4 py-3", fit.scroll && "overflow-y-auto")}>
             <div className="@container/ov relative shrink-0" style={{ height: OVERVIEW_HEIGHT }}>
               {lanes
-                ? <TransitionOverview out={lanes.out} in={lanes.in} window={{ outStartS, bars }} view={view} onViewChange={setCenter} />
+                ? <TransitionOverview out={lanes.out} in={lanes.in} window={{ outStartS, bars }} view={view}
+                    onViewChange={centerAudioS => setViewState({ bars: view.bars, centerAudioS })} />
                 : <div className="absolute inset-0 rounded-md bg-cm-line/5" />}
               <OverviewTag side="out" dim={dims.out}><LaneTag label={EDITOR_COPY.outgoing} track={from.track} bpm={out.bpm} tone="out" /></OverviewTag>
               <OverviewTag side="in" dim={dims.in}><LaneTag label={EDITOR_COPY.incoming} track={to.track} bpm={inn.bpm} tone="in" /></OverviewTag>
@@ -430,13 +435,15 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                 laneHeight={fit.lane}
                 window={{ outStartS, bars }}
                 view={view}
+                maxBars={maxBars}
+                pairCentre={pairCentre}
+                windowCentre={windowCentre}
                 curves={curves}
                 loopBeats={p.loop_beats}
                 playhead={playhead}
                 drawRef={drawRef}
                 onWindowChange={next => { ensureAnchors(); dispatch({ type: "window", ...next }); }}
-                onViewChange={setCenter}
-                onZoomChange={setZoom}
+                onViewChange={setViewState}
                 onLiveBars={setLiveBars}
                 slots={{
                   play,
@@ -457,7 +464,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                       dj ? { ...from.track, melody: from.profile?.melody } : from.track,
                       dj ? { ...to.track, melody: to.profile?.melody } : to.track, p, { outStartS, inStartS, bars, rateIn })) : undefined}
                   />,
-                  inStart: <ZoomControls bars={view.bars} onZoom={setZoom} onReset={() => setViewState(null)} canReset={viewState !== null} />,
+                  inStart: <ZoomControls bars={view.bars} max={maxBars} onZoom={zoomTo} onReset={() => setViewState(null)} canReset={viewState !== null} />,
                   stripCenter: duration,
                   stripEnd: intro,
                 }}

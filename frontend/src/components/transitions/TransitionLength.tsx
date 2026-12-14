@@ -1,9 +1,8 @@
 import { useId, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut, ZoomReset } from "../../lib/icons";
-import { sliderToZoom, zoomText, zoomToSlider } from "../../lib/deckScroll";
 import { CONTROL_COPY, EDITOR_COPY, MIX_COPY, type StretchChip } from "../../lib/transitions/copy";
-import { barsLabel, VIEW_MAX_BARS, VIEW_MIN_BARS, zoomStep } from "../../lib/transitions/dualWaveform";
+import { barsLabel, sliderToViewZoom, viewZoomText, viewZoomToSlider, VIEW_MIN_BARS, zoomStep } from "../../lib/transitions/dualWaveform";
 import { BARS_MAX, BARS_MIN } from "../../lib/transitions/types";
 import { isMacPlatform } from "../../lib/settingsWindow";
 import { Button } from "../ui/button";
@@ -166,21 +165,21 @@ export function TransitionWarnings({ unmixable, stretch, flags }: { unmixable?: 
   );
 }
 
-/** The view's zoom: out, the decks' log slider (32 → 2 bars, right is closer), in, and back to the opening view. */
-export function ZoomControls({ bars, onZoom, onReset, canReset }: { bars: number; onZoom(bars: number): void; onReset(): void; canReset: boolean }) {
+/** The view's zoom: out, the log slider (whole pair → 2 bars), in, and back to the opening view. */
+export function ZoomControls({ bars, max, onZoom, onReset, canReset }: { bars: number; max: number; onZoom(bars: number): void; onReset(): void; canReset: boolean }) {
   return (
     <div role="group" aria-label={CONTROL_COPY.zoom} className={CLUSTER}>
       <Tip text={`${CONTROL_COPY.zoomOut} · ${CONTROL_COPY.zoomWheel}`}>
-        <Button type="button" size="icon-xs" variant="ghost" aria-label={CONTROL_COPY.zoomOut} disabled={bars >= VIEW_MAX_BARS}
-          onClick={() => onZoom(zoomStep(bars, 1))} className={press}>
+        <Button type="button" size="icon-xs" variant="ghost" aria-label={CONTROL_COPY.zoomOut} disabled={bars === max}
+          onClick={() => onZoom(zoomStep(bars, 1, max))} className={press}>
           <ZoomOut aria-hidden="true" />
         </Button>
       </Tip>
-      <Slider min={0} max={1} step={0.005} value={[zoomToSlider(bars)]} onValueChange={([s]) => onZoom(sliderToZoom(s))}
-        aria-label={CONTROL_COPY.zoom} aria-valuetext={zoomText(bars)} className="mx-1 w-24 @max-[640px]/stage:hidden" />
+      <Slider min={0} max={1} step={0.005} value={[viewZoomToSlider(bars, max)]} onValueChange={([s]) => onZoom(sliderToViewZoom(s, max))}
+        aria-label={CONTROL_COPY.zoom} aria-valuetext={viewZoomText(bars, max)} className="mx-1 w-24 @max-[640px]/stage:hidden" />
       <Tip text={`${CONTROL_COPY.zoomIn} · ${CONTROL_COPY.zoomWheel}`}>
         <Button type="button" size="icon-xs" variant="ghost" aria-label={CONTROL_COPY.zoomIn} disabled={bars <= VIEW_MIN_BARS}
-          onClick={() => onZoom(zoomStep(bars, -1))} className={press}>
+          onClick={() => onZoom(zoomStep(bars, -1, max))} className={press}>
           <ZoomIn aria-hidden="true" />
         </Button>
       </Tip>

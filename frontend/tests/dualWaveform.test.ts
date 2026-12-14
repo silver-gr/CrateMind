@@ -91,9 +91,11 @@ describe('curves and hit testing', () => {
     expect(hitTestWindow(410, 200, 400)).toBe('end');
     expect(hitTestWindow(300, 200, 400)).toBe('body');
     expect(hitTestWindow(411, 200, 400)).toBeNull();
-    // A narrow window: the nearer edge wins.
-    expect(hitTestWindow(203, 200, 212)).toBe('start');
-    expect(hitTestWindow(209, 200, 212)).toBe('end');
+    // A window under 40 px is all body.
+    expect(hitTestWindow(203, 200, 212)).toBe('body');
+    expect(hitTestWindow(209, 200, 212)).toBe('body');
+    expect(hitTestWindow(186, 200, 212)).toBe('body');
+    expect(hitTestWindow(185, 200, 212)).toBeNull();
   });
 
   test('rubberband is monotone, keeps the sign and stays below the dimension', () => {

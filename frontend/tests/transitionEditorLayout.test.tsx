@@ -7,10 +7,10 @@ import { TAG_SHARE, overviewTagDims } from "../src/components/transitions/Transi
 import { StageStrip, TransitionWaveform } from "../src/components/transitions/TransitionWaveform";
 import { Button } from "../src/components/ui/button";
 import type { BeatGrid } from "../src/lib/beatGrid";
-import { ZOOM_MAX_BARS, ZOOM_MIN_BARS } from "../src/lib/deckScroll";
+import { ZOOM_MIN_BARS } from "../src/lib/deckScroll";
 import { CONTROL_COPY, EDITOR_COPY, MIX_COPY, STRUCTURE_COPY, type StretchChip } from "../src/lib/transitions/copy";
 import {
-  LANE_GAP, STRIP_HEIGHT, VIEW_MAX_BARS, VIEW_MIN_BARS, WAVEFORM_COPY, markLabelPlacement, stageHeight, wheelGate, zoomStep, type LaneSpec, type WheelGesture,
+  LANE_GAP, STRIP_HEIGHT, VIEW_MIN_BARS, WAVEFORM_COPY, markLabelPlacement, stageHeight, wheelGate, zoomStep, type LaneSpec, type WheelGesture,
 } from "../src/lib/transitions/dualWaveform";
 import {
   BAND_GAP, BAND_HEIGHT, BODY_PAD_Y, DIALOG_BORDER, EDITOR_MAX_WIDTH, EDITOR_TOP, HEADER_HEIGHT, LANE_MAX, OPTIONS_WIDTH,
@@ -85,7 +85,7 @@ describe("the stage", () => {
   const chip = (label: string): StretchChip => ({ tone: "amber", label, title: label });
   const render = (stripStart?: React.ReactNode, laneHeight = LANE_MAX) => renderToStaticMarkup(
     <TransitionWaveform out={lane(1, 120)} in={lane(2, 16)} window={{ outStartS: 120, bars: 8 }} view={{ centerAudioS: 8, bars: 16 }}
-      laneHeight={laneHeight}
+      laneHeight={laneHeight} maxBars={202} pairCentre={82} windowCentre={8}
       curves={null} loopBeats={null} playhead={() => null} drawRef={createRef() as React.MutableRefObject<(() => void) | null>}
       onWindowChange={noop} onViewChange={noop}
       slots={{ play: <Button size="icon-lg" data-play-button />, outCorner: <i data-slot="out" />, inStart: <i data-slot="in-start" />, inCorner: <i data-slot="in" />, stripStart, stripCenter: <i data-slot="center" />, stripEnd: <i data-slot="end" /> }} />,
@@ -153,24 +153,34 @@ describe("the stage", () => {
 });
 
 describe("zoom", () => {
-  test("steps of √2, clamped to 2..32 bars, the decks' range", () => {
-    expect(zoomStep(8, -1)).toBeCloseTo(5.657, 3);
-    expect(zoomStep(2, -1)).toBe(2);
-    expect(zoomStep(32, 1)).toBe(32);
+  test("steps of √2, clamped to 2..max bars", () => {
+    const max = 487;
+    expect(zoomStep(8, -1, max)).toBeCloseTo(5.657, 3);
+    expect(zoomStep(2, -1, max)).toBe(2);
+    expect(zoomStep(32, 1, 32)).toBe(32);
+    expect(zoomStep(32, 1, max)).toBeGreaterThan(32);
+    expect(zoomStep(400, 1, max)).toBe(max);
     let bars = 32;
-    for (let i = 0; i < 8; i++) bars = zoomStep(bars, -1);
+    for (let i = 0; i < 8; i++) bars = zoomStep(bars, -1, max);
     expect(bars).toBe(2);
     expect(VIEW_MIN_BARS).toBe(ZOOM_MIN_BARS);
-    expect(VIEW_MAX_BARS).toBe(ZOOM_MAX_BARS);
   });
 
-  test("the stage reports its own zoom in the event, never from an effect", () => {
-    // Two effects (the prop into the state, the state back to the parent) swapped values without end after a fast
-    // pinch: React error #185 in the installed app, 2026-12-14. No DOM renderer runs effects in this suite, so the
-    // source is pinned.
-    expect(waveform).not.toMatch(/useEffect\(\(\) => \{[^}]*onZoomChange/);
-    expect(waveform).toContain("live.current.props.onZoomChange?.(next)");
-    expect(waveform).not.toMatch(/setZoom\(z =>/);
+  test("the stage reports zoom and centre only in event handlers, never from an effect", () => {
+    // Pin the effect and event boundaries that prevented the fast-pinch render loop (React #185).
+    const effects = (source: string) => source.match(/^  use(?:Layout)?Effect\(\(\) => (?:\{\n[\s\S]*?^  }.*|[^\n]*)/gm) ?? [];
+    const stageEffects = effects(waveform);
+    expect(stageEffects).toHaveLength([...waveform.matchAll(/^  use(?:Layout)?Effect\(/gm)].length);
+    expect(stageEffects.length).toBeGreaterThan(0);
+    for (const effect of stageEffects) expect(effect).not.toContain("onViewChange");
+    for (const effect of effects(dialog)) expect(effect).not.toContain("setViewState");
+    expect(waveform.match(/\.onViewChange\(/g)).toHaveLength(2);
+    expect(waveform).toMatch(/function reportWheel\([\s\S]*?P\.onViewChange\(next\);\n  }/);
+    expect(waveform).toMatch(/function commit\([\s\S]*?P\.onViewChange\(\{ bars: P\.view\.bars, centerAudioS: center }\)/);
+    const wheel = waveform.slice(waveform.indexOf("const onWheel ="), waveform.indexOf('el.addEventListener("wheel"'));
+    expect(wheel.match(/\breportWheel\(/g)).toHaveLength(3);
+    expect(waveform.match(/\breportWheel\(/g)).toHaveLength(4);
+    expect(waveform).not.toMatch(/\bsetZoom\b|\bonZoomChange\b/);
   });
 
   test("wheelGate: a gesture steps at once, then once per 50 px of travel, keeping the rest", () => {
@@ -207,16 +217,25 @@ describe("zoom", () => {
   });
 
   test("ZoomControls: four Greek controls, each end off at its limit", () => {
-    const html = renderToStaticMarkup(<ZoomControls bars={8} onZoom={noop} onReset={noop} canReset={false} />);
+    const max = 487;
+    const renderZoom = (bars: number, canReset = true) => renderToStaticMarkup(
+      <ZoomControls bars={bars} max={max} onZoom={noop} onReset={noop} canReset={canReset} />,
+    );
+    const html = renderZoom(8, false);
     expect(html).toContain(`aria-label="${CONTROL_COPY.zoom}"`);
     for (const label of [CONTROL_COPY.zoomOut, CONTROL_COPY.zoomIn, CONTROL_COPY.zoomReset]) expect(html).toContain(`aria-label="${label}"`);
     const button = (h: string, label: string) => { const at = h.indexOf(`aria-label="${label}"`); return h.slice(h.lastIndexOf("<button", at), h.indexOf(">", at)); };
     expect(button(html, CONTROL_COPY.zoomReset)).toContain('disabled=""');
     expect(button(html, CONTROL_COPY.zoomIn)).not.toContain('disabled=""');
-    expect(button(renderToStaticMarkup(<ZoomControls bars={2} onZoom={noop} onReset={noop} canReset />), CONTROL_COPY.zoomIn)).toContain('disabled=""');
-    expect(button(renderToStaticMarkup(<ZoomControls bars={32} onZoom={noop} onReset={noop} canReset />), CONTROL_COPY.zoomOut)).toContain('disabled=""');
-    expect(button(renderToStaticMarkup(<ZoomControls bars={8} onZoom={noop} onReset={noop} canReset />), CONTROL_COPY.zoomReset)).not.toContain('disabled=""');
+    expect(button(renderZoom(2), CONTROL_COPY.zoomIn)).toContain('disabled=""');
+    expect(button(renderZoom(32), CONTROL_COPY.zoomOut)).not.toContain('disabled=""');
+    const widest = renderZoom(max);
+    expect(button(widest, CONTROL_COPY.zoomOut)).toContain('disabled=""');
+    expect(button(renderZoom(8), CONTROL_COPY.zoomReset)).not.toContain('disabled=""');
     expect(html).toContain('aria-valuetext="8 bars"');
+    expect(renderZoom(5.7)).toContain('aria-valuetext="5,7 bars"');
+    expect(renderZoom(212)).toContain('aria-valuetext="212 bars"');
+    expect(widest).toContain('aria-valuetext="Όλο το ζεύγος · 487 bars"');
   });
 });
 
