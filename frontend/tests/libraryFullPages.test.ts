@@ -35,6 +35,21 @@ test("the full bodies occupy the list area, mount only while open, and saving hi
   expect(library).toContain("if (!open && !(keepMounted && cratesMounted)) return null;");
 });
 
+test("the mix view mounts with the other pane bodies and only reads pressed when it has room", () => {
+  expect(library).toMatch(/\{ id: "history", body: <PlayHistoryBody embedded onSetSaved=\{refreshSets\} \/> \},\s*\{ id: "mix", body: <MixView \/> \}/);
+  expect(library).toContain('const mixViewOpen = paneDrawer === "mix" && paneLayout.mode !== null;');
+  expect(library).toContain('registerMixView(() => togglePane("mix"), mixViewOpen)');
+  expect(library).toContain('if (paneDrawerRef.current === id) closePane();\n    else openPane(id);');
+  expect(library).toContain('isPaneDrawerId(paneParam) && (paneParam === "crates" || paneParam === "analysis")');
+});
+
+test("closing the mix drawer waits for the bar to move back before restoring button focus", () => {
+  expect(library).toMatch(/if \(paneDrawerRef\.current === "mix"\) \{\s*restoreMixFocus\.current = true;/);
+  expect(library).toMatch(/if \(!restoreMixFocus\.current \|\| paneDrawer !== null \|\| paneLayout\.mode !== null\) return;\s*restoreMixFocus\.current = false;\s*if \(drawer === null\) focusPaneToggle\(setPaneDrawerId\("mix"\)\);/);
+  expect(library).toContain('button[aria-controls="${id}"]');
+  expect(library).toContain('toggle?.focus({ preventScroll: true });');
+});
+
 test("an artist from the full drawer replaces any view with one query navigation and resets scroll", () => {
   // Exercise the same search and scroll callbacks as Library with a URL and a table probe.
   const search = library.slice(library.indexOf("const searchParams ="), library.indexOf("  /* A new search"));

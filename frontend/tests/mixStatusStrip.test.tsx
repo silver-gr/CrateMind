@@ -1,10 +1,12 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MixStatusLine, statusParts, statusText, stripTitle } from "../src/components/MixStatusStrip";
+import { SplitMixControls } from "../src/components/library/SplitMixControls";
 import { hostMixInSplit, mixInSplit } from "../src/lib/mix/mixHost";
-import { getMixSession, type MixSession } from "../src/lib/mix/mixSession";
+import * as mixSession from "../src/lib/mix/mixSession";
 import { AUTOMIX_NOW_TITLE } from "../src/lib/mix/mixStart";
+import { registerMixView } from "../src/lib/mix/mixViewOpener";
 import { PRESET_LABELS, presetLabel } from "../src/lib/transitions/copy";
 import type { SetTransition } from "../src/lib/transitions/types";
 import type { Track } from "../src/lib/types";
@@ -15,8 +17,8 @@ const blend: SetTransition = {
   preset: "auto", bars: 8, volume_curve: "overlap", eq_curve: "three_band", filter_curve: "none", loop_beats: null,
   out_anchor_s: null, in_anchor_s: null, tempo_match: true,
 };
-const session = (o: Partial<MixSession> = {}): MixSession => ({
-  ...getMixSession(), id: 1, status: "playing", mode: "set", setId: 7, setTitle: "Βράδυ",
+const session = (o: Partial<mixSession.MixSession> = {}): mixSession.MixSession => ({
+  ...mixSession.getMixSession(), id: 1, status: "playing", mode: "set", setId: 7, setTitle: "Βράδυ",
   queue: [{ trackId: 1, track: track(1), transition: blend }, { trackId: 2, track: track(2), transition: null }], index: 0,
   transitionAt: null, forceCut: false, plain: false, endless: false, ...o,   // another file's session may still be in the store
 });
@@ -103,5 +105,53 @@ describe("the mix inside the set split (2026-12-12)", () => {
     expect(controls).toContain("onClick={() => { endlessGlyph.play(); setMixEndless(!s.endless); }}");
     expect(controls).toContain('onClick={() => { stopGlyph.play(); stopMixSession("user"); }}');
     expect(stripTitle(session({ setId: null, setTitle: AUTOMIX_NOW_TITLE }))).toBe(AUTOMIX_NOW_TITLE);
+  });
+
+  test("the registered mix view is the first shared FAB for the visible set or list mix", () => {
+    const live = spyOn(mixSession, "useMixSession").mockReturnValue(session());
+    const render = (layout: "row" | "column", shown = true) => renderToStaticMarkup(<SplitMixControls shown={shown} layout={layout} />);
+    const closed = registerMixView(() => {}, false);
+    try {
+      for (const layout of ["row", "column"] as const) {
+        const html = render(layout);
+        const fab = html.match(/<button[^>]*data-mix-view[^>]*>/)?.[0];
+        expect(fab).toContain('aria-label="Προβολή μίξης"');
+        expect(fab).toContain('aria-pressed="false"');
+        expect(fab).toContain('aria-controls="library-pane-mix-drawer"');
+        expect(fab).toContain('data-tip="Προβολή μίξης"');
+        expect(fab).not.toContain("disabled");
+        expect(html).toContain("tabler-icon-blend-mode");
+        expect(html.indexOf("data-mix-view")).toBeLessThan(html.indexOf("data-mix-skip"));
+        expect(render(layout, false)).not.toContain("data-mix-view");
+      }
+      const open = registerMixView(() => {}, true);
+      try {
+        live.mockReturnValue(session({ setId: null, endless: true }));
+        const html = render("row");
+        expect(html).toMatch(/<button[^>]*data-mix-view[^>]*aria-pressed="true"/);
+        expect(html.indexOf("data-mix-view")).toBeLessThan(html.indexOf("data-mix-endless"));
+        for (const inactive of [session({ status: "idle" }), session({ mode: "preview" })]) {
+          live.mockReturnValue(inactive);
+          expect(render("row")).not.toContain("data-mix-view");
+        }
+      } finally {
+        open();
+      }
+      live.mockReturnValue(session());
+      expect(render("row")).not.toContain("data-mix-view");
+    } finally {
+      closed();
+      live.mockRestore();
+    }
+  });
+
+  test("the mix view toggles the drawer and can edit the matching pair while the column bar is covered", () => {
+    const controls = readFileSync(new URL("../src/components/library/SplitMixControls.tsx", import.meta.url), "utf8");
+    expect(controls).toContain('const opener = useMixViewOpener();');
+    expect(controls).toContain('{...viewGlyph.hover} onClick={() => { viewGlyph.play(); opener.toggle(); }}');
+    expect(controls).toContain('FAB, FAB_PLAIN, FAB_TONE.blue');
+    expect(controls).toContain('const editPair = setMix && s.setId === activeSetId && editor && current && next');
+    expect(controls).toContain('editor.rows.findIndex((row, i) => row.track.id === current.track.id && editor.rows[i + 1]?.track.id === next.track.id)');
+    expect(controls).toMatch(/if \(!editor \|\| editor\.loadedSetId !== activeSetId \|\| editPair < 0\) return;\s*return registerMixEdit\(\(\) => editor\.editTransition\(editPair\)\);[\s\S]*?if \(!hosting\) return/);
   });
 });

@@ -101,7 +101,12 @@ test("from the Library, the palette opens a view on the Library's search; elsewh
 function followLink(search: string) {
   const library = read("../src/pages/Library.tsx");
   const transpile = new Bun.Transpiler({ loader: "ts" });
-  const openers = transpile.transformSync(library.slice(library.indexOf("const closePane ="), library.indexOf("  useEffect(() => {\n    if (!splitPref")));
+  const closePane = library.indexOf("const closePane =");
+  const openers = transpile.transformSync([
+    library.slice(library.indexOf("const focusPaneToggle ="), library.indexOf("  useLayoutEffect(", closePane)),
+    library.slice(library.indexOf("const showSets ="), library.indexOf("const mixViewOpen =")),
+    library.slice(library.indexOf("const openPageDrawer ="), library.indexOf("  useEffect(() => {\n    if (!splitPref")),
+  ].join("\n"));
   const oneTimeLink = transpile.transformSync(library.slice(library.indexOf("const tabParam ="), library.indexOf("// The open track,")));
   let params = new URLSearchParams(search);
   const prefs: Record<string, unknown> = {
@@ -113,6 +118,7 @@ function followLink(search: string) {
   const run = new Function("scope", `
     const { document, params, getPref, setPref, setParams, select, setKeep, setDrawer, setPaneDrawer,
       setCratesMounted, setPickerPending, setRevealing, isLibraryDrawerPart, isLibraryPanelTab, isPaneDrawerId } = scope;
+    const paneDrawerRef = { current: null };
     const useCallback = callback => callback;
     const useEffect = callback => callback();
     ${openers}

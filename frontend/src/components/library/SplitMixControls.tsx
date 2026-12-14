@@ -1,10 +1,12 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
-import { ArrowBackUp, Repeat, SkipForward, SlidersHorizontal, X } from "../../lib/icons";
+import { ArrowBackUp, Blend, Repeat, SkipForward, SlidersHorizontal, X } from "../../lib/icons";
+import { setPaneDrawerId } from "../../lib/librarySplit";
 import { hostMixInSplit } from "../../lib/mix/mixHost";
 import {
   canSkip, inTransitionWindow, mixClock, mixOutPlaying, setMixEndless, skipToTransition, stopMixSession, useMixSession, type MixSession,
 } from "../../lib/mix/mixSession";
+import { registerMixEdit, useMixViewOpener } from "../../lib/mix/mixViewOpener";
 import type { Track } from "../../lib/types";
 import type { SetEditor } from "../../lib/useSetEditor";
 import { MIX_COPY } from "../../lib/transitions/copy";
@@ -41,7 +43,9 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
   style?: CSSProperties;
 }) {
   const s = useMixSession();
+  const opener = useMixViewOpener();
   const backGlyph = useIconPlay();
+  const viewGlyph = useIconPlay();
   const editGlyph = useIconPlay();
   const skipGlyph = useIconPlay();
   const endlessGlyph = useIconPlay();
@@ -61,9 +65,15 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
   const current = s.queue[s.index];
   const next = s.queue[s.index + 1];
   // The pair that plays now, as rows of the open set (a missing track can make the queue differ from the rows).
-  const pair = own && editor && current && next
+  const editPair = setMix && s.setId === activeSetId && editor && current && next
     ? editor.rows.findIndex((row, i) => row.track.id === current.track.id && editor.rows[i + 1]?.track.id === next.track.id)
     : -1;
+  const pair = own ? editPair : -1;
+  useEffect(() => {
+    // The set keeps its editor while the open drawer moves the mix bar to the Library row.
+    if (!editor || editor.loadedSetId !== activeSetId || editPair < 0) return;
+    return registerMixEdit(() => editor.editTransition(editPair));
+  }, [editor, activeSetId, editPair]);
   const skippable = hosting && canSkip(s, now, mixOutPlaying());
   // With no mix here, the set host still shows its «Αναπαραγωγή ως μίξη» button (d0323fbe hid it with the bar).
   if (!hosting) return mixButton && layout === "column" ? <div className={MIX_COLUMN}>{mixButton}</div> : null;
@@ -76,6 +86,16 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
   );
   const buttons = (
     <>
+      {opener && (
+        <Tip side={layout === "row" ? "top" : "left"} text="Προβολή μίξης">
+          <button type="button" data-mix-view data-local-space aria-label="Προβολή μίξης"
+            aria-pressed={opener.open} aria-controls={setPaneDrawerId("mix")}
+            {...viewGlyph.hover} onClick={() => { viewGlyph.play(); opener.toggle(); }}
+            className={cn(FAB, FAB_PLAIN, FAB_TONE.blue, "w-10", opener.open && "border-cm-blue/50 text-cm-blue")}>
+            <BarIcon ref={viewGlyph.icon} icon={Blend} className="size-4" />
+          </button>
+        </Tip>
+      )}
       {own && editor && pair >= 0 && (
         <Tip side="left" text="Επεξεργασία μετάβασης">
           <button type="button" data-mix-edit aria-label="Επεξεργασία μετάβασης"
