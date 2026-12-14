@@ -30,6 +30,7 @@ describe("the transition editor's length", () => {
     expect(input(html)).toContain('aria-valuetext="5 bars"');
     expect(input(html)).toContain('value="5"');
     expect(html).toContain(">bars</span>");
+    expect(html).toMatch(/data-slot="scrub-field"[^>]*\bh-7\b[^>]*\bw-\[92px\]/);
     expect(html).not.toContain('role="combobox"');
     const controls = read("components/transitions/TransitionLength.tsx");
     const introStart = controls.indexOf("export function IntroLead(");
