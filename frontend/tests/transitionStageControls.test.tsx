@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
-import { DurationPicker, EntryNudges, IntroLead, TempoMatch, TransitionWarnings, WindowNudges, formatRate } from "../src/components/transitions/TransitionLength";
-import { CONTROL_COPY, stretchChip } from "../src/lib/transitions/copy";
+import { DurationPicker, EntryNudges, IntroLead, TempoMatch, TransitionWarnings, WindowNudges, ZoomControls, chipsThatFit, formatRate, gridChip, overflowChip } from "../src/components/transitions/TransitionLength";
+import { CONTROL_COPY, EDITOR_COPY, flagChips, stretchChip } from "../src/lib/transitions/copy";
 
 const noop = () => {};
 const greek = /[Ͱ-Ͽἀ-῿]/;
@@ -91,7 +91,8 @@ describe("the stage's controls", () => {
       const html = renderToStaticMarkup(<IntroLead bars={bars} onChange={noop} />);
       expect(html).toContain('aria-label="Εισαγωγή πριν το μπάσο για αυτό το track (bars)"');
       expect(html).toContain(`>${bars ?? "—"}</span>`);
-      expect(html).toContain("@max-[900px]/stage:hidden");
+      expect(html).toMatch(/<span[^>]*class="text-2xs [^"]*">Εισαγωγή<\/span>/);
+      expect(attr(html, "Εισαγωγή πριν το μπάσο για αυτό το track (bars)")).toContain("w-[104px]");
       expect(html).not.toContain('disabled=""');
       expect(html).not.toContain("Δεν ισχύει σε αυτή τη μετάβαση");
     }
@@ -112,6 +113,14 @@ describe("the stage's controls", () => {
     expect(renderToStaticMarkup(<TempoMatch on={false} onChange={noop} rateText="—" />)).toContain('aria-checked="false"');
     expect(renderToStaticMarkup(<TempoMatch on onChange={noop} rateText="—" disabled />)).toMatch(/role="switch"[^>]*disabled=""/);
   });
+
+  test("zoom has a visible scale readout and length has a slot for live seconds", () => {
+    const zoom = renderToStaticMarkup(<ZoomControls bars={5.7} max={64} onZoom={noop} onReset={noop} canReset />);
+    expect(zoom).toContain("w-[84px]");
+    expect(zoom).toContain(">5,7 bars</span>");
+    expect(attr(zoom, CONTROL_COPY.zoomReset)).not.toContain('disabled=""');
+    expect(render(16)).toMatch(/<span data-rail-seconds="true"[^>]*><\/span>/);
+  });
 });
 
 describe("TransitionWarnings: the stretch chip in the strip", () => {
@@ -121,5 +130,46 @@ describe("TransitionWarnings: the stretch chip in the strip", () => {
     expect(html).toContain("Stretch 12%");
     expect(html).toContain('data-tip="Το επόμενο κομμάτι αλλάζει tempo κατά 12% για να ταιριάξει"');
     expect(render(null)).not.toContain("Stretch");
+  });
+
+  test("grid warnings explain the affected side", () => {
+    expect(gridChip(false, false)).toBeNull();
+    for (const [out, inn, title] of [
+      [true, false, EDITOR_COPY.gridTipOut], [false, true, EDITOR_COPY.gridTipIn], [true, true, EDITOR_COPY.gridTipBoth],
+    ] as const) {
+      expect(gridChip(out, inn)).toEqual({ tone: "amber", label: EDITOR_COPY.gridChip, title });
+    }
+  });
+
+  test("the rail's priority order is independent of the order the checker sends", () => {
+    const flags = flagChips({ offPhrase: true, bassBars: 4, keyBars: 3 }).reverse();
+    const stretch = stretchChip(0.12, { preset: "blend", tempo_match: true });
+    const html = renderToStaticMarkup(<TransitionWarnings unmixable grid={gridChip(true, true)} stretch={stretch} flags={flags} />);
+    const buttons = html.match(/<button[^>]*>[\s\S]*?<\/button>/g) ?? [];
+    expect(buttons.map(button => button.match(/<\/svg>([^<]+)<\/button>/)?.[1])).toEqual([
+      "Εκτός φράσης", "Αβέβαιο beatgrid", "Χωρίς μίξη", "Stretch 12%", "Δύο μπάσα μαζί", "Απότομη αλλαγή τονικότητας",
+    ]);
+    for (const button of buttons) {
+      expect(button).toContain('type="button"');
+      expect(button).toContain("data-tip=");
+      expect(button).not.toContain('tabindex="-1"');
+    }
+    expect(buttons[2]).toContain("ring-cm-rose/55");
+    expect(html).toContain("data-natural-width");
+  });
+
+  test("a narrower row keeps the highest-priority prefix plus a chip with the hidden tips", () => {
+    const widths = [48, 36, 20], plus = 24;
+    expect(chipsThatFit(widths, 112, plus)).toBe(3);
+    expect(chipsThatFit(widths, 111, plus)).toBe(1);
+    expect(chipsThatFit(widths, 76, plus)).toBe(1);
+    expect(chipsThatFit(widths, 75, plus)).toBe(0);
+    expect(chipsThatFit(widths, 0, plus)).toBe(0);
+    expect(chipsThatFit([], 0, plus)).toBe(0);
+
+    const hidden = flagChips({ bassBars: 4, keyBars: 3 });
+    const html = renderToStaticMarkup(<TransitionWarnings flags={[overflowChip(hidden)]} />);
+    expect(html).toMatch(/<button[^>]*>\+2<\/button>/);
+    for (const chip of hidden) expect(html).toContain(`${chip.label} · ${chip.title}`);
   });
 });
