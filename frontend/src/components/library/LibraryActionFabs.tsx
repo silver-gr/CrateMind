@@ -6,10 +6,16 @@ import { BarIcon, useIconPlay } from "../layout/BarIcons";
 import { NumberCount } from "../ui/NumberCount";
 import { Tip } from "../ui/tooltip";
 
-export const FAB = "pointer-events-auto flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-full border shadow-cm-3 backdrop-blur-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cm-cyan";
+/**
+ * Every floating round button takes the set's «Αναπαραγωγή ως μίξη» button's look (the owner, 2026-12-14: "transparent
+ * with blur, not super solid, on hover it looks super glassy"): the floating layers' thin fill and blur (`surface-menu`,
+ * in `FAB_PLAIN` and the deck buttons' rest), and under the pointer a faint tint in place of that fill, so the blur alone
+ * shows. A filled state (an open panel, a deck filter in the query) leaves `surface-menu` out.
+ */
+export const FAB = "pointer-events-auto flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-full border shadow-lg transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95";
 /** The side panel's floating buttons: 32 px (the owner, 2026-12-12: 40 px read too large in the narrow rail). */
 export const FAB_SMALL = "h-8";
-export const FAB_PLAIN = "border-cm-border-hi bg-cm-bg-2/85 text-cm-muted hover:text-cm-text aria-expanded:border-cm-cyan aria-expanded:bg-cm-cyan aria-expanded:text-black/85";
+export const FAB_PLAIN = "surface-menu border-cm-border-hi text-cm-muted hover:border-cm-cyan/40 hover:bg-cm-cyan/12 hover:text-cm-cyan aria-expanded:border-cm-cyan aria-expanded:bg-cm-cyan aria-expanded:text-black/85";
 
 export function LibraryActionFab({ label, tip = label, icon, onClick, disabledReason, controls, children }: {
   label: string;

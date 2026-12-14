@@ -107,7 +107,7 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
         <Tip side={layout === "row" ? "top" : "left"} text={inTransitionWindow(s, now) ? MIX_COPY.stopHintWindow : MIX_COPY.stopHint}>
           <button type="button" data-mix-stop aria-label={MIX_COPY.stop}
             {...stopGlyph.hover} onClick={() => { stopGlyph.play(); stopMixSession("user"); }}
-            className={cn(FAB, FAB_PLAIN, "w-10 border-cm-rose/50 text-cm-rose hover:bg-cm-rose/12 hover:text-cm-rose")}>
+            className={cn(FAB, FAB_PLAIN, "w-10 border-cm-rose/50 text-cm-rose hover:border-cm-rose/60 hover:bg-cm-rose/12 hover:text-cm-rose")}>
             <BarIcon ref={stopGlyph.icon} icon={X} className="size-4" />
           </button>
         </Tip>

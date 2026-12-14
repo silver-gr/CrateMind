@@ -72,11 +72,14 @@ test("the side panel keeps its four tabs mounted; the toolbar has no toggle for 
   const fabs = readFileSync(new URL("../src/components/library/DeckMatchFabs.tsx", import.meta.url), "utf8");
   expect(fabs).not.toContain("absolute");
   expect(fabs).toContain("aria-pressed={on}");
-  // Under the pointer the deck's colour fills in and the letters take the filled button's dark ink; an open «Ετικέτες»
-  // or «Έτοιμα φίλτρα» button is filled with a dark icon too.
-  expect(fabs).toContain("hover:bg-cm-deck-a/70 hover:text-black/85");
+  // Every floating button has the set mix button's glass (the owner, 2026-12-14): a thin fill with blur at rest, a faint
+  // tint under the pointer; a deck filter in the query and an open «Ετικέτες» or «Έτοιμα φίλτρα» button are filled.
+  expect(fabs).toContain('rest: "surface-menu border-cm-deck-a/60 text-cm-deck-a hover:border-cm-deck-a hover:bg-cm-deck-a/15"');
+  expect(fabs).toContain('on: "border-cm-deck-a bg-cm-deck-a text-black/85"');
   const actions = readFileSync(new URL("../src/components/library/LibraryActionFabs.tsx", import.meta.url), "utf8");
   expect(actions).toContain("aria-expanded:bg-cm-cyan aria-expanded:text-black/85");
+  expect(actions).toContain('export const FAB_PLAIN = "surface-menu border-cm-border-hi text-cm-muted hover:border-cm-cyan/40 hover:bg-cm-cyan/12 hover:text-cm-cyan');
+  expect(actions).not.toContain("bg-cm-bg-2/85");
   // «Ομαδοποίηση» stands in the table's header row, beside the column controls and apart from them.
   expect(library).toContain("headTools={groupingTool}");
   expect(library).toContain('<SelectTrigger data-head-tool data-grouping={groupValue === "none" ? undefined : ""} aria-label="Ομαδοποίηση"');

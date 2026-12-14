@@ -546,7 +546,7 @@ export default function SetBuilder() {
             <button type="button" onClick={() => setFocus(!focused)} aria-pressed={focused}
               aria-label={focused ? "Εμφάνιση panels και μπάρας πλοήγησης" : "Εστίαση στο set: απόκρυψη panels και μπάρας πλοήγησης"}
               title={focused ? "Εμφάνιση panels και μπάρας πλοήγησης" : "Εστίαση στο set"}
-              className="pointer-events-auto flex size-10 items-center justify-center rounded-full border border-cm-contrast/12 text-cm-muted shadow-lg surface-menu transition hover:border-cm-cyan/40 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95">
+              className="pointer-events-auto flex size-10 items-center justify-center rounded-full border border-cm-contrast/12 text-cm-muted shadow-lg surface-menu transition hover:border-cm-cyan/40 hover:bg-cm-cyan/12 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan motion-safe:active:scale-95">
               {focused ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
             </button>
           </div>

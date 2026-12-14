@@ -1241,8 +1241,8 @@ export default function Library() {
               <SuggestionsAnchor suggest={suggest} label="Προτάσεις αναζήτησης" grouped above={tableBox.current?.getBoundingClientRect().top ?? 0}>
               <div {...searchGlyph.hover}
                 onClick={() => { searchGlyph.play(); suggest.inputRef.current?.focus(); }}
-                className={cn("flex h-10 items-center rounded-full border border-cm-border-hi bg-cm-bg-2/85 px-3 shadow-cm-3 backdrop-blur-md transition-[border-color,box-shadow] duration-150 focus-within:border-cm-cyan/50 focus-within:ring-[3px] focus-within:ring-cm-cyan/15",
-                  searchOpen ? "gap-2" : "cursor-pointer hover:border-cm-cyan/40")}>
+                className={cn("surface-menu flex h-10 items-center rounded-full border border-cm-border-hi px-3 shadow-lg transition-[border-color,box-shadow,background-color] duration-150 focus-within:border-cm-cyan/50 focus-within:ring-[3px] focus-within:ring-cm-cyan/15",
+                  searchOpen ? "gap-2" : "cursor-pointer hover:border-cm-cyan/40 hover:bg-cm-cyan/12")}>
                 {/* While a search runs (over 200 ms), a spinner stands in the magnifier's place. */}
                 <span data-search-busy={busy || undefined} className="relative grid size-4 shrink-0 place-items-center">
                   <BarIcon ref={searchGlyph.icon} icon={Search} className={cn("size-4 transition-opacity duration-150", query.trim() ? "text-cm-cyan" : "text-cm-muted", busy && "opacity-0 delay-200")} />

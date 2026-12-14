@@ -8,11 +8,12 @@ import { FAB } from "./LibraryActionFabs";
 import { BarIcon, useIconPlay } from "../layout/BarIcons";
 import type { Track } from "../../lib/types";
 
-/* A round button in its deck's colour: an outline at rest, filled while its filter is in the query; under the pointer
-   the colour fills in and the letters take the filled button's dark ink (the owner, 2026-12-04). */
+/* A round button in its deck's colour: an outline on the floating glass at rest, filled while its filter is in the query
+   (the owner, 2026-12-04); under the pointer a faint tint of the deck's colour over the blur, as every floating button
+   (the owner, 2026-12-14; until then the colour filled in). */
 const TONE: Record<DeckId, { rest: string; on: string }> = {
-  A: { rest: "border-cm-deck-a/60 bg-cm-bg-2/85 text-cm-deck-a hover:bg-cm-deck-a/70 hover:text-black/85", on: "border-cm-deck-a bg-cm-deck-a text-black/85" },
-  B: { rest: "border-cm-deck-b/60 bg-cm-bg-2/85 text-cm-deck-b hover:bg-cm-deck-b/70 hover:text-black/85", on: "border-cm-deck-b bg-cm-deck-b text-black/85" },
+  A: { rest: "surface-menu border-cm-deck-a/60 text-cm-deck-a hover:border-cm-deck-a hover:bg-cm-deck-a/15", on: "border-cm-deck-a bg-cm-deck-a text-black/85" },
+  B: { rest: "surface-menu border-cm-deck-b/60 text-cm-deck-b hover:border-cm-deck-b hover:bg-cm-deck-b/15", on: "border-cm-deck-b bg-cm-deck-b text-black/85" },
 };
 
 /**
