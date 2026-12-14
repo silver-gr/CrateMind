@@ -72,15 +72,15 @@ describe('curves and hit testing', () => {
     expect(Array.from(curvePolyline(new Float32Array([2, -1]), 0, 10, 0, 100))).toEqual([0, 0, 10, 100]);
   });
 
-  test('curveLevel puts full volume, a flat EQ knob and an open filter at the top', () => {
+  test('curveLevel puts full volume and flat EQ at the top, with a signed filter around the middle', () => {
     expect(curveLevel('volume', 1)).toBe(1);
     expect(curveLevel('volume', 0)).toBe(0);
     expect(curveLevel('eq', 0)).toBe(1);
     expect(curveLevel('eq', -1)).toBe(0);
     expect(curveLevel('eq', -0.5)).toBe(0.5);
-    expect(curveLevel('filter', 0)).toBe(1);
+    expect(curveLevel('filter', 0)).toBe(0.5);
     expect(curveLevel('filter', -1)).toBe(0);
-    expect(curveLevel('filter', 0.5)).toBe(0.5);
+    expect(curveLevel('filter', 0.5)).toBe(0.75);
   });
 
   test('hitTestWindow: ±10 px edges, body, outside', () => {

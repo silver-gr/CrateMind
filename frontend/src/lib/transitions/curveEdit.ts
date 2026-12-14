@@ -3,6 +3,7 @@
 // (`TransitionWaveform.tsx`) resolves every pointer event through `curveHit` and runs one point's gesture through
 // `pressCurve` → `moveCurve` → `releaseCurve`; the dialog owns the state and asks `escapeStep` what Escape does next.
 import { timeAfterBars, type BeatGrid } from "../beatGrid";
+import { eqDb, filterParams, lowKillHz } from "../mixer";
 import { lineError, lockedEnd, pointsAt, POINTS_MAX } from "./curvePoints";
 import { curveLevel, DRAG_THRESHOLD_PX, hitTestWindow, LANE_GAP } from "./dualWaveform";
 import { PLAY_SIZE } from "./editorLayout";
@@ -65,7 +66,7 @@ export function curveBands(laneHeight: number, outerInset: number): CurveBands {
 const KIND: Record<CurvePointKey, CurveFamily> = { volume: "volume", eq_lo: "eq", filter: "filter" };
 /** The drawn 0..1 level of a value, as `curveLevel` draws it. */
 export const levelOf = (key: CurvePointKey, v: number) => curveLevel(KIND[key], v);
-/** The value at a drawn level. The filter's is the signed drawing of Stage 3b; it is not editable before that. */
+/** The value at a drawn level: gain, bass cut or signed filter. */
 export function valueOf(key: CurvePointKey, level: number): number {
   const l = clamp01(level);
   if (key === "volume") return l;
@@ -276,7 +277,9 @@ export function moveCurve(g: CurveGesture, x: number, y: number, geo: CurveGeo, 
   if (i === last && lockedEnd(key, g.side) != null) return { ...g, moved: true, line: g.base };
   const band = geo.bands[g.side], [u0, v0] = g.base[i];
   const height = band.bottom - band.top, width = geo.x1 - geo.x0;
-  const v = round6(valueOf(key, height > 0 ? levelOf(key, v0) - dy / height : levelOf(key, v0)));
+  const value = round6(valueOf(key, height > 0 ? levelOf(key, v0) - dy / height : levelOf(key, v0)));
+  // D10: a dragged filter point snaps to neutral within ±0.03.
+  const v = key === "filter" && Math.abs(value) <= 0.03 ? 0 : value;
   const u = i > 0 && i < last ? slideU(g.base, i, width > 0 ? u0 + dx / width : u0, halfBars) : u0;
   const next = g.base.map((p, k): CurvePoint => (k === i ? [u, v] : p));
   return { ...g, moved: true, line: lineError(next, key, g.side) ? g.line : next };
@@ -290,15 +293,25 @@ export function releaseCurve(g: CurveGesture): { line: CurveLine | null; select:
   return { line: valid && !sameLine(line, g.origin) ? line : null, select: { side: g.side, index: g.index } };
 }
 
-/** «−7,8 dB»: one decimal, the Greek comma, a true minus. */
-const decimal = (x: number) => {
-  const text = Math.abs(x).toFixed(1).replace(".", ",");
-  return x < 0 && text !== "0,0" ? `−${text}` : text;
+/** Greek comma and a true minus, with rounded zero unsigned. */
+const decimal = (x: number, digits = 1) => {
+  const rounded = Math.abs(x).toFixed(digits);
+  const text = rounded.replace(".", ",");
+  return x < 0 && Number(rounded) !== 0 ? `−${text}` : text;
 };
-/** What is heard at a point (D11): volume as gain in dB, «−∞ dB» at silence. Stage 3b adds `eq_lo` and `filter`. */
-export function pointLabel(_key: "volume", v: number): string {
-  if (!(v > 0)) return "−∞ dB";
-  return `${decimal(20 * Math.log10(v))} dB`;
+/** What is heard at a point (D11), using the mixer's EQ and filter mappings. */
+export function pointLabel(key: CurvePointKey, v: number): string {
+  if (key === "volume") return v > 0 ? `${decimal(20 * Math.log10(v))} dB` : "−∞ dB";
+  if (key === "eq_lo") {
+    const shelf = `${decimal(eqDb(v))} dB`;
+    const hpHz = lowKillHz(v);
+    return hpHz > 0 ? `${shelf} · HP ${Math.round(hpHz)} Hz` : shelf;
+  }
+  const { neutral, lpHz, hpHz } = filterParams(v, 48000);
+  if (neutral) return "Χωρίς φίλτρο";
+  const hz = hpHz > 0 ? hpHz : lpHz;
+  const frequency = hz < 1000 ? `${Math.round(hz)} Hz` : `${decimal(hz / 1000, 2)} kHz`;
+  return `${hpHz > 0 ? "HP" : "LP"} ${frequency}`;
 }
 
 /** What Escape does when the unsaved-changes card is not open: abort a running point drag, else drop the selected

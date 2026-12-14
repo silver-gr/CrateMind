@@ -493,7 +493,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     const at = g && g.family === family ? { side: g.side, index: g.index, line: g.line }
       : hoverPoint.current ? { ...hoverPoint.current, line: E.lines[hoverPoint.current.side] } : null;
     const point = at?.line[at.index];
-    if (!at || !point || key !== "volume") return;
+    if (!at || !point) return;
     const text = pointLabel(key, point[1]);
     const { x, y } = pointXY(geo, key, at.side, point);
     const fontPx = 10, pad = 3, height = fontPx + 4;
@@ -501,9 +501,9 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     const width = ctx.measureText(text).width / dpr + 2 * pad;
-    // Above the point, below it near the lane's top; 4 px inside the canvas.
+    // Above the point; below it where it would cover the outgoing lane's bar numbers or leave the lane; 4 px inside the canvas.
     let top = y - 9 - height;
-    if (top < lanes()[at.side].top + 4) top = y + 9;
+    if (top < (at.side === "out" ? bandsNow().out.top : lanes().in.top + 4)) top = y + 9;
     const left = Math.min(Math.max(4, x - width / 2), w - 4 - width);
     top = Math.min(Math.max(4, top), h - 4 - height);
     ctx.globalAlpha = 0.7;
@@ -527,9 +527,10 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     const multiBand = any(l => l.eqMid) || any(l => l.eqHi);
     const filterActive = any(l => l.filter);
     const families: { kind: "volume" | "eq" | "filter"; key?: CurvePointKey; pick: (l: Lane) => Float32Array; color: string; active: boolean; dashed: boolean }[] = [
-      // Dashed: an HP/LP ramp often runs exactly along the volume line («Λιώσιμο», «Διάλυση») and would be hidden under it.
+      // Dashes distinguish the filter where it overlaps another family.
       { kind: "filter", key: "filter", pick: l => l.filter, color: color("--cm-magenta"), active: filterActive, dashed: true },
       { kind: "eq", key: "eq_lo", pick: l => l.eqLo, color: color("--cm-amber"), active: eqActive, dashed: false },
+      // Only the bass has a point key. The other EQ bands stay dashed samples.
       ...(multiBand ? [
         { kind: "eq" as const, pick: (l: Lane) => l.eqMid, color: color("--cm-amber"), active: true, dashed: true },
         { kind: "eq" as const, pick: (l: Lane) => l.eqHi, color: color("--cm-amber"), active: true, dashed: true },

@@ -66,7 +66,7 @@ export interface TransitionEditorDialogProps {
 const trackName = (t: Track) => t.title || t.file_name;
 const beatOf = (grid: BeatGrid, t: number) => barSeconds(grid, t) / 4;
 /** The families whose lines can be shaped on the lanes. */
-const EDITABLE_CURVES: readonly CurveFamily[] = ["volume"];
+const EDITABLE_CURVES: readonly CurveFamily[] = ["volume", "eq", "filter"];
 /** Space toggles the preview unless a control that owns Space (or typing) has focus. */
 const OWNS_SPACE = 'button, input, textarea, select, a[href], [role="combobox"], [role="switch"], [role="slider"], [role="option"], [role="menuitem"], [contenteditable="true"]';
 

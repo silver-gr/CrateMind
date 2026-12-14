@@ -185,11 +185,11 @@ export function laneBeats(lane: LaneMap & { grid: BeatGrid }, audio0: number, au
   return beatsInRange(lane.grid, audioToSource(lane, audio0), audioToSource(lane, audio1)).map(b => ({ ...b, audio: sourceToAudio(lane, b.time) }));
 }
 
-/** 0..1 height of a curve sample: full volume, a flat EQ knob and an open filter sit at the top. */
+/** 0..1 height of a curve sample: full volume and flat EQ at the top, neutral filter at the middle. */
 export function curveLevel(kind: "volume" | "eq" | "filter", v: number): number {
   if (kind === "volume") return clamp01(v);
   if (kind === "eq") return clamp01(1 + Math.min(0, v));
-  return clamp01(1 - Math.abs(v));
+  return clamp01((v + 1) / 2);
 }
 
 /** Flat [x, y, x, y, …] for 0..1 levels spread evenly over [x0, x1]: 1 → `top`, 0 → `bottom`. */

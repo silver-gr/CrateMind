@@ -4,9 +4,10 @@ import { buildBeatGrid, type BeatGrid } from "../src/lib/beatGrid";
 import { laneLabelGeometry } from "../src/lib/deckScroll";
 import {
   addOnLine, BAND_INNER_CLEAR, curveBands, curveHit, escapeStep, halfBarUs, hitLines, levelOf, moveCurve, pointLabel, pointXY, pressCurve, releaseCurve,
-  removePoint, valueOf, type CurveEdit, type CurveGeo, type CurveGesture, type HitLine,
+  removePoint, samplesLine, valueOf, type CurveEdit, type CurveGeo, type CurveGesture, type CurveHit, type HitLine,
 } from "../src/lib/transitions/curveEdit";
 import { lineError, POINTS_MAX } from "../src/lib/transitions/curvePoints";
+import { sampleCurves, seedLine } from "../src/lib/transitions/curves";
 import { LANE_GAP } from "../src/lib/transitions/dualWaveform";
 import { PLAY_SIZE } from "../src/lib/transitions/editorLayout";
 import type { CurveLine } from "../src/lib/transitions/types";
@@ -61,6 +62,14 @@ describe("value and level", () => {
     for (const v of [-1, -0.5, 0]) expect(valueOf("eq_lo", levelOf("eq_lo", v))).toBe(v);
     expect(valueOf("volume", 1.4)).toBe(1);
     expect(valueOf("volume", -0.2)).toBe(0);
+    expect(valueOf("eq_lo", 1.4)).toBe(0);
+    expect(valueOf("eq_lo", -0.2)).toBe(-1);
+  });
+
+  test("the signed filter round-trips with neutral in the middle", () => {
+    for (const v of [-1, -0.5, 0, 0.5, 1]) expect(valueOf("filter", levelOf("filter", v))).toBe(v);
+    expect(valueOf("filter", 1.4)).toBe(1);
+    expect(valueOf("filter", -0.2)).toBe(-1);
   });
 });
 
@@ -278,6 +287,21 @@ describe("the gesture", () => {
     expect(lineError(step.line, "volume", "out")).toBeNull();
   });
 
+  test("a filter drag crosses from HP to LP and releases at zero within the dead zone", () => {
+    const filter: CurveLine = [[0, 0], [0.25, 0.5], [1, 0]];
+    const p = pointXY(geo, "filter", "out", filter[1]);
+    let g = pressCurve(
+      { kind: "point", family: "filter", side: "out", index: 1 }, { out: filter, in: filter }, H, p.x, p.y,
+    );
+    for (const [target, expected] of [[0.031, 0.031], [0.03, 0], [0, 0], [-0.03, 0], [-0.031, -0.031], [-0.5, -0.5]]) {
+      const { y } = pointXY(geo, "filter", "out", [0.25, target]);
+      g = moveCurve(g, p.x + width / 8, y, geo, H);
+      const committed = releaseCurve(g).line;
+      expect(committed?.[1]).toEqual([0.375, expected]);
+      expect(lineError(committed, "filter", "out")).toBeNull();
+    }
+  });
+
   test("a landing makes a step only on a line holding one point, never on 0", () => {
     const stepped: CurveLine = [[0, 1], [0.25, 0.8], [0.5, 0.7], [0.5, 0.6], [1, 0]];
     const ls = { out: stepped, in: lines.in };
@@ -330,6 +354,22 @@ describe("labels and Escape", () => {
     expect(pointLabel("volume", 0.99999)).toBe("0,0 dB");
   });
 
+  test("bass EQ reads in dB with the high-pass cutoff in the kill zone", () => {
+    expect(pointLabel("eq_lo", 0)).toBe("0,0 dB");
+    expect(pointLabel("eq_lo", -0.15)).toBe("−3,9 dB");
+    expect(pointLabel("eq_lo", -0.85)).toBe("−22,1 dB · HP 20 Hz");
+    expect(pointLabel("eq_lo", -1)).toBe("−26,0 dB · HP 200 Hz");
+  });
+
+  test("filter reads neutral or the HP/LP cutoff in Greek-formatted Hz or kHz", () => {
+    expect(pointLabel("filter", 0)).toBe("Χωρίς φίλτρο");
+    expect(pointLabel("filter", -0.02)).toBe("Χωρίς φίλτρο");
+    expect(pointLabel("filter", 0.4545)).toBe("HP 275 Hz");
+    expect(pointLabel("filter", 1)).toBe("HP 8,00 kHz");
+    expect(pointLabel("filter", -0.478)).toBe("LP 1,37 kHz");
+    expect(pointLabel("filter", -1)).toBe("LP 60 Hz");
+  });
+
   test.each([
     [true, true, "drag"],
     [true, false, "drag"],
@@ -374,9 +414,36 @@ describe("source pins of the stage and the dialog", () => {
     expect(waveform.match(/\.onCurveChange\?\.\(/g)?.length).toBe(3);
   });
 
-  test("the dialog redraws the curves when points change and shapes only the volume for now", () => {
+  test("the dialog redraws the curves when points change and shapes all three families", () => {
     expect(dialog).toMatch(/sampleCurves\(p, 128,[^\n]*\n\s*}, \[[^\]]*p\.curve_points\]/);
-    expect(dialog).toContain('const EDITABLE_CURVES: readonly CurveFamily[] = ["volume"];');
+    expect(dialog).toContain('const EDITABLE_CURVES: readonly CurveFamily[] = ["volume", "eq", "filter"];');
     expect(dialog).toContain("ensureAnchors();\n    dispatch({ type: \"curvePoints\"");
+  });
+
+  test("the stage offers bass EQ hits and leaves the dashed mid and high curves out of the hit test", () => {
+    const params = { volume_curve: "overlap", eq_curve: "band_by_band", filter_curve: "none" } as const;
+    const halfBars = halves(16), beatFraction = 1 / 64;
+    const curves = sampleCurves(params, 129, beatFraction);
+    const edit: CurveEdit = {
+      family: "eq", editable: ["volume", "eq", "filter"], stored: null, halfBars, selected: null, playable: true,
+      lines: { out: seedLine("eq_lo", "out", params, beatFraction, halfBars), in: seedLine("eq_lo", "in", params, beatFraction, halfBars) },
+    };
+    // Run the stage's own hit resolver with the sampled preset and a supplied closure.
+    const pick = waveform.match(/^const SAMPLE_PICK = .+$/m)?.[0];
+    expect(pick).toBeDefined();
+    const code = new Bun.Transpiler({ loader: "tsx" }).transformSync(`${pick}\n${body("curveHitAt")}\n}`);
+    const live = { current: { props: { edit, curves } } };
+    const hitAt: (x: number, y: number) => CurveHit = new Function(
+      "live", "curveGeoNow", "hitLines", "samplesLine", "curveDrag", "curveHit", `${code}\nreturn curveHitAt;`,
+    )(live, () => geo, hitLines, samplesLine, { current: null }, curveHit);
+    const bass = at("out", 0.5, 0, "eq_lo");
+    expect(hitAt(bass.x, bass.y)).toMatchObject({ kind: "line", family: "eq", side: "out" });
+    const handle = at("out", 1, -1, "eq_lo");
+    expect(hitAt(handle.x, handle.y)).toMatchObject({ kind: "point", family: "eq", side: "out" });
+    for (const [u, band] of [[0.0625, "eqHi"], [0.625, "eqMid"]] as const) {
+      const sample = curves.out[band][u * (curves.n - 1)];
+      const dashed = at("out", u, sample, "eq_lo");
+      expect(hitAt(dashed.x, dashed.y)).toEqual({ kind: "body" });
+    }
   });
 });
