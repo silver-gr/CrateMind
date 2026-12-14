@@ -1,5 +1,5 @@
 {
-  "fingerprint": "4c0fb42fa570a6ef1e43466bc7cc465565823583254a2feef4db4046bfd1e494",
+  "fingerprint": "d49d865e9cc9465e5968b91ddd533526f64578cab85c9c1cccbae8b74055d3a0",
   "initialization_sql": {
     "catalog": [
       "CREATE TABLE artist_profiles (\n\tid INTEGER NOT NULL, \n\tnormalized_name VARCHAR NOT NULL, \n\tcanonical_name VARCHAR NOT NULL, \n\taliases_json VARCHAR, \n\ttrack_count INTEGER NOT NULL, \n\tscene_cluster VARCHAR, \n\tprimary_subgenre VARCHAR, \n\tsecondary_subgenres_json VARCHAR, \n\ttypical_bpm_min FLOAT, \n\ttypical_bpm_max FLOAT, \n\tenergy_min FLOAT, \n\tenergy_max FLOAT, \n\tset_role_hints_json VARCHAR, \n\tconfidence_label VARCHAR, \n\tneeds_review BOOLEAN NOT NULL, \n\tnotes VARCHAR, \n\traw_llm_json VARCHAR, \n\tlast_enriched_at DATETIME, \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id)\n)",
@@ -15,7 +15,7 @@
       "CREATE TABLE playlist_tracks (\n\tsearch_id INTEGER NOT NULL, \n\ttrack_id INTEGER NOT NULL, \n\tPRIMARY KEY (search_id, track_id), \n\tFOREIGN KEY(search_id) REFERENCES saved_searches (id) ON DELETE CASCADE, \n\tFOREIGN KEY(track_id) REFERENCES tracks (id) ON DELETE CASCADE\n)",
       "CREATE TABLE saved_searches (\n\tid INTEGER NOT NULL, \n\tname VARCHAR NOT NULL, \n\t\"query\" VARCHAR NOT NULL, \n\tdescription VARCHAR, \n\tpinned BOOLEAN NOT NULL, \n\tsort_order INTEGER NOT NULL, \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id)\n)",
       "CREATE TABLE set_tracks (\n\tset_id INTEGER NOT NULL, \n\tposition INTEGER NOT NULL, \n\ttrack_id INTEGER NOT NULL, \n\tnote VARCHAR, \n\tPRIMARY KEY (set_id, position), \n\tFOREIGN KEY(set_id) REFERENCES sets (id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id)\n)",
-      "CREATE TABLE set_transitions (\n\tid INTEGER NOT NULL, \n\tset_id INTEGER NOT NULL, \n\tfrom_track_id INTEGER NOT NULL, \n\tto_track_id INTEGER NOT NULL, \n\tpreset VARCHAR NOT NULL, \n\tbars INTEGER NOT NULL, \n\tvolume_curve VARCHAR NOT NULL, \n\teq_curve VARCHAR NOT NULL, \n\tfilter_curve VARCHAR NOT NULL, \n\tloop_beats INTEGER, \n\tout_anchor_s FLOAT, \n\tin_anchor_s FLOAT, \n\ttempo_match BOOLEAN NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id), \n\tCONSTRAINT uq_set_transitions_pair UNIQUE (set_id, from_track_id, to_track_id), \n\tFOREIGN KEY(set_id) REFERENCES sets (id), \n\tFOREIGN KEY(from_track_id) REFERENCES tracks (id) ON DELETE CASCADE, \n\tFOREIGN KEY(to_track_id) REFERENCES tracks (id) ON DELETE CASCADE\n)",
+      "CREATE TABLE set_transitions (\n\tid INTEGER NOT NULL, \n\tset_id INTEGER NOT NULL, \n\tfrom_track_id INTEGER NOT NULL, \n\tto_track_id INTEGER NOT NULL, \n\tpreset VARCHAR NOT NULL, \n\tbars INTEGER NOT NULL, \n\tvolume_curve VARCHAR NOT NULL, \n\teq_curve VARCHAR NOT NULL, \n\tfilter_curve VARCHAR NOT NULL, \n\tloop_beats INTEGER, \n\tout_anchor_s FLOAT, \n\tin_anchor_s FLOAT, \n\ttempo_match BOOLEAN NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tcurve_points JSON, \n\tPRIMARY KEY (id), \n\tCONSTRAINT uq_set_transitions_pair UNIQUE (set_id, from_track_id, to_track_id), \n\tFOREIGN KEY(set_id) REFERENCES sets (id), \n\tFOREIGN KEY(from_track_id) REFERENCES tracks (id) ON DELETE CASCADE, \n\tFOREIGN KEY(to_track_id) REFERENCES tracks (id) ON DELETE CASCADE\n)",
       "CREATE TABLE sets (\n\tid INTEGER NOT NULL, \n\ttitle VARCHAR NOT NULL, \n\tdate VARCHAR, \n\ttarget_duration INTEGER, \n\ttarget_bpm_arc VARCHAR, \n\ttarget_energy_arc VARCHAR, \n\tnotes VARCHAR, \n\tcreated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id)\n)",
       "CREATE TABLE soundcloud_match_candidates (\n\ttrack_id INTEGER NOT NULL, \n\tsoundcloud_track_id INTEGER NOT NULL, \n\tscore FLOAT NOT NULL, \n\treasons_json VARCHAR NOT NULL, \n\tstatus VARCHAR NOT NULL, \n\tevaluated_at VARCHAR NOT NULL, \n\tdecided_at VARCHAR, \n\tPRIMARY KEY (track_id, soundcloud_track_id), \n\tCONSTRAINT ck_soundcloud_match_candidates_status CHECK (status IN ('pending', 'accepted', 'rejected')), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id), \n\tFOREIGN KEY(soundcloud_track_id) REFERENCES soundcloud_tracks (soundcloud_track_id)\n)",
       "CREATE TABLE soundcloud_tracks (\n\tsoundcloud_track_id INTEGER NOT NULL, \n\turn VARCHAR, \n\tpermalink_url VARCHAR, \n\ttitle VARCHAR, \n\tuploader_id INTEGER, \n\tuploader_username VARCHAR, \n\tuploader_permalink_url VARCHAR, \n\tduration_ms INTEGER, \n\tfull_duration_ms INTEGER, \n\tgenre VARCHAR, \n\ttag_list VARCHAR, \n\tdescription VARCHAR, \n\tlabel_name VARCHAR, \n\trelease_date VARCHAR, \n\tcreated_at VARCHAR, \n\tdisplay_date VARCHAR, \n\tliked_at VARCHAR, \n\tlikes_count INTEGER, \n\treposts_count INTEGER, \n\tplayback_count INTEGER, \n\tcomment_count INTEGER, \n\tdownload_count INTEGER, \n\tdownloadable BOOLEAN, \n\tartwork_url VARCHAR, \n\twaveform_url VARCHAR, \n\tpublisher_metadata_json VARCHAR, \n\traw_json VARCHAR NOT NULL, \n\tavailable BOOLEAN DEFAULT 1 NOT NULL, \n\tlast_seen_run_id VARCHAR, \n\tfetched_at VARCHAR NOT NULL, \n\tPRIMARY KEY (soundcloud_track_id)\n)",
@@ -1743,6 +1743,17 @@
             "generated": null,
             "hidden": 0,
             "not_null": true,
+            "primary_key": 0
+          },
+          "curve_points": {
+            "affinity": "NUMERIC",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": false,
             "primary_key": 0
           },
           "eq_curve": {

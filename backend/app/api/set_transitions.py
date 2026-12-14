@@ -20,7 +20,7 @@ from ..schemas import SetTransitionIn, SetTransitionOut
 from ..services import audit, automix
 from ..services.recommender import effective_bpm, effective_key
 from ..services.set_reorder import summary
-from ..services.set_transitions import PairInput, ProfileHints, anchor_error, resolve_auto
+from ..services.set_transitions import PairInput, ProfileHints, anchor_error, curve_points_error, resolve_auto
 from ..services.sql_ids import ids_in
 from . import set_reorder as reorder_api
 from .sets import _ordered_tracks
@@ -28,7 +28,7 @@ from .sets import _ordered_tracks
 router = APIRouter(tags=["sets"])
 
 _FIELDS = ("preset", "bars", "volume_curve", "eq_curve", "filter_curve", "loop_beats",
-           "out_anchor_s", "in_anchor_s", "tempo_match")
+           "out_anchor_s", "in_anchor_s", "tempo_match", "curve_points")
 
 
 def _set_or_404(session: Session, set_id: int) -> DJSet:
@@ -54,6 +54,14 @@ def _resolve(session: Session, a: Track, b: Track, dj: bool = True):
                                   to_melody=pb.melody if dj and pb else None))
 
 
+def _read_fields(row: SetTransition) -> dict:
+    values = {name: getattr(row, name) for name in _FIELDS}
+    # An older writer can change the preset without clearing this column.
+    if row.preset != "custom":
+        values["curve_points"] = None
+    return values
+
+
 def _out(session: Session, set_id: int, a: Track, b: Track, row: SetTransition | None, dj: bool = True) -> dict:
     """A saved row as stored, or the Auto resolution for an unsaved pair.
 
@@ -71,7 +79,7 @@ def _out(session: Session, set_id: int, a: Track, b: Track, row: SetTransition |
                   "in_anchor_s": row.in_anchor_s if row else None}
     else:
         resolved_preset, reasons = None, []
-        values = {name: getattr(row, name) for name in _FIELDS}
+        values = _read_fields(row)
     if row is None:
         identity = {"id": None, "persisted": False, "updated_at": None}
     else:
@@ -131,7 +139,7 @@ def transitions_elsewhere(set_id: int, session: Session = Depends(get_session)):
         if pair in neighbours[source.id]:
             best[pair] = {"from_track_id": pair[0], "to_track_id": pair[1], "source_set_id": source.id,
                           "source_set_title": source.title, "updated_at": row.updated_at.isoformat(),
-                          "transition": {name: getattr(row, name) for name in _FIELDS}}
+                          "transition": _read_fields(row)}
     return {"pairs": [best[pair] for pair in pairs if pair in best]}
 
 
@@ -147,9 +155,12 @@ def save_transition(set_id: int, req: SetTransitionIn, profile: Literal["dj", "t
         problem = anchor_error(value, track.duration)
         if problem:
             raise HTTPException(422, f"{name} {problem}")
+    if problem := curve_points_error(req.curve_points, req.preset, req.out_anchor_s, req.in_anchor_s):
+        raise HTTPException(422, problem)
     row = _row(session, set_id, a.id, b.id)
     before = _snapshot(row) if row is not None else None
     values = {name: getattr(req, name) for name in _FIELDS}
+    values["curve_points"] = req.curve_points or None
     if row is None:
         row = SetTransition(set_id=set_id, from_track_id=a.id, to_track_id=b.id, **values)
     else:

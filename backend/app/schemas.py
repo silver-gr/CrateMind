@@ -169,6 +169,8 @@ class SetTransitionIn(BaseModel):
     out_anchor_s: float | None = None
     in_anchor_s: float | None = None
     tempo_match: bool = True
+    # Validate in the route and importer without echoing non-finite inputs in an error body.
+    curve_points: Any = None
 
     @model_validator(mode="after")
     def consistent(self):

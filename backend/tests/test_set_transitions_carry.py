@@ -52,7 +52,8 @@ def test_only_the_same_ordered_neighbouring_pair_is_offered(client):
     assert offer["source_set_id"] == source and offer["source_set_title"] == "Πηγή"
     assert offer["transition"] == {"preset": "blend", "bars": 16, "volume_curve": "overlap",
                                    "eq_curve": "three_band", "filter_curve": "none", "loop_beats": None,
-                                   "out_anchor_s": 200.0, "in_anchor_s": 1.5, "tempo_match": True}
+                                   "out_anchor_s": 200.0, "in_anchor_s": 1.5, "tempo_match": True,
+                                   "curve_points": None}
     assert offer["updated_at"]
     assert client.get("/api/sets/9999/transitions/elsewhere").status_code == 404
 
@@ -115,3 +116,19 @@ def test_using_an_offer_makes_an_independent_copy(client):
     source_rows = client.get(f"/api/sets/{source}/transitions").json()["transitions"]
     assert (source_rows[0]["preset"], source_rows[0]["bars"], source_rows[0]["updated_at"]) == \
         ("blend", 16, original["updated_at"])
+
+
+def test_using_a_shaped_offer_copies_its_points(client):
+    a, b = _tracks(2)
+    here = _set(client, [a, b])
+    source = _set(client, [a, b], "Πηγή")
+    points = {"volume": {"out": [[0, 1], [0.5, 0.75], [1, 0]]}}
+    original = _save(client, source, a, b, preset="custom", out_anchor_s=120.0, in_anchor_s=2.0,
+                     curve_points=points)
+    [offer] = _elsewhere(client, here)
+    assert offer["transition"]["curve_points"] == points
+    copy = _save(client, here, a, b, **offer["transition"])
+    assert copy["id"] != original["id"] and copy["curve_points"] == points
+    assert _save(client, here, a, b, preset="blend")["curve_points"] is None
+    [source_row] = client.get(f"/api/sets/{source}/transitions").json()["transitions"]
+    assert source_row == original

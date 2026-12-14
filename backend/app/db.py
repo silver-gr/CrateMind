@@ -89,6 +89,7 @@ def init_db() -> None:
         _ensure_columns(conn, "play_events", {"deck": "TEXT", "ended_at": "DATETIME", "played_seconds": "FLOAT"})
         _ensure_columns(conn, "track_beatgrids", {"downbeat_confidence": "FLOAT"})
         _ensure_columns(conn, "track_sounds", {"bpm": "FLOAT", "family": "INTEGER", "family_method": "VARCHAR"})
+        _ensure_columns(conn, "set_transitions", {"curve_points": "JSON"})
         conn.commit()
     ensure_track_columns()
 

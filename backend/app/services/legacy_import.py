@@ -15,7 +15,7 @@ from .. import models as m
 from ..db import reindex_track
 from ..schemas import SetTransitionIn
 from . import facets as facet_service
-from .set_transitions import anchor_error
+from .set_transitions import anchor_error, curve_points_error
 from .text_fold import fold_text
 
 
@@ -190,13 +190,16 @@ def import_metadata(session: Session, payload: dict) -> dict:
             valid = SetTransitionIn.model_validate({**row, "from_track_id": left.id, "to_track_id": right.id})
             if anchor_error(valid.out_anchor_s, left.duration) or anchor_error(valid.in_anchor_s, right.duration):
                 raise ValueError("anchor out of range")
+            if problem := curve_points_error(valid.curve_points, valid.preset, valid.out_anchor_s, valid.in_anchor_s):
+                raise ValueError(problem)
         except ValueError:
             counts["skipped_set_transitions"] += 1
             continue
         if session.exec(select(m.SetTransition).where(
                 m.SetTransition.set_id == set_id, m.SetTransition.from_track_id == left.id,
                 m.SetTransition.to_track_id == right.id)).first() is None:
-            session.add(_model_values(m.SetTransition, {**row, **valid.model_dump()}, id=None, set_id=set_id))
+            session.add(_model_values(m.SetTransition, {**row, **valid.model_dump()}, id=None, set_id=set_id,
+                                      curve_points=valid.curve_points or None))
             counts["set_transitions"] += 1
     for row in payload.get("pair_notes", []):
         left, right = matched.get(row.get("from_track_id")), matched.get(row.get("to_track_id"))

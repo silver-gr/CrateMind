@@ -31,6 +31,10 @@ FilterCurve = Literal["lpf_out", "lpf_in", "lpf_in_lpf_out", "lpf_in_hpf_out", "
 
 LOOP_BEATS = (1, 2, 4, 8, 16)
 BARS_MIN, BARS_MAX = 1, 32
+POINTS_MAX = 4 * BARS_MAX + 2
+_POINT_RANGES = {"volume": (0, 1), "eq_lo": (-1, 0), "filter": (-1, 1)}
+_POINT_SIDES = {"out", "in"}
+_IN_END = {"volume": 1, "eq_lo": 0, "filter": 0}
 MAX_RATE_DEVIATION = 0.16   # the incoming deck's pitch range
 CLOSE_RATE_DEVIATION = 0.03
 
@@ -124,6 +128,63 @@ def anchor_error(value: float | None, duration: float | None) -> str | None:
         return "must be a finite time >= 0"
     if duration is not None and math.isfinite(duration) and duration > 0 and value >= duration:
         return "exceeds track duration"
+    return None
+
+
+def _finite_number(value: object) -> bool:
+    return type(value) is int or (type(value) is float and math.isfinite(value))
+
+
+def _line_error(line: object, family: str, side: str) -> str | None:
+    if not isinstance(line, list) or not 2 <= len(line) <= POINTS_MAX:
+        return f"Κάθε γραμμή πρέπει να έχει από 2 έως {POINTS_MAX} σημεία."
+    for point in line:
+        if not isinstance(point, list) or len(point) != 2 or not all(map(_finite_number, point)):
+            return "Κάθε σημείο πρέπει να έχει δύο πεπερασμένους αριθμούς."
+    if line[0][0] != 0 or line[-1][0] != 1:
+        return "Η γραμμή πρέπει να ξεκινά στο 0 και να τελειώνει στο 1."
+    previous_u = None
+    repeated = False
+    for u, _ in line:
+        if previous_u is not None and u < previous_u:
+            return "Τα σημεία πρέπει να είναι σε χρονική σειρά."
+        if u == previous_u and (u == 0 or repeated):
+            return "Στην ίδια θέση επιτρέπονται έως δύο σημεία και στην αρχή μόνο ένα."
+        repeated = u == previous_u
+        previous_u = u
+    low, high = _POINT_RANGES[family]
+    if any(not low <= v <= high for _, v in line):
+        return "Η τιμή ενός σημείου είναι έξω από τα όρια της καμπύλης."
+    end = line[-1][1]
+    if side == "in" and end != _IN_END[family]:
+        return "Η καμπύλη εισόδου πρέπει να τελειώνει στην ουδέτερη τιμή της."
+    if family == "volume" and side == "out" and end != 0:
+        return "Η ένταση εξόδου πρέπει να τελειώνει στο μηδέν."
+    return None
+
+
+def curve_points_error(value: object, preset: str, out_anchor_s: float | None,
+                       in_anchor_s: float | None) -> str | None:
+    """Validate the stored lines before either the API or importer writes them."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        return "Τα σημεία καμπύλης πρέπει να δίνονται ως αντικείμενο."
+    if not value:
+        return None
+    if value.keys() - _POINT_RANGES.keys():
+        return "Σημεία δέχονται μόνο η ένταση, τα μπάσα και το φίλτρο."
+    for lines in value.values():
+        if not isinstance(lines, dict) or not lines or lines.keys() - _POINT_SIDES:
+            return "Κάθε καμπύλη πρέπει να έχει γραμμή εισόδου ή εξόδου ή και τις δύο."
+    for family, lines in value.items():
+        for side, line in lines.items():
+            if problem := _line_error(line, family, side):
+                return problem
+    if preset != "custom":
+        return "Τα σημεία καμπύλης επιτρέπονται μόνο στην «Προσαρμογή»."
+    if out_anchor_s is None or in_anchor_s is None:
+        return "Τα σημεία καμπύλης χρειάζονται θέση έναρξης και για τα δύο κομμάτια."
     return None
 
 

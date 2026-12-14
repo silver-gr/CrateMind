@@ -7,10 +7,10 @@ move on disk are not lost. See services/scanner.py.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Optional
+from typing import Any, Optional
 
 from sqlalchemy import Boolean, CheckConstraint, Column, ForeignKey, Index, Integer, LargeBinary, UniqueConstraint, text
-from sqlmodel import Field, SQLModel
+from sqlmodel import JSON, Field, SQLModel
 
 
 def _now() -> datetime:
@@ -443,6 +443,7 @@ class SetTransition(SQLModel, table=True):
     in_anchor_s: Optional[float] = None
     tempo_match: bool = True
     updated_at: datetime = Field(default_factory=_now)
+    curve_points: Optional[dict[str, Any]] = Field(default=None, sa_type=JSON(none_as_null=True))
 
 
 class TrackPairNote(SQLModel, table=True):
