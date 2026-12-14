@@ -2,7 +2,7 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { DjOptionalPanel, DjRatingPanel, DjTrackFacts, restorable, rolePress, shownValues } from "../src/components/DjRatingPanel";
+import { DjOptionalPanel, DjRatingPanel, restorable, rolePress, shownValues } from "../src/components/DjRatingPanel";
 import * as choicePill from "../src/components/ui/ChoicePill";
 import * as fastRating from "../src/lib/fastRating";
 import { floorRiskAction, voiceAction } from "../src/lib/fastRating";
@@ -27,9 +27,8 @@ function detail(profile: Partial<Profile> | null, track: Record<string, unknown>
 const render = (profile: Partial<Profile> | null, track?: Record<string, unknown>) => renderToString(
   <MemoryRouter>
     <TooltipProvider>
-      {/* In the inspector's order: the track card's facts, the rating card, the optional card. */}
-      <DjTrackFacts detail={detail(profile, track)} substyles={["goa", "forest"]} />
-      <DjRatingPanel detail={detail(profile, track)} />
+      {/* In the inspector's order: the rating card, then the optional card. */}
+      <DjRatingPanel detail={detail(profile, track)} substyles={["goa", "forest"]} />
       <DjOptionalPanel detail={detail(profile, track)} />
     </TooltipProvider>
   </MemoryRouter>,
@@ -38,11 +37,11 @@ const render = (profile: Partial<Profile> | null, track?: Record<string, unknown
 const chip = (html: string, label: string) => html.match(new RegExp(`<button[^>]*>(?:<svg[^>]*>(?:(?!</svg>).)*</svg>)?(?:<!-- -->)?${label}(?:<!-- -->)?</button>`))?.[0] ?? "";
 
 describe("the DJ inspector's rating panel", () => {
-  test("the track card's facts, the rating card and the optional card, with no save button and none of the retired controls", () => {
+  test("the rating card and the optional card, with no save button and none of the retired controls", () => {
     const html = render({ personal_status: "approved", energy: 7, darkness: 4, melody: 2 });
-    // The track card's sub-genre. The rating card: status, the role right under it, the three meters, under no group
-    // heads. Then «Προαιρετικά», a card of its own, with voice, floor risk and the notes.
-    const order = [">Υποείδος<", "Αξιολόγηση track", 'aria-label="Κατάσταση"', 'aria-label="Ρόλος στο set"', 'aria-label="Ενέργεια: ',
+    // Status, role, sub-genre and the meters, followed by the optional controls.
+    const order = ["Αξιολόγηση track", 'aria-label="Κατάσταση"', 'aria-label="Ρόλος στο set"', ">Υποείδος<",
+      'aria-label="Ενέργεια: ', 'aria-label="Σκοτεινότητα: ', 'aria-label="Μελωδία: ',
       ">Προαιρετικά<", "Φωνή", "Ρίσκο για το floor", "Προσωπικές σημειώσεις"].map(part => html.indexOf(part));
     expect(order.every(at => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -155,7 +154,7 @@ describe("the DJ inspector's rating panel", () => {
     const at = ["Ρίσκο για το floor", "Tags και λεξιλόγια", "ΤΑ-TAGS", "Προσωπικές σημειώσεις"].map(part => html.indexOf(part));
     expect(at.every(index => index >= 0)).toBe(true);
     expect([...at].sort((x, y) => x - y)).toEqual(at);
-    expect(source("components/ProfileEditor.tsx")).toContain("<DjOptionalPanel detail={detail}>{tagsBlock}</DjOptionalPanel>");
+    expect(source("components/ProfileEditor.tsx")).toMatch(/hidden=\{!detailsOpen\}[\s\S]*?<DjOptionalPanel detail=\{detail\}>\{tagsBlock\}<\/DjOptionalPanel>/);
   });
 
   test("the sub-genre shows the artist's confirmed genre as a placeholder, never as the track's value", () => {
@@ -174,14 +173,14 @@ describe("source contracts", () => {
   });
 
   test("therapy keeps its sliders, «Λεπτομέρειες αξιολόγησης» and the save button; the DJ profile has neither", () => {
-    expect(editor).toMatch(/\{therapy \? \([\s\S]*?Αξιολόγηση track[\s\S]*?\) : \(\s*<>\s*<DjRatingPanel /);
-    expect(editor).toContain('{therapy && secondaryAxes.length > 0 && (');
+    expect(editor).toMatch(/\{therapy \? \([\s\S]*?Αξιολόγηση track[\s\S]*?\) : \(\s*<DjRatingPanel /);
+    expect(editor).toContain('{secondaryAxes.length > 0 && (');
     expect(editor).toContain('<InspectorSection title="Λεπτομέρειες αξιολόγησης"');
     expect(editor).toContain("{therapy && (footerTarget ? createPortal(saveBlock, footerTarget)");
     expect(editor).toMatch(/const saveBlock = \([\s\S]*?\{saveAction\}/);
     expect(editor).not.toContain("Προφίλ μετάβασης");
-    // The sub-genre and the measured facts stand in the track card, before its buttons, in the DJ profile only.
-    expect(editor).toContain("<DjTrackFacts detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />");
+    // The DJ rating card takes the sub-genre choices and their descriptions.
+    expect(editor).toContain("<DjRatingPanel detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />");
     expect(editor).toContain('if (therapy) return <div className="mt-3 flex items-center justify-center gap-1.5">{playButton}{soundButton}{deckButton("A")}{deckButton("B")}</div>;');
     // The play-history section and its «Καταγραφή αναπαραγωγής» button are gone; therapy alone keeps the folding panel.
     expect(editor).not.toContain("Καταγράφηκε η αναπαραγωγή");

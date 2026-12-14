@@ -67,17 +67,21 @@ function useRatingWrite(detail: SoundCloudTrackDetail): (action: TagKeyAction) =
 }
 
 /**
- * The DJ profile's rating card in the Library inspector («Αξιολόγηση κομματιού»): the status, the role right under it,
- * then the three band meters, with no group heads (the owner, 2026-12-05; four groups under heads before). The
- * sub-genre (`DjTrackFacts`) and the measured facts (`MeasuredFactChips`) stand in the track card, and voice, floor
- * risk, the tags and the notes in a card of their own (`DjOptionalPanel`). Therapy keeps ProfileEditor's sliders and «Αποθήκευση προφίλ».
+ * The DJ profile's rating card («Αξιολόγηση track»): status, role, sub-genre and the three band meters.
  */
-export function DjRatingPanel({ detail }: { detail: SoundCloudTrackDetail }) {
+export function DjRatingPanel({ detail, substyles, substyleInfo }: {
+  detail: SoundCloudTrackDetail;
+  substyles: string[];
+  substyleInfo?: Record<string, { bpm: string; description: string }>;
+}) {
   const profile = detail.profile;
   const write = useRatingWrite(detail);
   const status = profile?.personal_status;
   const roles = roleParts(profile?.set_role);
   const oldRole = oldRoleText(profile?.set_role);
+  const substyle = profile?.psy_substyle ?? "";
+  const substyleOptions = substyle && !substyles.includes(substyle) ? [substyle, ...substyles] : substyles;
+  const artistSubstyle = detail.track.artist_substyle;
   const [hintsOn] = usePref("ratingHints");
   const hints = useRatingHints(detail.track.id, hintsOn)?.hints;
 
@@ -124,6 +128,15 @@ export function DjRatingPanel({ detail }: { detail: SoundCloudTrackDetail }) {
           </Tip>
         )}
       </div>
+      <ProfileSelect
+        label="Υποείδος"
+        value={substyle}
+        options={substyleOptions}
+        info={substyleInfo}
+        icons={SUBSTYLE_ICON}
+        placeholder={artistSubstyle ? `${valueLabel(artistSubstyle)} · από καλλιτέχνη` : undefined}
+        onChange={v => { if (v !== substyle) write({ patch: { psy_substyle: v }, label: `υποείδος ${valueLabel(v)}`, optimistic: false }); }}
+      />
       {(["energy", "darkness", "melody"] as const).map(meter)}
     </GlassPanel>
   );
@@ -155,34 +168,5 @@ export function DjOptionalPanel({ detail, children }: { detail: SoundCloudTrackD
         onBlur={() => { if (notes !== storedNotes) write({ patch: { notes: notes || null }, label: "σημειώσεις", optimistic: false }); }} />
       <OldProfileFields profile={profile} onWrite={write} />
     </GlassPanel>
-  );
-}
-
-/** The sub-genre picker, in the track card beside its buttons (the owner, 2026-12-05; in the rating panel before). Its
- *  caption line is 24 px tall, the height of the small buttons that stand on that line in the next column. */
-export function DjTrackFacts({ detail, substyles, substyleInfo }: {
-  detail: SoundCloudTrackDetail;
-  /** The pickable sub-genres and their (i) texts (ProfileEditor's SUBSTYLES / SUBSTYLE_INFO). */
-  substyles: string[];
-  substyleInfo?: Record<string, { bpm: string; description: string }>;
-}) {
-  const { track } = detail;
-  const write = useRatingWrite(detail);
-  const substyle = detail.profile?.psy_substyle ?? "";
-  const substyleOptions = substyle && !substyles.includes(substyle) ? [substyle, ...substyles] : substyles;
-  const artistSubstyle = track.artist_substyle;
-
-  return (
-    <div data-track-facts className="min-w-0 [&_label>div:first-child]:h-6">
-      <ProfileSelect
-        label="Υποείδος"
-        value={substyle}
-        options={substyleOptions}
-        info={substyleInfo}
-        icons={SUBSTYLE_ICON}
-        placeholder={artistSubstyle ? `${valueLabel(artistSubstyle)} · από καλλιτέχνη` : undefined}
-        onChange={v => { if (v !== substyle) write({ patch: { psy_substyle: v }, label: `υποείδος ${valueLabel(v)}`, optimistic: false }); }}
-      />
-    </div>
   );
 }

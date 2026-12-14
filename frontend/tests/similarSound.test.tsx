@@ -69,7 +69,7 @@ test("the panel asks for a track before it has one", () => {
 
 test("the track card and the Library carry the «Παρόμοιος ήχος» drawer in both profiles", () => {
   const editor = read("../src/components/ProfileEditor.tsx");
-  const block = editor.slice(editor.indexOf("<div data-track-actions"), editor.indexOf('<div className="mt-3 space-y-2.5 border-t border-cm-border pt-3">'));
+  const block = editor.slice(editor.indexOf("<div data-track-actions"), editor.indexOf("</GlassPanel>", editor.indexOf("<div data-track-actions")));
   const order = ["{playButton}", 'aria-label="Προτάσεις για το επόμενο track"', "{soundButton || <span />}", '{deckButton("A")}'].map(part => block.indexOf(part));
   expect(order.every(at => at >= 0)).toBe(true);
   expect([...order].sort((x, y) => x - y)).toEqual(order);

@@ -96,7 +96,7 @@ The full list, with the names of the buttons and settings: [`docs/FEATURES.en.md
 
 ## What it looks like
 
-**«Αρχεία» and the «Track» tab.** Every track with its status. On the right: key, BPM, loudness (LUFS), whether it is ready for a mix, the sub-genre, and «Αξιολόγηση track» in bands that are saved with one press.
+**«Αρχεία» and the «Track» column.** Every track with its status. On the right, the round cover sits beside the title and artist, with key, BPM, loudness (LUFS) and mix readiness below. «Αξιολόγηση track» (Track rating) stays open, with «Υποείδος» (Sub-genre) and rating bands that save with one press. Open «Λεπτομέρειες» (Details) for notes and file information.
 
 <p>
   <img src="docs/images/library.jpg" alt="«Αρχεία» (Files): tracks with cover, artist and their status" width="317">

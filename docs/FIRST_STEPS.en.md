@@ -63,15 +63,16 @@ Later on:
 
 Ratings are your own opinion of each track, and sets and suggestions draw on them.
 
-In the «Track» tab, the «Αξιολόγηση track» (Track rating) card has:
+In the «Track» column, the «Αξιολόγηση track» (Track rating) card stays open:
 
 - **Status:** «άγνωστο» (unknown), «δοκιμή» (testing), «εγκεκριμένο» (approved), «banger», «αποσυρμένο» (retired), «απόφυγε» (avoid).
 - **Set role** («Ρόλος στο set»): «άνοιγμα» (opener), «γέφυρα» (bridge), «ανάσα» (breather), «κλείσιμο» (closer).
+- **Sub-genre** («Υποείδος»): Goa Trance, Full-On, Darkpsy, Forest, Hi-Tech and others.
 - **Energy** («Ενέργεια») in five bands: ηρεμία (calm), ζέσταμα (warm-up), ροή (flow), ώθηση (push), αιχμή (peak). It is judged within the track's own genre: a «ροή» in full-on is the steady drive of full-on, not of house.
 - **Darkness** («Σκοτεινότητα») in five bands: καθόλου (none), λίγο (a little), αρκετό (quite), πολύ (very), βαθύ σκοτάδι (deep dark).
 - **Melody** («Μελωδία») in three bands: υφή (texture), μοτίβα (motifs), μελωδικό (melodic).
 
-Every press is saved at once, with no save button, and a message at the bottom right has «Αναίρεση» (Undo). A press on the band that is already lit clears the rating. The «Προαιρετικά» (Optional) card below has «Φωνή» (Voice), «Ρίσκο για το floor» (Floor risk), tags and notes. The sub-genre (Goa Trance, Full-On, Darkpsy, Forest, Hi-Tech and others) is chosen in the track card, the first card in the tab.
+Every press is saved at once, with no save button, and a message at the bottom right has «Αναίρεση» (Undo). A press on the band that is already lit clears the rating. Open «Λεπτομέρειες» (Details) for «Προαιρετικά» (Optional: «Φωνή» (Voice), «Ρίσκο για το floor» (Floor risk), tags and notes) and «Στοιχεία αρχείου» (File information). Details starts closed and remembers your choice on this device.
 
 **Fast, with the keyboard:** «Χαρακτηρισμός tracks» (Track tagging; «Αξιολόγηση», Rating, in the navigation bar) hands you tracks one at a time, in queues such as «Χωρίς χαρακτηρισμό» (Untagged) and «Παιγμένα χωρίς ενέργεια» (Played without energy). Open the same queue with «Χαρακτηρισμός tracks δίπλα στα Αρχεία» (Tag tracks beside Files) in the vertical bar. While the queue is visible beside the table, J / K and the controller browse knob move through the queue, the pads rate as on the standalone page, and plays are excluded from «Ιστορικό» (History). Logging resumes when the split is too narrow to show or is closed.
 

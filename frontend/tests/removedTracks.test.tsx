@@ -130,7 +130,7 @@ describe("a removed track's id can be given to another file", () => {
     // Every cover drawn for a track row passes the row's modified time.
     for (const [file, uses] of [
       ["components/TrackTable.tsx", 1], ["components/DeckHeader.tsx", 1], ["components/MiniPlayer.tsx", 1],
-      ["components/ProfileEditor.tsx", 2], ["components/SetTimeline.tsx", 1], ["pages/TaggingQueue.tsx", 1],
+      ["components/ProfileEditor.tsx", 1], ["components/SetTimeline.tsx", 1], ["pages/TaggingQueue.tsx", 1],
       ["components/transitions/TransitionEditorDialog.tsx", 1],
     ] as const) {
       const text = source(file);

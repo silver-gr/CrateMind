@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { nativeAction } from "../lib/desktopRuntime";
@@ -11,6 +11,7 @@ import { editorStatus, statusLabel, statusValues } from "../lib/labels";
 import { apiMessage, notifyFacetsChanged, tagDisplayName, useFacets } from "../lib/facets";
 import { changedProfileFields, numFields, type NumField } from "../lib/profileFields";
 import { profileDraftKey, restoreProfileDraft, stashProfileDraft } from "../lib/profileDrafts";
+import { preferenceStorage } from "../lib/preferenceStorage";
 import { getPref } from "../lib/prefs";
 import { STATUS_LOOK } from "../lib/roleLook";
 import { FacetEditor } from "./FacetEditor";
@@ -23,7 +24,7 @@ import { InspectorSection } from "./InspectorSection";
 import { SoundCloudCard } from "./SoundCloudCard";
 import CanonicalTrackCard from "./CanonicalTrackCard";
 import { TrackNotes } from "./TrackNotes";
-import { DjOptionalPanel, DjRatingPanel, DjTrackFacts } from "./DjRatingPanel";
+import { DjOptionalPanel, DjRatingPanel } from "./DjRatingPanel";
 import { MeasuredFactChips } from "./MeasuredFacts";
 import { SoundFamilyChip } from "./SoundFamilyChip";
 import { usePref } from "../lib/prefs";
@@ -87,6 +88,7 @@ export const SUBSTYLE_INFO: Record<string, { bpm: string; description: string }>
 export { ProfileSelect } from "./ProfileSelect";
 
 const countFormat = new Intl.NumberFormat("el-GR");
+const TRACK_DETAILS_KEY = "cm:track-details-open";
 
 /** The key's pencil and the BPM's buttons on the track card (the owner, 2026-12-10): invisible (opacity only, so Tab still
  *  reaches them and screen readers always have them) and taking no pointer, until the pointer is on that side's pill or its
@@ -125,6 +127,10 @@ export default function ProfileEditor({
   const capabilities = useCapabilities();
   const [keyFormat] = usePref("keyFormat");
   const [fileGenreChip] = usePref("fileGenreChip");
+  const detailsId = useId();
+  const [detailsOpen, setDetailsOpen] = useState(() => preferenceStorage.getItem(TRACK_DETAILS_KEY) === "1");
+  // NameWhy loads when mounted outside <details>. Defer its read until the first reveal and keep its form thereafter.
+  const [nameWhyReady, setNameWhyReady] = useState(detailsOpen);
   // Unsaved edits are kept per profile and track (lib/profileDrafts.ts): another track, a layout switch or leaving the
   // page no longer drops a note typed but not saved.
   const draftKey = profileDraftKey(getPref("libraryProfile"), detail.track.id);
@@ -144,6 +150,8 @@ export default function ProfileEditor({
   const therapy = getPref("libraryProfile") === "therapy";
   const shownStatus = editorStatus(draft.personal_status, "therapy");
   const { play } = usePlayer();
+  const title = detail.track.title || detail.track.file_name;
+  const artist = detail.track.artist || "Άγνωστος καλλιτέχνης";
   const bpm = effectiveBpm(detail.track);
   const tempoSource = bpmSource(detail.track);
   const axes = numFields();
@@ -160,6 +168,13 @@ export default function ProfileEditor({
   const unsaved = therapy && Object.keys(changedProfileFields(draft, base)).length > 0;
 
   const set = (patch: Partial<Profile>) => setDraft((d) => ({ ...d, ...patch }));
+
+  function toggleDetails() {
+    const next = !detailsOpen;
+    setDetailsOpen(next);
+    if (next) setNameWhyReady(true);
+    preferenceStorage.setItem(TRACK_DETAILS_KEY, next ? "1" : "0");
+  }
 
   async function save(patch?: Partial<Profile>): Promise<boolean> {
     const body = patch ?? changedProfileFields(draft, base);
@@ -311,35 +326,19 @@ export default function ProfileEditor({
   return (
     <div className="min-w-0 space-y-3 pb-3 text-sm">
       <GlassPanel strong className="min-w-0 p-3">
-        <div className="relative mx-auto grid size-[220px] place-items-center">
-          {/* Soft halo: the cover itself, blurred, so the glow takes the artwork's colours. Without will-change, WebKit cuts the blur to the cover's square box. */}
-          <div aria-hidden className="pointer-events-none absolute grid place-items-center">
-            <Artwork
-              seed={detail.track.id}
-              trackId={detail.track.id}
-              revision={detail.track.modified_time}
-              size={150}
-              circle
-              className="size-[150px] scale-125 rounded-full object-cover opacity-60 blur-2xl saturate-150 will-change-[filter]"
-            />
-          </div>
-          <Orbit seed={detail.track.id} />
+        <div className="flex items-center gap-3">
           <Artwork
             seed={detail.track.id}
             trackId={detail.track.id}
             revision={detail.track.modified_time}
-            size={150}
+            size={64}
             circle
-            className="relative size-[150px] rounded-full object-cover shadow-2xl shadow-black/50 ring-2 ring-cm-contrast/15"
+            className="size-16"
           />
-        </div>
-        <div className="mt-2 min-w-0 text-center wrap-anywhere">
-          <h2 className="text-base leading-tight font-semibold text-cm-text">
-            {detail.track.title || detail.track.file_name}
-          </h2>
-          <p className="mt-1 text-sm leading-snug text-cm-muted">
-            {detail.track.artist || "Άγνωστος καλλιτέχνης"}
-          </p>
+          <div className="min-w-0 text-left wrap-anywhere">
+            <h2 title={title} className="line-clamp-2 text-base leading-tight font-semibold text-cm-text">{title}</h2>
+            <p title={artist} className="mt-1 line-clamp-2 text-sm leading-snug text-cm-muted">{artist}</p>
+          </div>
         </div>
 
         {/* The key first, so the two filled pills stand together and the BPM's buttons stay beside the BPM (the owner, 2026-12-05).
@@ -388,111 +387,49 @@ export default function ProfileEditor({
         {/* «Οικογένειες ήχου» (both profiles): the family the track's sound fell into. */}
         <SoundFamilyChip trackId={detail.track.id} onShow={onSoundFamily} />
 
-        {/* Provenance indicator when BPM or Key originates from algorithmic audio analysis */}
-        {((tempoSource != null && tempoSource !== "metadata") ||
-          keyFromAnalysis(detail.track)) && (
-          <div className="mt-1.5 flex items-center justify-center gap-1.5 text-center text-2xs text-cm-faint">
-            <span className="inline-block size-1.5 shrink-0 rounded-full bg-cm-cyan/70" />
-            <span>
-              Προέλευση: <span className="text-cm-text">{tempoSource && tempoSource !== "metadata" && tempoSource !== "local" ? bpmDescription(detail.track) : "Ανάλυση ήχου"}</span>
-              {tempoSource === "local" && detail.track.bpm_analyzed_confidence
-                ? ` (${Math.round(detail.track.bpm_analyzed_confidence * 100)}% βεβαιότητα)`
-                : ""}
-            </span>
-          </div>
-        )}
-
-        {/* The card's buttons, in one block with the DJ profile's sub-genre (the owner, 2026-12-05, to keep the card short):
-            two columns, the picker under its caption on the left; on the right play and «Flow Finder» on the caption's
-            line and the two deck loads on the field's. One hairline closes the block; none stands above it. The «+ Set»
-            button is gone: the table's button, the row's menu and the pads add to the active set. Therapy has no
-            sub-genre and no Flow Finder: its buttons are one centred row. */}
         {(() => {
           const playButton = (
             <Tip text="Αναπαραγωγή">
-              <Button type="button" size={therapy ? "icon-sm" : "icon-xs"} variant="soft" className={cn(FILL_CYAN, !therapy && "w-full")} onClick={() => play(detail.track)} aria-label="Αναπαραγωγή">
+              <Button type="button" size={therapy ? "icon-sm" : "sm"} variant="soft" className={cn(FILL_CYAN, !therapy && "w-full px-0")} onClick={() => play(detail.track)} aria-label="Αναπαραγωγή">
                 <Play />
               </Button>
             </Tip>
           );
           const deckButton = (deck: "A" | "B") => onLoadDeck && (
             <Tip text={`Φόρτωση στο Deck ${deck}`}>
-              <Button type="button" size="sm" variant="outline" className={cn(FILL_DECK[deck], !therapy && "h-9")} onClick={() => onLoadDeck(deck)} aria-label={`Φόρτωση στο Deck ${deck}`}>→ {deck}</Button>
+              <Button type="button" size="sm" variant="outline" className={cn(FILL_DECK[deck], !therapy && "w-full px-0")} onClick={() => onLoadDeck(deck)} aria-label={`Φόρτωση στο Deck ${deck}`}>→ {deck}</Button>
             </Tip>
           );
           // «Παρόμοιος ήχος» (both profiles): the drawer of the tracks that sound like this one.
           const soundButton = similarSound && (
             <Tip text="Παρόμοιος ήχος: κομμάτια που ακούγονται σαν αυτό">
-              <Button ref={similarSound.buttonRef} type="button" size={therapy ? "icon-sm" : "icon-xs"} variant="outline" aria-label="Παρόμοιος ήχος" data-tour="similar-sound"
+              <Button ref={similarSound.buttonRef} type="button" size={therapy ? "icon-sm" : "sm"} variant="outline" aria-label="Παρόμοιος ήχος" data-tour="similar-sound"
                 aria-expanded={similarSound.open} aria-controls={similarSound.controls} onClick={similarSound.onToggle}
-                className={cn("text-cm-cyan", FILL_CYAN, !therapy && "w-full")}>
+                className={cn("text-cm-cyan", FILL_CYAN, !therapy && "w-full px-0")}>
                 <Ear />
               </Button>
             </Tip>
           );
           if (therapy) return <div className="mt-3 flex items-center justify-center gap-1.5">{playButton}{soundButton}{deckButton("A")}{deckButton("B")}</div>;
           return (
-            <div data-track-actions className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2">
-              <DjTrackFacts detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />
-              <div className="grid grid-cols-6 gap-x-1.5 gap-y-1 [&>*]:col-span-2 [&>*:nth-child(n+4)]:col-span-3">
-                {playButton}
-                {flowFinder ? (
-                  <Tip text="Προτάσεις για το επόμενο track, με αυτό ως Track A">
-                    <Button ref={flowFinder.buttonRef} type="button" size="icon-xs" variant="outline" aria-label="Προτάσεις για το επόμενο track"
-                      aria-expanded={flowFinder.open} aria-controls={flowFinder.controls} onClick={flowFinder.onToggle}
-                      className={cn("w-full text-cm-cyan", FILL_CYAN)}>
-                      <Workflow />
-                    </Button>
-                  </Tip>
-                ) : <span />}
-                {soundButton || <span />}
-                {deckButton("A")}
-                {deckButton("B")}
-              </div>
+            <div data-track-actions className="mt-3 grid grid-cols-5 gap-1.5">
+              {playButton}
+              {flowFinder ? (
+                <Tip text="Προτάσεις για το επόμενο track, με αυτό ως Track A">
+                  <Button ref={flowFinder.buttonRef} type="button" size="sm" variant="outline" aria-label="Προτάσεις για το επόμενο track"
+                    aria-expanded={flowFinder.open} aria-controls={flowFinder.controls} onClick={flowFinder.onToggle}
+                    className={cn("w-full px-0 text-cm-cyan", FILL_CYAN)}>
+                    <Workflow />
+                  </Button>
+                </Tip>
+              ) : <span />}
+              {soundButton || <span />}
+              {deckButton("A")}
+              {deckButton("B")}
             </div>
           );
         })()}
-        <div className="mt-3 space-y-2.5 border-t border-cm-border pt-3">
-          {detail.canonical && <CanonicalTrackCard value={detail.canonical} soundcloud={detail.soundcloud} />}
-          <SoundCloudCard
-            embedded
-            soundcloud={detail.soundcloud}
-            candidates={detail.soundcloud_candidates}
-            fallbackSeed={detail.track.id}
-            onReview={hasProviderWorkflows(capabilities) ? onReviewSoundCloud : undefined}
-          />
-          <details className="group/file text-xs text-cm-muted">
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 transition-colors hover:text-cm-text focus-visible:outline-2 focus-visible:outline-cm-cyan [&::-webkit-details-marker]:hidden">
-              <ChevronRight aria-hidden="true" className="size-3.5 transition-transform duration-150 group-open/file:rotate-90 motion-reduce:transition-none" />
-              Στοιχεία αρχείου
-            </summary>
-            <dl className="mt-2 space-y-1 wrap-anywhere">
-              <div>
-                <dt className="text-cm-faint">Όνομα αρχείου</dt>
-                <dd>{detail.track.file_name}</dd>
-              </div>
-              {detail.track.original_title && (
-                <div>
-                  <dt className="text-cm-faint">Αρχικός τίτλος</dt>
-                  <dd>{detail.track.original_title}</dd>
-                </div>
-              )}
-              {detail.track.original_artist && (
-                <div>
-                  <dt className="text-cm-faint">Αρχικός καλλιτέχνης</dt>
-                  <dd>{detail.track.original_artist}</dd>
-                </div>
-              )}
-            </dl>
-            <NameWhy trackId={detail.track.id} onChanged={() => void onSaved()} />
-            {capabilities.native_dialogs && <Button variant="outline" size="sm" className="mt-3 w-full" onClick={() => {
-              void nativeAction("reveal_path", { track_id: detail.track.id }).catch(error => toast.error((error as Error).message));
-            }}>Εμφάνιση στον φάκελο</Button>}
-          </details>
-        </div>
       </GlassPanel>
-
-
 
       {/* The DJ profile rates in its own panel, whose rows save at once (no draft, no save button); therapy keeps the
           sliders and «Αποθήκευση προφίλ». */}
@@ -523,91 +460,81 @@ export default function ProfileEditor({
           <TrackNotes track={detail.track} notes={draft.notes ?? ""} onChange={(notes) => set({ notes })} />
         </GlassPanel>
       ) : (
-        <>
-          <DjRatingPanel detail={detail} />
-          <DjOptionalPanel detail={detail}>{tagsBlock}</DjOptionalPanel>
-        </>
+        <DjRatingPanel detail={detail} substyles={SUBSTYLES} substyleInfo={SUBSTYLE_INFO} />
       )}
 
-      {/* Therapy keeps the folding panel (its «Λεπτομέρειες αξιολόγησης» and the tags); in the DJ profile the tags and
-          vocabularies stand in the «Προαιρετικά» card. The play-history section and its «Καταγραφή αναπαραγωγής» button
-          are gone (the owner, 2026-12-05): the decks log plays, and the table's «Παίχτηκε» and «Plays» columns show them. */}
-      {therapy && (
-      <GlassPanel className="min-w-0 divide-y divide-cm-line/15 [&>details:has(>summary:hover)]:border-transparent [&>details:has(+details>summary:hover)]:border-transparent [&>details:has(>summary:hover)+details]:border-transparent">
-        {therapy && secondaryAxes.length > 0 && (
-          <InspectorSection title="Λεπτομέρειες αξιολόγησης" description={secondaryAxes.map((field) => field.label).join(" · ")}>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-              {secondaryAxes.map(renderAxis)}
-            </div>
-          </InspectorSection>
+      <GlassPanel className="min-w-0">
+        <Button type="button" variant="ghost" size="sm" className="group/details w-full justify-start rounded-2xl"
+          aria-expanded={detailsOpen} aria-controls={detailsId} data-local-space onClick={toggleDetails}>
+          <ChevronRight aria-hidden="true" className="size-3.5 text-cm-faint group-aria-expanded/details:rotate-90 motion-safe:transition-transform motion-safe:duration-150" />
+          <span className="micro-label text-cm-muted">Λεπτομέρειες</span>
+        </Button>
+      </GlassPanel>
+      {/* Keep the editors mounted so their drafts survive folding. */}
+      <div id={detailsId} hidden={!detailsOpen} className="space-y-3">
+        {therapy ? (
+          <GlassPanel className="min-w-0 divide-y divide-cm-line/15 [&>details:has(>summary:hover)]:border-transparent [&>details:has(+details>summary:hover)]:border-transparent [&>details:has(>summary:hover)+details]:border-transparent">
+            {secondaryAxes.length > 0 && (
+              <InspectorSection title="Λεπτομέρειες αξιολόγησης" description={secondaryAxes.map((field) => field.label).join(" · ")}>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                  {secondaryAxes.map(renderAxis)}
+                </div>
+              </InspectorSection>
+            )}
+            <InspectorSection title="Tags και λεξιλόγια" description={tagCount > 0 ? `${countFormat.format(tagCount)} ${tagCount === 1 ? "tag" : "tags"}` : "Χωρίς tags"}>
+              {tagsBlock}
+            </InspectorSection>
+          </GlassPanel>
+        ) : (
+          <DjOptionalPanel detail={detail}>{tagsBlock}</DjOptionalPanel>
         )}
 
-        {/* TAGS — chips + add input */}
-        <InspectorSection title="Tags και λεξιλόγια" description={tagCount > 0 ? `${countFormat.format(tagCount)} ${tagCount === 1 ? "tag" : "tags"}` : "Χωρίς tags"}>
-          {tagsBlock}
-        </InspectorSection>
-
-      </GlassPanel>
-      )}
-
+        <GlassPanel className="min-w-0 space-y-3 p-3 text-xs text-cm-muted">
+          <SectionHeader className="mb-0">Στοιχεία αρχείου</SectionHeader>
+          <dl className="space-y-1 wrap-anywhere">
+            {((tempoSource != null && tempoSource !== "metadata") || keyFromAnalysis(detail.track)) && (
+              <div>
+                <dt className="text-cm-faint">Προέλευση</dt>
+                <dd>
+                  {tempoSource && tempoSource !== "metadata" && tempoSource !== "local" ? bpmDescription(detail.track) : "Ανάλυση ήχου"}
+                  {tempoSource === "local" && detail.track.bpm_analyzed_confidence
+                    ? ` (${Math.round(detail.track.bpm_analyzed_confidence * 100)}% βεβαιότητα)`
+                    : ""}
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-cm-faint">Όνομα αρχείου</dt>
+              <dd>{detail.track.file_name}</dd>
+            </div>
+            {detail.track.original_title && (
+              <div>
+                <dt className="text-cm-faint">Αρχικός τίτλος</dt>
+                <dd>{detail.track.original_title}</dd>
+              </div>
+            )}
+            {detail.track.original_artist && (
+              <div>
+                <dt className="text-cm-faint">Αρχικός καλλιτέχνης</dt>
+                <dd>{detail.track.original_artist}</dd>
+              </div>
+            )}
+          </dl>
+          {nameWhyReady && <NameWhy trackId={detail.track.id} onChanged={() => void onSaved()} />}
+          {capabilities.native_dialogs && <Button variant="outline" size="sm" className="w-full" onClick={() => {
+            void nativeAction("reveal_path", { track_id: detail.track.id }).catch(error => toast.error((error as Error).message));
+          }}>Εμφάνιση στον φάκελο</Button>}
+          {detail.canonical && <CanonicalTrackCard value={detail.canonical} soundcloud={detail.soundcloud} />}
+          <SoundCloudCard
+            embedded
+            soundcloud={detail.soundcloud}
+            candidates={detail.soundcloud_candidates}
+            fallbackSeed={detail.track.id}
+            onReview={hasProviderWorkflows(capabilities) ? onReviewSoundCloud : undefined}
+          />
+        </GlassPanel>
+      </div>
       {therapy && (footerTarget ? createPortal(saveBlock, footerTarget) : <div className="pt-1">{saveBlock}</div>)}
-    </div>
-  );
-}
-
-/**
- * Cosmetic orbit/radar halo behind the header artwork. CrateMind stores no real
- * visualisation data, so this is purely decorative — deterministic ring/dot
- * placement keyed on the track id, aria-hidden, and motion-gated (the slow spin
- * is disabled under prefers-reduced-motion; dots only pulse when motion is safe).
- */
-function Orbit({ seed }: { seed: number }) {
-  const rings = [
-    { rx: 96, ry: 58, cls: "text-cm-cyan/55" },
-    { rx: 60, ry: 98, cls: "text-cm-violet/50" },
-    { rx: 104, ry: 76, cls: "text-cm-blue/55" },
-  ];
-  const dots = rings.map((ring, i) => {
-    const a = (((seed * 53 + i * 131) % 360) * Math.PI) / 180;
-    return {
-      x: 110 + ring.rx * Math.cos(a),
-      y: 110 + ring.ry * Math.sin(a),
-      r: 3.5 - i * 0.5,
-      cls: ring.cls,
-    };
-  });
-  return (
-    <div className="pointer-events-none absolute inset-0 grid place-items-center" aria-hidden>
-      <svg viewBox="0 0 220 220" className="h-full w-full">
-        <g
-          className="animate-spin [animation-duration:52s] motion-reduce:animate-none"
-          style={{ transformOrigin: "110px 110px" }}
-        >
-          {rings.map((r, i) => (
-            <ellipse
-              key={i}
-              cx="110"
-              cy="110"
-              rx={r.rx}
-              ry={r.ry}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.1"
-              className={r.cls}
-            />
-          ))}
-          {dots.map((d, i) => (
-            <circle
-              key={i}
-              cx={d.x}
-              cy={d.y}
-              r={d.r}
-              fill="currentColor"
-              className={cn(d.cls, "motion-safe:animate-pulse")}
-            />
-          ))}
-        </g>
-      </svg>
     </div>
   );
 }

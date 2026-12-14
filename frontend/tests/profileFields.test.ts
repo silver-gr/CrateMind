@@ -60,12 +60,12 @@ test("the track card puts the key before the BPM and shows the file's genre only
   expect(readFileSync(new URL("../src/pages/Settings.tsx", import.meta.url), "utf8")).toContain('label="Είδος από τα tags του αρχείου"');
 });
 
-test("the track card's buttons stand in one block with the sub-genre: two columns, no set button, one hairline", () => {
+test("the DJ track card's five actions stand in one equal-width row", () => {
   const editor = readFileSync(new URL("../src/components/ProfileEditor.tsx", import.meta.url), "utf8");
-  const block = editor.slice(editor.indexOf('<div data-track-actions className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2">'),
-    editor.indexOf('<div className="mt-3 space-y-2.5 border-t border-cm-border pt-3">'));
-  // Left: the sub-genre under its caption. Right: play and Flow Finder on the caption's line, the deck loads on the field's.
-  const order = ["<DjTrackFacts detail={detail}", "{playButton}", 'aria-label="Προτάσεις για το επόμενο track"', '{deckButton("A")}', '{deckButton("B")}'].map(part => block.indexOf(part));
+  const start = editor.indexOf("<div data-track-actions");
+  const block = editor.slice(start, editor.indexOf("</GlassPanel>", start));
+  expect(block).toContain("grid grid-cols-5");
+  const order = ["{playButton}", 'aria-label="Προτάσεις για το επόμενο track"', "{soundButton || <span />}", '{deckButton("A")}', '{deckButton("B")}'].map(part => block.indexOf(part));
   expect(order.every(at => at >= 0)).toBe(true);
   expect([...order].sort((x, y) => x - y)).toEqual(order);
   // Play is an icon with its name in a tooltip; the deck loads are «→ A» and «→ B» with their full names as tooltips.
@@ -75,7 +75,36 @@ test("the track card's buttons stand in one block with the sub-genre: two column
   // Flow Finder is lit by aria-expanded while its drawer is open, and no longer stands beside the title.
   expect(block).toContain("aria-expanded={flowFinder.open} aria-controls={flowFinder.controls} onClick={flowFinder.onToggle}");
   expect(editor.match(/aria-label="Προτάσεις για το επόμενο track"/g)).toHaveLength(1);
-  // The set button is gone from the card, and so is the hairline above the block: the one under it closes it.
   expect(editor).not.toContain("Πρόσθεσε στο ενεργό set");
-  expect(readFileSync(new URL("../src/components/DjRatingPanel.tsx", import.meta.url), "utf8")).toContain('<div data-track-facts className="min-w-0 [&_label>div:first-child]:h-6">');
+  expect(block).not.toContain("Υποείδος");
+});
+
+test("the track card has one 64 px round cover alongside the clamped title and artist", () => {
+  const editor = readFileSync(new URL("../src/components/ProfileEditor.tsx", import.meta.url), "utf8");
+  const header = editor.slice(editor.indexOf("<GlassPanel strong"), editor.indexOf("<div data-key-bpm"));
+  const covers = header.match(/<Artwork[\s\S]*?\/>/g) ?? [];
+  expect(covers).toHaveLength(1);
+  expect(covers[0]).toMatch(/revision=\{detail\.track\.modified_time\}\s+size=\{64\}\s+circle\s+className="size-16"/);
+  expect(header).toContain('className="flex items-center gap-3"');
+  expect(header).toContain("text-left");
+  expect(header.match(/line-clamp-2/g)).toHaveLength(2);
+  expect(editor).not.toMatch(/\bOrbit\b|blur-2xl|size-\[220px\]/);
+});
+
+test("the details disclosure remembers its state and hides the mounted DJ and therapy cards", () => {
+  const editor = readFileSync(new URL("../src/components/ProfileEditor.tsx", import.meta.url), "utf8");
+  expect(editor).toContain('const TRACK_DETAILS_KEY = "cm:track-details-open";');
+  expect(editor).toContain('useState(() => preferenceStorage.getItem(TRACK_DETAILS_KEY) === "1")');
+  expect(editor).toContain('preferenceStorage.setItem(TRACK_DETAILS_KEY, next ? "1" : "0")');
+  expect(editor).toMatch(/aria-expanded=\{detailsOpen\} aria-controls=\{detailsId\} data-local-space onClick=\{toggleDetails\}[\s\S]*?>Λεπτομέρειες<\/span>/);
+  const start = editor.indexOf("<div id={detailsId} hidden={!detailsOpen}");
+  const end = editor.indexOf("{therapy && (footerTarget", start);
+  expect(start).toBeGreaterThan(editor.indexOf("<DjRatingPanel detail={detail}"));
+  expect(end).toBeGreaterThan(start);
+  const details = editor.slice(start, end);
+  for (const card of ['title="Λεπτομέρειες αξιολόγησης"', 'title="Tags και λεξιλόγια"', "<DjOptionalPanel", ">Στοιχεία αρχείου<"]) {
+    expect(details).toContain(card);
+  }
+  expect(editor).not.toMatch(/\{\s*detailsOpen\s*(?:&&|\?)/);
+  expect(details).not.toContain("<details");
 });
