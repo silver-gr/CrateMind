@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { cn } from "../../lib/cn";
 import { EQ_LABELS, FILTER_LABELS, MIX_COPY, VOLUME_LABELS, loopLabel } from "../../lib/transitions/copy";
 import { EQ_CURVES, FILTER_CURVES, LOOP_BEATS, VOLUME_CURVES, type LoopBeats, type TransitionParams as Params } from "../../lib/transitions/types";
@@ -6,14 +6,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 
 interface Option { value: string; label: string; disabled?: boolean }
 type CurveKey = "volume_curve" | "eq_curve" | "filter_curve";
+/** A curve as the lanes draw it. */
+export type CurveFamily = "volume" | "eq" | "filter";
 
 const opts = <K extends string>(keys: readonly K[], labels: Record<K, string>): Option[] => keys.map(k => ({ value: k, label: labels[k] }));
 
 /** The three curve rows; `family` is the colour the waveform draws that curve in (volume blue, EQ amber, filter magenta). */
-export const PARAM_FIELDS: readonly { key: CurveKey; label: string; family: string; options: Option[] }[] = [
-  { key: "volume_curve", label: MIX_COPY.volume, family: "bg-cm-blue", options: opts(VOLUME_CURVES, VOLUME_LABELS) },
-  { key: "eq_curve", label: MIX_COPY.eq, family: "bg-cm-amber", options: opts(EQ_CURVES, EQ_LABELS) },
-  { key: "filter_curve", label: MIX_COPY.filter, family: "bg-cm-magenta", options: opts(FILTER_CURVES, FILTER_LABELS) },
+export const PARAM_FIELDS: readonly { key: CurveKey; curve: CurveFamily; label: string; family: string; options: Option[] }[] = [
+  { key: "volume_curve", curve: "volume", label: MIX_COPY.volume, family: "bg-cm-blue", options: opts(VOLUME_CURVES, VOLUME_LABELS) },
+  { key: "eq_curve", curve: "eq", label: MIX_COPY.eq, family: "bg-cm-amber", options: opts(EQ_CURVES, EQ_LABELS) },
+  { key: "filter_curve", curve: "filter", label: MIX_COPY.filter, family: "bg-cm-magenta", options: opts(FILTER_CURVES, FILTER_LABELS) },
 ];
 
 /** «Χωρίς loop» then 1..16 beats; a loop longer than the window (4 beats per bar) is disabled, as the backend rejects it. */
@@ -24,17 +26,26 @@ export function loopOptions(bars: number): Option[] {
   ];
 }
 
-function Field({ label, family, value, options, disabled, onValue }: {
+function Field({ label, family, value, options, disabled, onValue, onFocusRow }: {
   label: string; family: string; value: string; options: Option[]; disabled: boolean; onValue(v: string): void;
+  /** The row is pointed at, focused or open (true), or none of them any more (false). */
+  onFocusRow?(on: boolean): void;
 }) {
   const id = useId();
   const current = options.find(o => o.value === value)?.label ?? "";
+  // The open list is a portal outside the row: the row stays "on" until it closes, whatever the pointer does meanwhile.
+  const held = useRef({ over: false, focus: false, open: false });
+  const report = (patch: Partial<typeof held.current>) => {
+    Object.assign(held.current, patch);
+    onFocusRow?.(held.current.over || held.current.focus || held.current.open);
+  };
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2" onPointerEnter={() => report({ over: true })} onPointerLeave={() => report({ over: false })}
+      onFocus={() => report({ focus: true })} onBlur={() => report({ focus: false })}>
       <label htmlFor={id} className="flex w-16 shrink-0 items-center gap-1.5 text-2xs font-medium text-cm-muted">
         <span aria-hidden="true" className={cn("h-3 w-[3px] rounded-full", family)}></span>{label}
       </label>
-      <Select value={value} onValueChange={onValue} disabled={disabled}>
+      <Select value={value} onValueChange={onValue} disabled={disabled} onOpenChange={open => report({ open })}>
         <SelectTrigger id={id} size="sm" className="min-w-0 flex-1 text-xs">
           <SelectValue>{current}</SelectValue>
         </SelectTrigger>
@@ -47,13 +58,18 @@ function Field({ label, family, value, options, disabled, onValue }: {
 }
 
 /** Volume / EQ / filter curve and loop selects, one per row with the label at its left. Emits patches only; the editor decides when that makes the preset «Προσαρμογή». */
-export function TransitionParams({ value, onChange }: { value: Params; onChange(patch: Partial<Params>): void }) {
+export function TransitionParams({ value, onChange, onFocusCurve }: {
+  value: Params; onChange(patch: Partial<Params>): void;
+  /** The curve whose row is pointed at, focused or open, for the lanes to fade the others; null when none is. */
+  onFocusCurve?(curve: CurveFamily | null): void;
+}) {
   const cut = value.preset === "none";
   return (
     <div className="flex flex-col gap-1.5">
       {PARAM_FIELDS.map(f => (
         <Field key={f.key} label={f.label} family={f.family} value={value[f.key]} options={f.options} disabled={cut}
-          onValue={v => onChange({ [f.key]: v } as Partial<Params>)} />
+          onValue={v => onChange({ [f.key]: v } as Partial<Params>)}
+          onFocusRow={onFocusCurve && (on => onFocusCurve(on ? f.curve : null))} />
       ))}
       <Field label={MIX_COPY.loop} family="bg-cm-amber/50" value={value.loop_beats == null ? "none" : String(value.loop_beats)}
         options={loopOptions(value.bars)} disabled={cut}

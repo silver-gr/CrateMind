@@ -1,0 +1,103 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import {
+  canRedo, canUndo, HISTORY_FOLD_MS, HISTORY_MAX, historyReducer, initHistory, isDirty, type EditorHistory, type HistoryAction,
+} from "../src/lib/transitions/editorState";
+import { PRESETS } from "../src/lib/transitions/presets";
+import type { SetTransition } from "../src/lib/transitions/types";
+
+const row = (over: Partial<SetTransition> = {}): SetTransition => ({
+  id: 3, set_id: 7, from_track_id: 11, to_track_id: 12, persisted: true,
+  preset: "melt", resolved_preset: null, reasons: [], updated_at: "2026-11-05T20:00:00",
+  ...PRESETS.melt, out_anchor_s: 180, in_anchor_s: 8, tempo_match: true,
+  ...over,
+});
+const run = (h: EditorHistory, ...actions: HistoryAction[]) => actions.reduce(historyReducer, h);
+
+describe("the transition editor's undo and redo", () => {
+  test("an edit can be undone and done again; the saved row and the baseline do not move", () => {
+    const start = initHistory(row());
+    expect(canUndo(start)).toBe(false);
+    const edited = run(start, { type: "preset", preset: "blend", at: 0 }, { type: "window", outStartS: 200, bars: 8, at: 1000 });
+    expect(edited.state.draft.preset).toBe("blend");
+    expect(edited.state.draft.out_anchor_s).toBe(200);
+    const one = run(edited, { type: "undo" });
+    expect(one.state.draft.preset).toBe("blend");
+    expect(one.state.draft.out_anchor_s).toBe(180);
+    const two = run(one, { type: "undo" });
+    expect(two.state.draft).toEqual(start.state.draft);
+    expect(isDirty(two.state)).toBe(false);
+    expect(two.state.row).toBe(start.state.row);
+    expect(canUndo(two)).toBe(false);
+    expect(run(two, { type: "undo" })).toBe(two);
+    const again = run(two, { type: "redo" }, { type: "redo" });
+    expect(again.state.draft).toEqual(edited.state.draft);
+    expect(canRedo(again)).toBe(false);
+    expect(run(again, { type: "redo" })).toBe(again);
+  });
+
+  test("a run of the same edit is one step; a pause or another kind of edit starts a new one", () => {
+    const start = initHistory(row());
+    const scrub = run(start,
+      { type: "bars", bars: 9, at: 0 }, { type: "bars", bars: 10, at: 100 }, { type: "bars", bars: 12, at: 100 + HISTORY_FOLD_MS - 1 });
+    expect(scrub.past).toHaveLength(1);
+    expect(run(scrub, { type: "undo" }).state.draft.bars).toBe(start.state.draft.bars);
+    const paused = run(scrub, { type: "bars", bars: 16, at: 5000 });
+    expect(paused.past).toHaveLength(2);
+    expect(run(paused, { type: "undo" }).state.draft.bars).toBe(12);
+    const other = run(scrub, { type: "tempoMatch", on: false, at: 150 });
+    expect(other.past).toHaveLength(2);
+    // After an undo the next edit of the same kind is a step of its own, however soon it comes.
+    const afterUndo = run(scrub, { type: "undo" }, { type: "bars", bars: 20, at: 160 });
+    expect(afterUndo.past).toHaveLength(1);
+    expect(run(afterUndo, { type: "undo" }).state.draft.bars).toBe(start.state.draft.bars);
+  });
+
+  test("a new edit drops what could be redone; an edit that changes nothing is no step", () => {
+    const start = initHistory(row());
+    const h = run(start, { type: "bars", bars: 12, at: 0 }, { type: "undo" });
+    expect(canRedo(h)).toBe(true);
+    expect(canRedo(run(h, { type: "tempoMatch", on: false, at: 9000 }))).toBe(false);
+    expect(run(start, { type: "preset", preset: "melt", at: 0 })).toBe(start);
+  });
+
+  test("the history is bounded, and another row or the server's Auto row empties it", () => {
+    let h = initHistory(row());
+    for (let i = 0; i < HISTORY_MAX + 20; i++) h = historyReducer(h, { type: "tempoMatch", on: i % 2 === 1, at: i * 10_000 });
+    expect(h.past).toHaveLength(HISTORY_MAX);
+    expect(canUndo(run(h, { type: "load", row: row({ id: 4 }) }))).toBe(false);
+    expect(canUndo(run(h, { type: "reset", row: row({ preset: "auto", persisted: false }) }))).toBe(false);
+  });
+
+  test("a save keeps the steps: undoing past it leaves an unsaved change", () => {
+    const edited = run(initHistory(row()), { type: "bars", bars: 12, at: 0 });
+    const sent = edited.state.draft;
+    const saved = run(edited, { type: "saved", row: row({ bars: 12 }), sent });
+    expect(isDirty(saved.state)).toBe(false);
+    expect(canUndo(saved)).toBe(true);
+    const back = run(saved, { type: "undo" });
+    expect(back.state.draft.bars).toBe(PRESETS.melt.bars);
+    expect(isDirty(back.state)).toBe(true);
+  });
+
+  test("anchors frozen into the baseline reach the earlier drafts, so undoing to the start reads as clean", () => {
+    const auto = row({ id: null, persisted: false, preset: "auto", resolved_preset: "melt", out_anchor_s: null, in_anchor_s: null });
+    const h = run(initHistory(auto),
+      { type: "params", patch: { volume_curve: "linear" }, at: 0 },
+      { type: "setAnchors", outStartS: 150, inStartS: 4, at: 2000 },
+      { type: "window", outStartS: 160, bars: 8, at: 2001 });
+    expect(h.past).toHaveLength(2);
+    expect(h.past.every(d => d.out_anchor_s === 150 && d.in_anchor_s === 4)).toBe(true);
+    const start = run(h, { type: "undo" }, { type: "undo" });
+    expect(isDirty(start.state)).toBe(false);
+  });
+
+  test("the dialog routes every edit through the history and leaves text fields their own undo", () => {
+    const dialog = readFileSync(new URL("../src/components/transitions/TransitionEditorDialog.tsx", import.meta.url), "utf8");
+    expect(dialog).toContain("useReducer(historyReducer, transition, initHistory)");
+    expect(dialog).not.toMatch(/useReducer\(editorReducer/);
+    expect(dialog).toContain('e.target.matches("input, textarea")');
+    expect(dialog).toContain("aria-label={EDITOR_COPY.undo}");
+    expect(dialog).toContain("aria-label={EDITOR_COPY.redo}");
+  });
+});

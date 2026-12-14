@@ -100,6 +100,58 @@ export function editorReducer(s: EditorState, a: EditorAction): EditorState {
   }
 }
 
+// ---- undo and redo --------------------------------------------------------------------------------------------
+/** The editor's state with the drafts before and after it. Undo and redo move the draft only: the saved row and the
+ *  clean baseline stay, so undoing past a save leaves an unsaved change, as it should. */
+export interface EditorHistory {
+  state: EditorState;
+  past: TransitionParams[];
+  future: TransitionParams[];
+  /** The last edit, to fold a run of the same kind (a scrubbed length, held arrow keys) into one step. */
+  last: { type: EditorAction["type"]; at: number } | null;
+}
+/** `at` is the event's time in ms (from the caller: the reducer stays pure). */
+export type HistoryAction = ((EditorAction | { type: "undo" } | { type: "redo" }) & { at?: number });
+export const HISTORY_MAX = 50;
+export const HISTORY_FOLD_MS = 500;
+const EDITS: ReadonlySet<EditorAction["type"]> = new Set(["preset", "params", "bars", "window", "tempoMatch"]);
+
+export const initHistory = (row: SetTransition): EditorHistory => ({ state: initEditor(row), past: [], future: [], last: null });
+export const canUndo = (h: EditorHistory) => h.past.length > 0;
+export const canRedo = (h: EditorHistory) => h.future.length > 0;
+
+export function historyReducer(h: EditorHistory, a: HistoryAction): EditorHistory {
+  if (a.type === "undo") {
+    const draft = h.past[h.past.length - 1];
+    if (!draft) return h;
+    return { state: { ...h.state, draft }, past: h.past.slice(0, -1), future: [h.state.draft, ...h.future], last: null };
+  }
+  if (a.type === "redo") {
+    const [draft, ...future] = h.future;
+    if (!draft) return h;
+    return { state: { ...h.state, draft }, past: [...h.past, h.state.draft], future, last: null };
+  }
+  const state = editorReducer(h.state, a);
+  if (state === h.state) return h;
+  // Another row, or the server's Auto row: nothing before it can be gone back to.
+  if (a.type === "load" || a.type === "reset") return { state, past: [], future: [], last: null };
+  if (a.type === "saved") return { ...h, state, last: null };
+  if (a.type === "setAnchors") {
+    // The baseline gained its anchors: the earlier drafts gain the same ones, or undoing to them would read as a change.
+    const fill = (draft: TransitionParams) => editorReducer({ ...h.state, clean: draft, draft }, a).draft;
+    return { ...h, state, past: h.past.map(fill), future: h.future.map(fill) };
+  }
+  if (!EDITS.has(a.type)) return { ...h, state };
+  const at = a.at ?? 0;
+  const folded = h.last != null && h.last.type === a.type && at - h.last.at < HISTORY_FOLD_MS && h.past.length > 0;
+  return {
+    state,
+    past: folded ? h.past : [...h.past, h.state.draft].slice(-HISTORY_MAX),
+    future: [],
+    last: { type: a.type, at },
+  };
+}
+
 /** Freeze a visible intro for the request even when the edit only touched curves or tempo. */
 export function savePayload(s: EditorState, intro?: { outStartS: number; inStartS: number; bars: number }):
   TransitionParams & { from_track_id: number; to_track_id: number } {

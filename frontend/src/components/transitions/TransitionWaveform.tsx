@@ -37,6 +37,8 @@ export interface TransitionWaveformProps {
   pairCentre: number;
   windowCentre: number;
   curves: CurveSet | null;
+  /** The curve to keep at full strength while the others fade (its row in the options is pointed at, focused or open). */
+  focusCurve?: "volume" | "eq" | "filter" | null;
   loopBeats: LoopBeats | null;
   /** Source positions of both decks during a preview (null when idle); read on every `drawRef` frame. */
   playhead: () => { outS: number; inS: number } | null;
@@ -57,6 +59,9 @@ export interface TransitionWaveformProps {
    *  pointer on press and read the arrow keys). */
   slots?: StageSlots;
 }
+
+/** How much of a curve stays while another one is focused. */
+const CURVE_FADED = 0.22;
 
 /** What the editor puts on the stage: «Παράθυρο» at the outgoing lane's top right, the zoom at the incoming lane's
  *  bottom left, «Είσοδος» at its bottom right, preview between the lanes and the warnings and «Διάρκεια» in the strip. */
@@ -416,13 +421,16 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       ] : []),
       { kind: "volume", pick: l => l.volume, color: color("--cm-blue"), active: true, dashed: false },
     ];
-    // Inactive families first (35 %), active ones on top.
-    for (const pass of [false, true]) {
+    // Inactive families first (35 %), active ones on top, and a focused family last at full strength over the faded rest.
+    const focus = live.current.props.focusCurve ?? null;
+    const rank = (f: typeof families[number]) => (f.kind === focus ? 2 : f.active ? 1 : 0);
+    for (const pass of [0, 1, 2]) {
       for (const f of families) {
-        if (f.active !== pass) continue;
+        if (rank(f) !== pass) continue;
+        const alpha = (f.active ? 1 : 0.35) * (focus && f.kind !== focus ? CURVE_FADED : 1);
         for (const { lane, top, bottom } of bands) {
           const levels = Array.from(f.pick(lane), v => curveLevel(f.kind, v));
-          strokeCurve(ctx, curvePolyline(levels, x0, x1, top, bottom), f.color, f.active ? 1 : 0.35, f.dashed);
+          strokeCurve(ctx, curvePolyline(levels, x0, x1, top, bottom), f.color, alpha, f.dashed);
         }
       }
     }

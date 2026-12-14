@@ -109,6 +109,7 @@ export const CONTROL_COPY = {
 /** Editor dialog strings beyond MIX_COPY (toasts, lane labels, the no-grid notice, preview states). */
 export const EDITOR_COPY = {
   saving: "Αποθήκευση…", saveFailed: "Δεν ήταν δυνατή η αποθήκευση της μετάβασης",
+  undo: "Αναίρεση", redo: "Επανάληψη",
   resetDone: "Η μετάβαση επανήλθε σε Αυτόματο", resetFailed: "Δεν ήταν δυνατή η επαναφορά σε Αυτόματο",
   outgoing: "Έξοδος", incoming: "Είσοδος", stopPreview: "Διακοπή προεπισκόπησης",
   previewHint: "Διάστημα", noGrid: "Ένα από τα δύο κομμάτια δεν έχει beatgrid: η μετάβαση θα γίνει cut.",

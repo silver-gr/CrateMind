@@ -5,7 +5,7 @@ import { barSeconds, buildBeatGrid, snapToBar, timeAfterBars, useBeatGridDto, ty
 import { shownKey, uncertainKey } from "../../lib/camelot";
 import { cn } from "../../lib/cn";
 import { TOP_BAR_HEIGHT } from "../../lib/deckView";
-import { Blend, Pause, Pencil, Play, RotateCcw, Save, Trash2, TriangleAlert, X } from "../../lib/icons";
+import { ArrowBackUp, ArrowForwardUp, Blend, Pause, Pencil, Play, RotateCcw, Save, Trash2, TriangleAlert, X } from "../../lib/icons";
 import { deckTransportOf } from "../../lib/mix/deckTransport";
 import { getMixSession, stopMixSession, subscribeMix } from "../../lib/mix/mixSession";
 import { createSecondPress, shouldRequireSecondPress, startTransitionPreview } from "../../lib/mix/mixStart";
@@ -25,7 +25,7 @@ import {
   type LaneSpec, type TransitionView, type WindowState,
 } from "../../lib/transitions/dualWaveform";
 import { BAND_GAP, BAND_HEIGHT, EDITOR_MAX_WIDTH, EDITOR_TOP, OPTIONS_WIDTH, OVERVIEW_GAP, OVERVIEW_HEIGHT, PLAY_SIZE, editorFit } from "../../lib/transitions/editorLayout";
-import { draftTransition, editorReducer, initEditor, isDirty, savePayload } from "../../lib/transitions/editorState";
+import { canRedo, canUndo, draftTransition, historyReducer, initHistory, isDirty, savePayload, type HistoryAction } from "../../lib/transitions/editorState";
 import { transitionFlags } from "../../lib/transitions/flags";
 import { introFor, withIntro } from "../../lib/transitions/introLead";
 import { laneParts } from "../../lib/transitions/laneParts";
@@ -40,9 +40,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dia
 import { KeyBadge } from "../ui/KeyBadge";
 import { Kbd, TipWithKey } from "../ui/KeyboardHint";
 import { Tip } from "../ui/tooltip";
+import { isMacPlatform } from "../../lib/settingsWindow";
 import { DurationPicker, EntryNudges, IntroLead, TempoMatch, TransitionWarnings, WindowNudges, ZoomControls, formatRate } from "./TransitionLength";
 import { TAG_SHARE, TransitionOverview, overviewLayout, overviewTagDims } from "./TransitionOverview";
-import { TransitionParams } from "./TransitionParams";
+import { TransitionParams, type CurveFamily } from "./TransitionParams";
 import { TransitionPresets } from "./TransitionPresets";
 import { TransitionStructureTiming } from "./TransitionStructureTiming";
 import { StageStrip, TransitionWaveform } from "./TransitionWaveform";
@@ -141,7 +142,10 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     return () => window.removeEventListener("resize", onResize);
   }, [open]);
 
-  const [state, dispatch] = useReducer(editorReducer, transition, initEditor);
+  const [history, dispatchAt] = useReducer(historyReducer, transition, initHistory);
+  // Every action carries its time, so a run of the same edit (a scrubbed length, held arrow keys) is one undo step.
+  const dispatch = useCallback((action: HistoryAction) => dispatchAt({ ...action, at: performance.now() }), []);
+  const state = history.state;
   const dirty = isDirty(state);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
@@ -156,6 +160,8 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   const returnFocus = useRef<HTMLElement | null>(null);
   /** The length an edge drag of the window would give, while it runs (the «Διάρκεια» field follows it). */
   const [liveBars, setLiveBars] = useState<number | null>(null);
+  /** The curve whose row is under the pointer, has the focus or is open: the lanes fade the other curves. */
+  const [focusCurve, setFocusCurve] = useState<CurveFamily | null>(null);
   const drawRef = useRef<(() => void) | null>(null);
 
   const [dropGapBars] = usePref("dropGapBars");
@@ -233,6 +239,14 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     // The axis origin follows the window: shift the view so the waveforms stay put and the window moves.
     if (next.outStartS !== outStartS) setViewState({ bars: view.bars, centerAudioS: view.centerAudioS - (next.outStartS - outStartS) });
     dispatch({ type: "window", ...next });
+  };
+  /** Undo or redo one edit. The view follows a moved window as it does for the length controls: the waveforms stay put. */
+  const stepHistory = (type: "undo" | "redo") => {
+    const target = type === "undo" ? history.past[history.past.length - 1] : history.future[0];
+    if (!target) return;
+    const nextOut = target.out_anchor_s;
+    if (nextOut != null && nextOut !== outStartS) setViewState({ bars: view.bars, centerAudioS: view.centerAudioS - (nextOut - outStartS) });
+    dispatch({ type });
   };
   const setBars = (n: number) => {
     if (grids) commitWindow({ outStartS, bars: n, inStartS }, "beat");
@@ -345,6 +359,17 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (confirmClose) return;
+    // ⌘Z / ⇧⌘Z (Ctrl off the Mac, and Ctrl+Y). A text field keeps its own undo.
+    const mod = isMacPlatform() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+    if (mod && !e.altKey && (e.code === "KeyZ" || (e.code === "KeyY" && !isMacPlatform())) && !e.defaultPrevented) {
+      const field = e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.matches("input, textarea"));
+      if (!field) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!saving) stepHistory(e.code === "KeyY" || e.shiftKey ? "redo" : "undo");
+        return;
+      }
+    }
     if (e.key !== " " || e.repeat || e.defaultPrevented) return;
     if (e.target instanceof Element && e.target.closest(OWNS_SPACE)) return;
     e.preventDefault();
@@ -412,6 +437,20 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
             </DialogTitle>
             <DialogDescription className="sr-only">{description}</DialogDescription>
             <div className="ml-auto flex items-center gap-2">
+              <div role="group" aria-label={`${EDITOR_COPY.undo} / ${EDITOR_COPY.redo}`} className="flex items-center">
+                <Tip text={<TipWithKey shortcut={isMacPlatform() ? "⌘Z" : "Ctrl+Z"}>{EDITOR_COPY.undo}</TipWithKey>}>
+                  <Button size="icon-sm" variant="ghost" aria-label={EDITOR_COPY.undo} disabled={!canUndo(history) || saving}
+                    onClick={() => stepHistory("undo")} className="text-cm-muted hover:text-cm-text">
+                    <ArrowBackUp aria-hidden="true" />
+                  </Button>
+                </Tip>
+                <Tip text={<TipWithKey shortcut={isMacPlatform() ? "⇧⌘Z" : "Ctrl+Y"}>{EDITOR_COPY.redo}</TipWithKey>}>
+                  <Button size="icon-sm" variant="ghost" aria-label={EDITOR_COPY.redo} disabled={!canRedo(history) || saving}
+                    onClick={() => stepHistory("redo")} className="text-cm-muted hover:text-cm-text">
+                    <ArrowForwardUp aria-hidden="true" />
+                  </Button>
+                </Tip>
+              </div>
               {state.row.persisted && (
                 <Button size="sm" variant="ghost" disabled={saving} onClick={() => { void resetToAuto(); }} className="text-cm-muted">
                   <RotateCcw aria-hidden="true" />{MIX_COPY.resetAuto}
@@ -447,6 +486,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                 pairCentre={pairCentre}
                 windowCentre={windowCentre}
                 curves={curves}
+                focusCurve={focusCurve}
                 loopBeats={p.loop_beats}
                 playhead={playhead}
                 drawRef={drawRef}
@@ -492,7 +532,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                 }}
               />
               <div data-editor-options className="flex min-w-0 flex-col">
-                <TransitionParams value={p} onChange={patch => dispatch({ type: "params", patch })} />
+                <TransitionParams value={p} onChange={patch => dispatch({ type: "params", patch })} onFocusCurve={setFocusCurve} />
                 <div className="mt-auto flex flex-col gap-2">
                   <TempoMatch on={p.tempo_match} disabled={cut} onChange={on => dispatch({ type: "tempoMatch", on })} rateText={formatRate(p.tempo_match ? rateIn : 1)} />
                   {/* A global switch: it stays usable on a «Χωρίς μετάβαση» pair. */}

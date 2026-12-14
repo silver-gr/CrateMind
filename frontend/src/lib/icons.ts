@@ -151,6 +151,7 @@ export {
   IconThumbUp as ThumbsUp,
   IconRotate as RotateCcw,
   IconArrowBackUp as ArrowBackUp,
+  IconArrowForwardUp as ArrowForwardUp,
   IconArrowUpRight as ArrowUpRight,
   IconBook as BookOpen,
   IconKeyboard as Keyboard,
