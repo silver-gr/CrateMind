@@ -1,5 +1,4 @@
 import { memo, useCallback, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "../ui/EmptyState";
 import { Skeleton } from "../ui/skeleton";
@@ -32,12 +31,13 @@ const blurAfterPointer = (event: MouseEvent<HTMLElement>) => { if (event.detail 
 const keepSpace = (event: KeyboardEvent<HTMLElement>) => { if (event.key === " ") event.preventDefault(); };
 
 /** The Library «Ιστορικό» tab: sessions under day headers, newest unfolded; deletes stay on the full page. */
-function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }: {
+function LibraryHistory({ active, selectedId, onSelect, onSetSaved, onOpenFullPage, trackMenu }: {
   active: boolean;
   /** The inspector's track: its plays are marked. */
   selectedId?: number;
   onSelect(trackId: number): void;
   onSetSaved?(): void;
+  onOpenFullPage(): void;
   /** Right-click on a play: the track menu. */
   trackMenu?: MenuSource<Track>;
 }) {
@@ -50,7 +50,7 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
   const toggle = (session: PlaySession) => setFolded(map => new Map(map).set(session.key, isOpen(session)));
   const oldest = sessions[sessions.length - 1];
   const dayId = useId();
-  const navigate = useNavigate();
+  const openAfterMenu = useRef(false);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState<{ label: string; offset: number } | null>(null);
   const updatePinned = useCallback(() => {
@@ -85,7 +85,7 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
       busy,
       saveAsSet: () => void saveSession(session),
       fold: { open: isOpen(session), toggle: () => toggle(session) },
-      openPage: () => navigate("/history"),
+      openPage: () => { openAfterMenu.current = true; },
     }),
   };
   const menu = eitherMenu(trackMenu, sessionMenu);
@@ -111,11 +111,11 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
         <p className="min-w-0 flex-1 truncate font-mono text-2xs tabular-nums text-cm-muted">
           {plays ? playsLabel(plays.length, hasMore) : null}
         </p>
-        <Tip text="Άνοιγμα της σελίδας «Ιστορικό»">
-        <Link to="/history"
-          className={cn("relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-2xs font-medium text-cm-muted transition-colors duration-150 hover:bg-cm-contrast/6 hover:text-cm-text", FOCUS)}>
-          Πλήρης σελίδα<ArrowRight aria-hidden="true" className="size-3" />
-        </Link>
+        <Tip text="Άνοιγμα της πλήρους σελίδας στη στήλη του set">
+          <button type="button" data-local-space onClick={onOpenFullPage}
+            className={cn("relative inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-2xs font-medium text-cm-muted transition-colors duration-150 hover:bg-cm-contrast/6 hover:text-cm-text", FOCUS)}>
+            Πλήρης σελίδα<ArrowRight aria-hidden="true" className="size-3" />
+          </button>
         </Tip>
       </div>
 
@@ -143,7 +143,14 @@ function LibraryHistory({ active, selectedId, onSelect, onSetSaved, trackMenu }:
           </div>
         </div>
       )}
-      <ActionContextMenu menu={menu} rowSelector="[data-play-id],[data-session-key]" pick={pick}>
+      <ActionContextMenu menu={menu} rowSelector="[data-play-id],[data-session-key]" pick={pick}
+        onCloseAutoFocus={event => {
+          // Let the menu release its focus scope before the drawer takes focus.
+          if (!openAfterMenu.current) return;
+          openAfterMenu.current = false;
+          event.preventDefault();
+          onOpenFullPage();
+        }}>
       <div ref={scrollerRef} onScroll={updatePinned} className={cn("scroll-fade-y min-h-0 flex-1 cm-no-scrollbar overflow-y-auto overscroll-contain pt-1 pr-2 pl-3 pb-[calc(0.75rem+var(--cm-dock-clearance,0px))]", pinned && "[--fade-t-offset:32px]")}>
         {plays === null && !failed ? (
           <div role="status" className="space-y-1 pt-2">

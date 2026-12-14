@@ -1,5 +1,4 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
-import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
 import { useCapabilities } from "../../lib/capabilities";
@@ -40,13 +39,14 @@ function blurAfterPointer(event: MouseEvent<HTMLElement>) {
  * («Προς επιβεβαίωση», «Επιβεβαιωμένα») or as the artists with one track («1 κομμάτι», never researched).
  * A row runs `artist:"…"` in the Library through `onOpenArtist`; the current artist is marked.
  * With artist research on (and not in therapy), a row whose research finding waits for confirmation
- * opens the full page's review card under it. Rebuild and research stay on `/artists`.
+ * opens the full page's review card under it. Rebuild and research are available in the full page.
  */
 function LibraryArtists({
   active,
   appliedQuery,
   onOpenArtist,
   onClearArtists,
+  onOpenFullPage,
 }: {
   active: boolean;
   appliedQuery: string;
@@ -54,6 +54,7 @@ function LibraryArtists({
   onOpenArtist: (name: string, add?: boolean) => void;
   /** Takes every artist out of the Library's search. */
   onClearArtists: () => void;
+  onOpenFullPage: () => void;
 }) {
   const capabilities = useCapabilities();
   const [profile] = usePref("libraryProfile");
@@ -151,17 +152,16 @@ function LibraryArtists({
         <p className="min-w-0 flex-1 truncate font-mono text-2xs tabular-nums text-cm-muted">
           {loaded && !error ? artistsLabel(rows.length) : null}
         </p>
-        <Tip text="Άνοιγμα της σελίδας «Καλλιτέχνες»">
-        <Link
-          to="/artists"
-          className={cn(
-            "inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-2xs font-medium text-cm-muted transition-[background-color,color] duration-150 hover:bg-cm-contrast/6 hover:text-cm-text active:bg-cm-contrast/10",
-            FOCUS,
-          )}
-        >
-          Πλήρης σελίδα
-          <ArrowRight aria-hidden="true" className="size-3" />
-        </Link>
+        <Tip text="Άνοιγμα της πλήρους σελίδας στη στήλη του set">
+          <button type="button" data-local-space onClick={onOpenFullPage}
+            className={cn(
+              "inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-2xs font-medium text-cm-muted transition-[background-color,color] duration-150 hover:bg-cm-contrast/6 hover:text-cm-text active:bg-cm-contrast/10",
+              FOCUS,
+            )}
+          >
+            Πλήρης σελίδα
+            <ArrowRight aria-hidden="true" className="size-3" />
+          </button>
         </Tip>
       </div>
       <div className="panel-head-edge shrink-0 space-y-2 border-b-0 px-3 pt-2.5 pb-2.5">
@@ -237,9 +237,12 @@ function LibraryArtists({
         ) : list.error && list.rows.length === 0 ? null : rows.length === 0 && view !== "one" ? (
           <EmptyState icon={UserRound} title="Δεν υπάρχει ακόμη λίστα καλλιτεχνών" className="mx-1 mt-1 px-4 py-8">
             Φτιάξε τη λίστα στην{" "}
-            <Link to="/artists" className={cn("rounded-sm text-cm-cyan underline-offset-2 hover:underline", FOCUS)}>
-              πλήρη σελίδα
-            </Link>{" "}
+            <Tip text="Άνοιγμα της πλήρους σελίδας στη στήλη του set">
+              <button type="button" data-local-space onClick={onOpenFullPage}
+                className={cn("cursor-pointer rounded-sm text-cm-cyan underline-offset-2 hover:underline", FOCUS)}>
+                πλήρη σελίδα
+              </button>
+            </Tip>{" "}
             με «Ανανέωση λίστας».
           </EmptyState>
         ) : shown.length === 0 ? (

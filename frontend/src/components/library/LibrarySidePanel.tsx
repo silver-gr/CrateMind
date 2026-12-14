@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { LEFT_PANEL_KEY } from "../../lib/pagePanels";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { FacetFilterPanel } from "../FacetFilterPanel";
@@ -34,7 +34,10 @@ const STATIC_QUERY = LIBRARY_PANEL_STATIC_QUERY;
  * It owns the aside, its width and resize handle, and the tab row; each tab owns its header, padding and
  * scrolling list. Tabs stay mounted (closed too); a tab is `active` only while it shows.
  */
-export function LibrarySidePanel({ railed = false, open, onWidth, tab, draft, applied, onApply, onOpenArtist, onClearArtists, selectedId, onSelect, onSetSaved, trackMenu, returnFocus }: {
+export function LibrarySidePanel({
+  railed = false, open, onWidth, tab, draft, applied, onApply, onOpenArtist, onClearArtists, onOpenFullPage,
+  selectedId, onSelect, onSetSaved, trackMenu, returnFocus,
+}: {
   /** In the shell's left column (no sidebar column shown): static at its own width, from under the top bar down. */
   railed?: boolean;
   open: boolean;
@@ -45,6 +48,7 @@ export function LibrarySidePanel({ railed = false, open, onWidth, tab, draft, ap
   onApply(next: string): void;
   onOpenArtist(name: string, add?: boolean): void;
   onClearArtists(): void;
+  onOpenFullPage(kind: "artists" | "history"): void;
   selectedId?: number;
   onSelect(trackId: number): void;
   onSetSaved(): void;
@@ -54,6 +58,8 @@ export function LibrarySidePanel({ railed = false, open, onWidth, tab, draft, ap
   returnFocus(): HTMLElement | null;
 }) {
   const panelRef = useRef<HTMLElement>(null);
+  const openFullArtists = useCallback(() => onOpenFullPage("artists"), [onOpenFullPage]);
+  const openFullHistory = useCallback(() => onOpenFullPage("history"), [onOpenFullPage]);
   const { size, isDragging, handleProps } = useResizable({
     direction: "horizontal",
     // The compact tabs show only the active caption. 270 px is the minimum and the default.
@@ -113,10 +119,12 @@ export function LibrarySidePanel({ railed = false, open, onWidth, tab, draft, ap
           <FacetFilterPanel active={open && tab === "filters"} draft={draft} applied={applied} onApply={onApply} />
         </TabsContent>
         <TabsContent value="artists" forceMount tabIndex={-1} className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
-          <LibraryArtists active={open && tab === "artists"} appliedQuery={applied} onOpenArtist={onOpenArtist} onClearArtists={onClearArtists} />
+          <LibraryArtists active={open && tab === "artists"} appliedQuery={applied} onOpenArtist={onOpenArtist}
+            onClearArtists={onClearArtists} onOpenFullPage={openFullArtists} />
         </TabsContent>
         <TabsContent value="history" forceMount tabIndex={-1} className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
-          <LibraryHistory active={open && tab === "history"} selectedId={selectedId} onSelect={onSelect} onSetSaved={onSetSaved} trackMenu={trackMenu} />
+          <LibraryHistory active={open && tab === "history"} selectedId={selectedId} onSelect={onSelect}
+            onSetSaved={onSetSaved} onOpenFullPage={openFullHistory} trackMenu={trackMenu} />
         </TabsContent>
       </Tabs>
       <ResizeHandle

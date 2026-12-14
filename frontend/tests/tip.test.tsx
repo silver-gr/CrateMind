@@ -192,8 +192,8 @@ test("the Library's side-panel icon buttons and the set rows' grip and play use 
   for (const [file, texts] of [
     // The crate's trash button is a HoldButton, whose own bubble carries its hint (tests/holdSites.test.tsx).
     ["components/library/LibraryCrates.tsx", ['"Επεξεργασία"', '"Ανάλυση"']],
-    ["components/library/LibraryHistory.tsx", ['"Άνοιγμα της σελίδας «Ιστορικό»"']],
-    ["components/library/LibraryArtists.tsx", ['"Άνοιγμα της σελίδας «Καλλιτέχνες»"']],
+    ["components/library/LibraryHistory.tsx", ['"Άνοιγμα της πλήρους σελίδας στη στήλη του set"']],
+    ["components/library/LibraryArtists.tsx", ['"Άνοιγμα της πλήρους σελίδας στη στήλη του set"']],
     ["components/SetTimeline.tsx", ['"Ακρόαση"']],
   ] as const) {
     const source = read(file);

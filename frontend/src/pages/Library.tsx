@@ -82,6 +82,8 @@ import SetSplitColumn from "../components/library/SetSplitColumn";
 import { SplitMixControls } from "../components/library/SplitMixControls";
 import LibrarySplitColumn from "../components/library/LibrarySplitColumn";
 import SetPaneDrawer from "../components/library/SetPaneDrawer";
+import { ArtistsBody } from "./Artists";
+import { PlayHistoryBody } from "./PlayHistory";
 import TaggingQueuePage from "./TaggingQueue";
 import { isPaneDrawerId, panelToFold, SPLIT_PARTS, splitRoom, type PaneDrawerId, type PaneDrawerSpec, type PaneLayout } from "../lib/librarySplit";
 import { useSessionPlays } from "../lib/useSessionPlays";
@@ -323,6 +325,7 @@ export default function Library() {
     if (id === "crates") setCratesMounted(true);
     setPaneDrawer(id);
   }, [showSets]);
+  const openFullPage = useCallback((kind: "artists" | "history") => openPane(kind, "left"), [openPane]);
   const togglePane = useCallback((id: PaneDrawerId) => {
     if (paneDrawerRef.current === id) closePane();
     else openPane(id);
@@ -640,6 +643,10 @@ export default function Library() {
     [setParams, searchParams, viewUsesQuery]);
   // A view's own link into the list: the search runs and the table comes back.
   const queryFromView = useCallback((q: string) => setParams(searchParams(q, false)), [setParams, searchParams]);
+  const openArtistFromPane = useCallback((name: string) => {
+    queryFromView(`artist:"${name}"`);
+    tableRef.current?.restoreScroll(0);
+  }, [queryFromView]);
   // The switcher: only `view` changes (and the names view's `section` goes when it is left), so the search stays.
   // A press on the option already shown adds no history entry.
   const showView = useCallback((id: LibraryViewId | "table") => {
@@ -1461,7 +1468,9 @@ export default function Library() {
           selectedTrack={selectedTrack} onOpenTrack={selectFromSetPanel} />
       </div>
     ) },
-  ], [paneDrawer, crateProps, sets, setsState, refreshSets, activeSetId, selectedTrack, selectFromSetPanel]);
+    { id: "artists", body: <ArtistsBody embedded onOpenArtist={openArtistFromPane} /> },
+    { id: "history", body: <PlayHistoryBody embedded onSetSaved={refreshSets} /> },
+  ], [paneDrawer, crateProps, sets, setsState, refreshSets, activeSetId, selectedTrack, selectFromSetPanel, openArtistFromPane]);
 
   return (
     <>
@@ -1499,6 +1508,7 @@ export default function Library() {
           applied={appliedQuery}
           onApply={runQuery}
           onOpenArtist={openArtist} onClearArtists={clearArtists}
+          onOpenFullPage={openFullPage}
           selectedId={selected?.track.id}
           onSelect={selectFromHistory}
           onSetSaved={refreshSets}
