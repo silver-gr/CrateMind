@@ -13,7 +13,7 @@ import { formatSetDuration } from "../lib/setDuration";
 import { ArrowUpDown, ListMusic, Pencil, Plus, Search, Trash2, X } from "../lib/icons";
 import { isMacPlatform } from "../lib/settingsWindow";
 import type { DJSet, SetSummary } from "../lib/types";
-import { FAB, FAB_PLAIN, FAB_SMALL } from "./library/LibraryActionFabs";
+import { FAB, FAB_PLAIN, FAB_SMALL, FAB_TONE } from "./library/LibraryActionFabs";
 import { BarIcon, useIconPlay } from "./layout/BarIcons";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Button } from "./ui/button";
@@ -456,7 +456,7 @@ export function ManageSetsList({ active = true, dialog, openSetId, onSelectSet, 
           {!dialog && onCreateSet && (
             <Tip text="Νέο set" side="top">
               <button type="button" aria-label="Νέο set" {...plusGlyph.hover} onClick={() => { plusGlyph.play(); onCreateSet(); }}
-                className={cn(FAB, FAB_PLAIN, FAB_SMALL, "w-8")}>
+                className={cn(FAB, FAB_PLAIN, FAB_TONE.chartreuse, FAB_SMALL, "w-8")}>
                 <BarIcon ref={plusGlyph.icon} icon={Plus} className="size-4" />
               </button>
             </Tip>

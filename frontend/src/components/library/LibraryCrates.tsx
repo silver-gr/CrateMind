@@ -31,7 +31,7 @@ import {
 import { Archive, AudioWaveform, Boxes, Pin, Star, Trash2, Save, Loader2, Upload, Wrench } from "../../lib/icons";
 import { Tip } from "../ui/tooltip";
 import { HoldButton } from "../ui/HoldButton";
-import { FAB, FAB_PLAIN, FAB_SMALL } from "./LibraryActionFabs";
+import { FAB, FAB_PLAIN, FAB_SMALL, FAB_TONE } from "./LibraryActionFabs";
 import { BarIcon, useIconPlay } from "../layout/BarIcons";
 
 function sortSearches(list: SavedSearch[]): SavedSearch[] {
@@ -260,7 +260,7 @@ export default function LibraryCrates({
       {canSave && (
         <Tip text="Αποθήκευση αναζήτησης ως crate" side="top">
           <button type="button" {...saveGlyph.hover} onClick={() => { saveGlyph.play(); onSave(); }} aria-label="Αποθήκευση αναζήτησης ως crate"
-            className={cn(FAB, FAB_PLAIN, FAB_SMALL, "absolute right-3 bottom-2 z-10 w-8")}>
+            className={cn(FAB, FAB_PLAIN, FAB_TONE.magenta, FAB_SMALL, "absolute right-3 bottom-2 z-10 w-8")}>
             <BarIcon ref={saveGlyph.icon} icon={Save} className="size-4" />
           </button>
         </Tip>

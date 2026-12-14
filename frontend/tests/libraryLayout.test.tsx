@@ -80,6 +80,14 @@ test("the side panel keeps its four tabs mounted; the toolbar has no toggle for 
   expect(actions).toContain("aria-expanded:bg-cm-cyan aria-expanded:text-black/85");
   expect(actions).toContain('export const FAB_PLAIN = "surface-menu border-cm-border-hi text-cm-muted hover:border-cm-cyan/40 hover:bg-cm-cyan/12 hover:text-cm-cyan');
   expect(actions).not.toContain("bg-cm-bg-2/85");
+  // Each action has its own colour under the pointer (the owner, 2026-12-14: "other colors for variety").
+  for (const tone of ['tone="blue"', 'tone="magenta"', 'tone="amber"']) expect(actions).toContain(tone);
+  expect(library).toContain('icon={Music2} tone="violet"');
+  // «Πίσω στο set που παίζει», alone at the top corner, keeps a cyan outline at rest to stand out.
+  const mix = readFileSync(new URL("../src/components/library/SplitMixControls.tsx", import.meta.url), "utf8");
+  expect(mix).toContain('"w-10 border-cm-cyan/75 text-cm-cyan hover:border-cm-cyan hover:text-cm-cyan"');
+  expect(mix).toContain("cn(FAB, FAB_PLAIN, FAB_TONE.violet");
+  expect(mix).toContain("cn(FAB, FAB_PLAIN, FAB_TONE.amber");
   // «Ομαδοποίηση» stands in the table's header row, beside the column controls and apart from them.
   expect(library).toContain("headTools={groupingTool}");
   expect(library).toContain('<SelectTrigger data-head-tool data-grouping={groupValue === "none" ? undefined : ""} aria-label="Ομαδοποίηση"');

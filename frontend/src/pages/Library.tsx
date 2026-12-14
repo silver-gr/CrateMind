@@ -1307,7 +1307,7 @@ export default function Library() {
           <SoundCloudReviewFab pending={soundCloudSummary?.pending_candidates ?? 0}
             onReview={providerWorkflows ? () => setSoundCloudReviewOpen(true) : undefined} />
           {!wide && <LibraryActionFab label="Μετάβαση στο κομμάτι" tip="Μετάβαση στο κομμάτι κάτω από τη λίστα"
-            icon={Music2} controls="library-inspector"
+            icon={Music2} tone="violet" controls="library-inspector"
             onClick={() => {
               if (inspectorHidden) flushSync(() => setInspectorHidden(false));
               inspectorRef.current?.scrollIntoView({ block: "start" });

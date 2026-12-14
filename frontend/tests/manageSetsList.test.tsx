@@ -109,7 +109,7 @@ test("Crates uses the crates icon and the save FAB appears only with a usable se
   expect(crates).toContain("data-list-top");
   expect(crates).not.toContain("disabled={!canSave}");
   expect(read("pages/Library.tsx")).toContain("canSave: Boolean(query.trim())");
-  expect(crates).toContain('cn(FAB, FAB_PLAIN, FAB_SMALL, "absolute right-3 bottom-2 z-10 w-8")');
+  expect(crates).toContain('cn(FAB, FAB_PLAIN, FAB_TONE.magenta, FAB_SMALL, "absolute right-3 bottom-2 z-10 w-8")');
 });
 
 test("the sets grid has only row dividers and neither list reserves room under the rows", () => {

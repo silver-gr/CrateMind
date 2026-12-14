@@ -11,7 +11,7 @@ import { MIX_COPY } from "../../lib/transitions/copy";
 import { MixStatusLine, stripTitle } from "../MixStatusStrip";
 import { BarIcon, useIconPlay } from "../layout/BarIcons";
 import { Tip } from "../ui/tooltip";
-import { FAB, FAB_PLAIN } from "./LibraryActionFabs";
+import { FAB, FAB_PLAIN, FAB_TONE } from "./LibraryActionFabs";
 
 /**
  * The running mix's floating bar inside «Αρχεία» (the owner, 2026-12-12: "the mix bar becomes part of the set split", then
@@ -80,7 +80,7 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
         <Tip side="left" text="Επεξεργασία μετάβασης">
           <button type="button" data-mix-edit aria-label="Επεξεργασία μετάβασης"
             {...editGlyph.hover} onClick={() => { editGlyph.play(); editor.editTransition(pair); }}
-            className={cn(FAB, FAB_PLAIN, "w-10")}>
+            className={cn(FAB, FAB_PLAIN, FAB_TONE.violet, "w-10")}>
             <BarIcon ref={editGlyph.icon} icon={SlidersHorizontal} className="size-4" />
           </button>
         </Tip>
@@ -99,7 +99,7 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
         <button type="button" data-mix-skip aria-label={MIX_COPY.skip} aria-disabled={!skippable}
           {...(skippable ? skipGlyph.hover : undefined)}
           onClick={skippable ? () => { skipGlyph.play(); skipToTransition(); } : undefined}
-          className={cn(FAB, FAB_PLAIN, "w-10 aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}>
+          className={cn(FAB, FAB_PLAIN, FAB_TONE.amber, "w-10 aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}>
           <BarIcon ref={skipGlyph.icon} icon={SkipForward} className="size-4" />
         </button>
       </Tip>
@@ -130,7 +130,7 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
           <Tip side="left" text={`Πίσω στο set που παίζει: «${s.setTitle}»`}>
             <button type="button" data-mix-back aria-label="Πίσω στο set που παίζει"
               {...backGlyph.hover} onClick={() => { backGlyph.play(); onActiveSetChange(s.setId!); }}
-              className={cn(FAB, FAB_PLAIN, "w-10 border-cm-cyan/50 text-cm-cyan hover:text-cm-cyan")}>
+              className={cn(FAB, FAB_PLAIN, "w-10 border-cm-cyan/75 text-cm-cyan hover:border-cm-cyan hover:text-cm-cyan")}>
               <BarIcon ref={backGlyph.icon} icon={ArrowBackUp} className="size-4" />
             </button>
           </Tip>
