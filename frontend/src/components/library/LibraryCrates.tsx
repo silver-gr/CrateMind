@@ -92,7 +92,7 @@ export default function LibraryCrates({
       const data = await api.listSearches();
       setSearches(sortSearches(data));
     } catch {
-      toast.error("Δεν φορτώθηκαν οι αποθηκευμένες αναζητήσεις");
+      toast.error("Δεν φορτώθηκαν τα crates");
     } finally {
       setLoading(false);
     }
@@ -123,7 +123,7 @@ export default function LibraryCrates({
       setSearches((prev) => prev.filter((x) => x.id !== s.id));
       if (mainCrateId === s.id) setMainCrateId(null);
       onChanged?.();
-      toast.success(`Διαγράφηκε η αναζήτηση «${s.name}»`);
+      toast.success(`Διαγράφηκε το crate «${s.name}»`);
     } catch {
       toast.error("Αποτυχία διαγραφής");
     }
@@ -145,7 +145,7 @@ export default function LibraryCrates({
       setSearches((prev) => sortSearches(prev.map((x) => (x.id === editTarget.id ? updated : x))));
       setEditTarget(null);
       onChanged?.();
-      toast.success("Η αναζήτηση αποθηκεύτηκε");
+      toast.success("Το crate αποθηκεύτηκε");
     } catch {
       toast.error("Αποτυχία αποθήκευσης");
     }
@@ -170,13 +170,13 @@ export default function LibraryCrates({
   const unpinned = searches.filter((s) => !s.pinned);
 
   return (
-    <section id="library-crates" aria-label="Αποθηκευμένες αναζητήσεις" className="relative flex min-h-0 min-w-0 flex-col">
+    <section id="library-crates" aria-label="Crates" className="relative flex min-h-0 min-w-0 flex-col">
       <div data-tour="library-crates" className="panel-head-edge flex shrink-0 items-center justify-between border-b-0 px-3 py-1.5">
         {/* The list under this head starts under a cap that is round at both ends (as «Καλλιτέχνες» and «Φίλτρα»). */}
         <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-full h-4 rounded-t-2xl border-x border-t border-cm-border" />
         <h2 className="flex items-center gap-1.5 text-sm font-semibold">
           <Boxes aria-hidden="true" className="size-4 shrink-0 text-cm-muted" />
-          Αναζητήσεις
+          Crates
         </h2>
         <Button type="button" size="xs" variant="ghost" className="text-cm-muted hover:text-cm-text"
           aria-label="Εισαγωγή M3U8 ή M3U ως set ή crate" onClick={() => setImporting(true)}>
@@ -189,7 +189,7 @@ export default function LibraryCrates({
             <Loader2 className="h-6 w-6 animate-spin text-cm-faint" />
           </div>
         ) : searches.length === 0 ? (
-          <EmptyState icon={Archive} title="Δεν υπάρχουν αποθηκευμένες αναζητήσεις">
+          <EmptyState icon={Archive} title="Δεν υπάρχουν crates">
             Αποθήκευσε μια αναζήτηση ή εισήγαγε μια λίστα M3U8 ή M3U.
           </EmptyState>
         ) : (
@@ -296,7 +296,7 @@ export default function LibraryCrates({
       >
         <DialogContent className="glass border-cm-contrast/10">
           <DialogHeader>
-            <DialogTitle className="text-cm-text">Επεξεργασία αναζήτησης</DialogTitle>
+            <DialogTitle className="text-cm-text">Επεξεργασία crate</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="space-y-1">
@@ -387,7 +387,7 @@ function CrateCard({ s, onOpen, onPin, mainCrateId, onToggleMain, onEdit, onAnal
         type="button"
         onClick={onOpen}
         data-menu-opener
-        aria-label={`Άνοιγμα αναζήτησης «${s.name}», ${s.count.toLocaleString("el-GR")} κομμάτια`}
+        aria-label={`Άνοιγμα του crate «${s.name}», ${s.count.toLocaleString("el-GR")} κομμάτια`}
         className="flex cursor-pointer items-start justify-between gap-2 rounded-md text-left focus-visible:outline-2 focus-visible:outline-cm-cyan/60"
       >
         <span className="flex min-w-0 items-center gap-1.5">

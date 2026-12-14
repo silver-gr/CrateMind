@@ -104,7 +104,9 @@ test("the bottom bar shows applicable actions only and keeps selected controls t
 
 test("Crates uses the crates icon and the save FAB appears only with a usable search", () => {
   const crates = read("components/library/LibraryCrates.tsx");
-  expect(crates).toMatch(/<h2[^>]*>\s*<Boxes aria-hidden="true" className="size-4 shrink-0 text-cm-muted" \/>\s*Αναζητήσεις\s*<\/h2>/);
+  expect(crates).toMatch(/<h2[^>]*>\s*<Boxes aria-hidden="true" className="size-4 shrink-0 text-cm-muted" \/>\s*Crates\s*<\/h2>/);
+  // «Crates» is the owner's word for them (2026-12-14: a day as «Αναζητήσεις» after the design audit's F08, then back).
+  expect(crates).not.toMatch(/Αναζητήσεις|αποθηκευμένες αναζητήσεις|η αναζήτηση «|Επεξεργασία αναζήτησης/);
   expect(crates).toMatch(/\{canSave && \(\s*<Tip text="Αποθήκευση αναζήτησης ως crate" side="top">\s*<button type="button" \{\.\.\.saveGlyph\.hover\} onClick=\{\(\) => \{ saveGlyph\.play\(\); onSave\(\); \}\}/);
   expect(crates).toContain("data-list-top");
   expect(crates).not.toContain("disabled={!canSave}");
