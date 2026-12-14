@@ -77,6 +77,8 @@ export interface ShapeFacts {
   meter: Box | null;
   nextUp: Box | null;
   facts: Box | null;
+  /** The mix strip, including its top inset (`[data-mix-strip]`). */
+  mix?: Box | null;
   /** The Library's content (strip, table or view, split), its strip, and whether a side column stands right of it. */
   column: Box | null;
   /** Where the table (or view) ends and the split's part begins, when the split shows: both frames are rounded there. */
@@ -89,7 +91,7 @@ export interface ShapeFacts {
   dockWedgeRight: boolean;
   /** The lanes' screen when it paints its own ground (`[data-deck-screen][data-screen-solid]`), rounded at `radius`. */
   screen?: Box | null;
-  /** «Ολόκληρα tracks»: the lanes box under the facts row (`[data-deck-lanes-row]`), rounded at `radius`, and whether it
+  /** «Ολόκληρα tracks»: the separate lanes box (`[data-deck-lanes-row]`), rounded at `radius`, and whether it
    *  paints its own ground (`data-screen-solid`). */
   lanes?: Box | null;
   lanesSolid?: boolean;
@@ -100,8 +102,8 @@ const inside = (inner: Box, outer: Box) =>
   inner.left >= outer.left - 1 && inner.right <= outer.right + 1 && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
 
 /**
- * The shapes of the round of 2026-12-12 (the owner's): the two bars under the facts row let the desktop through as
- * the Library's strip does, with the bits outside the facts row's bottom corners; the bit outside the Library
+ * The mix strip, phrase meter and next-up bars let the desktop through as the Library's strip does, along with the
+ * bits outside the facts row's bottom corners when a bar is directly below it. The bit outside the Library
  * content's rounded top right corner takes the side column's strength (at the window's edge, the bar's above it);
  * the bit outside the dock's top left corner continues the strip when the strip stands right over it; and the bit
  * outside the dock's top right corner is see-through like the dock and the column beside it, never the page's
@@ -112,16 +114,17 @@ const inside = (inner: Box, outer: Box) =>
 export function chromeShapes(f: ShapeFacts): { shapes: Shape[]; stripOverDock: boolean; dockRightBare: boolean } {
   const shapes: Shape[] = [];
   const lanes = f.lanes ?? null;
+  const mix = f.mix ?? null;
   const meter = f.meter && !(lanes && inside(f.meter, lanes)) ? f.meter : null;
-  for (const box of [meter, f.nextUp]) if (box) shapes.push({ kind: "rect", box, alpha: f.ultra });
-  const band = meter ?? f.nextUp;
+  for (const box of [mix, meter, f.nextUp]) if (box) shapes.push({ kind: "rect", box, alpha: f.ultra });
+  const band = mix ?? meter ?? f.nextUp;
   if (band && f.facts && near(band.top, f.facts.bottom)) {
     const r = f.factsRadius;
     shapes.push({ kind: "wedge", corner: "bl", x: f.facts.left, y: f.facts.bottom - r, r, alpha: f.ultra });
     shapes.push({ kind: "wedge", corner: "br", x: f.facts.right - r, y: f.facts.bottom - r, r, alpha: f.ultra });
   }
   if (f.column) {
-    const lower = f.nextUp ?? meter;
+    const lower = f.nextUp ?? meter ?? mix;
     const underBar = !f.sideColumn && lower !== null && near(lower.bottom, f.column.top);
     shapes.push({ kind: "wedge", corner: "tr", x: f.column.right - f.radius, y: f.column.top, r: f.radius, alpha: underBar ? f.ultra : f.keep });
     // The notch between the table's and the split's rounded corners shows what stands right over it: a bar, else
@@ -140,8 +143,8 @@ export function chromeShapes(f: ShapeFacts): { shapes: Shape[]; stripOverDock: b
   // The lanes' screen paints its own ground at the solid share (index.css `--cm-wave-bg`), so no background lies under
   // it: over the background its fill alone would let almost nothing through (the owner, 2026-12-13).
   if (f.screen) shapes.push({ kind: "round", box: f.screen, r: f.radius, alpha: 0 });
-  // The lanes box of «Ολόκληρα tracks» stands under the panel's shape (lib/seeThrough.ts ends it at the facts row's
-  // bottom): solid, it is cut out as the screen is; solid or clear, the bits outside its corners keep the columns'.
+  // The lanes box stands below the panel's solid shape. Its own ground is cut out when solid, and the bits outside
+  // its corners keep the columns' strength in both solid and clear modes.
   if (lanes) {
     const r = f.radius;
     if (f.lanesSolid) shapes.push({ kind: "round", box: lanes, r, alpha: 0 });
@@ -197,7 +200,8 @@ export function watchSeeThroughShapes(page: HTMLElement | null, dock: HTMLElemen
     const split = main.querySelector("[data-library-split]:not([hidden])");
     const screen = document.querySelector("[data-deck-screen][data-screen-solid]");
     const lanes = document.querySelector("[data-deck-lanes-row]");
-    const next = [main, dock, panel, column, strip, split, screen, lanes].filter((el): el is Element => el !== null);
+    const mix = document.querySelector("[data-mix-strip]");
+    const next = [main, dock, panel, column, strip, split, screen, lanes, mix].filter((el): el is Element => el !== null);
     if (next.length !== watched.length || next.some((el, i) => el !== watched[i])) {
       sizes.disconnect();
       watched = next;
@@ -215,6 +219,7 @@ export function watchSeeThroughShapes(page: HTMLElement | null, dock: HTMLElemen
       factsRadius: num(style.getPropertyValue("--cm-deck-r"), radius),
       ultra: num(style.getPropertyValue("--cm-see-through-views"), 0.04),
       keep: num((layer ? getComputedStyle(layer) : style).getPropertyValue("--cm-see-through-keep"), 0.6),
+      mix: box(mix),
       meter: box(document.querySelector("[data-phrase-meter]")),
       nextUp: box(document.querySelector("[data-next-up]")),
       facts: facts.length === 0 ? null : {
@@ -245,13 +250,13 @@ export function watchSeeThroughShapes(page: HTMLElement | null, dock: HTMLElemen
     root.style.setProperty(CUT, layers.cut);
   }
   note();
-  // The see-through turning on, the Library's strip coming and going, the deck panel moving above or below the page,
+  // The strips coming and going, the see-through turning on, the deck panel moving above or below the page,
   // and «Διαφανές πάνελ κυματομορφών» turning the lanes' screen clear or solid (no size changes then).
   const marks = new MutationObserver(() => note());
   marks.observe(root, { attributes: true, attributeFilter: ["data-see-through", "style"] });
   marks.observe(page, { attributes: true, attributeFilter: ["data-library-views-shape"] });
   if (page.parentElement) marks.observe(page.parentElement, { childList: true });
-  marks.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["data-screen-solid"] });
+  marks.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["data-screen-solid", "data-deck-view-mix"] });
   window.addEventListener("resize", note);
   return () => {
     sizes.disconnect();

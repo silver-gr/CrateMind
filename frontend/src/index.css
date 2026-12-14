@@ -764,9 +764,9 @@ html, body, #root { height: 100%; }
   backdrop-filter: blur(3px);
 }
 :root[data-see-through] .cm-dock-fill { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
-/* The two bars under the facts row («Μετρητής φράσεων», the next-up strip) stand on the Library strip's see-through
+/* The mix strip, phrase meter and next-up strip stand on the Library strip's see-through
    (lib/seeThroughShapes.ts), so their boxes drop their fill and blur and keep their hairline. */
-:root[data-see-through] :is([data-phrase-box], [data-next-up-box]) { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-see-through] :is([data-phrase-box], [data-next-up-box], [data-mix-strip-box]) { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* The page's tint in the Library stands on its boxes, not on <main>: the table, a view and the split's part each
    paint it inside their own rounded corners (the notices have a fill of their own), so every bit outside a corner (the strip, the notch between
    table and split, the right end) is free for the see-through (lib/seeThroughShapes.ts). Dark theme only, as <main>'s. */

@@ -108,6 +108,64 @@ describe("chromeShapes", () => {
     expect(chromeShapes(facts({ screen: null })).shapes).toEqual([]);
   });
 
+  describe("the mix strip", () => {
+    test("display gives the mix strip a bar and the lanes box its own shape, with no facts corners", () => {
+      const screen = box(80, 28, 2300, 196);
+      const mix = box(80, 196, 2300, 248);
+      const lanes = box(80, 248, 2300, 344);
+      const corners = [
+        { kind: "wedge", corner: "tl", x: 80, y: 248, r: 14, alpha: 0.6 },
+        { kind: "wedge", corner: "tr", x: 2286, y: 248, r: 14, alpha: 0.6 },
+        { kind: "wedge", corner: "bl", x: 80, y: 330, r: 14, alpha: 0.6 },
+        { kind: "wedge", corner: "br", x: 2286, y: 330, r: 14, alpha: 0.6 },
+      ];
+      const bar = { kind: "rect", box: mix, alpha: 0.04 };
+      const meter = box(864, 248, 1504, 344);
+      expect(chromeShapes(facts({ mix, screen, lanes, lanesSolid: true, meter })).shapes).toEqual([
+        bar,
+        { kind: "round", box: screen, r: 14, alpha: 0 },
+        { kind: "round", box: lanes, r: 14, alpha: 0 },
+        ...corners,
+      ]);
+      expect(chromeShapes(facts({ mix, lanes, lanesSolid: false })).shapes).toEqual([bar, ...corners]);
+    });
+
+    test("in «Κυλιόμενες» the mix strip continues around the facts row's lower corners", () => {
+      const factsRow = box(0, 300, 1370, 376);
+      const mix = box(0, 376, 1370, 428);
+      expect(chromeShapes(facts({ facts: factsRow, mix })).shapes).toEqual([
+        { kind: "rect", box: mix, alpha: 0.04 },
+        { kind: "wedge", corner: "bl", x: 0, y: 362, r: 14, alpha: 0.04 },
+        { kind: "wedge", corner: "br", x: 1356, y: 362, r: 14, alpha: 0.04 },
+      ]);
+    });
+
+    test("when both bars show, the mix strip meets the facts row and the meter meets the Library", () => {
+      const factsRow = box(0, 300, 1370, 376);
+      const mix = box(0, 376, 1370, 428);
+      const meter = box(0, 428, 1370, 480);
+      const column = box(0, 480, 1370, 1038);
+      expect(chromeShapes(facts({ facts: factsRow, mix, meter, column, sideColumn: false })).shapes).toEqual([
+        { kind: "rect", box: mix, alpha: 0.04 },
+        { kind: "rect", box: meter, alpha: 0.04 },
+        { kind: "wedge", corner: "bl", x: 0, y: 362, r: 14, alpha: 0.04 },
+        { kind: "wedge", corner: "br", x: 1356, y: 362, r: 14, alpha: 0.04 },
+        { kind: "wedge", corner: "tr", x: 1356, y: 480, r: 14, alpha: 0.04 },
+      ]);
+    });
+
+    test("the strip alone is a bar and can continue around the Library's top right corner", () => {
+      const mix = box(80, 28, 2300, 80);
+      const bar = { kind: "rect", box: mix, alpha: 0.04 };
+      expect(chromeShapes(facts({ mix }))).toEqual({ shapes: [bar], stripOverDock: false, dockRightBare: false });
+      const column = box(80, 80, 2300, 1038);
+      expect(chromeShapes(facts({ mix, column, sideColumn: false })).shapes).toEqual([
+        bar,
+        { kind: "wedge", corner: "tr", x: 2286, y: 80, r: 14, alpha: 0.04 },
+      ]);
+    });
+  });
+
   describe("«Ολόκληρα tracks»: the lanes box under the facts row (2026-12-14)", () => {
     // The panel on top at 2300 wide: screen 168, facts row 60, lanes box 96; a 52 px meter strip and a 46 px next-up under it.
     const factsRow = box(80, 196, 2300, 256);
@@ -198,7 +256,7 @@ test("the mask takes the two images above its own layers, and nothing changes wi
   const images = count(flat);
   expect(count(list("-webkit-mask-composite"))).toBe(images);
   expect(count(list("mask-composite"))).toBe(images);
-  expect(css).toContain(":root[data-see-through] :is([data-phrase-box], [data-next-up-box]) { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }");
+  expect(css).toContain(":root[data-see-through] :is([data-phrase-box], [data-next-up-box], [data-mix-strip-box]) { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }");
   expect(css).toContain(":root[data-see-through] main[data-library-views-shape] { border-top-right-radius: var(--radius-2xl); }");
   expect(css).toContain(':root[data-see-through][data-strip-over-dock] .cm-dock-wedge[data-dock-wedge="left"] { display: none; }');
   expect(read("../src/components/PhraseMeterStrip.tsx")).toContain("<div data-phrase-box ");
@@ -232,7 +290,7 @@ test("the solid places keep the solid share and every part strength comes out as
   expect(read("../src/components/DeckViewSlot.tsx")).toContain('<div data-deck-screen data-screen-solid={translucent ? undefined : ""}');
   const watcher = read("../src/lib/seeThroughShapes.ts");
   expect(watcher).toContain('document.querySelector("[data-deck-screen][data-screen-solid]")');
-  expect(watcher).toContain('attributeFilter: ["data-screen-solid"]');
+  expect(watcher).toContain('attributeFilter: ["data-screen-solid", "data-deck-view-mix"]');
 });
 
 test("the full table's rows fade above the dock only in the Mac see-through, where WebKit keeps the header's blur (2026-12-14)", () => {
@@ -249,8 +307,8 @@ describe("the panel's shape and the watched boxes in «Ολόκληρα tracks»
   type Rect = { top: number; bottom: number; left: number; right: number; width: number; height: number };
   const rect = (left: number, top: number, right: number, bottom: number): Rect => ({ left, top, right, bottom, width: right - left, height: bottom - top });
   const el = (r: Rect) => ({ getBoundingClientRect: () => r });
-  // A panel at the top: screen 28..196, facts row 196..256, lanes box 256..352, a meter strip under it to 404.
-  const run = async (withLanes: boolean) => {
+  // A panel at the top: screen 28..196, optional 60 px facts row, optional 96 px lanes box, then a 52 px meter strip.
+  const run = async (withLanes: boolean, withFacts = true) => {
     const vars = new Map<string, string>();
     const observed: unknown[] = [];
     const g = globalThis as Record<string, unknown>;
@@ -262,12 +320,13 @@ describe("the panel's shape and the watched boxes in «Ολόκληρα tracks»
     try {
       const { watchDeckPanelShape } = await import("../src/lib/seeThrough");
       const screen = el(rect(80, 28, 2300, 196));
-      const factsRow = el(rect(80, 196, 2300, 256));
-      const lanes = el(rect(80, 256, 2300, 352));
+      const factsRow = withFacts ? el(rect(80, 196, 2300, 256)) : null;
+      const lanesTop = withFacts ? 256 : 196;
+      const lanes = el(rect(80, lanesTop, 2300, lanesTop + 96));
       const parts: Record<string, unknown> = { "[data-deck-screen]": screen, "[data-deck-facts-row]": factsRow, "[data-deck-lanes-row]": withLanes ? lanes : null };
-      const panel = { ...el(rect(80, 28, 2300, withLanes ? 404 : 308)), querySelector: (selector: string) => parts[selector] ?? null };
+      const panel = { ...el(rect(80, 28, 2300, lanesTop + (withLanes ? 96 : 0) + 52)), querySelector: (selector: string) => parts[selector] ?? null };
       const stop = watchDeckPanelShape(panel as unknown as HTMLElement);
-      const result = { bottom: vars.get("--cm-deck-bottom"), mid: vars.get("--cm-deck-mid"), observesLanes: observed.includes(lanes), observed: observed.length };
+      const result = { bottom: vars.get("--cm-deck-bottom"), mid: vars.get("--cm-deck-mid"), r: vars.get("--cm-deck-r"), observesLanes: observed.includes(lanes), observed: observed.length };
       stop?.();
       return { ...result, cleared: vars.size === 0 };
     } finally {
@@ -276,19 +335,23 @@ describe("the panel's shape and the watched boxes in «Ολόκληρα tracks»
   };
 
   test("with the lanes box the panel's shape ends at the facts row's bottom, and the lanes box is observed", async () => {
-    expect(await run(true)).toEqual({ bottom: "256px", mid: "196px", observesLanes: true, observed: 3, cleared: true });
+    expect(await run(true)).toEqual({ bottom: "256px", mid: "196px", r: "var(--radius-2xl)", observesLanes: true, observed: 3, cleared: true });
   });
 
   test("without it (\"headers\", and «Κυλιόμενες») the shape ends at the panel's bottom, as before", async () => {
-    expect(await run(false)).toEqual({ bottom: "308px", mid: "196px", observesLanes: false, observed: 2, cleared: true });
+    expect(await run(false)).toEqual({ bottom: "308px", mid: "196px", r: "var(--radius-2xl)", observesLanes: false, observed: 2, cleared: true });
+  });
+
+  test("with the lanes box and no facts row the panel's shape ends at the screen with no facts corners", async () => {
+    expect(await run(true, false)).toEqual({ bottom: "196px", mid: "196px", r: "0px", observesLanes: true, observed: 3, cleared: true });
   });
 
   test("the shapes' watcher measures the lanes box, watches its size and reads whether it is solid", () => {
     const watcher = read("../src/lib/seeThroughShapes.ts");
     expect(watcher).toContain('const lanes = document.querySelector("[data-deck-lanes-row]");');
-    expect(watcher).toContain("const next = [main, dock, panel, column, strip, split, screen, lanes].filter(");
+    expect(watcher).toContain("const next = [main, dock, panel, column, strip, split, screen, lanes, mix].filter(");
     expect(watcher).toContain('lanesSolid: lanes?.hasAttribute("data-screen-solid") ?? false,');
     // «Διαφανές πάνελ κυματομορφών» changes no size: the attribute observer anywhere in the body redraws.
-    expect(watcher).toContain('marks.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["data-screen-solid"] });');
+    expect(watcher).toContain('marks.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["data-screen-solid", "data-deck-view-mix"] });');
   });
 });
