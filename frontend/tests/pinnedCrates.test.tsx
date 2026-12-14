@@ -44,7 +44,8 @@ test("the wrapper takes only the latest read; the Library mounts it in the bar a
   expect(body).toContain("setCrateRevision");   // the slice is the whole function
   expect(body).not.toContain("setPinRevision");
   expect(library).toMatch(/const crateProps = useMemo\(\(\) => \(\{[^}]*onChanged: \(\) => \{ bumpMembership\(\); setPinRevision\(r => r \+ 1\); \}/);
-  expect(library).toMatch(/cratesSets=\{\{\s*crates: crateProps,/);
+  expect(library).not.toMatch(/cratesSets=|LibraryCratesSets/);
+  expect(library.match(/<LibraryCrates\b/g)).toHaveLength(1);
   expect(library).toContain('<LibraryCrates bare active={paneDrawer === "crates"} {...crateProps} />');
-  expect(read("../src/components/library/LibraryCratesSets.tsx")).toContain("<LibraryCrates active={active} {...crates} />");
+  expect(library).toContain("onImportedSet: (id: number) => { chooseActiveSet(id); refreshSets(); }");
 });

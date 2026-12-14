@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, type ComponentProps, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { LEFT_PANEL_KEY } from "../../lib/pagePanels";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { FacetFilterPanel } from "../FacetFilterPanel";
@@ -7,16 +7,15 @@ import { cn } from "../../lib/cn";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
 import { getPref, isLibraryPanelTab, setPref, type LibraryPanelTab } from "../../lib/prefs";
 import { useResizable } from "../../lib/useResizable";
-import { Boxes, HistoryIcon, UserRound, SlidersHorizontal } from "../../lib/icons";
+import { HistoryIcon, UserRound, SlidersHorizontal } from "../../lib/icons";
 import { LEFT_PANEL_WIDTH } from "../../lib/pageRail";
 import type { MenuSource } from "../../lib/menus/entries";
 import type { Track } from "../../lib/types";
 import { PanelTabs } from "./PanelTabs";
 import LibraryArtists from "./LibraryArtists";
 import LibraryHistory from "./LibraryHistory";
-import { LibraryCratesSets } from "./LibraryCratesSets";
 
-export const LIBRARY_SIDE_PANEL_TITLE = "Φίλτρα, καλλιτέχνες, ιστορικό, crates και sets";
+export const LIBRARY_SIDE_PANEL_TITLE = "Φίλτρα, καλλιτέχνες και ιστορικό";
 
 /** The side panel's tabs, with the icons the toolbar's view toggle shows for them too, and the name its tooltip gives the
  *  panel while that tab is open («Απόκρυψη καλλιτεχνών»; the owner, 2026-12-10: it said «φίλτρων» on every tab). */
@@ -24,7 +23,6 @@ export const LIBRARY_PANEL_TAB_LABELS: { value: LibraryPanelTab; label: string; 
   { value: "filters", label: "Φίλτρα", icon: SlidersHorizontal, panelName: "φίλτρων" },
   { value: "artists", label: "Καλλιτέχνες", icon: UserRound, panelName: "καλλιτεχνών" },
   { value: "history", label: "Ιστορικό", icon: HistoryIcon, panelName: "ιστορικού" },
-  { value: "crates", label: "Crates & sets", icon: Boxes, panelName: "Crates & sets" },
 ];
 
 /** Static beside the track list from `lg` (the handle shows); below it the panel overlays the list. */
@@ -36,7 +34,7 @@ const STATIC_QUERY = LIBRARY_PANEL_STATIC_QUERY;
  * It owns the aside, its width and resize handle, and the tab row; each tab owns its header, padding and
  * scrolling list. Tabs stay mounted (closed too); a tab is `active` only while it shows.
  */
-export function LibrarySidePanel({ railed = false, open, onWidth, tab, draft, applied, onApply, onOpenArtist, onClearArtists, selectedId, onSelect, onSetSaved, trackMenu, returnFocus, cratesSets }: {
+export function LibrarySidePanel({ railed = false, open, onWidth, tab, draft, applied, onApply, onOpenArtist, onClearArtists, selectedId, onSelect, onSetSaved, trackMenu, returnFocus }: {
   /** In the shell's left column (no sidebar column shown): static at its own width, from under the top bar down. */
   railed?: boolean;
   open: boolean;
@@ -50,7 +48,6 @@ export function LibrarySidePanel({ railed = false, open, onWidth, tab, draft, ap
   selectedId?: number;
   onSelect(trackId: number): void;
   onSetSaved(): void;
-  cratesSets: Omit<ComponentProps<typeof LibraryCratesSets>, "active">;
   /** The track menu for the «Ιστορικό» plays. */
   trackMenu?: MenuSource<Track>;
   /** The toolbar button of the shown tab, focused when Escape closes the overlay. */
@@ -120,9 +117,6 @@ export function LibrarySidePanel({ railed = false, open, onWidth, tab, draft, ap
         </TabsContent>
         <TabsContent value="history" forceMount tabIndex={-1} className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
           <LibraryHistory active={open && tab === "history"} selectedId={selectedId} onSelect={onSelect} onSetSaved={onSetSaved} trackMenu={trackMenu} />
-        </TabsContent>
-        <TabsContent value="crates" forceMount tabIndex={-1} className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
-          <LibraryCratesSets active={open && tab === "crates"} {...cratesSets} />
         </TabsContent>
       </Tabs>
       <ResizeHandle

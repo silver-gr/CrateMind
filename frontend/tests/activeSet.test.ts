@@ -36,11 +36,12 @@ describe("one active set: the set open last in «Χτίσιμο set», else the 
     expect(library).not.toMatch(/useState<number \| null>\(null\)/);
     expect(library).not.toContain("setActiveSet(");
     expect(library).not.toContain("setActiveSetId");
-    // The preference is written from the set list only inside applySets (healing); a pick or a new set writes it directly.
+    // applySets heals the stored ID. A pick writes it directly, while creating a set leaves it alone.
     const fromList = [...library.matchAll(/setPref\("setsLastId", next\)/g)];
     expect(fromList).toHaveLength(1);
     const apply = library.slice(library.indexOf("const applySets = useCallback"), library.indexOf("const refreshSets = useCallback"));
     expect(apply).toContain('if (next !== getPref("setsLastId")) setPref("setsLastId", next);');
-    expect(library.match(/setPref\("setsLastId"/g)).toHaveLength(3); // applySets, a pick, a new set
+    expect(library).toContain('const chooseActiveSet = useCallback((id: number) => setPref("setsLastId", id), []);');
+    expect(library.match(/setPref\("setsLastId"/g)).toHaveLength(2);
   });
 });

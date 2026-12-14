@@ -537,7 +537,7 @@ export default function CommandPalette() {
       <>
         <CommandGroup heading={trackLine(track)}>
           <CommandRow value="Άνοιγμα στα Αρχεία" icon={FileAudio} onSelect={() => openInLibrary(track)}
-            view={{ label: "Άνοιγμα στα Αρχεία", detail: "Το track στην καρτέλα «Track» των Αρχείων", reason: null }} />
+            view={{ label: "Άνοιγμα στα Αρχεία", detail: "Το track στη στήλη «Track» των Αρχείων", reason: null }} />
           {loads}
           <CommandRow value="Προσθήκη στο set" icon={ListPlus} onSelect={() => addToSet(track)}
             view={{ label: "Προσθήκη στο set", detail: setReason ?? (world.set!.title !== null ? `Στο τέλος του «${world.set!.title}» · ${alt}S` : `Στο τέλος του ενεργού set · ${alt}S`), reason: setReason }} />

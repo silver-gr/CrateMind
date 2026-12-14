@@ -21,7 +21,6 @@ export type ShortcutsContext = {
   option: string;
   hasDeckTrack: boolean;
   shownSplit: LibrarySplitPart | null;
-  cratesShown: boolean;
   panels: Pick<PagePanels, "left" | "right" | "split">;
 };
 
@@ -82,7 +81,7 @@ function prepGroup(section: string, actions: PrepAction[]): Group {
 
 /** Describe the keys in the active screen from its route and the state already used by the app. */
 export function shortcutSections(context: ShortcutsContext): ShortcutsSection[] {
-  const { search, profile, mac, option, hasDeckTrack, panels, cratesShown } = context;
+  const { search, profile, mac, option, hasDeckTrack, panels } = context;
   const pathname = context.pathname.replace(/\/+$/, "") || "/";
   const inLibrary = pathname === "/library";
   const shownSplit = inLibrary ? context.shownSplit : null;
@@ -98,14 +97,13 @@ export function shortcutSections(context: ShortcutsContext): ShortcutsSection[] 
     if (view === "key") here.push(keyWheel);
     if (shownSplit === "tag") title += ` · ${SPLIT_PARTS.tag.label}`;
     if (shownSplit) here.push(splitResize);
-    if (shownSplit === "set") here.push(setTracks);
-    if (cratesShown) {
-      const rows: Row[] = [
+    if (shownSplit === "set") {
+      here.push(setTracks, { section: "Λίστα sets (επιλογή set)", rows: [
         { keys: ["F2"], label: "Μετονομασία set" },
-        { keys: ["Enter"], label: "Επιλογή set" },
-      ];
-      if (!hasDeckTrack) rows.push({ keys: ["Space"], label: "Προσθήκη / αφαίρεση από την επιλογή" });
-      here.push({ section: "Εστιασμένη γραμμή set", rows });
+        { keys: ["Enter"], label: "Άνοιγμα set" },
+        either([mac ? "⌘-κλικ" : "Ctrl-κλικ", "Space"], "Προσθήκη / αφαίρεση από την επιλογή"),
+        either(["↑", "↓"], "Μετακίνηση στη λίστα"),
+      ] });
     }
   } else if (pathname === "/prep") {
     here.push(

@@ -11,10 +11,10 @@ import {
 import { SET_CATALOG_CHANGED, SET_CHANGED } from "../lib/setChanges";
 import { TRACKS_REMOVED } from "../lib/libraryRemoval";
 import { formatSetDuration } from "../lib/setDuration";
-import { ArrowUpDown, ListMusic, ListPlus, Pencil, Plus, Search, Trash2, X } from "../lib/icons";
+import { ArrowUpDown, ListPlus, Pencil, Search, Trash2, X } from "../lib/icons";
 import { isMacPlatform } from "../lib/settingsWindow";
 import type { DJSet, SetSummary } from "../lib/types";
-import { FAB, FAB_PLAIN, FAB_SMALL, FAB_TONE } from "./library/LibraryActionFabs";
+import { FAB, FAB_PLAIN, FAB_SMALL } from "./library/LibraryActionFabs";
 import { BarIcon, useIconPlay } from "./layout/BarIcons";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Button } from "./ui/button";
@@ -26,12 +26,9 @@ import { Tip } from "./ui/tooltip";
 import { useListMotion } from "../lib/useListMotion";
 
 interface Props {
-  active?: boolean;
   dialog?: { open: boolean; onOpenChange(open: boolean): void };
-  mode?: "panel" | "dialog" | "popover";
+  mode?: "dialog" | "popover";
   openSetId: number | null;
-  onSelectSet?(id: number): void;
-  onCreateSet?(): void;
   onPickSet?(set: SetSummary): void;
   onCreated?(set: DJSet): void;
   onChanged(deleted: number[]): void;
@@ -254,11 +251,11 @@ export function SetSelectionBar({ count, emptyCount, pending, onSelectEmpty, onC
   );
 }
 
-/** The list and its actions, shared by the left panel, the management dialog and the picker. */
-export function ManageSetsList({ active = true, dialog, mode = dialog ? "dialog" : "panel", openSetId, onSelectSet, onCreateSet, onPickSet, onCreated, onChanged }: Props) {
+/** The list and its actions, shared by the management dialog and the picker. */
+export function ManageSetsList({ dialog, mode = "dialog", openSetId, onPickSet, onCreated, onChanged }: Props) {
   const picker = mode === "popover";
   const dialogLayout = mode === "dialog";
-  const shownNow = dialog?.open ?? active;
+  const shownNow = dialog?.open ?? true;
   const [sets, setSets] = useState<SetSummary[] | null>(null);
   const [filter, setFilter] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -285,7 +282,6 @@ export function ManageSetsList({ active = true, dialog, mode = dialog ? "dialog"
   const [listRevision, setListRevision] = useState(0);
   const rows = useListMotion<HTMLUListElement>();
   const searchGlyph = useIconPlay();
-  const plusGlyph = useIconPlay();
 
   const dialogOpen = dialog?.open;
   useEffect(() => {
@@ -352,13 +348,10 @@ export function ManageSetsList({ active = true, dialog, mode = dialog ? "dialog"
   const hasFilter = !!filter.trim();
 
   function select(set: SetSummary, keys: { shift: boolean; toggle: boolean }) {
-    const next = selectSetRow(shown.map(row => row.id), selected, selectionAnchor.current, set.id, keys, openSetId, !!(picker ? onPickSet : onSelectSet));
+    const next = selectSetRow(shown.map(row => row.id), selected, selectionAnchor.current, set.id, keys, openSetId, picker && !!onPickSet);
     selectionAnchor.current = next.anchor;
     setSelected(next.selected);
-    if (next.open) {
-      if (picker) onPickSet?.(set);
-      else onSelectSet?.(set.id);
-    }
+    if (next.open) onPickSet?.(set);
   }
 
   function movePickerFocus(event: KeyboardEvent<HTMLDivElement>) {
@@ -514,21 +507,9 @@ export function ManageSetsList({ active = true, dialog, mode = dialog ? "dialog"
           )}
         </div>
       )}
-      {mode === "panel" && (
-        <div className="panel-head-edge flex shrink-0 flex-wrap items-center justify-between gap-x-1 gap-y-0.5 border-b-0 py-1.5 pr-2 pl-3">
-          {/* The list under this head starts under a cap that is round at both ends (as «Καλλιτέχνες» and «Φίλτρα»). */}
-          <span aria-hidden data-list-top className="pointer-events-none absolute inset-x-0 top-full h-4 rounded-t-2xl border-x border-t border-cm-border" />
-          <h2 className="flex shrink-0 items-center gap-1 text-sm font-semibold">
-            <ListMusic aria-hidden="true" className="size-4 shrink-0 text-cm-muted" />
-            Sets
-          </h2>
-          {sortSwitch}
-        </div>
-      )}
-      {/* Below the list's minimum, the outer rail scrolls so the FABs stay clear of the head and status bar. */}
-      <div className={cn("relative flex flex-1 flex-col", mode === "panel" ? "min-h-30" : "min-h-0")}>
+      <div className="relative flex min-h-0 flex-1 flex-col">
         <div ref={listScroll} className={cn("scroll-fade-y flex-1 cm-no-scrollbar overflow-y-auto px-1.5 pt-2",
-          picker ? "min-h-40" : "min-h-0", mode !== "panel" && "overscroll-contain",
+          picker ? "min-h-40" : "min-h-0", "overscroll-contain",
           picker && !failed && sets !== null && !shown.length && "grid place-items-center")}>
           {dialogLayout && <div className="mb-2 ml-1.5">{sortSwitch}</div>}
           {failed && (
@@ -584,14 +565,6 @@ export function ManageSetsList({ active = true, dialog, mode = dialog ? "dialog"
               </Tip>
             )}
           </div>
-          {!dialogLayout && onCreateSet && (
-            <Tip text="Νέο set" side="top">
-              <button type="button" aria-label="Νέο set" {...plusGlyph.hover} onClick={() => { plusGlyph.play(); onCreateSet(); }}
-                className={cn(FAB, FAB_PLAIN, FAB_TONE.chartreuse, FAB_SMALL, "w-8")}>
-                <BarIcon ref={plusGlyph.icon} icon={Plus} className="size-4" />
-              </button>
-            </Tip>
-          )}
         </div>}
       </div>
       {(!picker || chosen.length > 0) && (

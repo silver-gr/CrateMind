@@ -8,6 +8,7 @@
 import { useMemo } from "react";
 import { getPref, setPref, usePref, type LibraryPanelTab, type LibraryProfile, type Prefs, type WhatsNewPrefs } from "./prefs";
 import type { LibraryViewId } from "./libraryViews";
+import type { PaneDrawerId } from "./librarySplit";
 
 export const TOUR_ID = "1.0";
 export const WHATS_NEW_TITLE = `Τι νέο στην ${TOUR_ID}`;
@@ -21,7 +22,7 @@ export const TOUR_GROUPS: readonly { id: TourGroupId; label: string }[] = [
 ];
 
 export type TourTarget =
-  | { kind: "go"; path: string; view?: LibraryViewId | "table"; panel?: LibraryPanelTab }
+  | { kind: "go"; path: string; view?: LibraryViewId | "table"; panel?: LibraryPanelTab; pane?: PaneDrawerId }
   /** `rows`: the labels of the rows it is about, scrolled to and lit in the walk (else the whole group is). */
   | { kind: "settings"; target: string; rows?: readonly string[] }                            // a SETTINGS_SECTIONS id or SETTINGS_ANCHORS id
   | { kind: "palette" }                                              // dispatches the existing window event "cm:palette"
@@ -142,6 +143,7 @@ export function tourHref(target: Extract<TourTarget, { kind: "go" }>, pathname: 
   const params = new URLSearchParams(pathname === "/library" ? search : "");
   if (target.view && target.view !== "table") params.set("view", target.view); else params.delete("view");
   if (target.panel) params.set("panel", target.panel);
+  if (target.pane) params.set("pane", target.pane);
   params.delete("section");
   const to = `/library${withQuery(params)}`;
   const here = `${pathname}${withQuery(new URLSearchParams(search))}`;

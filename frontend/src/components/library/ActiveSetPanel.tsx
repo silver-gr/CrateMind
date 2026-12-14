@@ -24,14 +24,13 @@ const NO_ROWS: SetTrackRow[] = [];
 const RELOAD_AFTER_MS = 200;
 const LOAD_FAILED = "Δεν ήταν δυνατή η φόρτωση του set";
 
-/** The Library's «Set» tab reads the active set on demand and keeps its cards in step with outside writes. */
-export default function ActiveSetPanel({ shown, sets, setsState, onRetrySets, activeSetId, onCreateSet, selectedTrack, onOpenTrack }: {
+/** The «Ανάλυση set» drawer reads the active set on demand and keeps its cards in step with outside writes. */
+export default function ActiveSetPanel({ shown, sets, setsState, onRetrySets, activeSetId, selectedTrack, onOpenTrack }: {
   shown: boolean;
   sets: DJSet[];
   activeSetId: number | null;
   setsState: SetsState;
   onRetrySets(): void;
-  onCreateSet(): void;
   selectedTrack: Track | null;
   onOpenTrack(trackId: number): void;
 }) {
@@ -111,8 +110,8 @@ export default function ActiveSetPanel({ shown, sets, setsState, onRetrySets, ac
   }, [load]);
   useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
 
-  // What changes the set's rows, its analysis or its tracks' ratings, BPM and key. The «Track» tab writes while this
-  // tab is mounted, and the curves, checks and story come from the analysis, so the set is read again, not patched.
+  // The Track column can edit ratings while this drawer is open. Reload the analysis when the set's rows or its
+  // tracks' ratings, BPM or key change so the curves, checks and story include the edits.
   useEffect(() => {
     const inRows = (trackId: number | undefined) => trackId !== undefined && rowsRef.current.some(row => row.track.id === trackId);
     function onSetChanged(e: Event) {
@@ -173,8 +172,7 @@ export default function ActiveSetPanel({ shown, sets, setsState, onRetrySets, ac
   } else if (noSets) {
     body = (
       <GlassPanel className="p-4">
-        <EmptyState icon={ListMusic} title="Δεν υπάρχουν DJ sets"
-          action={<Button type="button" size="sm" onClick={onCreateSet}>Νέο set</Button>}>
+        <EmptyState icon={ListMusic} title="Δεν υπάρχουν DJ sets">
           Φτιάξε το πρώτο με «Νέο set».
         </EmptyState>
       </GlassPanel>

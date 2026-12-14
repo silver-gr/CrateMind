@@ -140,15 +140,17 @@ describe("the Library's wiring", () => {
     expect(renderFold).toContain("const trackShown = !inspectorHidden && !trackFolded;");
     expect(renderFold).toContain("const pageWidth = available - (leftShown ? prefLeft ?? 0 : 0) - (trackShown ? prefRight ?? 0 : 0);");
     expect(renderFold).toMatch(/const room = splitRoom\(pageWidth\);\s*const splitShown = splitPref && wide && room !== null;/);
-    expect(renderFold.split("// The left button")[0]).not.toMatch(/setPref|setInspectorHidden|useEffect|useLayoutEffect|useRef/);
+    expect(renderFold.split("// The left button")[0]).not.toMatch(/setPref|setInspectorHidden|useRef|useEffect|useLayoutEffect/);
     expect(renderFold).toMatch(/leftShown, \(\) => \{\s*if \(leftFolded\) \{ setKeep\("left"\); return; \}/);
     expect(renderFold).toMatch(/trackShown, \(\) => \{\s*if \(trackFolded\) \{ setKeep\("right"\); return; \}/);
   });
   test("every prop the memo'd column takes is stable", () => {
     expect(library).toContain("addToSet={stableAddToSet}");
     expect(library).toContain("const stableAddToSet = useCallback(");
-    expect(library).toContain("const newSetForCrate = useCallback(");
-    expect(library).toContain("onCreateSet={newSetForCrate}");
+    expect(library).not.toContain("newSetForCrate");
+    expect(library).not.toContain("onCreateSet=");
+    expect(library).toContain("const onPickerAck = useCallback(");
+    expect(library).toContain("onPickerAck={onPickerAck}");
     expect(library).toContain("const dropOnSet = useCallback(");
     expect(library).toContain("}, [activeSetId, setsState, stableAddToSet]);");
   });

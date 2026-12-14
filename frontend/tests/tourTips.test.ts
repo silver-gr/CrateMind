@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { TOUR_TIPS } from "../src/lib/tourTips";
 import { TOUR_GROUPS, tourHref, type TourAnchor, type TourFacts, type TourTarget } from "../src/lib/tour";
 import { isLibraryPanelTab } from "../src/lib/prefs";
+import { isPaneDrawerId } from "../src/lib/librarySplit";
 import { resolveSettingsTarget, SETTINGS_ANCHORS } from "../src/lib/settingsSections";
 import { libraryViews } from "../src/lib/libraryViews";
 import { THERAPY_HIDDEN_ROUTES } from "../src/lib/capabilities";
@@ -75,7 +76,7 @@ describe("the texts", () => {
     "Τονικότητα", "Sync φράσης", "Μετρητής φράσεων", "Βοηθός σημείου μίξης", "Ενέργειες στο τέλος του μέρους", "Mixer",
     "Ρυθμίσεις κυματομορφών", "Shepard Tone", "Elastic Echo", "Now playing για streams", "Έξοδος OSC",
     "Επαλήθευση", "Απλή αναπαραγωγή", "Τέλος set", "στην ώρα", "Κατάλαβα:", "Σκοτεινότητα", "Track", "Οπτικά", "Σύστημα",
-    "πίσω", "μπροστά", "Επισήμανση μερών", "Crates & sets",
+    "πίσω", "μπροστά", "Επισήμανση μερών", "Crates",
   ];
   // Quoted in a body but not a control's label: an example, a typed command, a shown value.
   const NOT_CONTROLS = [
@@ -203,6 +204,10 @@ describe("targets", () => {
         expect(target.path, id).toBe("/library");
         expect(isLibraryPanelTab(target.panel), id).toBe(true);
       }
+      if (target.pane) {
+        expect(target.path, id).toBe("/library");
+        expect(isPaneDrawerId(target.pane), id).toBe(true);
+      }
       if (target.view) {
         expect(target.path, id).toBe("/library");
         expect(target.view === "table" || djViews.has(target.view), `${id}: ${target.view}`).toBe(true);
@@ -213,13 +218,13 @@ describe("targets", () => {
     }
   });
 
-  test("the automix walk opens the left crates tab and keeps the track-selection anchor as a fallback", () => {
+  test("the automix walk opens Crates in the set pane and keeps the track-selection anchor as a fallback", () => {
     const tip = byId.get("automix")!;
     expect(tip.anchor?.selector).toBe('[data-tour="library-crates"]');
     expect(tip.fallback?.selector).toBe("[data-bulk-bar]");
-    expect(tip.show).toEqual({ kind: "go", path: "/library", view: "table", panel: "crates" });
+    expect(tip.show).toEqual({ kind: "go", path: "/library", view: "table", pane: "crates" });
     if (tip.show?.kind !== "go") throw new Error("Missing automix destination");
-    expect(tourHref(tip.show, "/library", "?q=bpm%3A140&view=energy")).toBe("/library?q=bpm%3A140&panel=crates");
+    expect(tourHref(tip.show, "/library", "?q=bpm%3A140&view=energy")).toBe("/library?q=bpm%3A140&pane=crates");
   });
 
   test("the two former Dashboard tips are relevant on the Library landing route", () => {

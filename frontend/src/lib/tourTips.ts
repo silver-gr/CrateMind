@@ -120,11 +120,11 @@ export const TOUR_TIPS: readonly TourTip[] = [
   {
     id: "automix", group: "sets",
     title: "Αυτόματη μίξη χωρίς set",
-    body: "Με δεξί κλικ σε επιλογή ή σε crate στην αριστερή καρτέλα «Crates & sets», το «Αυτόματη μίξη…» παίζει τη λίστα στα δύο decks. Το «Απλή αναπαραγωγή» παίζει κάθε κομμάτι ολόκληρο στο tempo του, με σύντομο fade.",
+    body: "Με δεξί κλικ σε επιλογή ή σε crate στα «Crates» της στήλης του set, το «Αυτόματη μίξη…» παίζει τη λίστα στα δύο decks. Το «Απλή αναπαραγωγή» παίζει κάθε κομμάτι ολόκληρο στο tempo του, με σύντομο fade.",
     ambient: true, where: { path: "/library", view: "table" },
     anchor: { selector: '[data-tour="library-crates"]', file: "components/library/LibraryCrates.tsx", text: 'data-tour="library-crates"' },
     fallback: { selector: "[data-bulk-bar]", file: "pages/Library.tsx", text: "data-bulk-bar" },
-    show: { kind: "go", path: "/library", view: "table", panel: "crates" },
+    show: { kind: "go", path: "/library", view: "table", pane: "crates" },
   },
   {
     id: "set-clock", group: "sets",

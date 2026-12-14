@@ -1,5 +1,6 @@
 import { expect, mock, spyOn, test } from "bun:test";
 import * as React from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Select as SelectPrimitive } from "radix-ui";
 import { toast } from "sonner";
@@ -72,7 +73,7 @@ function renderPicker({ rows = summaries, filter = "", draft = null, selected = 
   try {
     const html = renderToStaticMarkup(<SetPicker open sets={[{ id: 8, title: "Παρασκευή" }]} setsState="ready"
       activeSetId={8} title="Παρασκευή" triggerRef={null} onOpenChange={onOpenChange} onPick={onPick}
-      onCreated={onCreated} onChanged={() => {}} />);
+      pickerPending={false} onPickerAck={mock()} onCreated={onCreated} onChanged={() => {}} />);
     return { html, contents, list, onPick, onCreated, onOpenChange };
   } finally {
     listSpy.mockRestore();
@@ -102,10 +103,65 @@ test("the trigger shows each catalog placeholder and can open an empty or failed
     ["loading", "Φόρτωση…"], ["ready", "Χωρίς sets"], ["failed", "Τα sets δεν φορτώθηκαν"],
   ] as const) {
     const html = renderToStaticMarkup(<SetPicker open={false} sets={[]} setsState={setsState}
-      activeSetId={null} title="" triggerRef={null} onOpenChange={mock()} onPick={mock()} onCreated={mock()} onChanged={mock()} />);
+      activeSetId={null} title="" triggerRef={null} onOpenChange={mock()} pickerPending={false} onPickerAck={mock()}
+      onPick={mock()} onCreated={mock()} onChanged={mock()} />);
     expect(html).toMatch(/<button[^>]*data-set-picker-trigger/);
     expect(html).not.toMatch(/<button[^>]* disabled=""/);
     expect(html).toContain(label);
+  }
+});
+
+test("a pending picker request opens once when delivered and is consumed across remounts", async () => {
+  const column = await Bun.file(new URL("../src/components/library/SetSplitColumn.tsx", import.meta.url)).text();
+  expect(column).toMatch(/\{room !== null && \([\s\S]*?<SetPicker[\s\S]*?pickerPending=\{pickerPending && \(!paneDrawer \|\| mode === "column"\)\} onPickerAck=\{onPickerAck\}/);
+  const library = await Bun.file(new URL("../src/pages/Library.tsx", import.meta.url)).text();
+  expect(library).toContain("pickerPending={pickerPending && drawer === null} onPickerAck={onPickerAck}");
+
+  const onOpenChange = mock();
+  const onPickerAck = mock();
+  function Probe({ pending }: { pending: boolean }) {
+    SetPicker({
+      sets: [], setsState: "ready", activeSetId: null, title: "", open: false, triggerRef: null,
+      pickerPending: pending, onPickerAck, onOpenChange, onPick: mock(), onCreated: mock(), onChanged: mock(),
+    });
+    return null;
+  }
+  const doc = Object.assign(new EventTarget(), { nodeType: 9, activeElement: null });
+  const globals = { document: doc, window: { document: doc, HTMLIFrameElement: class {} }, IS_REACT_ACT_ENVIRONMENT: true };
+  const saved = Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+  for (const [key, value] of Object.entries(globals)) {
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  }
+  const container = Object.assign(new EventTarget(), {
+    nodeType: 1, tagName: "DIV", namespaceURI: "http://www.w3.org/1999/xhtml", ownerDocument: doc,
+  });
+  const root = createRoot(container as unknown as Element);
+  const render = (visible: boolean, pending: boolean) => React.act(async () => root.render(
+    <React.StrictMode>{visible && <Probe pending={pending} />}</React.StrictMode>,
+  ));
+  try {
+    await render(false, true);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(onPickerAck).not.toHaveBeenCalled();
+    await render(true, true);
+    expect(onOpenChange.mock.calls).toEqual([[true]]);
+    expect(onPickerAck).toHaveBeenCalledTimes(1);
+    await render(true, false);
+    await render(false, false);
+    await render(true, false);
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onPickerAck).toHaveBeenCalledTimes(1);
+    await render(true, true);
+    expect(onOpenChange.mock.calls).toEqual([[true], [true]]);
+    expect(onPickerAck).toHaveBeenCalledTimes(2);
+  } finally {
+    try { await React.act(async () => root.unmount()); }
+    finally {
+      for (const [key, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+        else Reflect.deleteProperty(globalThis, key);
+      }
+    }
   }
 });
 

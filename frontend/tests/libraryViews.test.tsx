@@ -1,12 +1,14 @@
-import { expect, test } from "bun:test";
+import { expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LibraryViewSwitch } from "../src/components/library/LibraryViewSwitch";
 import { ViewHead } from "../src/components/library/ViewHead";
 import { energyMapTitle } from "../src/lib/energyMapAxes";
 import { AudioWaveform, ChartLine, Clusters, Copy, ClipboardCheck, ListMusic, Piano, Puzzle, Replace, Tags, TextSpellcheck, Zap } from "../src/lib/icons";
-import { LIBRARY_PARTS } from "../src/lib/libraryParts";
+import { isLibraryDrawerPart, LIBRARY_PARTS } from "../src/lib/libraryParts";
+import { isPaneDrawerId } from "../src/lib/librarySplit";
 import { TABLE_VIEW_LABEL, libraryView, libraryViews, narrowQuery, queryHasLimit, viewFromLibraryHref, viewHref } from "../src/lib/libraryViews";
+import { isLibraryPanelTab } from "../src/lib/prefs";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -94,6 +96,104 @@ test("from the Library, the palette opens a view on the Library's search; elsewh
   expect(viewFromLibraryHref("/energy-maps", "/dashboard", "?q=x")).toBe("/energy-maps");
   expect(viewFromLibraryHref("/sets", "/library", "?q=x")).toBe("/sets");
   expect(read("../src/components/CommandPalette.tsx")).toContain("navigate(viewFromLibraryHref(to, here.pathname, here.search))");
+});
+
+function followLink(search: string) {
+  const library = read("../src/pages/Library.tsx");
+  const transpile = new Bun.Transpiler({ loader: "ts" });
+  const openers = transpile.transformSync(library.slice(library.indexOf("const closePane ="), library.indexOf("  useEffect(() => {\n    if (!splitPref")));
+  const oneTimeLink = transpile.transformSync(library.slice(library.indexOf("const tabParam ="), library.indexOf("// The open track,")));
+  let params = new URLSearchParams(search);
+  const prefs: Record<string, unknown> = {
+    librarySplit: false, librarySplitPart: "tag", libraryInspectorHidden: true,
+    libraryFacetPanel: { open: false, collapsed: ["genre"], tab: "filters" },
+  };
+  const actions: unknown[][] = [];
+  const record = (name: string) => (value: unknown) => actions.push([name, value]);
+  const run = new Function("scope", `
+    const { document, params, getPref, setPref, setParams, select, setKeep, setDrawer, setPaneDrawer,
+      setCratesMounted, setPickerPending, setRevealing, isLibraryDrawerPart, isLibraryPanelTab, isPaneDrawerId } = scope;
+    const useCallback = callback => callback;
+    const useEffect = callback => callback();
+    ${openers}
+    ${oneTimeLink}
+  `);
+  const setParams = mock((update: (current: URLSearchParams) => URLSearchParams, _options: { replace: boolean }) => {
+    params = update(params);
+  });
+  run({
+    document: { activeElement: null }, params, getPref: (key: string) => prefs[key],
+    setPref: (key: string, value: unknown) => { prefs[key] = value; }, setParams,
+    select: record("track"), setKeep: record("keep"), setDrawer: record("page drawer"),
+    setPaneDrawer: record("pane drawer"), setCratesMounted: record("crates mounted"),
+    setPickerPending: record("picker pending"), setRevealing: record("reveal"),
+    isLibraryDrawerPart, isLibraryPanelTab, isPaneDrawerId,
+  });
+  expect(setParams).toHaveBeenCalledTimes(1);
+  expect(setParams).toHaveBeenCalledWith(expect.any(Function), { replace: true });
+  return { actions, prefs, search: params.toString() };
+}
+
+test("legacy crate links open Crates in Sets and keep the query", () => {
+  for (const link of ["tab=crates&q=x", "panel=crates&q=x"]) {
+    const outcome = followLink(link);
+    expect(outcome.search).toBe("q=x");
+    expect(outcome.prefs.librarySplit).toBe(true);
+    expect(outcome.prefs.librarySplitPart).toBe("set");
+    expect(outcome.prefs.libraryFacetPanel).toEqual({ open: false, collapsed: ["genre"], tab: "filters" });
+    expect(outcome.actions).toContainEqual(["pane drawer", "crates"]);
+  }
+});
+
+test("one-time links select Track, apply pane and picker requests, then give the page drawer and left panel their turn", () => {
+  const outcome = followLink("track=21&show=1&pane=analysis&tab=sets&drawer=status&panel=history&q=x&view=key");
+  expect(outcome.prefs.libraryInspectorHidden).toBe(false);
+  expect(outcome.prefs.librarySplit).toBe(true);
+  expect(outcome.prefs.librarySplitPart).toBe("set");
+  expect(outcome.prefs.libraryFacetPanel).toEqual({ open: true, collapsed: ["genre"], tab: "history" });
+  expect(outcome.search).toBe("q=x");
+  expect(outcome.actions).toEqual([
+    ["keep", "right"], ["track", 21], ["reveal", { id: 21, stale: null }],
+    ["keep", "right"], ["page drawer", null], ["pane drawer", "analysis"],
+    ["keep", "right"], ["picker pending", true], ["pane drawer", null], ["page drawer", "status"], ["keep", "left"],
+  ]);
+});
+
+test("saving a crate only opens its drawer when Sets is still visible at completion", async () => {
+  const library = read("../src/pages/Library.tsx");
+  const code = new Bun.Transpiler({ loader: "ts" }).transformSync(
+    library.slice(library.indexOf("async function saveNamedAction("), library.indexOf("  // J/K navigation")),
+  );
+  const makeSave = new Function("scope", `
+    const { api, bumpMembership, openPane, setCrateQuery, setCrateRevision, setPaneShown, setPref, setSavingName, toast } = scope;
+    const crateQuery = "bpm:140", nameInput = " Warmup ", savingName = false;
+    ${code}
+    return saveNamedAction;
+  `);
+  for (const [before, after] of [[false, false], [true, false], [true, true]]) {
+    const pending = Promise.withResolvers<void>();
+    const api = { createSearch: mock(() => pending.promise) };
+    const toast = { success: mock(), error: mock() };
+    const openPane = mock();
+    const setPref = mock();
+    const setCrateRevision = mock();
+    const bumpMembership = mock();
+    const setPaneShown = { current: before };
+    const save = makeSave({
+      api, toast, openPane, setPref, setCrateRevision, bumpMembership, setPaneShown, setCrateQuery: mock(), setSavingName: mock(),
+    });
+    const saving = save({ preventDefault: mock() });
+    expect(api.createSearch).toHaveBeenCalledWith("Warmup", "bpm:140");
+    expect(openPane).not.toHaveBeenCalled();
+    setPaneShown.current = after;
+    pending.resolve();
+    await saving;
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(setCrateRevision).toHaveBeenCalledTimes(1);
+    expect(bumpMembership).toHaveBeenCalledTimes(1);
+    expect(setPref).not.toHaveBeenCalled();
+    expect(openPane.mock.calls).toEqual(after ? [["crates"]] : []);
+  }
 });
 
 test("a search with limit: is named, so the views can say a click may show more than they counted", () => {
@@ -226,7 +326,7 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   expect(read("../src/components/TrackTable.tsx")).toContain(`data-table-frame ${frame}`);
   // The views stand in the table's frame, each kept mounted out of sight once shown (LibraryViewHost).
   const host = read("../src/components/library/LibraryViewHost.tsx");
-  expect(library).toContain('<LibraryViewHost view={libView === "table" ? null : libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={selectFromUser} />');
+  expect(library).toContain('<LibraryViewHost view={libView === "table" ? null : libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={select} />');
   expect(library).toMatch(/<LibraryViewHost [^>]+\/>[\s\S]*?\{floatLayer\}/);
   expect(library).not.toContain("LibraryViewBody");
   expect(host).toContain('className={cn("@container/view relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-t-2xl", shown ? "flex" : "hidden")}');

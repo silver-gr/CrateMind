@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import { useEffect, useRef, type Ref } from "react";
 import { setsPlaceholder, type SetsState } from "../../lib/activeSet";
 import { clearSearchOnEscape } from "../../lib/escapeClears";
 import { ChevronDown } from "../../lib/icons";
@@ -14,6 +14,8 @@ interface Props {
   title: string;
   open: boolean;
   onOpenChange(open: boolean): void;
+  pickerPending: boolean;
+  onPickerAck(): void;
   onPick(set: SetSummary): void;
   onCreated(set: DJSet): void;
   onChanged(deleted: number[]): void;
@@ -22,7 +24,22 @@ interface Props {
 
 const SEARCH = 'input[type="search"]';
 
-export default function SetPicker({ sets, setsState, activeSetId, title, open, onOpenChange, onPick, onCreated, onChanged, triggerRef }: Props) {
+export default function SetPicker({
+  sets, setsState, activeSetId, title, open, onOpenChange, pickerPending, onPickerAck, onPick, onCreated, onChanged, triggerRef,
+}: Props) {
+  const acknowledged = useRef(false);
+  useEffect(() => {
+    if (!pickerPending) {
+      acknowledged.current = false;
+      return;
+    }
+    // Strict Mode can replay the mount effect before the parent clears the request.
+    if (acknowledged.current) return;
+    acknowledged.current = true;
+    if (!open) onOpenChange(true);
+    onPickerAck();
+  }, [pickerPending, open, onOpenChange, onPickerAck]);
+
   const activeTitle = activeSetId === null ? "" : title || sets.find(set => set.id === activeSetId)?.title;
   const label = activeTitle || setsPlaceholder(setsState);
   return (

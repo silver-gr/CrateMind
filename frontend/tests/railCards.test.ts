@@ -14,20 +14,19 @@ describe("right panels are their cards", () => {
     expect(tag).not.toContain("my-auto flex shrink-0 flex-col");
   });
 
-  test("the Library's inspector: framed only when stacked under the table; side by side the tabs are a card", () => {
+  test("the Library's Track cards scroll in a single column and set analysis cards scroll in their drawer", () => {
     const library = read("Library.tsx");
     expect(library).toContain('? "h-full w-[var(--library-sidebar-width)] gap-3"');
-    expect(library).toContain('wide ? "glass-strong rounded-2xl" : "panel-head-edge"');
+    expect(library).not.toContain('wide ? "glass-strong rounded-2xl" : "panel-head-edge"');
     expect(library).toContain('wide ? "min-h-0 flex-1 overflow-y-auto" : "p-4"');
     expect(library).not.toContain("border-l bg-cm-bg/30");
-    // The crate cards live in their own scrollers outside the inspector.
+    // The crate and analysis cards live in their own scrollers outside Track.
     const inspector = library.slice(library.indexOf('<PageRail inline={!wide}>'), library.indexOf("</PageRail>"));
     expect(inspector).toContain("data-library-track-column");
-    expect(inspector).not.toContain("<LibraryCrates");
+    expect(inspector).not.toMatch(/<LibraryCrates|<ActiveSetPanel|data-rail-head/);
     const crates = read("../components/library/LibraryCrates.tsx");
     expect(crates).toMatch(/panel-head-edge[\s\S]*scroll-fade-y[\s\S]*<CrateCard/);
-    // The «Set» tab starts directly with the set cards.
-    expect(library).toMatch(/<TabsContent value="sets"[^>]*>\s*\{\/\*[^*]*\*\/\}\s*<ActiveSetPanel/);
+    expect(library).toMatch(/\{ id: "analysis", body: \(\s*<div className="scroll-fade-y[^"]*overflow-y-auto[^"]*"[^>]*>\s*<ActiveSetPanel/);
     expect(library).not.toMatch(/<GlassPanel className="p-3">\s*<ActiveSetPanel/);
     const activeSet = read("../components/library/ActiveSetPanel.tsx");
     expect(activeSet).toMatch(/\} else \{\s*body = \(\s*<>\s*<SetInfoCards[\s\S]*?<SetKeyWheelCard/);

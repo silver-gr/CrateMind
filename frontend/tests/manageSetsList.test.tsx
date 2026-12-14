@@ -11,46 +11,34 @@ const set: SetSummary = {
   track_count: 13, duration_seconds: 5760,
 };
 
-test("the panel renders the closed search and create FABs, two unlit sorts and no empty bulk bar", () => {
-  const panel = renderToStaticMarkup(<ManageSetsList active openSetId={8} onSelectSet={noop} onCreateSet={noop} onChanged={noop} />);
-  expect(panel).toContain('data-manage-sets="panel"');
-  expect(panel).toContain('data-set-search="closed"');
-  expect(panel).toMatch(/<input[^>]*tabindex="-1"[^>]*aria-label="Φίλτρο sets"[^>]*opacity-0/);
-  expect(panel).toContain('data-tip="Αναζήτηση sets"');
-  expect(panel).toContain('data-tip="Νέο set"');
-  expect(panel).toContain('data-slot="choice-switch"');
-  expect(panel).toMatch(/aria-pressed="false"[^>]*>Ημερομηνία<.*aria-pressed="false"[^>]*>Διάρκεια</);
-  expect(panel).not.toMatch(/>Όνομα<|>Μέγεθος<|data-set-selection-bar/);
-  expect(panel).toMatch(/relative flex flex-1 flex-col min-h-30[\s\S]*data-set-fabs/);
-  const heading = panel.split('class="relative flex flex-1 flex-col')[0];
-  expect(heading).toMatch(/panel-head-edge[^>]*flex-wrap[\s\S]*<h2[^>]*><svg[^>]*tabler-icon-playlist[^>]*size-4[^>]*text-cm-muted[^>]*aria-hidden="true"[\s\S]*Sets<\/h2>/);
-  expect(heading).toMatch(/tabler-icon-arrows-up-down[^>]*aria-hidden="true"[\s\S]*aria-label="Ταξινόμηση"/);
-  // No «Άνοιγμα σε παράθυρο» (the owner, 2026-12-12), and the list starts under a rounded cap.
-  expect(panel).not.toContain("παράθυρο");
-  expect(heading).toMatch(/data-list-top="true" class="pointer-events-none absolute inset-x-0 top-full h-4 rounded-t-2xl border-x border-t border-cm-border"/);
-  // The two floating buttons are 32 px and their glyphs move.
-  expect(panel).not.toMatch(/class="[^"]*\bh-10\b/);
-  expect(panel.match(/class="[^"]*\bh-8\b/g) ?? []).toHaveLength(2);
-  expect(panel).toContain('d="M12 5l0 14"'); // the animated plus (BarIcons' PLUS), drawn path for path
-  expect(panel.match(/data-slot="choice-switch"/g)).toHaveLength(1);
+test("the management dialog renders a closed search FAB, two unlit sorts and no empty bulk bar", () => {
+  const html = renderToStaticMarkup(<ManageSetsList mode="dialog" openSetId={8} onChanged={noop} />);
+  expect(html).toContain('data-manage-sets="dialog"');
+  expect(html).toContain('data-set-search="closed"');
+  expect(html).toMatch(/<input[^>]*tabindex="-1"[^>]*aria-label="Φίλτρο sets"[^>]*opacity-0/);
+  expect(html).toContain('data-tip="Αναζήτηση sets"');
+  expect(html).not.toContain('data-tip="Νέο set"');
+  expect(html.match(/data-slot="choice-switch"/g)).toHaveLength(1);
+  expect(html).toMatch(/aria-pressed="false"[^>]*>Ημερομηνία<.*aria-pressed="false"[^>]*>Διάρκεια/);
+  expect(html).not.toMatch(/>Όνομα<|>Μέγεθος<|data-set-selection-bar|παράθυρο/);
+  expect(html).toMatch(/relative flex min-h-0 flex-1 flex-col[\s\S]*data-set-fabs/);
+  expect(html).toMatch(/overflow-y-auto[^>]*>[\s\S]*?tabler-icon-arrows-up-down[^>]*aria-hidden="true"[\s\S]*?aria-label="Ταξινόμηση"/);
+  expect(html).not.toMatch(/data-list-top|panel-head-edge|<h2|class="[^"]*\bh-10\b/);
+  expect(html.match(/class="[^"]*\bh-8\b/g) ?? []).toHaveLength(1);
 });
 
-test("the dialog places the same sort switch first inside the scrolling list", () => {
+test("Set Builder opens the management dialog with the sort switch first inside the scrolling list", () => {
   const dialog = read("components/ManageSetsDialog.tsx");
   expect(dialog).toContain("<ManageSetsList dialog={{ open, onOpenChange }}");
+  expect(dialog).not.toContain("παράθυρο");
   expect(dialog).not.toContain("onCreateSet");
   const list = read("components/ManageSetsList.tsx");
+  expect(list).not.toMatch(/onCreateSet|panel-head-edge|data-list-top|panelHeadingAction/);
+  expect(list).toMatch(/<Tip text="Αναζήτηση sets"[^>]*>[\s\S]*?<BarIcon ref=\{searchGlyph.icon\} icon=\{Search\}/);
   expect(list).toMatch(/<ArrowUpDown aria-hidden="true"[^>]*\/>\s*<ChoiceSwitch[\s\S]*ariaLabel="Ταξινόμηση"/);
-  expect(list).toMatch(/\{mode === "panel" && \(\s*<div className="panel-head-edge[\s\S]*\{sortSwitch\}\s*<\/div>/);
-  expect(list).not.toContain("panelHeadingAction");
   expect(list).toMatch(/overflow-y-auto[^>]*>\s*\{dialogLayout && <div[^>]*>\{sortSwitch\}<\/div>\}/);
   expect(list).toContain('<span aria-hidden="true">{sort.desc ? " ↓" : " ↑"}</span>');
-
-  const panes = read("components/library/LibraryCratesSets.tsx");
-  expect(panes).toContain('<section aria-label="Sets"');
-  expect(panes).toContain("<ManageSetsList active={active} openSetId={activeSetId} onSelectSet={onSelectSet} onCreateSet={onCreateSet}");
-  expect(panes).not.toMatch(/panelHeadingAction|ManageSetsDialog|παράθυρο/);
-  expect(panes).toContain('className="min-h-0 flex-1 cm-no-scrollbar overflow-y-auto overscroll-y-contain"');
+  expect(list).toContain('role="grid" aria-label="Sets"');
 });
 
 test("the popover renders fixed search, descending date and creation above the loading list", () => {
@@ -168,9 +156,9 @@ test("set summaries follow row writes, catalog writes and track removal independ
   expect(read("lib/api.ts")).toMatch(/renameSet: \(id: number, title: string\) =>\s*req<DJSet>[^\n]*\.then\(announceSetCatalogChanged\)/);
 });
 
-test("the Library's successful crate save and active set selection are wired to the left panel", () => {
+test("a successful crate save opens a visible set pane's Crates drawer and picker choices become active", () => {
   const page = read("pages/Library.tsx");
-  expect(page).toMatch(/await api.createSearch[\s\S]+setCrateRevision[\s\S]+setPref\("libraryFacetPanel", \{ \.\.\.getPref\("libraryFacetPanel"\), open: true, tab: "crates" \}\)/);
-  expect(page).toContain("onSelectSet: chooseActiveSet");
+  expect(page).toMatch(/await api.createSearch[\s\S]*?setCrateRevision[\s\S]*?if \(setPaneShown.current\) openPane\("crates"\);/);
+  expect(page).toContain("onActiveSetChange={chooseActiveSet}");
   expect(page).toContain('const chooseActiveSet = useCallback((id: number) => setPref("setsLastId", id), []);');
 });

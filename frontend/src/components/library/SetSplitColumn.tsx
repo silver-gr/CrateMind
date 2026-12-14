@@ -48,6 +48,7 @@ const NO_ROWS: SetTrackRow[] = [];
 function SetSplitColumn({
   room, sets, setsState, activeSetId, onActiveSetChange, onRetrySets, onSetsChanged, trackMenu, selectedTrackId,
   onOpenTrack, addToSet, onDropTrack, onSetUpsert, paneDrawer, onPaneDrawer, drawerHost, onPaneLayout,
+  pickerPending, onPickerAck,
 }: {
   /** The most the column may take; null while the split has no room, and the column is then hidden (still mounted). */
   room: number | null;
@@ -67,6 +68,8 @@ function SetSplitColumn({
   onPaneDrawer: (id: PaneDrawerId) => void;
   drawerHost: (el: HTMLDivElement | null) => void;
   onPaneLayout: (layout: PaneLayout) => void;
+  pickerPending: boolean;
+  onPickerAck: () => void;
 }) {
   const editor = useSetEditor(activeSetId, { followOutsideWrites: true });
   const { play, playingTrackId, slots } = usePlayer();
@@ -378,6 +381,7 @@ function SetSplitColumn({
               ) : (
                 <SetPicker sets={sets} setsState={setsState} activeSetId={activeSetId} title={title}
                   open={pickerOpen} onOpenChange={setPickerOpen} triggerRef={setSelector} onChanged={onSetsChanged}
+                  pickerPending={pickerPending && (!paneDrawer || mode === "column")} onPickerAck={onPickerAck}
                   onPick={set => { onSetUpsert(set); onActiveSetChange(set.id); }} onCreated={onSetUpsert} />
               )}
               stats={loaded && editor.analysis && <SetStatsLine analysis={editor.analysis} rows={editor.rows} className="min-w-0 h-5 overflow-hidden" />} />

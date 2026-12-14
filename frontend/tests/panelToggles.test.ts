@@ -11,10 +11,10 @@ const key = (over: Partial<Parameters<typeof isLeftPanelShortcut>[0]>) =>
   ({ key: "b", code: "KeyB", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, ...over });
 const shortcutRows = (mac: boolean) => shortcutSections({
   pathname: "/library", search: "", profile: "dj", mac, option: mac ? "Option" : "Alt",
-  hasDeckTrack: false, shownSplit: null, cratesShown: false,
+  hasDeckTrack: false, shownSplit: null,
   panels: {
     left: { title: "Φίλτρα", name: "φίλτρων", shown: true },
-    right: { title: "Track και Set", name: "στοιχείων track", shown: true },
+    right: { title: "Track", name: "στοιχείων track", shown: true },
     split: { title: "Ενεργό set δίπλα στα Αρχεία", name: "του ενεργού set", shown: false },
   },
 }).flatMap(section => section.groups.flatMap(group => group.rows));
@@ -159,17 +159,17 @@ describe("a page tells the top bar which side panels it has", () => {
     expect(read("../src/pages/TaggingQueue.tsx")).toContain('${panelHidden ? "hidden" : "flex"}');
     const library = read("../src/pages/Library.tsx");
     expect(library).toContain(': "gap-0 border-t", !trackShown && "hidden")}');
-    expect(library).toMatch(/<PageRail inline=\{!wide\}>\s*<Tabs\s+data-library-track-column[\s\S]*?<TabsContent value="track" forceMount[\s\S]*?<ProfileEditor/);
+    expect(library).toMatch(/<PageRail inline=\{!wide\}>\s*<div\s+data-library-track-column[\s\S]*?<aside[\s\S]*?<ProfileEditor/);
     expect(library).not.toMatch(/\{(?:trackShown|!trackFolded) &&/);
     const prefs = read("../src/lib/prefs.ts");
     expect(prefs).toContain("libraryInspectorHidden: false,");
     expect(prefs).toContain("tagPanelHidden: false,");
   });
-  test("set links and the narrow «Κομμάτι» button show the inspector, and crate links open the left panel", () => {
+  test("set and crate links use the set pane, while the narrow «Κομμάτι» button shows Track", () => {
     const library = read("../src/pages/Library.tsx");
-    expect(library).toContain('if (tabParam === "sets") { setKeep("right"); setTab("sets"); setPref("libraryInspectorHidden", false); }');
-    expect(library).toContain('const panelTab = isLibraryPanelTab(panelParam) ? panelParam : tabParam === "crates" ? "crates" : null;');
-    expect(library).toMatch(/if \(panelTab\) \{\s*setKeep\("left"\);\s*setPref\("libraryFacetPanel", \{ \.\.\.getPref\("libraryFacetPanel"\), open: true, tab: panelTab \}\);\s*\}/);
+    expect(library).toMatch(/tabParam === "sets"[\s\S]*?setPickerPending\(true\)/);
+    expect(library).toMatch(/tabParam === "crates"[\s\S]*?openPane\("crates"\)/);
+    expect(library).toMatch(/isLibraryPanelTab\(panelParam\)[\s\S]*?setKeep\("left"\);\s*setPref\("libraryFacetPanel", \{ \.\.\.getPref\("libraryFacetPanel"\), open: true, tab: panelParam \}\);/);
     expect(library).toContain("if (inspectorHidden) flushSync(() => setInspectorHidden(false));");
   });
   test("no panel has a hide button in its own header (the owner, 2026-11-29): the top bar's buttons show and hide them", () => {
@@ -199,7 +199,7 @@ describe("a page tells the top bar which side panels it has", () => {
     const library = read("../src/pages/Library.tsx");
     expect(library).toContain('`${name} · κρύφτηκε για να χωρέσει η στήλη ${splitLabels.name}`');
     expect(library).toContain('usePagePanel("left", LIBRARY_SIDE_PANEL_TITLE, leftFolded ? foldedName(leftName) : leftName, leftShown,');
-    expect(library).toContain('usePagePanel("right", "Track και Set", trackFolded ? foldedName(trackName) : trackName, trackShown,');
+    expect(library).toContain('usePagePanel("right", "Track", trackFolded ? foldedName(trackName) : trackName, trackShown,');
     expect(read("../src/components/layout/TopBar.tsx")).toContain("label={panelToggleLabel(panel.name, panel.shown)} pressed={panel.shown}");
   });
 });

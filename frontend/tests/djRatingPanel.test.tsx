@@ -187,7 +187,7 @@ describe("source contracts", () => {
     expect(editor).not.toContain('title="Ιστορικό αναπαραγωγής"');
     expect(editor).not.toContain("api.logPlay");
     const library = source("pages/Library.tsx");
-    expect(library).toContain('hidden={!selected || tab !== "track" || isDj}');
+    expect(library).toContain("hidden={!selected || isDj}");
     expect(library).toContain("footerTarget={isDj ? null : profileFooter}");
   });
 });

@@ -136,7 +136,6 @@ export default function ShortcutsDialog() {
   const { pathname, search } = useLocation();
   const prepOpen = useWindowOpen("prep");
   const [profile] = usePref("libraryProfile");
-  const [facetPanel] = usePref("libraryFacetPanel");
   const panels = usePagePanels();
   const shownSplit = useShownSplitPart();
   const { slots } = usePlayer();
@@ -193,7 +192,6 @@ export default function ShortcutsDialog() {
           <ShortcutsDialogContent sections={shortcutSections({
             pathname: prepOpen ? PREP_PATH : pathname, search, profile, shownSplit, hasDeckTrack,
             panels: prepOpen ? { left: null, right: null, split: null } : panels,
-            cratesShown: facetPanel.open && facetPanel.tab === "crates",
             mac: isMacPlatform(), option: optionKeyName(),
           })} />
         </DialogContent>

@@ -12,12 +12,12 @@ import { queueShortcuts } from "../src/lib/tagKeys";
 const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 const panels = {
   left: { title: "Φίλτρα", name: "φίλτρων", shown: true },
-  right: { title: "Track και Set", name: "στοιχείων track", shown: true },
+  right: { title: "Track", name: "στοιχείων track", shown: true },
   split: { title: "Ενεργό set δίπλα στα Αρχεία", name: "του ενεργού set", shown: false },
 };
 const sectionsFor = (over: Partial<ShortcutsContext> = {}) => shortcutSections({
   pathname: "/library", search: "", profile: "dj", mac: true, option: "Option",
-  hasDeckTrack: false, shownSplit: null, cratesShown: false, panels: { left: null, right: null, split: null }, ...over,
+  hasDeckTrack: false, shownSplit: null, panels: { left: null, right: null, split: null }, ...over,
 });
 const rows = (section: ReturnType<typeof sectionsFor>[number]) => section.groups.flatMap(group => group.rows);
 const keys = (section: ReturnType<typeof sectionsFor>[number]) => rows(section).map(row => row.keys);
@@ -73,14 +73,28 @@ test("the tagging table supplies the rows for both profiles and placements", () 
 
 test("the split's focused handle and set controls appear only for the relevant context", () => {
   const [setSplit] = sectionsFor({ shownSplit: "set", panels });
-  expect(keys(setSplit)).toEqual([["J"], ["K"], ["←", "→"], ["Home", "End"], ["Enter"], ["↑", "↓"], ["F2"], ["⌘", "B"], ["⌘", "."], ["⌘", "\\"]]);
+  expect(keys(setSplit)).toEqual([
+    ["J"], ["K"], ["←", "→"], ["Home", "End"], ["Enter"], ["↑", "↓"], ["F2"],
+    ["F2"], ["Enter"], ["⌘-κλικ", "Space"], ["↑", "↓"], ["⌘", "B"], ["⌘", "."], ["⌘", "\\"],
+  ]);
   const [sets] = sectionsFor({ pathname: "/sets", panels: { right: { ...panels.right, name: "επιλεγμένου set" }, split: null } });
   expect(sets.title).toBe("Εδώ: Χτίσιμο set");
   expect(keys(sets)).toEqual([["↑", "↓"], ["F2"], ["⌘", "."]]);
   expect(rows(sets).at(-1)?.label).toBe("Εμφάνιση / απόκρυψη επιλεγμένου set");
-  const [crates] = sectionsFor({ cratesShown: true });
-  expect(keys(crates)).toEqual([["J"], ["K"], ["F2"], ["Enter"], ["Space"]]);
-  expect(keys(sectionsFor({ cratesShown: true, hasDeckTrack: true })[0])).toEqual([["J"], ["K"], ["F2"], ["Enter"]]);
+  const section = "Λίστα sets (επιλογή set)";
+  const expectedRows = (click: string) => [
+    { keys: ["F2"], label: "Μετονομασία set" },
+    { keys: ["Enter"], label: "Άνοιγμα set" },
+    { keys: [click, "Space"], alternatives: true, label: "Προσθήκη / αφαίρεση από την επιλογή" },
+    { keys: ["↑", "↓"], alternatives: true, label: "Μετακίνηση στη λίστα" },
+  ];
+  expect(setSplit.groups.find(group => group.section === section)?.rows).toEqual(expectedRows("⌘-κλικ"));
+  const [other] = sectionsFor({ shownSplit: "set", mac: false, hasDeckTrack: true });
+  expect(other.groups.find(group => group.section === section)?.rows).toEqual(expectedRows("Ctrl-κλικ"));
+  for (const shownSplit of [null, "tag"] as const) {
+    expect(sectionsFor({ shownSplit })[0].groups.some(group => group.section === section)).toBe(false);
+  }
+  expect(sets.groups.some(group => group.section === section)).toBe(false);
 });
 
 test("Γρήγορη προετοιμασία shows exactly PREP_KEYS and those caps reach the prep actions", () => {
@@ -195,6 +209,7 @@ test("the Library, split and focused control shortcuts still match their handler
   expect(library).toContain("if (inView || tagShown) return;");
   expect(library).toContain('const tagShown = splitShown && splitPart === "tag";');
   expect(library).toContain("<LibrarySplitColumn room={splitShown ? room : null} part={splitPart}>");
+  expect(source("components/ShortcutsDialog.tsx")).not.toMatch(/libraryFacetPanel|cratesShown/);
   const column = source("components/library/LibrarySplitColumn.tsx");
   expect(column).toContain("const shownPart = room === null ? null : part;");
   expect(column).toContain("reportShownSplitPart(shownPart);");
@@ -214,6 +229,8 @@ test("the Library, split and focused control shortcuts still match their handler
   expect(sets).toContain('event.key === "F2"');
   expect(sets).toContain('event.key !== " " && event.key !== "Enter"');
   expect(sets).toContain('onSelect({ shift: false, toggle: event.key === " " })');
+  expect(sets).toContain("toggle: mac ? event.metaKey : event.ctrlKey");
+  expect(sets).toContain('if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;');
 });
 
 test("the Library K handler leaves modified or cancelled key events and scroll position alone", () => {
@@ -227,7 +244,7 @@ test("the Library K handler leaves modified or cancelled key events and scroll p
     const { isTypingTarget, select, scrollToIndex } = scope;
     const inView = false, tagShown = false, grouped = null;
     const view = [{ id: 21 }, { id: 42 }], selected = { track: view[1] };
-    const setTab = () => {}, tableRef = { current: { scrollToIndex } };
+    const tableRef = { current: { scrollToIndex } };
     ${code}
     return onKey;
   `)({ isTypingTarget, select: (id: number) => selection.push(id), scrollToIndex: (i: number) => scroll.push(i) });

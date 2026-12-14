@@ -75,8 +75,8 @@ There is no Linux version.
 1. **Open the app.** At «Πώς θα χρησιμοποιήσεις το CrateMind;» (How will you use CrateMind?) choose «DJ». («Μουσικοθεραπεία» (Music therapy) is a second profile, for another use.)
 2. **Point it at your music.** At «Πρόσθεσε τη μουσική σου» (Add your music) press «Επιλογή φακέλου…» (Choose folder…), pick the BPM range that suits your music (if you are not sure, keep «Μικτό 4/4» (Mixed 4/4)) and press «Έναρξη σάρωσης» (Start scan). The app closes for a few seconds and opens again with your folder.
 3. **Let it read.** First the scan finds the tracks (quickly), then the analysis measures BPM, key, beatgrid and structure (in a large collection it takes hours). You do not need to wait: tracks appear in «Αρχεία» (Files) as the scan goes on, and the progress shows in the top bar.
-4. **Listen and rate.** In «Αρχεία» click a track: the «Track» tab opens on the right. In «Αξιολόγηση track» (Track rating) give it a status, role, energy, darkness and melody. Every press is saved at once.
-5. **Load two tracks.** With «→ A» and «→ B» in the «Track» tab the tracks go to the two decks. Press play, Sync, and mix with the crossfader.
+4. **Listen and rate.** In «Αρχεία», click a track to see it in the «Track» column on the right. In «Αξιολόγηση track» (Track rating) give it a status, role, energy, darkness and melody. Every press is saved at once.
+5. **Load two tracks.** With «→ A» and «→ B» in the «Track» column the tracks go to the two decks. Press play, Sync, and mix with the crossfader.
 6. **Build a set.** In «Sets» make a set, add tracks and press «Πρότεινε επόμενο track» (Suggest next track): every suggestion says why it fits.
 
 All of this step by step, together with the controller, recording and backups: [«Πρώτα βήματα» (First steps)](docs/FIRST_STEPS.en.md). The same guide also opens inside the app, in its own window: from ⌘K, from Settings › «Σύστημα», or, on the Mac, from the «Βοήθεια» (Help) menu.
@@ -85,7 +85,7 @@ All of this step by step, together with the controller, recording and backups: [
 
 - **Collection:** reads MP3, FLAC, WAV, AIFF, M4A, OGG and Opus (an AIFF without a title or artist in its ID3 tags gives its own NAME and AUTH fields). Search with filters (`energy:7+ bpm:140-150 status:approved`, the full syntax in [`docs/SEARCH_SYNTAX.md`](docs/SEARCH_SYNTAX.md)), ready filters, crates, duplicates, play history.
 - **Start in «Αρχεία» (Files).** Use the vertical bar to open «Αξιολόγηση» (Rating) or the active set beside the track list. Press «Automix» in the top bar to keep mixing with suggestions from your collection.
-- **Playlist import** — in «Αρχεία» (Files) › «Crates & sets», choose «Εισαγωγή M3U8» (Import M3U8). A set keeps the order and repeats. A crate lists each matched track once.
+- **Playlist import.** In «Αρχεία» (Files), open the «Sets» column from the vertical bar. Click «Crates» beside the set name, then «Εισαγωγή M3U8» (Import M3U8). A set keeps the order and repeats. A crate lists each matched track once.
 - **Analysis:** its own BPM, key, beatgrid and structure (bass entrances and stops, changes in sound and phrase lines every 8 bars), and loudness (LUFS). Everything happens on your computer. The BPM range the analysis looks in is changed in Settings › «Ανάλυση» (Analysis) › «Εύρος BPM ανάλυσης» (Analysis BPM range), and separately for each folder in Settings › «Συλλογή» (Collection) › «Συνδεδεμένοι φάκελοι» (Connected folders). Tracks already analysed keep their BPM; to measure them again with another range, right-click tracks or a crate › «Ανάλυση» (BPM analysis…).
 - **Rating:** status, role in the set, energy, darkness, melody, sub-genre, voice, notes. With the mouse, with the keyboard in «Χαρακτηρισμός tracks» (Track tagging), or with the controller's pads.
 - **Sets:** suggestions for the next track or for a bridge track between two, with their reasons (it is not “AI”: it is a transparent score from tempo, key, genre and your own notes). Energy curves, warnings, transitions you listen to and adjust, and playback of the whole set as one mix.
@@ -96,11 +96,11 @@ The full list, with the names of the buttons and settings: [`docs/FEATURES.en.md
 
 ## What it looks like
 
-**«Αρχεία» and the «Track» column.** Every track with its status. On the right, the round cover sits beside the title and artist, with key, BPM, loudness (LUFS) and mix readiness below. «Αξιολόγηση track» (Track rating) stays open, with «Υποείδος» (Sub-genre) and rating bands that save with one press. Open «Λεπτομέρειες» (Details) for notes and file information.
+**«Αρχεία» and the «Track» column.** Every track with its status. In the single «Track» column on the right, the round cover sits beside the title and artist. Key, BPM, loudness (LUFS) and mix readiness appear below. «Αξιολόγηση track» (Track rating) stays open, with «Υποείδος» (Sub-genre) and rating bands that save with one press. Open «Λεπτομέρειες» (Details) for notes and file information. The screenshots show an earlier layout.
 
 <p>
   <img src="docs/images/library.jpg" alt="«Αρχεία» (Files): tracks with cover, artist and their status" width="317">
-  <img src="docs/images/track-card.jpg" alt="The «Track» tab with key, BPM, LUFS, sub-genre and «Αξιολόγηση track» (Track rating)" width="300">
+  <img src="docs/images/track-card.jpg" alt="Earlier «Track» layout with key, BPM, LUFS, sub-genre and «Αξιολόγηση track» (Track rating)" width="300">
 </p>
 
 **The two decks' waveforms,** with beatgrid, bar numbers and the track's structure («Break», «Μπάσο» (Bass)). Below them each deck's details and the views of «Αρχεία».

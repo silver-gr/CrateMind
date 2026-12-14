@@ -42,7 +42,7 @@ function sortSearches(list: SavedSearch[]): SavedSearch[] {
 }
 
 /**
- * The crates in «Crates & sets»: saved searches as a single-column list. Clicking a crate runs its query in the
+ * The set pane's «Crates» drawer: saved searches as a single-column list. Clicking a crate runs its query in the
  * Library (no navigation). The list refetches whenever the tab becomes active and on every `revision`
  * bump (a crate saved from the Library's name dialog), so new crates and fresh counts show without a remount.
  * `onChanged` tells the Library after a pin, edit or delete (its «Crates» grouping follows the crate list).

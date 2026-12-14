@@ -100,7 +100,7 @@ test("playback, preview, bend, reorder and reset show the keys handled by each c
   expect(pitch.match(/e\.code === "Space" \|\| e\.code === "Enter"/g)).toHaveLength(2);
   expect(pitch).toContain('shortcut="Διάστημα / Enter"');
   expect(read("components/SetTimeline.tsx")).toMatch(/shortcut="↑ \/ ↓"[^]*?event\.key !== "ArrowUp" && event\.key !== "ArrowDown"[^]*?moveByChevron\(i, i \+ \(event\.key === "ArrowUp" \? -1 : 1\)\)/);
-  expect(read("components/library/LibraryCratesSets.tsx")).toMatch(/useResizable\(\{[^]*?initial: Math\.round\(available \* DEFAULT_CRATES_SHARE\)[^]*?shortcut="Enter"[^]*?\{\.\.\.handleProps\}/);
+  expect(read("pages/Library.tsx")).not.toMatch(/LibraryCratesSets|DEFAULT_CRATES_SHARE/);
   expect(read("lib/useResizable.ts")).toContain('else if (e.key === "Enter") next = initial;');
 });
 

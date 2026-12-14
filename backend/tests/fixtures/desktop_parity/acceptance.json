@@ -1240,7 +1240,7 @@
         "tracks"
       ],
       "verification_owner": "Tasks 7/17",
-      "acceptance": "Redirect to /library?tab=crates (the Library sidebar tab or Flow Finder drawer)."
+      "acceptance": "Redirect to /library?tab=crates (opens «Crates» in the set pane)"
     },
     "/playlists": {
       "source": "frontend/src/app/App.tsx",
@@ -1250,7 +1250,7 @@
         "exports"
       ],
       "verification_owner": "Tasks 7/17",
-      "acceptance": "Redirect to /library?tab=sets (the Library sidebar tab or Flow Finder drawer)."
+      "acceptance": "Redirect to /library?tab=sets (opens the set pane with its set list)"
     },
     "/smart-folders": {
       "source": "frontend/src/app/App.tsx",

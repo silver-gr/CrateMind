@@ -18,7 +18,7 @@ test("the panel reloads its set on every change that moves its rows, analysis or
   expect(column).not.toContain("logSetPlay");
 });
 
-test("the tab starts with cards, while the split owns the picker, stats, action buttons and set dialogs", () => {
+test("the analysis starts with cards, while the split head owns the picker, stats, actions and set dialogs", () => {
   for (const part of ["<LoadingLine", "Δοκίμασε ξανά", "<SetInfoCards", "<SetKeyWheelCard", "showStatTiles={false}"]) {
     expect(panel).toContain(part);
   }
@@ -35,7 +35,8 @@ test("the tab starts with cards, while the split owns the picker, stats, action 
   expect(column).toMatch(/async function withSavedTitle[^\n]*\n\s*if \(activeSetId === null \|\| !loaded\) return;/);
   expect(column).toContain("remove: () => void withSavedTitle(requestDelete)");
   expect(column).toContain("setDeleting({ id, title: savedTitle, trackCount: editor.rows.length });");
-  expect(panel).toContain('action={<Button type="button" size="sm" onClick={onCreateSet}>Νέο set</Button>}');
+  expect(panel).toMatch(/<EmptyState icon=\{ListMusic\} title="Δεν υπάρχουν DJ sets">\s*Φτιάξε το πρώτο με «Νέο set»\./);
+  expect(panel).not.toMatch(/onCreateSet|action=\{/);
   // No drift timer, and the planner stays in «Χτίσιμο set».
   expect(panel).not.toContain("useSetClockDrift");
   expect(panel).not.toContain("setInterval");
@@ -43,9 +44,10 @@ test("the tab starts with cards, while the split owns the picker, stats, action 
   expect(column).not.toContain("onAutoSet=");
 });
 
-test("the Library mounts it for the «Set» tab and loads it only while the tab shows", () => {
-  expect(library).toContain('{ value: "sets", label: "Set", icon: ListMusic }');
-  expect(library).toContain('shown={tab === "sets" && trackShown}');
+test("the Library mounts and loads analysis only while its set pane drawer is open", () => {
+  expect(library).toMatch(/\{ id: "analysis", body: \([\s\S]*?<ActiveSetPanel shown\b/);
+  expect(library).not.toMatch(/id: "analysis", keepMounted|<TabsContent\b/);
+  expect(library).toContain("if (!open && !(keepMounted && cratesMounted)) return null;");
   expect(library).not.toContain("LibrarySets");
   expect(library).not.toContain("data-sets-head");
   expect(panel).not.toContain("createPortal");

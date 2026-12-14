@@ -28,7 +28,7 @@ export type FxRackDeckPrefs = {
 /** Saved deck FX rack (fxRack.ts sanitises it on read). */
 export type FxRackPrefs = { A: FxRackDeckPrefs; B: FxRackDeckPrefs; favourites: string[]; phraseRelease: { A: boolean; B: boolean } };
 /** The Library side panel's tabs: «Φίλτρα», «Καλλιτέχνες», «Ιστορικό». */
-export type LibraryPanelTab = "filters" | "artists" | "history" | "crates";
+export type LibraryPanelTab = "filters" | "artists" | "history";
 /** «Crossfader» in Settings › Decks: "smooth" = today's law, "cut" = a scratch cut, "off" = both decks always at full gain (lib/mixer.ts crossfaderGain). */
 export type CrossfaderCurve = "smooth" | "cut" | "off";
 /** «Εύρος pitch fader» in Settings › Decks: a deck's pitch fader span at the start of a session, in percent (lib/mixer.ts PITCH_RANGES). */
@@ -37,7 +37,7 @@ export type StartPitchRange = "8" | "16" | "50";
 export type LoadStartPoint = "file" | "cue" | "beat";
 /** «Τι νέο»: which tour this install has been offered, the ambient switch, the entry card, the tips seen (lib/tour.ts sanitises it). */
 export type WhatsNewPrefs = { tour: string; hints: boolean; card: "pending" | "done"; seen: string[] };
-export const LIBRARY_PANEL_TABS: readonly LibraryPanelTab[] = ["filters", "artists", "history", "crates"];
+export const LIBRARY_PANEL_TABS: readonly LibraryPanelTab[] = ["filters", "artists", "history"];
 export function isLibraryPanelTab(value: unknown): value is LibraryPanelTab {
   return LIBRARY_PANEL_TABS.includes(value as LibraryPanelTab);
 }

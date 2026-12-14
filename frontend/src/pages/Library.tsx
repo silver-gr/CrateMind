@@ -22,7 +22,6 @@ import { useMediaQuery } from "../lib/useMediaQuery";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import ActiveSetPanel from "../components/library/ActiveSetPanel";
 import LibraryCrates from "../components/library/LibraryCrates";
@@ -30,7 +29,6 @@ import { LibraryDrawer } from "../components/library/LibraryDrawer";
 import { StatusPanel } from "../components/library/StatusPanel";
 import { CONTINUE_DRAWER_WIDTH, ContinuePanel } from "../components/library/ContinuePanel";
 import { LIBRARY_PANEL_STATIC_QUERY, LIBRARY_PANEL_TAB_LABELS, LIBRARY_SIDE_PANEL_TITLE, LibrarySidePanel } from "../components/library/LibrarySidePanel";
-import { PanelTabs } from "../components/library/PanelTabs";
 import { LibraryViewSwitch } from "../components/library/LibraryViewSwitch";
 import { BarIcon, useIconPlay } from "../components/layout/BarIcons";
 import { LibraryViewHost } from "../components/library/LibraryViewHost";
@@ -50,7 +48,7 @@ import { useSetTrackAddition } from "../lib/useSetTrackAddition";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isTypingTarget } from "../lib/keyboardGuard";
 import { BROWSE_FOCUS_CLASS, focusBrowseList, useBrowseList } from "../lib/browseTarget";
-import { Archive, BarChart3, Calendar, ChevronsDown, ChevronsUp, CircleDot, Ear, Flame, Folder, Gauge, KeyRound, Layers, List, ListFilter, ListMusic, Loader2, Music2, Search, SplitView, Tags, Waypoints, Workflow, X } from "../lib/icons";
+import { Archive, BarChart3, Calendar, ChevronsDown, ChevronsUp, CircleDot, Ear, Flame, Folder, Gauge, KeyRound, Layers, List, ListFilter, Loader2, Music2, Search, SplitView, Tags, Waypoints, Workflow, X } from "../lib/icons";
 import { FADE_IN } from "../lib/fadeIn";
 import { Tip } from "../components/ui/tooltip";
 import { useActiveDeckKey } from "../lib/activeDeckKey";
@@ -107,18 +105,12 @@ import { applyBulkProfile } from "../lib/bulkUndo";
 import { LIBRARY_COLUMNS, columnLabel, type LibraryColumnId } from "../lib/tablePreferences";
 import type { DJSet, SearchMembership, SoundCloudSummary, SoundCloudTrackDetail, Track } from "../lib/types";
 
-type SidebarTab = "track" | "sets";
 type PageDrawerId = "flow" | "sound" | LibraryDrawerPart;
 type SearchMode = "closed" | "open" | "filters-dismissed";
 
 export function libraryPresetsOpen(toolbarTab: LibraryToolbarTab | null, searchMode: SearchMode): boolean {
   return toolbarTab === "presets" || searchMode === "open";
 }
-
-const SIDEBAR_TABS: { value: SidebarTab; label: string; icon: typeof Search }[] = [
-  { value: "track", label: "Track", icon: Music2 },
-  { value: "sets", label: "Set", icon: ListMusic },
-];
 
 const NO_COLLAPSED: ReadonlySet<string> = new Set();
 /** How long «Εμφάνιση στη συλλογή» keeps its row lit (the owner: about a second); `.cm-row-flash` in index.css fades over it. */
@@ -171,12 +163,10 @@ export default function Library() {
   const inView = libView !== "table";
   // Energy, Key, Tags and Phrases read the Library's search, so its controls stay with them; the others ignore it.
   const viewUsesQuery = !inView || libraryViews(profile).some(item => item.id === libView && item.usesQuery);
-  const [tab, setTab] = useState<SidebarTab>(() => {
-    const initial = params.get("tab");
-    return initial === "sets" ? "sets" : "track";
-  });
   const [drawer, setDrawer] = useState<PageDrawerId | null>(null);
   const [paneDrawer, setPaneDrawer] = useState<PaneDrawerId | null>(null);
+  const [pickerPending, setPickerPending] = useState(false);
+  const onPickerAck = useCallback(() => setPickerPending(false), []);
   const [paneLayout, setPaneLayout] = useState<PaneLayout>({ mode: null, covered: false });
   const [drawerHost, setDrawerHost] = useState<HTMLDivElement | null>(null);
   const [cratesMounted, setCratesMounted] = useState(false);
@@ -236,7 +226,7 @@ export default function Library() {
   const activeSetId = activeSet?.id ?? null;
   const activeSetTitle = activeSet?.title ?? null;
   const chooseActiveSet = useCallback((id: number) => setPref("setsLastId", id), []);
-  const [nameDialog, setNameDialog] = useState<{ kind: "set" } | { kind: "crate"; query: string } | null>(null);
+  const [crateQuery, setCrateQuery] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState("");
   const nameInputId = useId();
   const [savingName, setSavingName] = useState(false);
@@ -322,14 +312,17 @@ export default function Library() {
     }
     setPaneDrawer(null);
   }, []);
-  const openPane = useCallback((id: PaneDrawerId, keep: "left" | "right" | null = null) => {
+  const showSets = useCallback((keep: "left" | "right" | null = null) => {
     setKeep(keep);
     if (getPref("librarySplitPart") !== "set") setPref("librarySplitPart", "set");
     if (!getPref("librarySplit")) setPref("librarySplit", true);
+  }, []);
+  const openPane = useCallback((id: PaneDrawerId, keep: "left" | "right" | null = null) => {
+    showSets(keep);
     setDrawer(null);
     if (id === "crates") setCratesMounted(true);
     setPaneDrawer(id);
-  }, []);
+  }, [showSets]);
   const togglePane = useCallback((id: PaneDrawerId) => {
     if (paneDrawerRef.current === id) closePane();
     else openPane(id);
@@ -397,7 +390,7 @@ export default function Library() {
     if (!now.open) setKeep("left");
     setPref("libraryFacetPanel", { ...now, open: !now.open });
   }, openTab?.icon);
-  usePagePanel("right", "Track και Set", trackFolded ? foldedName(trackName) : trackName, trackShown, () => {
+  usePagePanel("right", "Track", trackFolded ? foldedName(trackName) : trackName, trackShown, () => {
     if (trackFolded) { setKeep("right"); return; }
     if (inspectorHidden) setKeep("right");
     setInspectorHidden(!inspectorHidden);
@@ -508,19 +501,13 @@ export default function Library() {
     refreshSets();
   }, [refreshSets]);
   useEffect(() => {
-    if (tab === "sets") refreshSets();
-  }, [tab, refreshSets]);
-  useEffect(() => {
     refreshSets();
   }, [refreshSets]);
 
-  // A tab switch starts the aside at the top, with fresh fade markers for the new content.
   useLayoutEffect(() => {
     const el = inspectorRef.current;
-    if (!el) return;
-    el.scrollTop = 0;
-    markScrollEdges(el);
-  }, [tab]);
+    if (el && trackShown) markScrollEdges(el);
+  }, [trackShown, wide]);
 
   // A manual «×½ / ×2» patches the row and the side card; a `bpm:` filter reloads quietly so the track can leave it.
   useEffect(() => {
@@ -707,14 +694,7 @@ export default function Library() {
     return () => window.removeEventListener(METADATA_IMPORTED, onMetadataImported);
   }, [appliedQuery, bumpMembership, load, select]);
 
-  // User picks (table click, J/K, controller cursor) bring the «Κομμάτι» tab forward; select() alone does not.
-  const selectFromUser = useCallback((id: number) => {
-    setTab("track");
-    void select(id);
-  }, [select]);
-
-  // Consume the one-time links together, keeping the query and view. A link to an inspector tab or track shows the
-  // inspector, and a track takes precedence over a tab when both are given.
+  // Apply the one-time links in order, then remove them together while keeping the search.
   const tabParam = params.get("tab");
   const panelParam = params.get("panel");
   const trackParam = params.get("track");
@@ -723,23 +703,24 @@ export default function Library() {
   const showParam = params.get("show");
   useEffect(() => {
     if (tabParam === null && panelParam === null && trackParam === null && drawerParam === null && paneParam === null && showParam === null) return;
-    if (tabParam === "sets") { setKeep("right"); setTab("sets"); setPref("libraryInspectorHidden", false); }
-    const panelTab = isLibraryPanelTab(panelParam) ? panelParam : tabParam === "crates" ? "crates" : null;
-    if (panelTab) {
-      setKeep("left");
-      setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: true, tab: panelTab });
-    }
     const id = Number(trackParam);
     const linkedTrack = Number.isInteger(id) && id > 0;
-    if (linkedTrack) { setKeep("right"); setPref("libraryInspectorHidden", false); selectFromUser(id); }
-    if (isPaneDrawerId(paneParam) && (paneParam === "crates" || paneParam === "analysis")) {
-      const keep = linkedTrack || (!panelTab && tabParam === "sets") ? "right" : panelTab ? "left" : null;
-      openPane(paneParam, keep);
-    }
-    if (isLibraryDrawerPart(drawerParam)) openPageDrawer(drawerParam);
+    if (linkedTrack) { setKeep("right"); setPref("libraryInspectorHidden", false); void select(id); }
     // «Εμφάνιση στη συλλογή» (`&show=1`): the table comes back in place of a view, and `revealing` waits for the row.
     const reveal = showParam !== null && linkedTrack;
     if (reveal) setRevealing({ id, stale: null });
+    const pane = isPaneDrawerId(paneParam) && (paneParam === "crates" || paneParam === "analysis")
+      ? paneParam : tabParam === "crates" || panelParam === "crates" ? "crates" : null;
+    if (pane) openPane(pane, linkedTrack ? "right" : null);
+    if (tabParam === "sets") {
+      showSets(linkedTrack ? "right" : null);
+      setPickerPending(true);
+    }
+    if (isLibraryDrawerPart(drawerParam)) openPageDrawer(drawerParam);
+    if (isLibraryPanelTab(panelParam)) {
+      setKeep("left");
+      setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: true, tab: panelParam });
+    }
     setParams(current => {
       const next = new URLSearchParams(current);
       next.delete("tab");
@@ -751,7 +732,7 @@ export default function Library() {
       if (reveal) { next.delete("view"); next.delete("section"); }
       return next;
     }, { replace: true });
-  }, [tabParam, panelParam, trackParam, drawerParam, paneParam, showParam, setParams, selectFromUser, openPane, openPageDrawer]);
+  }, [tabParam, panelParam, trackParam, drawerParam, paneParam, showParam, setParams, select, showSets, openPane, openPageDrawer]);
 
   // The open track, with its profile, for the command palette's «ενέργεια 4» when no deck plays (lib/openTrack.ts).
   useEffect(() => {
@@ -781,7 +762,7 @@ export default function Library() {
       const next = applyPick(query, pick);
       setQuery(next.query);
       runQuery(next.query);
-      if (pick.kind === "track") selectFromUser(pick.id);
+      if (pick.kind === "track") select(pick.id);
       return next.caret;
     },
   });
@@ -816,10 +797,10 @@ export default function Library() {
 
   // A history play selects its track and, when the track is in the current list, scrolls the table to it.
   const selectFromHistory = useCallback((id: number) => {
-    selectFromUser(id);
+    select(id);
     const index = view.findIndex(t => t.id === id);
     if (index >= 0) tableRef.current?.scrollToIndex(index);
-  }, [selectFromUser, view]);
+  }, [select, view]);
 
   // «Εμφάνιση στη συλλογή»: once the list holds the track, the table scrolls to its row and lights it for about a
   // second. A row inside a folded group unfolds the groups; a search that leaves the track out is cleared, once.
@@ -927,10 +908,6 @@ export default function Library() {
   }
 
   // Stable, as every prop the set column takes (it is memo'd; the page renders on every keystroke in the search).
-  const newSetForCrate = useCallback(() => {
-    setNameInput("");
-    setNameDialog({ kind: "set" });
-  }, []);
   const addToSetRef = useRef(addToSet);
   addToSetRef.current = addToSet;
   const stableAddToSet = useCallback((setId: number, trackId: number) => addToSetRef.current(setId, trackId), []);
@@ -945,36 +922,30 @@ export default function Library() {
 
   const saveCrate = useCallback(() => {
     setNameInput(query.slice(0, 40));
-    setNameDialog({ kind: "crate", query });
+    setCrateQuery(query);
   }, [query]);
+
+  // A save can finish after the user hides the split or switches it to «Αξιολόγηση».
+  const setPaneShown = useRef(false);
+  useLayoutEffect(() => {
+    setPaneShown.current = splitShown && splitPart === "set";
+    return () => { setPaneShown.current = false; };
+  }, [splitShown, splitPart]);
 
   async function saveNamedAction(event: React.FormEvent) {
     event.preventDefault();
     const name = nameInput.trim();
-    if (!nameDialog || !name || savingName) return;
+    if (crateQuery === null || !name || savingName) return;
     setSavingName(true);
     try {
-      if (nameDialog.kind === "set") {
-        const created = await api.createSet(name);
-        setsRead.current += 1; // a list read already under way predates the new set: its answer is dropped
-        setSets(current => [created, ...current]);
-        setPref("setsLastId", created.id);
-        // Creation already succeeded; a failed refresh must not offer a duplicate retry.
-        const refreshed = await readSets().catch(() => null);
-        if (refreshed) applySets(refreshed);
-      } else {
-        await api.createSearch(name, nameDialog.query);
-        setCrateRevision(r => r + 1);
-        bumpMembership();
-        setKeep("left");
-        setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: true, tab: "crates" });
-        toast.success(`Δημιουργήθηκε το crate "${name}"`);
-      }
-      setNameDialog(null);
+      await api.createSearch(name, crateQuery);
+      setCrateRevision(r => r + 1);
+      bumpMembership();
+      toast.success(`Δημιουργήθηκε το crate "${name}"`);
+      if (setPaneShown.current) openPane("crates");
+      setCrateQuery(null);
     } catch {
-      toast.error(nameDialog.kind === "set"
-        ? "Δεν ήταν δυνατή η δημιουργία του set"
-        : "Δεν ήταν δυνατή η αποθήκευση του crate");
+      toast.error("Δεν ήταν δυνατή η αποθήκευση του crate");
     } finally {
       setSavingName(false);
     }
@@ -993,7 +964,6 @@ export default function Library() {
         const visible = new Set(view.map(t => t.id));
         const target = stepVisible(grouped.order, visible, selectedId, e.key === "j" ? 1 : -1);
         if (target) {
-          setTab("track");
           select(target.id);
           tableRef.current?.scrollToIndex(view.indexOf(target));
         }
@@ -1001,7 +971,6 @@ export default function Library() {
       }
       const next = e.key === "j" ? idx + 1 : idx - 1;
       if (next >= 0 && next < view.length) {
-        setTab("track");
         select(view[next].id);
         tableRef.current?.scrollToIndex(next);
       }
@@ -1016,7 +985,7 @@ export default function Library() {
     rows: () => (inView ? [] : view),
     stepFromMissing: (trackId, delta) =>
       grouped ? stepVisible(grouped.order, new Set(view.map(t => t.id)), trackId, delta) : null,
-    onCursor: (track, index) => { selectFromUser(track.id); tableRef.current?.scrollToIndex(index); },
+    onCursor: (track, index) => { select(track.id); tableRef.current?.scrollToIndex(index); },
     addToSet: track => {
       if (activeSetId === null) toast.info(setsState === "ready" ? "Δεν υπάρχει set. Φτιάξε ένα με «Νέο set»." : "Τα sets δεν έχουν φορτωθεί ακόμη.");
       else void addToActiveSet(track.id);
@@ -1108,8 +1077,8 @@ export default function Library() {
     ownSet: { id: activeSetId, title: activeSetTitle, add: list => void addTracksToActiveSet(list) },
     sets,
     onSetCreated: refreshSets,
-    edit: track => selectFromUser(track.id),
-    flowFinder: isDj ? track => { selectFromUser(track.id); openPageDrawer("flow"); } : undefined,
+    edit: track => select(track.id),
+    flowFinder: isDj ? track => { select(track.id); openPageDrawer("flow"); } : undefined,
     openArtist,
     artistFiltered: artist => facetTokenActive(appliedQuery, "artist", artist),
     editingTrackId: selected?.track.id,
@@ -1489,10 +1458,10 @@ export default function Library() {
     { id: "analysis", body: (
       <div className="scroll-fade-y cm-no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
         <ActiveSetPanel shown sets={sets} setsState={setsState} onRetrySets={refreshSets} activeSetId={activeSetId}
-          onCreateSet={newSetForCrate} selectedTrack={selectedTrack} onOpenTrack={selectFromSetPanel} />
+          selectedTrack={selectedTrack} onOpenTrack={selectFromSetPanel} />
       </div>
     ) },
-  ], [paneDrawer, crateProps, sets, setsState, refreshSets, activeSetId, newSetForCrate, selectedTrack, selectFromSetPanel]);
+  ], [paneDrawer, crateProps, sets, setsState, refreshSets, activeSetId, selectedTrack, selectFromSetPanel]);
 
   return (
     <>
@@ -1535,13 +1504,6 @@ export default function Library() {
           onSetSaved={refreshSets}
           trackMenu={historyMenu}
           returnFocus={() => suggest.inputRef.current}
-          cratesSets={{
-            crates: crateProps,
-            activeSetId,
-            onSelectSet: chooseActiveSet,
-            onCreateSet: newSetForCrate,
-            onSetsChanged,
-          }}
         />
         </PageLeftRail>
         {/* The view bar takes its own space beside the table or the view. Floating table controls sit inside tableBox. */}
@@ -1562,7 +1524,7 @@ export default function Library() {
             showEmpty={!listFailed && verifiedQuery === appliedQuery}
             onClearSearch={appliedQuery.trim() ? () => runQuery("") : undefined}
             selectedId={selected?.track.id}
-            onSelect={selectFromUser}
+            onSelect={select}
             onPlay={playFromTable}
             onPlayAt={(track, seconds) => { void select(track.id); auditionAt(track, seconds); }}
             sortKey={serverSorted || soundOrder ? undefined : sort?.key}
@@ -1585,7 +1547,7 @@ export default function Library() {
           />
         </div>
         {/* Each view that was shown stays mounted out of sight, so a return shows it at once (LibraryViewHost). */}
-        <LibraryViewHost view={libView === "table" ? null : libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={selectFromUser} />
+        <LibraryViewHost view={libView === "table" ? null : libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={select} />
         {/* The list's keys, at the table's top right under its head row (the owner, 2026-12-04; on the toolbar before). */}
         {!inView && !tagShown && <span aria-hidden data-list-keys className="pointer-events-none absolute top-11 right-5 z-20 hidden items-center gap-1 whitespace-nowrap rounded-md bg-cm-bg-2/70 px-1.5 py-1 text-2xs text-cm-muted backdrop-blur-sm @min-[48rem]:inline-flex">
           <Kbd>J ↓</Kbd><Kbd>K ↑</Kbd> πλοήγηση
@@ -1609,22 +1571,20 @@ export default function Library() {
         </> : (
           <SetSplitColumn room={splitShown ? room : null} sets={sets} setsState={setsState} activeSetId={activeSetId}
             onActiveSetChange={chooseActiveSet} onSetUpsert={upsertSet} onRetrySets={refreshSets} onSetsChanged={onSetsChanged}
-            trackMenu={trackMenu} selectedTrackId={selected?.track.id} onOpenTrack={selectFromUser}
+            trackMenu={trackMenu} selectedTrackId={selected?.track.id} onOpenTrack={select}
             addToSet={stableAddToSet} onDropTrack={dropOnSet} paneDrawer={paneDrawer} onPaneDrawer={togglePane}
+            pickerPending={pickerPending && drawer === null} onPickerAck={onPickerAck}
             drawerHost={setDrawerHost} onPaneLayout={setPaneLayout} />
         )}
       </LibrarySplitColumn>}
 
       {/* side by side: in the shell's right rail, so beside a dock in the page column it runs to the window's bottom */}
+      {/* Keep the editor mounted while the Track column is hidden or folded so its draft survives. */}
       <PageRail inline={!wide}>
-      <Tabs
+      <div
         data-library-track-column
-        value={tab}
-        onValueChange={value => setTab(value as SidebarTab)}
         style={{ "--library-sidebar-width": `${rightPanelWidth}px` } as CSSProperties}
-        // Side by side the cards are the panel (the owner, 2026-12-02): no frame, fill or padding around them; the
-        // tabs are a card of their own that stays put above the scrolling ones.
-        className={cn("relative min-w-0 shrink-0 border-cm-border", wide
+        className={cn("relative flex min-w-0 shrink-0 flex-col border-cm-border", wide
           ? "h-full w-[var(--library-sidebar-width)] gap-3"
           : "gap-0 border-t", !trackShown && "hidden")}
       >
@@ -1636,74 +1596,54 @@ export default function Library() {
           collapse={{ side: "left", shortcut: RIGHT_PANEL_KEY }}
           {...rightHandleProps}
         />
-        {/* Above the aside, not inside it: the aside's scroll-fade-y mask would fade a sticky list. */}
-        <div data-rail-head className={cn("shrink-0 px-4 py-2.5", wide ? "glass-strong rounded-2xl" : "panel-head-edge")}>
-          <PanelTabs compact tabs={SIDEBAR_TABS} value={tab} ariaLabel="Καρτέλες εργαλείων" />
-        </div>
         <aside
           ref={inspectorRef}
           id="library-inspector"
-          aria-label="Εργαλεία και στοιχεία συλλογής"
+          aria-label="Track"
           tabIndex={-1}
           data-at-top="true"
           onScroll={(e) => markScrollEdges(e.currentTarget)}
           className={cn("scroll-fade-y min-w-0", wide ? "min-h-0 flex-1 overflow-y-auto" : "p-4")}
         >
-          {/* forceMount: the editor's unsaved draft survives a tab switch. */}
-          <TabsContent value="track" forceMount className="data-[state=inactive]:hidden">
-            <div aria-busy={selectionLoading}>
-              {selected ? (
-                <ProfileEditor
-                  key={selected.track.id}
-                  detail={selected}
-                  footerTarget={isDj ? null : profileFooter}
-                  onSaved={async () => {
-                    const id = selected.track.id;
-                    notifyFacetsChanged(); // the facet counts follow a profile edit, as the rows do
-                    bumpMembership();
-                    await Promise.all([
-                      load(params.get("q") ?? "", true),
-                      api.getTrack(id).then(detail => {
-                        announceProfile(id, queueRowFields(detail.profile)); // the editor writes its whole draft: decks, Set Builder, /tag follow
-                        setSelected(current => current?.track.id === id ? detail : current);
-                      }),
-                    ]);
-                  }}
-                  onLoadDeck={(deck) => loadOnDeck(deck, selected.track)}
-                  onReviewSoundCloud={providerWorkflows ? () => setSoundCloudReviewOpen(true) : undefined}
-                  flowFinder={isDj ? { open: drawer === "flow", controls: "library-flow-drawer", onToggle: () => toggleDrawer("flow"), buttonRef: flowButtonRef } : undefined}
-                  similarSound={{ open: drawer === "sound", controls: "library-sound-drawer", onToggle: () => toggleDrawer("sound"), buttonRef: soundButtonRef }}
-                  onSoundFamily={family => queryFromView(familyToken(family))}
-                />
-              ) : selectionLoading ? (
-                <GlassPanel className="p-4"><p role="status" className="py-6 text-center text-sm text-cm-muted">Φόρτωση track…</p></GlassPanel>
-              ) : (
-                <GlassPanel className="p-4">
-                  <EmptyState icon={Search} title="Δεν έχει επιλεγεί κομμάτι">
-                    Διάλεξε κομμάτι για να επεξεργαστείς το DJ προφίλ του.
-                  </EmptyState>
-                </GlassPanel>
-              )}
-            </div>
-          </TabsContent>
-          <TabsContent value="sets" forceMount className="data-[state=inactive]:hidden">
-            {/* The active set's panel is its own cards, as Set Builder's right panel. */}
-            <ActiveSetPanel
-              shown={tab === "sets" && trackShown}
-              sets={sets}
-              setsState={setsState}
-              onRetrySets={refreshSets}
-              activeSetId={activeSetId}
-              onCreateSet={newSetForCrate}
-              selectedTrack={selectedTrack}
-              onOpenTrack={selectFromSetPanel}
-            />
-          </TabsContent>
+          <div aria-busy={selectionLoading}>
+            {selected ? (
+              <ProfileEditor
+                key={selected.track.id}
+                detail={selected}
+                footerTarget={isDj ? null : profileFooter}
+                onSaved={async () => {
+                  const id = selected.track.id;
+                  notifyFacetsChanged(); // the facet counts follow a profile edit, as the rows do
+                  bumpMembership();
+                  await Promise.all([
+                    load(params.get("q") ?? "", true),
+                    api.getTrack(id).then(detail => {
+                      announceProfile(id, queueRowFields(detail.profile)); // the editor writes its whole draft: decks, Set Builder, /tag follow
+                      setSelected(current => current?.track.id === id ? detail : current);
+                    }),
+                  ]);
+                }}
+                onLoadDeck={(deck) => loadOnDeck(deck, selected.track)}
+                onReviewSoundCloud={providerWorkflows ? () => setSoundCloudReviewOpen(true) : undefined}
+                flowFinder={isDj ? { open: drawer === "flow", controls: "library-flow-drawer", onToggle: () => toggleDrawer("flow"), buttonRef: flowButtonRef } : undefined}
+                similarSound={{ open: drawer === "sound", controls: "library-sound-drawer", onToggle: () => toggleDrawer("sound"), buttonRef: soundButtonRef }}
+                onSoundFamily={family => queryFromView(familyToken(family))}
+              />
+            ) : selectionLoading ? (
+              <GlassPanel className="p-4"><p role="status" className="py-6 text-center text-sm text-cm-muted">Φόρτωση track…</p></GlassPanel>
+            ) : (
+              <GlassPanel className="p-4">
+                <EmptyState icon={Search} title="Δεν έχει επιλεγεί κομμάτι">
+                  Διάλεξε κομμάτι για να επεξεργαστείς το DJ προφίλ του.
+                </EmptyState>
+              </GlassPanel>
+            )}
+          </div>
         </aside>
         {/* Outside the scroll mask: reserves space instead of covering editor fields. */}
-        <div ref={setProfileFooter} hidden={!selected || tab !== "track" || isDj} role="group" aria-label="Αποθήκευση προφίλ"
+        <div ref={setProfileFooter} hidden={!selected || isDj} role="group" aria-label="Αποθήκευση προφίλ"
           className={cn("shrink-0 px-4 py-3", wide ? "glass-strong rounded-2xl" : "border-t border-cm-border bg-cm-bg-2/40 backdrop-blur-xl")} />
-      </Tabs>
+      </div>
       </PageRail>
       </div>
       {isDj && (
@@ -1735,7 +1675,7 @@ export default function Library() {
         returnFocus={() => soundButtonRef.current}
         fallbackFocus={() => inspectorRef.current}
       >
-        <SimilarSoundPanel seed={selected?.track ?? null} onOpen={selectFromUser}
+        <SimilarSoundPanel seed={selected?.track ?? null} onOpen={select}
           sortedBy={soundSort.seed?.kind === "track" ? soundSort.seed.id : null}
           onSortList={track => soundSort.seed?.kind === "track" && soundSort.seed.id === track.id ? soundSort.clear() : soundSort.sortBy({ kind: "track", id: track.id, label: track.title || track.file_name })}
           onDeck={(deck, id) => { api.getTrack(id).then(d => loadOnDeck(deck, d.track)).catch(() => toast.error("Το κομμάτι δεν φορτώθηκε")); }}
@@ -1764,16 +1704,16 @@ export default function Library() {
         </LibraryDrawer>
       ))}
       </div>
-      <Dialog open={nameDialog !== null} onOpenChange={open => { if (!open && !savingName) setNameDialog(null); }}>
+      <Dialog open={crateQuery !== null} onOpenChange={open => { if (!open && !savingName) setCrateQuery(null); }}>
         <DialogContent aria-describedby={undefined}>
-          <DialogHeader><DialogTitle>{nameDialog?.kind === "crate" ? "Αποθήκευση ως crate" : "Νέο set"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Αποθήκευση ως crate</DialogTitle></DialogHeader>
           <form onSubmit={saveNamedAction} className="space-y-4">
             <div className="block space-y-2">
-              <label htmlFor={nameInputId}>{nameDialog?.kind === "crate" ? "Όνομα crate" : "Τίτλος set"}</label>
+              <label htmlFor={nameInputId}>Όνομα crate</label>
               <Input id={nameInputId} required value={nameInput} disabled={savingName} onChange={event => setNameInput(event.target.value)} />
             </div>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" disabled={savingName} onClick={() => setNameDialog(null)}>Ακύρωση</Button>
+              <Button type="button" variant="outline" disabled={savingName} onClick={() => setCrateQuery(null)}>Ακύρωση</Button>
               <Button type="submit" disabled={savingName || !nameInput.trim()}>{savingName ? "Αποθήκευση…" : "Αποθήκευση"}</Button>
             </div>
           </form>
