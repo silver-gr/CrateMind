@@ -57,7 +57,9 @@ test("the Library's floating row and the bulk bar that follows the selection", (
   // 2026-12-04: no heading opens it any more); it stays mounted while hidden, and its X cancels the selection.
   // Never over a view drawn in the table's place: the selection waits for the return to the table.
   expect(library).toContain("const bulkShown = selectedIds.size > 0 && !inView;");
-  expect(library).toContain('<section ref={bulkBox} id="library-bulk-bar" aria-label="Μαζική επεξεργασία" hidden={!bulkShown} data-bulk-bar');
+  expect(library).toContain('<section ref={bulkBox} id="library-bulk-bar" aria-label="Μαζική επεξεργασία" hidden={!bulkShown || drawerOpen} data-bulk-bar');
+  // A body portal above the page: it steps aside while a drawer's scrim covers the table (2026-12-14).
+  expect(library).toContain("const drawerOpen = drawer !== null;");
   expect(library).toContain('<button type="button" aria-label="Ακύρωση επιλογής" onClick={() => setSelectedIds(new Set())}');
   // A new selection always starts on «Επιλεγμένα», never on «Όλα τα αποτελέσματα».
   expect(library).toContain("useEffect(() => { if (bulkShown) setBulkRequest(n => n + 1); }, [bulkShown]);");

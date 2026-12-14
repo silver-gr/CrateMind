@@ -5,11 +5,19 @@ import type { AppIcon as LucideIcon } from "../../lib/icons";
 
 const EASE_DRAWER = [0.32, 0.72, 0, 1] as const; // --ease-drawer
 
+/** The scrim of the app's dialogs (components/ui/dialog.tsx), here over the Library's table and the pane beside it. */
+export const DRAWER_SCRIM = "bg-cm-bg/55 backdrop-blur-[3px]";
+
 /**
- * A non-modal right drawer inside the Library. It slides over the
- * table and sidebar from the right edge with no scrim, so the table stays usable; reduced motion (MotionConfig)
- * leaves only the fade. Esc closes it unless a layer inside (a Select, a dialog) already handled the key.
- * Focus moves in on open and, when it was inside on close, back to `returnFocus()` (or `fallbackFocus()`).
+ * A drawer inside the Library. Since 2026-12-14 (the owner's) it slides in from the left, out of the views bar's edge
+ * (`left`: px from the page's left), and the rest of the page from there on, the table and the set or rating pane
+ * beside it, lies dimmed and blurred under a scrim; a click on the scrim closes the drawer. The box that holds both
+ * starts at `left` and clips, so the panel comes out of the bar's edge and never passes over the bar. Nothing here
+ * carries `data-state`: the decks' keys, the controller and J/K keep working while a drawer is open
+ * (lib/keyboardGuard.ts), so «Προτάσεις» and «Παρόμοιος ήχος» still follow the selection, which the track card beside
+ * the page shows. The page hides its bulk bar meanwhile. Reduced motion (MotionConfig) leaves only the fades.
+ * Esc closes it unless a layer inside (a Select, a dialog) already handled the key. Focus moves in on open and, when
+ * it was inside on close, back to `returnFocus()` (or `fallbackFocus()`).
  */
 export function LibraryDrawer({
   open,
@@ -17,7 +25,7 @@ export function LibraryDrawer({
   title,
   icon: Icon,
   width,
-  right,
+  left,
   onClose,
   returnFocus,
   fallbackFocus,
@@ -29,8 +37,8 @@ export function LibraryDrawer({
   icon: LucideIcon;
   /** CSS width, e.g. `min(384px, calc(100% - 48px))`. */
   width: string;
-  /** Px from the page's right edge, when the drawer opens at the Library part's edge (the active set beside it). */
-  right?: number;
+  /** Px from the page's left edge to the views bar's right edge, where the drawer comes out. */
+  left: number;
   onClose: () => void;
   returnFocus: () => HTMLElement | null;
   fallbackFocus: () => HTMLElement | null;
@@ -39,7 +47,7 @@ export function LibraryDrawer({
   return (
     <AnimatePresence>
       {open && (
-        <DrawerPanel key={id} id={id} title={title} icon={Icon} width={width} right={right} onClose={onClose}
+        <DrawerPanel key={id} id={id} title={title} icon={Icon} width={width} left={left} onClose={onClose}
           returnFocus={returnFocus} fallbackFocus={fallbackFocus}>
           {children}
         </DrawerPanel>
@@ -53,7 +61,7 @@ function DrawerPanel({
   title,
   icon: Icon,
   width,
-  right,
+  left,
   onClose,
   returnFocus,
   fallbackFocus,
@@ -77,7 +85,7 @@ function DrawerPanel({
 
   useEffect(() => {
     panelRef.current?.focus({ preventScroll: true });
-    // Window-level: clicking the table moves focus out of a non-modal drawer. Radix layers inside
+    // Window-level: the track card and the views bar stay in reach and take the focus out of the drawer. Radix layers inside
     // (Select, Dialog) prevent their own Esc, and React events bubble through portals.
     const onKey = (e: KeyboardEvent) => onEscape(e);
     window.addEventListener("keydown", onKey);
@@ -85,6 +93,18 @@ function DrawerPanel({
   }, []);
 
   return (
+    <div data-library-drawer-layer className="pointer-events-none absolute inset-y-0 right-0 z-40 overflow-hidden" style={{ left }}>
+    <motion.div
+      data-library-drawer-scrim
+      aria-hidden="true"
+      // The press must not take the focus out of the panel, or `close` would not send it back to the opener.
+      onMouseDown={event => event.preventDefault()}
+      onClick={close}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: { duration: 0.15 } }}
+      exit={{ opacity: 0, transition: { duration: 0.2 } }}
+      className={`pointer-events-auto absolute inset-0 ${DRAWER_SCRIM}`}
+    />
     <motion.section
       ref={panelRef}
       id={id}
@@ -93,11 +113,11 @@ function DrawerPanel({
       aria-labelledby={titleId}
       tabIndex={-1}
       inert={!present}
-      style={right === undefined ? { width } : { width, right }}
-      initial={{ x: "100%", opacity: 0 }}
+      style={{ width }}
+      initial={{ x: "-100%", opacity: 0 }}
       animate={{ x: 0, opacity: 1, transition: { duration: 0.3, ease: EASE_DRAWER, opacity: { duration: 0.15 } } }}
-      exit={{ x: "100%", opacity: 0, transition: { duration: 0.2, ease: EASE_DRAWER, opacity: { duration: 0.2 } } }}
-      className="cm-dense glass-strong absolute inset-y-0 right-0 z-40 flex flex-col rounded-l-2xl outline-none"
+      exit={{ x: "-100%", opacity: 0, transition: { duration: 0.2, ease: EASE_DRAWER, opacity: { duration: 0.2 } } }}
+      className="cm-dense glass-strong pointer-events-auto absolute inset-y-0 left-0 flex flex-col rounded-r-2xl outline-none"
     >
       <header className="flex shrink-0 items-center gap-2 border-b border-cm-border px-4 py-3">
         <Icon className="h-4 w-4 shrink-0 text-cm-cyan" aria-hidden="true" />
@@ -114,5 +134,6 @@ function DrawerPanel({
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
     </motion.section>
+    </div>
   );
 }

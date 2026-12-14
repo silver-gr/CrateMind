@@ -109,17 +109,31 @@ describe("the Library's wiring", () => {
     expect(library).toContain('<div ref={actionBox} className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">');
     expect(library).toMatch(/useEffect\(\(\) => \{\s*if \(splitPref && !tagShown\) focusBrowseList\(splitShown && inView \? "library-set" : "library"\);\s*\}, \[splitPref, splitShown, inView, tagShown\]\);/);
   });
-  test("every drawer opens at the part's edge, as «Ετικέτες» does (the owner, 2026-12-12)", () => {
-    // «Προτάσεις», «Παρόμοιος ήχος» and the two part drawers (one mapped element); the «Ετικέτες» drawer is gone (its tags
-    // live in «Φίλτρα» since 2026-12-12).
-    expect(library.match(/right=\{drawerRight\}/g)?.length).toBe(3);
-    expect(library.match(/right=\{/g)?.length).toBe(3);
-    expect(library).toContain("const drawerWidth = (px: number, room = 48) => `min(${px}px, calc(100% - ${(drawerRight ?? 0) + room}px))`;");
+  test("every drawer slides out of the views bar's edge and blurs the table and the pane beside it (the owner, 2026-12-14)", () => {
+    // «Προτάσεις», «Παρόμοιος ήχος» and the two part drawers (one mapped element). Until 2026-12-14 a drawer opened at
+    // the Library part's right edge and never lay over the pane beside it.
+    expect(library.match(/left=\{drawerLeft\}/g)?.length).toBe(3);
+    expect(library).not.toMatch(/drawerRight|right=\{/);
+    expect(library).toContain("const note = () => setDrawerLeft(Math.max(0, Math.round(bar.getBoundingClientRect().right - page.getBoundingClientRect().left)));");
+    expect(library).toContain("const drawerWidth = (px: number, room = 48) => `min(${px}px, calc(100% - ${room}px))`;");
     expect(library).toContain('width={drawerWidth(id === "continue" ? CONTINUE_DRAWER_WIDTH : 420, 24)}');
     expect(library).toContain("const FLOW_DRAWER_WIDTH = 950;");
     expect(library).toContain("width={drawerWidth(FLOW_DRAWER_WIDTH)}");
     expect(read("../src/components/FlowFinderPanel.tsx").match(/@min-\[54rem\]:grid-cols-3/g)?.length).toBe(2);
-    expect(read("../src/components/library/LibraryDrawer.tsx")).toContain("style={right === undefined ? { width } : { width, right }}");
+    // The bulk bar is a body portal above the page: it steps aside while a drawer's scrim covers the table.
+    expect(library).toContain("hidden={!bulkShown || drawerOpen} data-bulk-bar");
+    const drawer = read("../src/components/library/LibraryDrawer.tsx");
+    // One clipping box from the bar's edge to the page's right holds the scrim and the panel, so the panel never
+    // passes over the views bar on its way in.
+    expect(drawer).toContain('<div data-library-drawer-layer className="pointer-events-none absolute inset-y-0 right-0 z-40 overflow-hidden" style={{ left }}>');
+    expect(drawer).toContain('export const DRAWER_SCRIM = "bg-cm-bg/55 backdrop-blur-[3px]";');
+    expect(read("../src/components/ui/dialog.tsx")).toContain("bg-cm-bg/55 backdrop-blur-[3px]");
+    expect(drawer).toMatch(/data-library-drawer-scrim[\s\S]*?onMouseDown=\{event => event\.preventDefault\(\)\}\s*onClick=\{close\}/);
+    expect(drawer).toContain('initial={{ x: "-100%", opacity: 0 }}');
+    expect(drawer).toContain('exit={{ x: "-100%", opacity: 0, transition');
+    expect(drawer).toContain("absolute inset-y-0 left-0 flex flex-col rounded-r-2xl");
+    // No `data-state`: the decks' keys and the controller must not take an open drawer for a dialog (lib/keyboardGuard.ts).
+    expect(drawer).not.toMatch(/data-state=/);
   });
 });
 

@@ -925,7 +925,7 @@ export default function Library() {
     if (splitPref && !tagShown) focusBrowseList(splitShown && inView ? "library-set" : "library");
   }, [splitPref, splitShown, inView, tagShown]);
   useEffect(() => { if (splitShown && splitPart === "set") refreshSets(); }, [splitShown, splitPart, refreshSets]);
-  // The Library part's place on screen while split: the bulk bar centres on it, the «Ετικέτες» drawer opens at its edge.
+  // The Library part's place on screen while split: the bulk bar centres on it.
   const partRef = useRef<HTMLDivElement>(null);
   const [partBox, setPartBox] = useState<{ left: number; width: number } | null>(null);
   useLayoutEffect(() => {
@@ -944,6 +944,22 @@ export default function Library() {
     observer?.observe(pageRef.current!);
     return () => { window.removeEventListener("resize", note); observer?.disconnect(); };
   }, [splitShown]);
+
+  // Where a drawer comes out: the views bar's right edge, in px from the page's left. Measured while a drawer is open
+  // (a left panel shown inline, or the nav bar, moves the bar).
+  const [drawerLeft, setDrawerLeft] = useState(0);
+  const drawerOpen = drawer !== null;
+  useLayoutEffect(() => {
+    const bar = viewsBar.current, page = pageRef.current;
+    if (!drawerOpen || !bar || !page) return;
+    const note = () => setDrawerLeft(Math.max(0, Math.round(bar.getBoundingClientRect().right - page.getBoundingClientRect().left)));
+    note();
+    window.addEventListener("resize", note);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(note);
+    observer?.observe(bar);
+    observer?.observe(page);
+    return () => { window.removeEventListener("resize", note); observer?.disconnect(); };
+  }, [drawerOpen]);
 
   const [bulkRequest, setBulkRequest] = useState(0);
   // The bulk bar shows while rows are selected; a new selection always starts on «Επιλεγμένα», never on «Όλα».
@@ -1147,7 +1163,7 @@ export default function Library() {
   const bulkBar = typeof document === "undefined" ? null : createPortal(
     <div data-bulk-zone className="pointer-events-none fixed left-0 z-40 flex justify-center"
       style={bulkZone}>
-      <section ref={bulkBox} id="library-bulk-bar" aria-label="Μαζική επεξεργασία" hidden={!bulkShown} data-bulk-bar
+      <section ref={bulkBox} id="library-bulk-bar" aria-label="Μαζική επεξεργασία" hidden={!bulkShown || drawerOpen} data-bulk-bar
         className={cn("cm-nav-panel pointer-events-auto flex w-max max-w-[min(calc(100vw-2rem),var(--cm-bulk-max,64rem))] items-center gap-2 rounded-2xl border border-cm-contrast/10 bg-cm-bg-2/90 py-2 pr-2 pl-3 shadow-cm-3 backdrop-blur-xl [&>*:first-child]:min-w-0 [&>*:first-child]:flex-1", FADE_IN)}>
         <BulkTagBar
                 canAnalyze={capabilities.analysis}
@@ -1344,10 +1360,9 @@ export default function Library() {
     </span>
   );
 
-  // While split, every drawer opens at the Library part's right edge, never over the part beside it (the part starts
-  // at the page's left); `drawerWidth` keeps a drawer inside the Library part.
-  const drawerRight = splitShown && partBox ? pageWidth - partBox.width : undefined;
-  const drawerWidth = (px: number, room = 48) => `min(${px}px, calc(100% - ${(drawerRight ?? 0) + room}px))`;
+  // Every drawer comes out of the views bar's right edge (`drawerLeft`) and may lie over the table and the pane beside
+  // it, which the drawer's scrim dims and blurs (the owner, 2026-12-14); `drawerWidth` leaves `room` px of the page clear.
+  const drawerWidth = (px: number, room = 48) => `min(${px}px, calc(100% - ${room}px))`;
 
   return (
     <>
@@ -1571,7 +1586,7 @@ export default function Library() {
             id="library-flow-drawer"
             title="Προτάσεις"
             icon={Workflow}
-            right={drawerRight}
+            left={drawerLeft}
             // Three suggestion cards per row (the owner's measure, 2026-12-12).
             width={drawerWidth(FLOW_DRAWER_WIDTH)}
             onClose={() => setDrawer(null)}
@@ -1587,7 +1602,7 @@ export default function Library() {
         id="library-sound-drawer"
         title={SIMILAR_TITLE}
         icon={Ear}
-        right={drawerRight}
+        left={drawerLeft}
         width={drawerWidth(rightPanelWidth)}
         onClose={() => setDrawer(null)}
         returnFocus={() => soundButtonRef.current}
@@ -1606,7 +1621,7 @@ export default function Library() {
           id={libraryPartDrawerId(id)}
           title={word}
           icon={icon}
-          right={drawerRight}
+          left={drawerLeft}
           // «Συνέχεια» holds its two lists side by side, each wide enough for a row's «πριν …» to stand whole.
           width={drawerWidth(id === "continue" ? CONTINUE_DRAWER_WIDTH : 420, 24)}
           onClose={() => setDrawer(null)}
