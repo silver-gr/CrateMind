@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MutableRefObject, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type MutableRefObject, type PointerEvent, type ReactNode } from "react";
 import { animate, useReducedMotion } from "motion/react";
 import { usePref, type Prefs } from "../../lib/prefs";
 import { useTheme } from "../../lib/theme";
@@ -9,11 +9,16 @@ import { waveformColor, wavePaletteId } from "../../lib/wavePalette";
 import { gridColors, gridStyle, GRID_BAR_COLOR, GRID_BEAT_COLOR } from "../../lib/gridStyle";
 import { SECTION_COLOR } from "../../lib/sectionSpans";
 import { isPhraseTime, type SectionKind } from "../../lib/trackStructure";
+import { CURVE_EDIT_COPY } from "../../lib/transitions/copy";
+import {
+  curveBands, curveHit, editingShown, hitLines, moveCurve, pointLabel, pointXY, pressCurve, releaseCurve, removePoint, samplesLine,
+  type CurveBands, type CurveEdit, type CurveFamily, type CurveGeo, type CurveGesture, type CurveHit, type CurveSelection, type CurveSide,
+} from "../../lib/transitions/curveEdit";
 import type { CurveSet, Lane } from "../../lib/transitions/curves";
 import { PLAY_SIZE } from "../../lib/transitions/editorLayout";
 import { lanePartRects, type LaneLabelExclusions } from "../../lib/transitions/laneParts";
 import { phraseBars } from "../../lib/transitions/structurePlacement";
-import type { LoopBeats } from "../../lib/transitions/types";
+import { FAMILY_KEY, type CurveLine, type CurvePointKey, type LoopBeats } from "../../lib/transitions/types";
 import {
   applyWheel, audioToSource, audioToX, curveLevel, curvePolyline, DRAG_THRESHOLD_PX, GRID_BAR_EVERY, gridDensity, hitTestWindow, LANE_GAP,
   laneBeats, laneColumns, markLabelPlacement, NARROW_WINDOW_PX, nudgeInLane, nudgeInLaneBar, playheadXs, rubberband, snapWindow, sourceToAudio,
@@ -58,10 +63,24 @@ export interface TransitionWaveformProps {
   /** Controls drawn over the stage at fixed places: siblings of the lanes, never inside them (the lanes capture the
    *  pointer on press and read the arrow keys). */
   slots?: StageSlots;
+  /** Curves shaped by hand (D16 of the custom-curves plan); null or absent: the lanes edit no curve. */
+  edit?: CurveEdit | null;
+  /** The pointer lit a family's line (null: it left the lanes). */
+  onCurveHover?(family: CurveFamily | null): void;
+  onCurveSelect?(selected: CurveSelection | null): void;
+  /** A committed line: one undo step per pointer gesture (`foldKey` only for keys that should fold). */
+  onCurveChange?(family: CurveFamily, side: CurveSide, line: CurveLine, foldKey?: string): void;
+  /** A press on a line of a window that cannot take points. */
+  onCurveBlocked?(): void;
+  /** Set to a function that aborts a running point drag: true when there was one (the held button then commits nothing). */
+  cancelCurveRef?: MutableRefObject<(() => boolean) | null>;
 }
 
 /** How much of a curve stays while another one is focused. */
 const CURVE_FADED = 0.22;
+/** Each family's colour on the lanes, as `drawCurves` paints it. */
+const CURVE_INK: Record<CurveFamily, string> = { volume: "--cm-blue", eq: "--cm-amber", filter: "--cm-magenta" };
+const SAMPLE_PICK = { volume: "volume", eq_lo: "eqLo", filter: "filter" } as const;
 
 /** What the editor puts on the stage: «Παράθυρο» at the outgoing lane's top right, the zoom at the incoming lane's
  *  bottom left, «Είσοδος» at its bottom right, preview between the lanes and the warnings and «Διάρκεια» in the strip. */
@@ -399,38 +418,138 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     ctx.globalAlpha = 1;
   }
 
-  function drawCurves(ctx: CanvasRenderingContext2D, curves: CurveSet, x0: number, x1: number) {
-    const ly = lanes();
+  // ---- curves shaped by hand -------------------------------------------------------------------------------
+  /** The running point drag (null: none). */
+  const curveDrag = useRef<(CurveGesture & { pointerId: number }) | null>(null);
+  /** The handle under the pointer, for its label. */
+  const hoverPoint = useRef<CurveSelection | null>(null);
+  /** The family this stage lit through `onCurveHover` (null: none). */
+  const litByHover = useRef<CurveFamily | null>(null);
+
+  /** The curve bands in the lanes' CSS px. */
+  function bandsNow(): CurveBands {
     const { dpr } = size.current;
-    const outerInset = laneLabelGeometry("top", live.current.props.laneHeight * dpr, dpr).tintTop / dpr;
+    const height = live.current.props.laneHeight;
+    return curveBands(height, laneLabelGeometry("top", height * dpr, dpr).tintTop / dpr);
+  }
+
+  function curveGeoNow(): CurveGeo {
+    const { winStart, winEnd } = maps(shown());
+    const g = geom();
+    return { x0: audioToX(g, winStart), x1: audioToX(g, winEnd), bands: bandsNow() };
+  }
+
+  /** The family drawn lit: the dialog's (a line under the pointer, else a row), only the row's under `EDIT_MIN_PX`. */
+  function litFamily(geo: CurveGeo): CurveFamily | null {
+    const P = live.current.props;
+    return P.edit && editingShown(geo) ? P.edit.family : P.focusCurve ?? null;
+  }
+
+  /** A line drawn from its points: the running drag's, else the stored one; null: draw the samples. */
+  function pointsShown(key: CurvePointKey, side: CurveSide): CurveLine | null {
+    const g = curveDrag.current;
+    if (g && FAMILY_KEY[g.family] === key && g.side === side) return g.line;
+    return live.current.props.edit?.stored?.[key]?.[side] ?? null;
+  }
+
+  function curveHitAt(x: number, y: number, geo = curveGeoNow()): CurveHit {
+    const P = live.current.props, E = P.edit;
+    if (!E) return null;
+    const c = P.curves;
+    const lines = hitLines(E, (key, side) => (c ? samplesLine(c[side][SAMPLE_PICK[key]]) : null), curveDrag.current);
+    return curveHit(x, y, geo, lines, E.family, E.selected);
+  }
+
+  function light(family: CurveFamily | null) {
+    if (litByHover.current === family) return;
+    litByHover.current = family;
+    live.current.props.onCurveHover?.(family);
+  }
+
+  /** The handles of the lit family (6 px and a white ring when selected or dragged), then the label of the handle under
+   *  the pointer or dragged, in what is heard. Painted after the bracket. */
+  function drawHandles(ctx: CanvasRenderingContext2D, geo: CurveGeo) {
+    const E = live.current.props.edit;
+    const family = E?.family;
+    if (!E || !family || !E.lines || !E.playable || !E.editable.includes(family) || !editingShown(geo)) return;
+    const { dpr, w, h } = size.current;
+    const key = FAMILY_KEY[family];
+    const g = curveDrag.current;
+    const ink = color(CURVE_INK[family]);
+    for (const side of ["out", "in"] as const) {
+      const line = g && g.family === family && g.side === side ? g.line : E.lines[side];
+      line.forEach((p, index) => {
+        const { x, y } = pointXY(geo, key, side, p);
+        const active = g ? g.family === family && g.side === side && g.index === index : E.selected?.side === side && E.selected.index === index;
+        ctx.beginPath();
+        ctx.arc(x * dpr, y * dpr, (active ? 6 : 4.5) * dpr, 0, 2 * Math.PI);
+        ctx.fillStyle = ink;
+        ctx.fill();
+        ctx.lineWidth = 1.5 * dpr;
+        ctx.strokeStyle = active ? "#ffffff" : "#000000";
+        ctx.stroke();
+      });
+    }
+    const at = g && g.family === family ? { side: g.side, index: g.index, line: g.line }
+      : hoverPoint.current ? { ...hoverPoint.current, line: E.lines[hoverPoint.current.side] } : null;
+    const point = at?.line[at.index];
+    if (!at || !point || key !== "volume") return;
+    const text = pointLabel(key, point[1]);
+    const { x, y } = pointXY(geo, key, at.side, point);
+    const fontPx = 10, pad = 3, height = fontPx + 4;
+    ctx.font = `500 ${Math.round(fontPx * dpr)}px ${color("--font-mono", "ui-monospace, monospace")}`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    const width = ctx.measureText(text).width / dpr + 2 * pad;
+    // Above the point, below it near the lane's top; 4 px inside the canvas.
+    let top = y - 9 - height;
+    if (top < lanes()[at.side].top + 4) top = y + 9;
+    const left = Math.min(Math.max(4, x - width / 2), w - 4 - width);
+    top = Math.min(Math.max(4, top), h - 4 - height);
+    ctx.globalAlpha = 0.7;
+    ctx.fillStyle = "#000000";
+    ctx.beginPath();
+    ctx.roundRect(left * dpr, top * dpr, width * dpr, height * dpr, (height / 2) * dpr);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = ink;
+    ctx.fillText(text, (left + pad) * dpr, (top + height / 2) * dpr);
+  }
+
+  function drawCurves(ctx: CanvasRenderingContext2D, curves: CurveSet, x0: number, x1: number) {
+    const geo: CurveGeo = { x0, x1, bands: bandsNow() };
     const bands = [
-      { lane: curves.out, top: ly.out.top + outerInset + 5, bottom: ly.out.bottom - 5 },
-      { lane: curves.in, top: ly.in.top + 5, bottom: ly.in.bottom - outerInset - 5 },
+      { side: "out" as const, lane: curves.out, ...geo.bands.out },
+      { side: "in" as const, lane: curves.in, ...geo.bands.in },
     ];
     const any = (pick: (l: Lane) => Float32Array) => [curves.out, curves.in].some(l => pick(l).some(v => v !== 0));
     const eqActive = any(l => l.eqLo) || any(l => l.eqMid) || any(l => l.eqHi);
     const multiBand = any(l => l.eqMid) || any(l => l.eqHi);
     const filterActive = any(l => l.filter);
-    const families: { kind: "volume" | "eq" | "filter"; pick: (l: Lane) => Float32Array; color: string; active: boolean; dashed: boolean }[] = [
+    const families: { kind: "volume" | "eq" | "filter"; key?: CurvePointKey; pick: (l: Lane) => Float32Array; color: string; active: boolean; dashed: boolean }[] = [
       // Dashed: an HP/LP ramp often runs exactly along the volume line («Λιώσιμο», «Διάλυση») and would be hidden under it.
-      { kind: "filter", pick: l => l.filter, color: color("--cm-magenta"), active: filterActive, dashed: true },
-      { kind: "eq", pick: l => l.eqLo, color: color("--cm-amber"), active: eqActive, dashed: false },
+      { kind: "filter", key: "filter", pick: l => l.filter, color: color("--cm-magenta"), active: filterActive, dashed: true },
+      { kind: "eq", key: "eq_lo", pick: l => l.eqLo, color: color("--cm-amber"), active: eqActive, dashed: false },
       ...(multiBand ? [
         { kind: "eq" as const, pick: (l: Lane) => l.eqMid, color: color("--cm-amber"), active: true, dashed: true },
         { kind: "eq" as const, pick: (l: Lane) => l.eqHi, color: color("--cm-amber"), active: true, dashed: true },
       ] : []),
-      { kind: "volume", pick: l => l.volume, color: color("--cm-blue"), active: true, dashed: false },
+      { kind: "volume", key: "volume", pick: l => l.volume, color: color("--cm-blue"), active: true, dashed: false },
     ];
     // Inactive families first (35 %), active ones on top, and a focused family last at full strength over the faded rest.
-    const focus = live.current.props.focusCurve ?? null;
+    const focus = litFamily(geo);
     const rank = (f: typeof families[number]) => (f.kind === focus ? 2 : f.active ? 1 : 0);
     for (const pass of [0, 1, 2]) {
       for (const f of families) {
         if (rank(f) !== pass) continue;
-        const alpha = (f.active ? 1 : 0.35) * (focus && f.kind !== focus ? CURVE_FADED : 1);
-        for (const { lane, top, bottom } of bands) {
-          const levels = Array.from(f.pick(lane), v => curveLevel(f.kind, v));
-          strokeCurve(ctx, curvePolyline(levels, x0, x1, top, bottom), f.color, alpha, f.dashed);
+        const alpha = (f.active || f.kind === focus ? 1 : 0.35) * (focus && f.kind !== focus ? CURVE_FADED : 1);
+        for (const { side, lane, top, bottom } of bands) {
+          // A line with points is drawn from them (exact): the running drag's, else the stored one; else the samples.
+          const own = f.key ? pointsShown(f.key, side) : null;
+          const key = f.key;
+          const pts = own && key ? own.flatMap(p => { const at = pointXY(geo, key, side, p); return [at.x, at.y]; })
+            : curvePolyline(Array.from(f.pick(lane), v => curveLevel(f.kind, v)), x0, x1, top, bottom);
+          strokeCurve(ctx, pts, f.color, alpha, f.dashed);
         }
       }
     }
@@ -497,6 +616,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
+    drawHandles(ctx, { x0, x1, bands: bandsNow() });
 
     const play = P.playhead();
     if (play) {
@@ -610,6 +730,11 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     if (!r) return e.clientX;
     return r.width > 0 ? (e.clientX - r.left) * (size.current.w / r.width) : e.clientX - r.left;
   };
+  const localY = (e: { clientY: number }) => {
+    const r = wrap.current?.getBoundingClientRect();
+    if (!r) return e.clientY;
+    return r.height > 0 ? (e.clientY - r.top) * (size.current.h / r.height) : e.clientY - r.top;
+  };
 
   function hitAt(x: number): WindowHit {
     const { winStart, winEnd } = maps(shown());
@@ -623,11 +748,128 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     el.style.cursor = hit === "start" || hit === "end" ? "ew-resize" : hit === "body" ? (dragging ? "grabbing" : "grab") : props.onSeek ? "pointer" : "default";
   }
 
+  function setCurveCursor(kind: "point" | "line", dragging: boolean) {
+    const el = wrap.current;
+    if (el) el.style.cursor = kind === "line" ? "copy" : dragging ? "grabbing" : "grab";
+  }
+
+  /** A press on a handle grabs it; a press on the lit line adds a point (on a window that cannot take one it says
+   *  why). A line of a family not lit yet is lit first. False: the press is the window's. */
+  function curveDown(e: PointerEvent<HTMLDivElement>, x: number): boolean {
+    const P = live.current.props, E = P.edit;
+    if (!E) return false;
+    const y = localY(e);
+    const hit = curveHitAt(x, y);
+    if (hit?.kind !== "point" && hit?.kind !== "line") return false;
+    // Alt + a press in the window still moves the entry.
+    if (hit.kind === "line" && e.altKey) return false;
+    if (!E.playable) { P.onCurveBlocked?.(); return true; }
+    if (hit.family !== E.family || !E.lines) { light(hit.family); return true; }
+    curveDrag.current = { ...pressCurve(hit, E.lines, E.halfBars, x, y), pointerId: e.pointerId };
+    hoverPoint.current = null;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.focus({ preventScroll: true });
+    setCurveCursor("point", true);
+    stableDraw();
+    return true;
+  }
+
+  /** A running point drag follows the pointer (true while one runs). */
+  function curveMove(e: PointerEvent<HTMLDivElement>, x: number): boolean {
+    const g = curveDrag.current;
+    if (!g) return false;
+    if (g.pointerId !== e.pointerId) return true;
+    const next = moveCurve(g, x, localY(e), curveGeoNow(), live.current.props.edit?.halfBars ?? []);
+    if (next !== g) { curveDrag.current = { ...next, pointerId: g.pointerId }; stableDraw(); }
+    return true;
+  }
+
+  /** With no button down: a line or handle within reach lights its family and sets the cursor (true); the lit family
+   *  stays over empty lane. */
+  function curveHover(x: number, y: number): boolean {
+    if (!live.current.props.edit) return false;
+    const hit = curveHitAt(x, y);
+    const point = hit?.kind === "point" ? { side: hit.side, index: hit.index } : null;
+    let changed = point?.side !== hoverPoint.current?.side || point?.index !== hoverPoint.current?.index;
+    hoverPoint.current = point;
+    if (hit?.kind !== "point" && hit?.kind !== "line") {
+      if (changed) stableDraw();
+      return false;
+    }
+    light(hit.family);
+    if (hover.current) { hover.current = null; changed = true; }
+    setCurveCursor(hit.kind, false);
+    if (changed) stableDraw();
+    return true;
+  }
+
+  /** The release of a point drag: one commit, then the point is selected; a cancelled one changes nothing. */
+  function curveUp(e: PointerEvent<HTMLDivElement>, cancelled: boolean): boolean {
+    const g = curveDrag.current;
+    if (!g || g.pointerId !== e.pointerId) return false;
+    curveDrag.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    const P = live.current.props;
+    if (!cancelled) {
+      const { line, select } = releaseCurve(g);
+      if (line) P.onCurveChange?.(g.family, g.side, line);
+      P.onCurveSelect?.(select);
+    }
+    const x = localX(e);
+    if (!curveHover(x, localY(e))) setCursor(hitAt(x), false);
+    stableDraw();
+    return true;
+  }
+
+  /** Escape during a point drag (the dialog asks through `cancelCurveRef`): the drag ends where it began. */
+  function cancelCurve(): boolean {
+    const g = curveDrag.current;
+    if (!g) return false;
+    curveDrag.current = null;
+    const el = wrap.current;
+    if (el?.hasPointerCapture(g.pointerId)) el.releasePointerCapture(g.pointerId);
+    setCursor(null, false);
+    stableDraw();
+    return true;
+  }
+  const cancelLatest = useRef(cancelCurve);
+  cancelLatest.current = cancelCurve;
+  const cancelCurveRef = props.cancelCurveRef;
+  useEffect(() => {
+    if (!cancelCurveRef) return undefined;
+    const cancel = () => cancelLatest.current();
+    cancelCurveRef.current = cancel;
+    return () => { if (cancelCurveRef.current === cancel) cancelCurveRef.current = null; };
+  }, [cancelCurveRef]);
+
+  /** A double-click on a handle that is not an end removes it. */
+  function onDoubleClick(e: MouseEvent<HTMLDivElement>) {
+    const P = live.current.props, E = P.edit;
+    if (!E?.lines || !E.family || !E.playable || curveDrag.current) return;
+    const hit = curveHitAt(localX(e), localY(e));
+    if (hit?.kind !== "point" || hit.family !== E.family) return;
+    const line = removePoint(E.lines[hit.side], hit.index, FAMILY_KEY[hit.family], hit.side);
+    if (!line) return;
+    hoverPoint.current = null;
+    P.onCurveChange?.(hit.family, hit.side, line);
+    P.onCurveSelect?.(null);
+  }
+
+  function onLeave() {
+    if (drag.current || curveDrag.current) return;
+    const redraw = hover.current != null || hoverPoint.current != null;
+    hover.current = null;
+    hoverPoint.current = null;
+    light(null);
+    if (redraw) stableDraw();
+  }
+
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
-    if (e.button !== 0 || !e.isPrimary) return;
+    if (e.button !== 0 || !e.isPrimary || e.ctrlKey) return;
     // Interrupt a running spring from its presented value: the new drag starts where the window is drawn.
     if (anim.current) { anim.current.stop(); anim.current = null; }
     const x = localX(e);
+    if (curveDown(e, x)) return;
     const hit = hitAt(x);
     const mode: DragMode = hit === "start" || hit === "end" ? hit : hit === "body" ? (e.altKey ? "in" : "body") : "click";
     drag.current = { mode, pointerId: e.pointerId, startX: x, origin: shown(), moved: false };
@@ -638,9 +880,11 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
 
   function onPointerMove(e: PointerEvent<HTMLDivElement>) {
     const x = localX(e);
+    if (curveMove(e, x)) return;
     const d = drag.current;
     if (!d || d.pointerId !== e.pointerId) {
       if (d) return;
+      if (curveHover(x, localY(e))) return;
       const hit = hitAt(x);
       if (hit !== hover.current) { hover.current = hit; setCursor(hit, false); stableDraw(); }
       return;
@@ -691,6 +935,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
   }
 
   function endDrag(e: PointerEvent<HTMLDivElement>, cancelled: boolean) {
+    if (curveUp(e, cancelled)) return;
     const d = drag.current;
     if (!d || d.pointerId !== e.pointerId) return;
     drag.current = null;
@@ -715,6 +960,20 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     if (d.mode === "body") settle(snapWindow(cur, bounds[0], bounds[1], "bar"));
     else if (d.mode === "in") settle(snapWindow(cur, bounds[0], bounds[1], "beat"));
     else commit(cur);
+  }
+
+  /** Delete or Backspace removes the selected point (not an end); called before `onKeyDown`. */
+  function onCurveDelete(e: KeyboardEvent<HTMLDivElement>): boolean {
+    if ((e.key !== "Delete" && e.key !== "Backspace") || e.altKey || e.ctrlKey || e.metaKey) return false;
+    const P = live.current.props, E = P.edit, sel = E?.selected;
+    if (!E || !sel || !E.family || !E.lines || !E.playable || curveDrag.current || !editingShown(curveGeoNow())) return false;
+    const line = removePoint(E.lines[sel.side], sel.index, FAMILY_KEY[E.family], sel.side);
+    if (!line) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    P.onCurveChange?.(E.family, sel.side, line);
+    P.onCurveSelect?.(null);
+    return true;
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
@@ -790,12 +1049,14 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
         onPointerMove={onPointerMove}
         onPointerUp={e => endDrag(e, false)}
         onPointerCancel={e => endDrag(e, true)}
-        onPointerLeave={() => { if (!drag.current && hover.current) { hover.current = null; stableDraw(); } }}
-        onKeyDown={onKeyDown}
+        onPointerLeave={onLeave}
+        onDoubleClick={onDoubleClick}
+        onKeyDown={e => { if (!onCurveDelete(e)) onKeyDown(e); }}
       >
         <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden="true" />
         <span id={describedBy} className="sr-only">
           {windowDescription(out.grid, win.outStartS, win.bars)}. {WAVEFORM_COPY.hint}
+          {props.edit?.family && props.edit.editable.includes(props.edit.family) ? ` ${CURVE_EDIT_COPY.hint}` : null}
         </span>
       </div>
       {slots?.play && <div data-stage-play className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2" style={{ top: laneHeight + LANE_GAP / 2 }}>{slots.play}</div>}

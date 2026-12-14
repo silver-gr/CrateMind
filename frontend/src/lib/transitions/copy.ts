@@ -118,6 +118,12 @@ export const EDITOR_COPY = {
   unmixableChip: "Χωρίς μίξη",
 } as const;
 
+/** Curves shaped by hand on the lanes: the lanes' description while a line is lit, and why a window takes no points. */
+export const CURVE_EDIT_COPY = {
+  hint: "Πάτα πάνω στη φωτεινή γραμμή για νέο σημείο σε bar ή μισό bar· σύρε ένα σημείο πάνω-κάτω για την τιμή του και δεξιά-αριστερά ανά μισό bar· διπλό κλικ το σβήνει.",
+  notPlayable: "Το παράθυρο δεν χωράει με αυτή τη διάρκεια: άλλαξε τη διάρκεια για να σχεδιάσεις.",
+} as const;
+
 /** «Χρονισμός από τη δομή»: the switch, its per-pair hint and the two lane markers. */
 export const STRUCTURE_COPY = {
   toggle: "Χρονισμός από τη δομή", scope: "για όλες τις μεταβάσεις", scopeTip: "Ισχύει για όλες τις μεταβάσεις",

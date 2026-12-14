@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
-  EDITOR_COPY, EQ_LABELS, FILTER_LABELS, LOOP_LABELS, MIX_COPY, PRESET_BLURBS, PRESET_GROUP_LABELS, PRESET_LABELS, REASON_LABELS, VOLUME_LABELS,
+  CURVE_EDIT_COPY, EDITOR_COPY, EQ_LABELS, FILTER_LABELS, LOOP_LABELS, MIX_COPY, PRESET_BLURBS, PRESET_GROUP_LABELS, PRESET_LABELS, REASON_LABELS, VOLUME_LABELS,
   STRUCTURE_COPY, describeAuto, loopLabel, presetLabel, reasonLabel, stretchChip, structureHint,
 } from "../src/lib/transitions/copy";
 import { tempoDeviation, tempoMatchRate } from "../src/lib/transitions/planner";
@@ -109,6 +109,14 @@ describe("transition copy", () => {
     }
     expect(MIX_COPY.unmixable).toBe("χωρίς μίξη");
     expect(MIX_COPY.editorTitle).toBe("Επεξεργασία μετάβασης");
+  });
+
+  test("the words for shaping a curve by hand are Greek-only", () => {
+    for (const label of Object.values(CURVE_EDIT_COPY)) {
+      expect(stray(label)).toEqual([]);
+      expect(label).toMatch(GREEK);
+    }
+    expect(CURVE_EDIT_COPY.notPlayable).toBe("Το παράθυρο δεν χωράει με αυτή τη διάρκεια: άλλαξε τη διάρκεια για να σχεδιάσεις.");
   });
 });
 

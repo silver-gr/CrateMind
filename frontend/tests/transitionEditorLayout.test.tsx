@@ -288,7 +288,8 @@ describe("header and the unsaved-changes card", () => {
   test("the card dims the editor, Escape goes back, and its three buttons stand in order", () => {
     expect(dialog).toContain("inert={confirmClose}");
     // Escape follows the card's disabled buttons: while its save runs it does nothing (the body stays inert).
-    expect(dialog).toMatch(/onEscapeKeyDown=\{e => \{ if \(confirmClose\) \{ e\.preventDefault\(\); if \(!saving\) keepEditing\(\); \} \}\}/);
+    // Then the curve step (custom-curves plan, «The interaction» 4): a running point drag, the selected point, the close.
+    expect(dialog).toMatch(/onEscapeKeyDown=\{e => \{ if \(confirmClose\) \{ e\.preventDefault\(\); if \(!saving\) keepEditing\(\); return; \}\s*(?:\/\/[^\n]*\s*)?const step = escapeStep\(\{ dragging: cancelCurveRef\.current\?\.\(\) \?\? false, selected: shownSelected != null \}\);\s*if \(step === "point"\) setSelected\(null\);\s*if \(step !== "close"\) e\.preventDefault\(\);\s*\}\}/);
     // A second close request while the card is open keeps the control the card hands the focus back to.
     expect(dialog).toMatch(/if \(!dirty\) \{ onClose\(\); return; \}\s*if \(confirmClose\) return;/);
     // The card loops Tab over its own buttons (the dialog's loop would wrap onto the inert editor).

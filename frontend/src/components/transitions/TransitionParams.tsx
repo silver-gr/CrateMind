@@ -1,7 +1,7 @@
 import { useId, useRef } from "react";
 import { cn } from "../../lib/cn";
-import { EQ_LABELS, FILTER_LABELS, MIX_COPY, VOLUME_LABELS, loopLabel } from "../../lib/transitions/copy";
-import { EQ_CURVES, FILTER_CURVES, LOOP_BEATS, VOLUME_CURVES, type LoopBeats, type TransitionParams as Params } from "../../lib/transitions/types";
+import { EQ_LABELS, FILTER_LABELS, MIX_COPY, PRESET_LABELS, VOLUME_LABELS, loopLabel } from "../../lib/transitions/copy";
+import { EQ_CURVES, FAMILY_KEY, FILTER_CURVES, LOOP_BEATS, VOLUME_CURVES, type LoopBeats, type TransitionParams as Params } from "../../lib/transitions/types";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 
 interface Option { value: string; label: string; disabled?: boolean }
@@ -17,6 +17,9 @@ export const PARAM_FIELDS: readonly { key: CurveKey; curve: CurveFamily; label: 
   { key: "eq_curve", curve: "eq", label: MIX_COPY.eq, family: "bg-cm-amber", options: opts(EQ_CURVES, EQ_LABELS) },
   { key: "filter_curve", curve: "filter", label: MIX_COPY.filter, family: "bg-cm-magenta", options: opts(FILTER_CURVES, FILTER_LABELS) },
 ];
+
+/** Shown first in a row whose family holds a hand-shaped line. */
+const CUSTOM_OPTION: Option = { value: "custom", label: PRESET_LABELS.custom, disabled: true };
 
 /** «Χωρίς loop» then 1..16 beats; a loop longer than the window (4 beats per bar) is disabled, as the backend rejects it. */
 export function loopOptions(bars: number): Option[] {
@@ -64,13 +67,22 @@ export function TransitionParams({ value, onChange, onFocusCurve }: {
   onFocusCurve?(curve: CurveFamily | null): void;
 }) {
   const cut = value.preset === "none";
+  // A family with a line shaped by hand reads «Προσαρμογή» (not choosable); choosing any name drops its lines.
+  const shaped = (curve: CurveFamily) => {
+    const shape = value.curve_points?.[FAMILY_KEY[curve]];
+    return !!(shape?.out?.length || shape?.in?.length);
+  };
   return (
     <div className="flex flex-col gap-1.5">
-      {PARAM_FIELDS.map(f => (
-        <Field key={f.key} label={f.label} family={f.family} value={value[f.key]} options={f.options} disabled={cut}
-          onValue={v => onChange({ [f.key]: v } as Partial<Params>)}
-          onFocusRow={onFocusCurve && (on => onFocusCurve(on ? f.curve : null))} />
-      ))}
+      {PARAM_FIELDS.map(f => {
+        const custom = shaped(f.curve);
+        return (
+          <Field key={f.key} label={f.label} family={f.family} value={custom ? "custom" : value[f.key]}
+            options={custom ? [CUSTOM_OPTION, ...f.options] : f.options} disabled={cut}
+            onValue={v => { if (v !== "custom") onChange({ [f.key]: v } as Partial<Params>); }}
+            onFocusRow={onFocusCurve && (on => onFocusCurve(on ? f.curve : null))} />
+        );
+      })}
       <Field label={MIX_COPY.loop} family="bg-cm-amber/50" value={value.loop_beats == null ? "none" : String(value.loop_beats)}
         options={loopOptions(value.bars)} disabled={cut}
         onValue={v => onChange({ loop_beats: v === "none" ? null : (Number(v) as LoopBeats) })} />

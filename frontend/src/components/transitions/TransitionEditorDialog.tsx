@@ -19,8 +19,10 @@ import { useTrackCues } from "../../lib/trackCues";
 import { useDownbeat } from "../../lib/trackDownbeat";
 import { useTrackStructure } from "../../lib/trackStructureStore";
 import { PAIR_COPY, bracketEdges, bracketWindow } from "../../lib/transitions/brackets";
-import { CONTROL_COPY, EDITOR_COPY, MIX_COPY, STRUCTURE_COPY, flagChips, stretchChip, structureHint } from "../../lib/transitions/copy";
-import { sampleCurves } from "../../lib/transitions/curves";
+import { CONTROL_COPY, CURVE_EDIT_COPY, EDITOR_COPY, MIX_COPY, STRUCTURE_COPY, flagChips, stretchChip, structureHint } from "../../lib/transitions/copy";
+import { escapeStep, halfBarUs, type CurveSelection, type CurveSide } from "../../lib/transitions/curveEdit";
+import { lineError } from "../../lib/transitions/curvePoints";
+import { sampleCurves, seedLine } from "../../lib/transitions/curves";
 import {
   fitView, LANE_GAP, nudgeInLane, nudgeInLaneBar, snapWindow, stageHeight, stepBeat, viewMaxBars, windowAudioS, zoomView,
   type LaneSpec, type TransitionView, type WindowState,
@@ -33,7 +35,7 @@ import { laneParts } from "../../lib/transitions/laneParts";
 import { isMixable } from "../../lib/transitions/mixable";
 import { resolveAnchors, tempoDeviation, tempoMatchRate, type LaneInput } from "../../lib/transitions/planner";
 import { bassEntryS, bassStopS } from "../../lib/transitions/structurePlacement";
-import { pairKey, type SetTransition } from "../../lib/transitions/types";
+import { FAMILY_KEY, pairKey, type CurveLine, type SetTransition } from "../../lib/transitions/types";
 import type { SetTrackRow, Track } from "../../lib/types";
 import { usePartChips } from "../../lib/usePartChips";
 import type { StripBracket } from "../structure/PartStrip";
@@ -63,6 +65,8 @@ export interface TransitionEditorDialogProps {
 
 const trackName = (t: Track) => t.title || t.file_name;
 const beatOf = (grid: BeatGrid, t: number) => barSeconds(grid, t) / 4;
+/** The families whose lines can be shaped on the lanes. */
+const EDITABLE_CURVES: readonly CurveFamily[] = ["volume"];
 /** Space toggles the preview unless a control that owns Space (or typing) has focus. */
 const OWNS_SPACE = 'button, input, textarea, select, a[href], [role="combobox"], [role="switch"], [role="slider"], [role="option"], [role="menuitem"], [contenteditable="true"]';
 
@@ -153,8 +157,17 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   const dirty = isDirty(state);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  /** The family whose line the pointer lit on the lanes, and the point selected on that family's lines. */
+  const [lineCurve, setLineCurve] = useState<CurveFamily | null>(null);
+  const [selected, setSelected] = useState<CurveSelection | null>(null);
+  /** The stage's abort of a running point drag (Escape). */
+  const cancelCurveRef = useRef<(() => boolean) | null>(null);
   // A reloaded row (save, reset, another view) replaces a clean draft; an edit in progress is kept.
-  useEffect(() => { if (!dirtyRef.current) dispatch({ type: "load", row: transition }); }, [transition]);
+  useEffect(() => {
+    if (dirtyRef.current) return;
+    dispatch({ type: "load", row: transition });
+    setSelected(null);
+  }, [transition]);
 
   const [saving, setSaving] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
@@ -233,7 +246,32 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     if (!grids || cut) return null;
     const span = timeAfterBars(grids.out, outStartS, bars) - outStartS;
     return span > 0 ? sampleCurves(p, 128, beatOf(grids.out, outStartS) / span) : null;
-  }, [grids?.out, cut, outStartS, bars, p.volume_curve, p.eq_curve, p.filter_curve]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [grids?.out, cut, outStartS, bars, p.volume_curve, p.eq_curve, p.filter_curve, p.curve_points]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- curves shaped by hand ------------------------------------------------------------------------------------
+  /** The lit family: a line under the pointer, else the options row pointed at, focused or open. */
+  const family = lineCurve ?? focusCurve;
+  const halfBars = useMemo(() => (grids && !cut ? halfBarUs(grids.out, outStartS, bars) : []), [grids?.out, cut, outStartS, bars]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Points only on the window the planner plays (D6). */
+  const playable = !!grids && !cut && !!resolved && resolved.bars > 0 && resolved.bars === bars;
+  const litKey = family && EDITABLE_CURVES.includes(family) ? FAMILY_KEY[family] : null;
+  /** The lit family's lines: stored ones, else seeds from its named shape on the half-bar lines. */
+  const lines = useMemo(() => {
+    if (!litKey || !grids || cut || halfBars.length < 2) return null;
+    const span = timeAfterBars(grids.out, outStartS, bars) - outStartS;
+    if (!(span > 0)) return null;
+    const beatFraction = beatOf(grids.out, outStartS) / span;
+    const stored = p.curve_points?.[litKey];
+    const line = (side: CurveSide): CurveLine => stored?.[side]?.length ? stored[side] : seedLine(litKey, side, p, beatFraction, halfBars);
+    return { out: line("out"), in: line("in") };
+  }, [litKey, grids?.out, cut, outStartS, bars, halfBars, p.volume_curve, p.eq_curve, p.filter_curve, p.curve_points]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A selection whose point is gone, or whose lanes went, is not shown.
+  const shownSelected = selected && lines && selected.index < lines[selected.side].length ? selected : null;
+  const onCurveChange = (f: CurveFamily, side: CurveSide, line: CurveLine, foldKey?: string) => {
+    if (!playable || lineError(line, FAMILY_KEY[f], side)) return;
+    ensureAnchors();
+    dispatch({ type: "curvePoints", family: FAMILY_KEY[f], side, line, foldKey });
+  };
 
   // The view opens at twice the window. Its widest setting fits the pair on the same axis as the overview.
   const [viewState, setViewState] = useState<TransitionView | null>(null);
@@ -277,6 +315,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     if (!target) return;
     const nextOut = target.out_anchor_s;
     if (nextOut != null && nextOut !== outStartS) setViewState({ bars: view.bars, centerAudioS: view.centerAudioS - (nextOut - outStartS) });
+    setSelected(null);
     dispatch({ type });
   };
   const setBars = (n: number) => {
@@ -314,6 +353,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
       const row = (await api.getSetTransitions(setId)).find(t => pairKey(t.from_track_id, t.to_track_id) === pairKey(from.track.id, to.track.id));
       if (row) {
         dispatch({ type: "reset", row });
+        setSelected(null);
         setViewState(null);
         announceSaved(row);
       }
@@ -449,7 +489,12 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
         showCloseButton={false}
         onOpenAutoFocus={focusPresets}
         onKeyDown={onKeyDown}
-        onEscapeKeyDown={e => { if (confirmClose) { e.preventDefault(); if (!saving) keepEditing(); } }}
+        onEscapeKeyDown={e => { if (confirmClose) { e.preventDefault(); if (!saving) keepEditing(); return; }
+          // Then a running point drag, then the selected point, then the close as before.
+          const step = escapeStep({ dragging: cancelCurveRef.current?.() ?? false, selected: shownSelected != null });
+          if (step === "point") setSelected(null);
+          if (step !== "close") e.preventDefault();
+        }}
         // A toast over the editor is closed or acted on, never a press outside it: without this a press on a toast (a
         // swipe to dismiss it, a misclick) would close a clean editor or raise the unsaved-changes card.
         onInteractOutside={e => { const at = e.target; if (at instanceof Element && at.closest("[data-sonner-toaster]")) e.preventDefault(); }}
@@ -519,6 +564,12 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                 windowCentre={windowCentre}
                 curves={curves}
                 focusCurve={focusCurve}
+                edit={{ family, editable: EDITABLE_CURVES, stored: p.curve_points ?? null, lines, halfBars, selected: shownSelected, playable }}
+                onCurveHover={f => { if ((f ?? focusCurve) !== family) setSelected(null); setLineCurve(f); }}
+                onCurveSelect={setSelected}
+                onCurveChange={onCurveChange}
+                onCurveBlocked={() => toast.info(CURVE_EDIT_COPY.notPlayable)}
+                cancelCurveRef={cancelCurveRef}
                 loopBeats={p.loop_beats}
                 playhead={playhead}
                 drawRef={drawRef}
@@ -560,11 +611,12 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                 autoLocked={!state.auto}
                 onChange={preset => {
                   if (preset === "auto" && !state.auto) toast.info(CONTROL_COPY.autoLocked);
-                  else dispatch({ type: "preset", preset });
+                  else { setSelected(null); dispatch({ type: "preset", preset }); }
                 }}
               />
               <div data-editor-options className="flex min-w-0 flex-col">
-                <TransitionParams value={p} onChange={patch => dispatch({ type: "params", patch })} onFocusCurve={setFocusCurve} />
+                <TransitionParams value={p} onChange={patch => { setSelected(null); dispatch({ type: "params", patch }); }}
+                  onFocusCurve={f => { if ((lineCurve ?? f) !== family) setSelected(null); setFocusCurve(f); }} />
                 <div className="mt-auto flex flex-col gap-2">
                   <TempoMatch on={p.tempo_match} disabled={cut} onChange={on => dispatch({ type: "tempoMatch", on })} rateText={formatRate(p.tempo_match ? rateIn : 1)} />
                   {/* A global switch: it stays usable on a «Χωρίς μετάβαση» pair. */}
