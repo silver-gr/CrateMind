@@ -26,6 +26,8 @@ export class PreferenceStorage {
     this.listeners.forEach(listener => listener());
   }
   getError = () => this.message;
+  /** False on desktop until `load()` has read the file: until then nothing can be read or saved. */
+  isLoaded = () => !this.desktop() || this.hydrated;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };

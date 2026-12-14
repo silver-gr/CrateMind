@@ -2,7 +2,7 @@ import { stopEngines } from "./audio/stretchDeck";
 
 export function isDesktopRuntime(): boolean {
   return import.meta.env?.MODE === "desktop" ||
-    (typeof document !== "undefined" && document.documentElement.dataset.desktop === "true");
+    (typeof document !== "undefined" && document.documentElement?.dataset.desktop === "true");
 }
 
 export type LibraryRoot = {

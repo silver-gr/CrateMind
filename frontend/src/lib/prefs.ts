@@ -326,6 +326,9 @@ export function applyRemotePrefs(values: Partial<Prefs>): void {
 
 function read(): Prefs {
   if (cache) return cache;
+  // A reader that comes before main.tsx has loaded the desktop file (the Mixtrack's control dump reaches the MIDI
+  // bridge then) gets the defaults, never cached: cached, they hid the saved settings and asked the profile question.
+  if (!preferenceStorage.isLoaded()) return { ...DEFAULT_PREFS };
   try {
     const raw = preferenceStorage.getItem(KEY);
     const stored = raw ? (JSON.parse(raw) as Partial<Prefs>) : null;
@@ -396,6 +399,7 @@ export function getPref<K extends keyof Prefs>(key: K): Prefs[K] {
 }
 
 export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): void {
+  if (!preferenceStorage.isLoaded()) return; // built on the defaults, it would save them over the stored settings
   const next = { ...read(), [key]: value };
   cache = next;
   if (writer) writer(key, value);
