@@ -25,6 +25,16 @@ import type { PairNote, SetAnalysis, SetTrackRow, SetTransition, Track } from ".
 const transitionsByPair = (list: SetTransition[]) =>
   Object.fromEntries(list.map(t => [pairKey(t.from_track_id, t.to_track_id), t]));
 
+export type LiveRow = { row: SetTransition; at: number };
+
+/** A read's rows with every live-saved row stamped after the read was sent laid over its pair: that read is older. */
+export function withLiveRows(list: SetTransition[], live: ReadonlyMap<string, LiveRow>, since: number): SetTransition[] {
+  return list.map(t => {
+    const saved = live.get(pairKey(t.from_track_id, t.to_track_id));
+    return saved && saved.at > since ? saved.row : t;
+  });
+}
+
 /** How long the Library's set column waits after the last outside write before it reads the set again. */
 export const OUTSIDE_RELOAD_MS = 200;
 
@@ -41,6 +51,9 @@ export function useSetEditor(setId: number | null, { followOutsideWrites = false
   activeSetId.current = setId;
   const loadVersion = useRef(0);
   const transitionVersion = useRef(0);
+  // Rows a live drag saved, stamped in order: a read sent before one of them lays it over its own (older) answer.
+  const rowStamp = useRef(0);
+  const liveRows = useRef(new Map<string, LiveRow>());
   const [analysis, setAnalysis] = useState<SetAnalysis | null>(null);
   // The transition editor's pair, by its outgoing row's index.
   const [editorIndex, setEditorIndex] = useState<number | null>(null);
@@ -54,7 +67,7 @@ export function useSetEditor(setId: number | null, { followOutsideWrites = false
   const { load, slots, deckIsPlaying } = usePlayer();
   const previewPress = useRef(createSecondPress());
 
-  /** `transitions` is null when that fetch failed or was superseded: callers keep the ones they have. */
+  /** `transitions` is null when that fetch failed: callers keep the ones they have. */
   const loadSet = useCallback(async (id: number): Promise<{ tracks: Track[]; transitions: SetTransition[] | null } | null> => {
     if (activeSetId.current !== id) return null;
     const version = ++loadVersion.current;
@@ -63,14 +76,14 @@ export function useSetEditor(setId: number | null, { followOutsideWrites = false
     if (activeSetId.current !== id || version !== loadVersion.current) return null;
     setRows(data.tracks);
     setLoadedSetId(id);
-    const transitionRequest = ++transitionVersion.current;
+    const since = rowStamp.current;
     const [nextAnalysis, notes, fetchedTransitions, nextElsewhere] = await Promise.all([
       // Pills are an overlay: a failed transitions fetch must not fail the set load.
       api.setAnalysis(id), api.listAllPairNotes(), api.getSetTransitions(id).catch(() => null),
       api.getSetTransitionsElsewhere(id).catch(() => []),
     ]);
     if (activeSetId.current !== id || version !== loadVersion.current) return null;
-    const nextTransitions = transitionRequest === transitionVersion.current ? fetchedTransitions : null;
+    const nextTransitions = fetchedTransitions && withLiveRows(fetchedTransitions, liveRows.current, since);
     setAnalysis(nextAnalysis);
     setAnalysisRows(data.tracks);
     setPairNotes(newestPairNotes(notes)); // newest note per ordered pair wins
@@ -85,8 +98,10 @@ export function useSetEditor(setId: number | null, { followOutsideWrites = false
       const id = activeSetId.current;
       if (id === null) return;
       const request = ++transitionVersion.current;
-      api.getSetTransitions(id).then(list => {
+      const since = rowStamp.current;
+      api.getSetTransitions(id).then(fetched => {
         if (activeSetId.current !== id || request !== transitionVersion.current) return;
+        const list = withLiveRows(fetched, liveRows.current, since);
         setTransitions(transitionsByPair(list));
         // A running mix of this set plays the saved (or reset) transition from its next pair on.
         afterSetMutation({ ok: true, setId: id, tracks: rowsRef.current.map(row => row.track), transitions: list });
@@ -101,8 +116,8 @@ export function useSetEditor(setId: number | null, { followOutsideWrites = false
     const patch = (e: Event) => {
       const detail = (e as CustomEvent<SetTransition>).detail;
       if (detail == null || detail.set_id !== activeSetId.current) return;
-      ++transitionVersion.current;
       const key = pairKey(detail.from_track_id, detail.to_track_id);
+      liveRows.current.set(key, { row: detail, at: ++rowStamp.current });
       setTransitions(current => ({ ...current, [key]: detail }));
     };
     window.addEventListener("cratemind:set-transition-row", patch);

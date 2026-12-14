@@ -66,13 +66,15 @@ const DRAG_PX = 4;
 function MovableBracket({ bracket, edges, chips, duration, dense, callbacks }: {
   bracket: StripBracket; edges: readonly number[]; chips: readonly PartChip[]; duration: number; dense: boolean; callbacks: Callbacks;
 }) {
-  const { kind, atS, label } = bracket;
+  const { kind, atS, label, locked } = bracket;
+  // A lock keeps this element (and its focus) as a disabled slider that still swallows ←/→.
+  const disabled = locked != null;
   const drag = useRef<{ id: number; x: number; startS: number; secondsPerPx: number } | null>(null);
   const [ghost, setGhost] = useState<number | null>(null);
 
   const target = (event: PointerEvent<HTMLDivElement>) => {
     const press = drag.current;
-    if (!press || press.id !== event.pointerId) return null;
+    if (!press || press.id !== event.pointerId || disabled) return null;
     const dx = event.clientX - press.x;
     return Math.abs(dx) < DRAG_PX ? press.startS : snapEdge(edges, press.startS + dx * press.secondsPerPx);
   };
@@ -86,15 +88,15 @@ function MovableBracket({ bracket, edges, chips, duration, dense, callbacks }: {
   };
   return <>
     <BracketMark kind={kind} atS={atS} duration={duration} dense={dense} movable />
-    {ghost != null && ghost !== atS && <BracketMark kind={kind} atS={ghost} duration={duration} dense={dense} ghost />}
-    <div role="slider" tabIndex={0} data-strip-bracket={kind} aria-label={label}
-      aria-valuemin={Math.round(edges[0])} aria-valuemax={Math.round(edges[edges.length - 1])}
+    {!disabled && ghost != null && ghost !== atS && <BracketMark kind={kind} atS={ghost} duration={duration} dense={dense} ghost />}
+    <div role="slider" tabIndex={0} data-strip-bracket={kind} aria-label={label} aria-disabled={disabled || undefined} title={locked}
+      aria-valuemin={Math.round(edges[0] ?? atS)} aria-valuemax={Math.round(edges[edges.length - 1] ?? atS)}
       aria-valuenow={Math.round(atS)} aria-valuetext={bracketValueText(bracket, chips)}
       style={{ left: `${share(atS, duration)}%` }}
-      className={cn("absolute inset-y-0 w-4 -translate-x-1/2 cursor-ew-resize touch-none", FOCUS)}
+      className={cn("absolute inset-y-0 w-4 -translate-x-1/2 touch-none", disabled ? "cursor-default" : "cursor-ew-resize", FOCUS)}
       onPointerDown={event => {
         event.stopPropagation();
-        if (event.button !== 0 || event.ctrlKey || drag.current) return;
+        if (disabled || event.button !== 0 || event.ctrlKey || drag.current) return;
         const width = event.currentTarget.parentElement?.getBoundingClientRect().width ?? 0;
         if (width <= 0) return;
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -117,14 +119,16 @@ function MovableBracket({ bracket, edges, chips, duration, dense, callbacks }: {
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
         event.stopPropagation();
         event.preventDefault();
-        commit(stepEdge(edges, atS, event.key === "ArrowRight" ? 1 : -1));
+        if (!disabled) commit(stepEdge(edges, atS, event.key === "ArrowRight" ? 1 : -1));
       }} />
   </>;
 }
 
-const StripContent = memo(function StripContent({ chips, duration, width, playing, brackets, dense, edge, pickable, callbacks }: {
+const NO_EDGES: readonly number[] = [];
+
+const StripContent = memo(function StripContent({ chips, duration, width, playing, brackets, dense, edge, pickable, movable, callbacks }: {
   chips: readonly PartChip[]; duration: number; width: number; playing: number; brackets?: readonly StripBracket[];
-  dense: boolean; edge?: PartStripProps["edge"]; pickable: boolean; callbacks: Callbacks;
+  dense: boolean; edge?: PartStripProps["edge"]; pickable: boolean; movable: boolean; callbacks: Callbacks;
 }) {
   const labels = useMemo(() => chipLabels(chips, width, duration), [chips, width, duration]);
   return <>
@@ -163,8 +167,9 @@ const StripContent = memo(function StripContent({ chips, duration, width, playin
         {text}
       </span>;
     })}
-    {brackets?.map(bracket => bracket.locked == null && bracket.edges?.length
-      ? <MovableBracket key={bracket.kind} bracket={bracket} edges={bracket.edges} chips={chips} duration={duration} dense={dense} callbacks={callbacks} />
+    {brackets?.map(bracket => (bracket.locked == null && bracket.edges?.length) || (bracket.locked != null && movable)
+      ? <MovableBracket key={bracket.kind} bracket={bracket} edges={bracket.locked == null ? bracket.edges ?? NO_EDGES : NO_EDGES}
+        chips={chips} duration={duration} dense={dense} callbacks={callbacks} />
       : <BracketMark key={bracket.kind} kind={bracket.kind} atS={bracket.atS} duration={duration} dense={dense} title={bracket.locked} />)}
   </>;
 });
@@ -180,7 +185,7 @@ export function PartStripView({
   const playing = hasChips && positioned ? chipIndexAt(chips, positionS) : -1;
   return <div ref={rootRef} role="group" aria-label={label} data-part-strip className="relative h-full">
     {hasChips && <StripContent chips={chips} duration={duration} width={width} playing={playing} brackets={brackets}
-      dense={dense} edge={edge} pickable={onPick != null} callbacks={callbacks} />}
+      dense={dense} edge={edge} pickable={onPick != null} movable={onBracket != null} callbacks={callbacks} />}
     {hasChips && positioned && positionLine && <span aria-hidden="true" data-strip-position
       style={{ left: `clamp(0px, calc(${share(positionS, duration)}% - 1px), calc(100% - 2px))` }}
       className="pointer-events-none absolute inset-y-0 w-0.5 bg-cm-text" />}

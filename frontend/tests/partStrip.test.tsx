@@ -231,6 +231,18 @@ describe("PartStripView", () => {
     expect(html).toMatch(/data-strip-bracket[^>]*border-cm-cyan/);
     expect(html).not.toMatch(/tabindex|role="slider"|opacity-/);
   });
+
+  test("on a strip that moves brackets, a locked bracket stays one focusable slider, disabled, so a lock never drops the focus", () => {
+    const locked = "Αποθήκευση στο set…";
+    const html = render({ onBracket: () => {}, brackets: [{ ...bracket, edges: undefined, locked }] });
+    expect(html.match(/role="slider"/g)).toHaveLength(1);
+    expect(html).toMatch(/role="slider" tabindex="0"[^>]*aria-disabled="true" title="Αποθήκευση στο set…"/);
+    expect(html).toContain('aria-valuemin="32" aria-valuemax="32" aria-valuenow="32"');
+    expect(html).toContain("cursor-default");
+    expect(html).not.toContain("cursor-ew-resize");
+    // Without a lock and without edges it is the plain mark, as on a strip that does not move brackets.
+    expect(render({ onBracket: () => {}, brackets: [{ ...bracket, edges: [] }] })).not.toContain('role="slider"');
+  });
 });
 
 const src = fileURLToPath(new URL("../src/", import.meta.url));
