@@ -73,7 +73,9 @@ describe("waveform panel toggles", () => {
     expect(slot).toMatch(/mode === "full" && \(\s*<div data-waveform-view-toggles/);
     // The centre cell is 132 px under the playhead; the fold button stays when the lanes are folded, and the cell's
     // toggles go only where the row keeps its numbers alone.
-    expect(slot).toContain('<div data-deck-spine onPointerDown={e => e.stopPropagation()} className={cn("relative flex w-[132px] shrink-0 flex-col items-center py-[2px]", factsGlass, "backdrop-saturate-200")}>');
+    // Its corner buttons and bottom row stand 4 px clear of its lines and rails (the owner, 2026-12-14); compact keeps 2 px.
+    expect(slot).toContain('className={cn("relative flex w-[132px] shrink-0 flex-col items-center", mode === "compact" ? "py-[2px]" : "px-1 pt-[5px] pb-1.5", factsGlass, "backdrop-saturate-200")}>');
+    expect(slot).toContain('<div className="mt-auto grid w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-x-1">');
     // Each cell of the row has its own glass, so the centre cell's saturation filter sees the page and not the row.
     expect(slot).toContain('const factsGlass = "bg-cm-bg-2/35 backdrop-blur-xl dark:bg-cm-bg-2/50";');
     expect(slot).toContain('<div data-deck-facts-row className="flex min-h-0 flex-1">');

@@ -123,7 +123,9 @@ export function FactsCentre() {
   const keys = keyRelation(soundingKey(decks.A.key, decks.A.shift), soundingKey(decks.B.key, decks.B.shift));
   const gap = tempoGapText(tempos.A, tempos.B);
   return (
-    <div className="grid h-[30px] grid-rows-[18px_12px] place-items-center whitespace-nowrap font-mono text-legend font-bold leading-none">
+    // The mono's spaces drawn 4 px wide (6 before), so the widest pair, «KEY ✕ 12A · 11B», keeps clear of «Q» and the settings
+    // button in the corners beside it (the owner, 2026-12-14).
+    <div className="grid h-[30px] grid-rows-[18px_12px] place-items-center whitespace-nowrap font-mono text-legend font-bold leading-none [word-spacing:-2px]">
       {keys && (
         <Tip side="bottom" text={keys.fit ? "Τα δύο keys ταιριάζουν" : "Τα δύο keys δεν ταιριάζουν"}>
         <span className="row-start-1 text-cm-text/85">

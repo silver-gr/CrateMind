@@ -143,13 +143,17 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const tipSide = position === "top" ? "bottom" : "top";
   const foldLabel = collapsed ? "Εμφάνιση κυματομορφών" : "Απόκρυψη κυματομορφών";
   const centre = (
-    <div data-deck-spine onPointerDown={e => e.stopPropagation()} className={cn("relative flex w-[132px] shrink-0 flex-col items-center py-[2px]", factsGlass, "backdrop-saturate-200")}>
+    <div data-deck-spine onPointerDown={e => e.stopPropagation()}
+      className={cn("relative flex w-[132px] shrink-0 flex-col items-center", mode === "compact" ? "py-[2px]" : "px-1 pt-[5px] pb-1.5", factsGlass, "backdrop-saturate-200")}>
       {/* The row's bottom line runs on under the centre, from deck A's colour to deck B's. */}
       <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-linear-to-r from-[var(--cm-deck-a)] to-[var(--cm-deck-b)] opacity-45" />
       <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-[var(--cm-deck-a)] to-[var(--cm-deck-b)] opacity-50" />
-      {/* Both rows stand 1 px in, so «Q» and the settings button sit right over the first and last of the five buttons
-          under them, 10 px apart edge to edge (the owner, 2026-12-12: "needs better alignment"). */}
-      <div className="grid w-full grid-cols-[18px_minmax(0,1fr)_18px] items-start px-px">
+      {/* «Q» and the settings button stand in the top corners and the buttons on the bottom edge, each 4 px clear of the
+          cell's lines and rails, and the buttons stand together round the centred chevron, 4 px apart (the owner,
+          2026-12-14: "Q is in top left corner but has some padding, same for the top right one … small buttons in the
+          bottom move to the real bottom and aren't so distant from each other"; until then the buttons filled the
+          width under «Q» and the settings button, 1 px in, and floated 4 px over the bottom line). */}
+      <div className="grid w-full grid-cols-[18px_minmax(0,1fr)_18px] items-start">
         {/* «Q», Quantize for both decks: in the mixer only while this row has no buttons. */}
         {mode !== "compact" && (
           <Tip side={tipSide} text={quantizeLabel(quantize)}>
@@ -161,9 +165,9 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
         {mode === "full" && <WaveViewMenu tipSide={tipSide} buttonClass={spineBtn} />}
       </div>
       {mode !== "compact" && (
-        <div className="grid h-[26px] w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-x-[10px] px-px">
+        <div className="mt-auto grid w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-x-1">
           {mode === "full" && (
-            <div data-waveform-view-toggles className="col-start-1 row-start-1 flex justify-start gap-[10px]">
+            <div data-waveform-view-toggles className="col-start-1 row-start-1 flex justify-end gap-1">
               <SpineToggle label="Διαφανές πάνελ κυματομορφών" pressed={translucent} onClick={() => setTranslucent(!translucent)} icon={Blend} tipSide={tipSide} />
               <SpineToggle label="Έντονο beatgrid" pressed={strongGrid} onClick={() => setStrongGrid(!strongGrid)} icon={Columns3} tipSide={tipSide} />
             </div>
@@ -174,7 +178,7 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
               {(position === "top") !== collapsed ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
             </button>
           </Tip>
-          <div className="col-start-3 row-start-1 flex justify-end gap-[10px]">
+          <div className="col-start-3 row-start-1 flex justify-start gap-1">
             <SpineToggle label={PHRASE_METER_LABEL} pressed={meterOn} fits={meter} onClick={() => setMeter(!meterOn)} icon={Ruler} tipSide={tipSide} />
             <SpineToggle label="Προτάσεις επόμενου track στα decks" pressed={nextUpOn} fits={nextUp} onClick={() => setNextUp(!nextUpOn)} icon={SkipForward} tipSide={tipSide} />
           </div>
