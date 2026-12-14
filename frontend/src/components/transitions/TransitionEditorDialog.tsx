@@ -13,7 +13,7 @@ import { getMixer } from "../../lib/mixer";
 import { noteWindowOpen } from "../../lib/openWindows";
 import { playbackContext, unlockPlaybackAudio } from "../../lib/playbackAudio";
 import { usePlayer } from "../../lib/player";
-import { usePref } from "../../lib/prefs";
+import { usePref, type Prefs } from "../../lib/prefs";
 import { effectiveBpm } from "../../lib/tempo";
 import { useTrackCues } from "../../lib/trackCues";
 import { useDownbeat } from "../../lib/trackDownbeat";
@@ -28,6 +28,7 @@ import { BAND_GAP, BAND_HEIGHT, EDITOR_MAX_WIDTH, EDITOR_TOP, OPTIONS_WIDTH, OVE
 import { draftTransition, editorReducer, initEditor, isDirty, savePayload } from "../../lib/transitions/editorState";
 import { transitionFlags } from "../../lib/transitions/flags";
 import { introFor, withIntro } from "../../lib/transitions/introLead";
+import { laneParts } from "../../lib/transitions/laneParts";
 import { isMixable } from "../../lib/transitions/mixable";
 import { resolveAnchors, tempoDeviation, tempoMatchRate, type LaneInput } from "../../lib/transitions/planner";
 import { bassEntryS, bassStopS } from "../../lib/transitions/structurePlacement";
@@ -67,14 +68,18 @@ function readEditorFit() {
 }
 
 /** The grid a deck would build for this track: imported grid, else BPM + entry cue, with the user's downbeat. */
-function useLaneData(track: Track) {
+function useLaneData(track: Track, dropGapBars: Prefs["dropGapBars"]) {
   const { cues } = useTrackCues(track.id);
   const dto = useBeatGridDto(track.id);
   const downbeat = useDownbeat(track.id).value;
   const bpm = effectiveBpm(track);
   const entryMs = cues.find(c => c.kind === "entry")?.position_ms;
   const grid = useMemo(() => buildBeatGrid(dto, bpm, entryMs != null ? entryMs / 1000 : null, downbeat), [dto, bpm, entryMs, downbeat]);
-  return { grid, cues, bpm, duration: track.duration ?? 0, structure: useTrackStructure(track.id) };
+  const duration = track.duration ?? 0;
+  const structure = useTrackStructure(track.id);
+  // The deck helper reads the current drop-gap preference when naming the parts.
+  const parts = useMemo(() => laneParts(structure, grid, duration), [structure, grid, duration, dropGapBars]);
+  return { grid, cues, bpm, duration, structure, parts };
 }
 
 /** A track's tag, drawn over its end of the overview: cover, «ΕΞΟΔΟΣ» / «ΕΙΣΟΔΟΣ», key, BPM, then title and artist. */
@@ -153,8 +158,9 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   const [liveBars, setLiveBars] = useState<number | null>(null);
   const drawRef = useRef<(() => void) | null>(null);
 
-  const out = useLaneData(from.track);
-  const inn = useLaneData(to.track);
+  const [dropGapBars] = usePref("dropGapBars");
+  const out = useLaneData(from.track, dropGapBars);
+  const inn = useLaneData(to.track, dropGapBars);
   const p = state.draft;
   const cut = p.preset === "none" || p.bars === 0;
   const grids = out.grid && inn.grid ? { out: out.grid, in: inn.grid } : null;
@@ -186,14 +192,16 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     return {
       out: {
         trackId: from.track.id, revision: from.track.modified_time, grid: grids.out, duration: out.duration, rate: 1, anchorS: outStartS,
+        parts: out.parts,
         marks: bassEnd != null ? [{ timeS: snapToBar(grids.out, bassEnd, "nearest"), label: STRUCTURE_COPY.bassEnd }] : undefined,
       },
       in: {
         trackId: to.track.id, revision: to.track.modified_time, grid: grids.in, duration: inn.duration, rate: rateIn ?? 1, anchorS: inStartS,
+        parts: inn.parts,
         marks: firstBass != null ? [{ timeS: firstBass, label: STRUCTURE_COPY.firstBass }] : undefined,
       },
     };
-  }, [grids?.out, grids?.in, from.track, to.track, out.duration, inn.duration, outStartS, inStartS, rateIn, out.structure, firstBass]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [grids?.out, grids?.in, from.track, to.track, out.duration, inn.duration, outStartS, inStartS, rateIn, out.structure, firstBass, out.parts, inn.parts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const curves = useMemo(() => {
     if (!grids || cut) return null;

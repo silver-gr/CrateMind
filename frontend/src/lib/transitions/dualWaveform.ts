@@ -8,11 +8,13 @@ import type { DetailWaveform } from "../detailWaveform";
 import { sampleBands } from "../deckScroll";
 import { barIndexAt, barSeconds, beatsInRange, snapToBar, timeAfterBars, type BeatGrid, type GridBeat } from "../beatGrid";
 import { CONTROL_COPY } from "./copy";
+import type { LaneParts } from "./laneParts";
 import { BARS_MAX, BARS_MIN } from "./types";
 
 /** One lane of the editor: which track, its grid and how its source seconds map onto the audio axis. */
 export interface LaneSpec {
   trackId: number; revision: number | null | undefined; grid: BeatGrid; duration: number; rate: number; anchorS: number;
+  parts?: LaneParts | null;
   /** Amber markers on the lane, in source seconds («Πρώτο μπάσο», «Τέλος μπάσου»). */
   marks?: readonly { timeS: number; label: string }[];
 }

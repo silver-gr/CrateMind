@@ -1,21 +1,24 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MutableRefObject, type PointerEvent, type ReactNode } from "react";
 import { animate, useReducedMotion } from "motion/react";
-import { usePref } from "../../lib/prefs";
+import { usePref, type Prefs } from "../../lib/prefs";
 import { useTheme } from "../../lib/theme";
 import { barSeconds, timeAfterBars } from "../../lib/beatGrid";
+import { laneLabelGeometry, laneLabelStyle } from "../../lib/deckScroll";
 import { acquireDetailWaveform, type DetailWaveform } from "../../lib/detailWaveform";
 import { waveformColor, wavePaletteId } from "../../lib/wavePalette";
-import { gridStyle, GRID_BAR_COLOR, GRID_BEAT_COLOR } from "../../lib/gridStyle";
-import { isPhraseTime } from "../../lib/trackStructure";
+import { gridColors, gridStyle, GRID_BAR_COLOR, GRID_BEAT_COLOR } from "../../lib/gridStyle";
+import { SECTION_COLOR } from "../../lib/sectionSpans";
+import { isPhraseTime, type SectionKind } from "../../lib/trackStructure";
 import type { CurveSet, Lane } from "../../lib/transitions/curves";
 import { PLAY_SIZE } from "../../lib/transitions/editorLayout";
+import { lanePartRects, type LaneLabelExclusions } from "../../lib/transitions/laneParts";
 import { phraseBars } from "../../lib/transitions/structurePlacement";
 import type { LoopBeats } from "../../lib/transitions/types";
 import {
-  applyWheel, audioToSource, audioToX, curveLevel, curvePolyline, DRAG_THRESHOLD_PX, editorLabelEvery, GRID_BAR_EVERY, gridDensity, hitTestWindow, LANE_GAP,
+  applyWheel, audioToSource, audioToX, curveLevel, curvePolyline, DRAG_THRESHOLD_PX, GRID_BAR_EVERY, gridDensity, hitTestWindow, LANE_GAP,
   laneBeats, laneColumns, markLabelPlacement, NARROW_WINDOW_PX, nudgeInLane, nudgeInLaneBar, playheadXs, rubberband, snapWindow, sourceToAudio,
   stageHeight, stepBars, stepBeat, STRIP_HEIGHT, viewGeometry, WAVEFORM_COPY, wheelGate, windowAudioS, windowDescription, xToAudio,
-  type LaneMap, type LaneSpec, type TransitionView, type ViewGeometry, type WheelAction, type WheelGesture, type WindowHit, type WindowState,
+  type AudioBeat, type LaneMap, type LaneSpec, type TransitionView, type ViewGeometry, type WheelAction, type WheelGesture, type WindowHit, type WindowState,
 } from "../../lib/transitions/dualWaveform";
 import { knobWheelPx, WHEEL_GAP_MS, WHEEL_PX } from "../ui/Knob";
 
@@ -69,15 +72,16 @@ export interface StageSlots {
 
 type DragMode = "body" | "in" | "start" | "end" | "click";
 interface Drag { mode: DragMode; pointerId: number; startX: number; origin: WindowState; moved: boolean }
-interface LaneCache { key: string; canvas: HTMLCanvasElement | null }
+interface LaneCache { key: string | null; canvas: HTMLCanvasElement | null; grid?: LaneSpec["grid"]; parts?: LaneSpec["parts"] }
 
 const HANDLE_W = 8;
 const HANDLE_H = 28;
 const PLAY_HALF_WITH_PADDING = PLAY_SIZE / 2 + 6;
 /** The preview playheads share the decks' playhead colour (the app's cyan in both themes). */
 const PLAYHEAD = "--cm-cyan";
+const NO_EXCLUSIONS: LaneLabelExclusions = { statusRight: null, cornerLeft: null };
 
-/** A track's detail waveform (null while loading or when it failed: the lane then shows only its grid). */
+/** A track's detail waveform (null while loading or when it failed: the grid and parts can still draw). */
 function useDetail(trackId: number, revision: number | null | undefined): DetailWaveform | null {
   const key = `${trackId}:${revision ?? 0}`;
   const [state, setState] = useState<{ key: string; data: DetailWaveform | null } | null>(null);
@@ -88,6 +92,46 @@ function useDetail(trackId: number, revision: number | null | undefined): Detail
     return () => { active = false; held.release(); };
   }, [trackId, revision, key]);
   return state?.key === key ? state.data : null;
+}
+
+function drawLaneLabels(ctx: CanvasRenderingContext2D, { labels, labelCenter, tagAlpha, tagInkAlpha }: ReturnType<typeof lanePartRects>,
+  style: ReturnType<typeof laneLabelStyle>, partInk: (kind: SectionKind) => string) {
+  const { halo } = gridColors(false);
+  const { tagBorder, tagHeight, tagRadius, tagTextInset } = style;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  for (const { label, numberX, tag } of labels) {
+    const ink = label.tag && partInk(label.tag.kind);
+    if (ink === "") continue;
+    if (label.text) {
+      ctx.strokeStyle = halo;
+      ctx.lineWidth = style.haloWidth;
+      ctx.globalAlpha = style.haloAlpha;
+      ctx.strokeText(label.text, numberX, labelCenter);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = style.ink;
+      ctx.fillText(label.text, numberX, labelCenter);
+    }
+    if (!tag || !label.tag || !ink) continue;
+    const halfBorder = tagBorder / 2;
+    ctx.beginPath();
+    ctx.roundRect(tag.x + halfBorder, labelCenter - tagHeight / 2 + halfBorder,
+      tag.width - tagBorder, tagHeight - tagBorder, tagRadius - halfBorder);
+    // The opaque ground keeps waveform pixels out of the tag, even on a translucent stage.
+    ctx.fillStyle = halo;
+    ctx.fill();
+    ctx.fillStyle = ink;
+    ctx.globalAlpha = tagAlpha;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = tagBorder;
+    ctx.stroke();
+    ctx.globalAlpha = tagInkAlpha;
+    ctx.fillText(label.tag.text, tag.x + tagTextInset, labelCenter);
+    ctx.globalAlpha = 1;
+  }
 }
 
 /** Two stacked zoomed waveforms (outgoing above, incoming below) on one audio axis, with the bar grid, the draggable
@@ -102,6 +146,8 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
   const describedBy = useId();
   const [palette] = usePref("waveformPalette");
   const [strongGrid] = usePref("waveformStrongGrid");
+  const [laneBarNumbers] = usePref("laneBarNumbers");
+  const barMode: Prefs["laneBarNumbers"] = laneBarNumbers === "continuous" ? "continuous" : "phrase";
   const [prefReduce] = usePref("reduceMotion");
   const osReduce = useReducedMotion();
   const [theme] = useTheme();
@@ -110,8 +156,8 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
   const outDetail = useDetail(out.trackId, out.revision);
   const inDetail = useDetail(inn.trackId, inn.revision);
 
-  const size = useRef({ w: 0, h: 0, dpr: 1 });
-  const caches = useRef<{ out: LaneCache; in: LaneCache }>({ out: { key: "", canvas: null }, in: { key: "", canvas: null } });
+  const size = useRef({ w: 0, h: 0, dpr: 1, out: NO_EXCLUSIONS, in: NO_EXCLUSIONS });
+  const caches = useRef<{ out: LaneCache; in: LaneCache }>({ out: { key: null, canvas: null }, in: { key: null, canvas: null } });
   /** The window as drawn while a drag or the spring-back runs; null = the props. */
   const pending = useRef<WindowState | null>(null);
   const drag = useRef<Drag | null>(null);
@@ -121,10 +167,9 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
   const hover = useRef<WindowHit>(null);
   const bracketAlpha = useRef(1);
   const colors = useRef(new Map<string, string>());
-  useEffect(() => { colors.current.clear(); }, [theme]);
 
-  const live = useRef({ props, outDetail, inDetail, palette, strongGrid, theme, reduce: !!osReduce || prefReduce });
-  live.current = { props, outDetail, inDetail, palette, strongGrid, theme, reduce: !!osReduce || prefReduce };
+  const live = useRef({ props, outDetail, inDetail, palette, strongGrid, barMode, theme, reduce: !!osReduce || prefReduce });
+  live.current = { props, outDetail, inDetail, palette, strongGrid, barMode, theme, reduce: !!osReduce || prefReduce };
 
   useLayoutEffect(() => {
     const rendered = live.current.props.view;
@@ -147,13 +192,13 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     P.onViewChange(next);
   }
 
-  function color(name: string): string {
+  function color(name: string, fallback = "#ffffff"): string {
     let v = colors.current.get(name);
     if (v === undefined) {
-      v = getComputedStyle(wrap.current ?? document.documentElement).getPropertyValue(name).trim() || "#ffffff";
-      colors.current.set(name, v);
+      v = getComputedStyle(wrap.current ?? document.documentElement).getPropertyValue(name).trim();
+      if (v) colors.current.set(name, v);
     }
-    return v;
+    return v || fallback;
   }
 
   function shown(): WindowState {
@@ -185,20 +230,51 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     return { out: { top: 0, bottom: height }, in: { top: inTop, bottom }, bottom };
   }
 
-  /** The lane's waveform columns and grid, rendered once per (view, transform, size, palette, theme) into an offscreen canvas. */
+  /** The lane's static layers rendered into an offscreen canvas. Grid and parts can change between analyses. */
   function laneBitmap(which: "out" | "in", spec: LaneSpec, map: LaneMap, detail: DetailWaveform | null, g: ViewGeometry, top: number, bottom: number) {
     const { w, dpr } = size.current;
+    const exclusions = size.current[which];
     const L = live.current;
     const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round((bottom - top) * dpr));
     const hasPlay = Boolean(L.props.slots?.play);
-    const key = [spec.trackId, spec.revision ?? 0, detail ? detail.digestHex || 1 : 0, W, H, L.palette, L.strongGrid, L.theme, g.centerAudioS, g.pxPerSec, map.anchorS, map.rate, spec.duration, hasPlay, (spec.marks ?? []).map(m => m.timeS).join(",")].join("|");
+    const key = [spec.trackId, spec.revision ?? 0, detail ? detail.digestHex || 1 : 0, W, H, dpr, L.palette, L.strongGrid, L.theme,
+      g.centerAudioS, g.pxPerSec, map.anchorS, map.rate, spec.duration, hasPlay, L.barMode, exclusions.statusRight, exclusions.cornerLeft,
+      (spec.marks ?? []).map(m => m.timeS).join(",")].join("|");
     const cache = caches.current[which];
-    if (cache.key === key && cache.canvas) return cache.canvas;
+    if (cache.key === key && cache.grid === spec.grid && cache.parts === spec.parts && cache.canvas) return cache.canvas;
     const c = cache.canvas ?? document.createElement("canvas");
     c.width = W; c.height = H;
     const ctx = c.getContext("2d");
-    cache.key = key; cache.canvas = c;
+    cache.key = null;
+    cache.canvas = c;
     if (!ctx) return c;
+
+    const audio0 = xToAudio(g, 0), audio1 = xToAudio(g, w);
+    const beats = laneBeats({ grid: spec.grid, ...map }, audio0, audio1);
+    const barPx = barSeconds(spec.grid, audioToSource(map, g.centerAudioS)) / map.rate * g.pxPerSec;
+    const labelStyle = laneLabelStyle(L.strongGrid, false, dpr);
+    ctx.font = labelStyle.font;
+    const parts = lanePartRects(spec.parts, {
+      grid: spec.grid, duration: spec.duration, beats, barPx, map, g, height: H, dpr, edge: which === "out" ? "top" : "bottom",
+      mode: L.barMode, exclusions, measureText: text => ctx.measureText(text).width,
+    });
+    let missingPartColor = false;
+    const partInk = (kind: SectionKind) => {
+      const ink = color(SECTION_COLOR[kind].slice(4, -1), "");
+      if (!ink) missingPartColor = true;
+      return ink;
+    };
+    const fillParts = (rects: typeof parts.tints) => {
+      for (const { x, y, width, height, kind, alpha } of rects) {
+        const ink = partInk(kind);
+        if (!ink) continue;
+        ctx.fillStyle = ink;
+        ctx.globalAlpha = alpha;
+        ctx.fillRect(x, y, width, height);
+      }
+      ctx.globalAlpha = 1;
+    };
+
     ctx.clearRect(0, 0, W, H);
     // The track's own extent: outside it the lane stays dark.
     const xs = audioToX(g, sourceToAudio(map, 0)) * dpr, xe = audioToX(g, sourceToAudio(map, spec.duration)) * dpr;
@@ -206,8 +282,9 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     ctx.globalAlpha = 0.04;
     ctx.fillRect(Math.max(0, xs), 0, Math.min(W, xe) - Math.max(0, xs), H);
     ctx.globalAlpha = 1;
+    fillParts(parts.tints);
     if (detail) {
-      const t0 = audioToSource(map, xToAudio(g, 0)), t1 = audioToSource(map, xToAudio(g, w));
+      const t0 = audioToSource(map, audio0), t1 = audioToSource(map, audio1);
       const cols = laneColumns(detail, t0, t1, W);
       // These lanes are a dark screen in both app themes, so CrateMind's colours are always the dark set.
       const half = H / 2, scale = (half - dpr) / 255, paletteId = wavePaletteId(L.palette, "dark");
@@ -223,8 +300,15 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
         ctx.fillRect(x, half - rh, 1, 2 * rh);
       }
     }
-    drawGrid(ctx, spec, map, g, H, which === "out" ? "top" : "bottom");
+    fillParts(parts.lines);
+    drawGrid(ctx, spec, beats, barPx, g, H);
+    drawLaneLabels(ctx, parts, labelStyle, partInk);
     drawMarks(ctx, spec, map, g, W, H, which === "out" ? "bottom" : "top", top);
+    if (!missingPartColor) {
+      cache.key = key;
+      cache.grid = spec.grid;
+      cache.parts = spec.parts;
+    }
     return c;
   }
 
@@ -262,22 +346,17 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     ctx.globalAlpha = 1;
   }
 
-  function drawGrid(ctx: CanvasRenderingContext2D, spec: LaneSpec, map: LaneMap, g: ViewGeometry, H: number, labelAt: "top" | "bottom") {
-    const { w, dpr } = size.current;
+  function drawGrid(ctx: CanvasRenderingContext2D, spec: LaneSpec, beats: readonly AudioBeat[], barPx: number, g: ViewGeometry, H: number) {
+    const { dpr } = size.current;
     const grid = spec.grid;
     const dim = grid.estimated && !grid.overridden ? 0.7 : 1;
     const style = gridStyle(live.current.strongGrid);
-    const ls = style.label;
     const barColor = color(GRID_BAR_COLOR);
     const halo = Math.max(1, Math.round(dpr));
-    const barPx = barSeconds(grid, audioToSource(map, g.centerAudioS)) / map.rate * g.pxPerSec;
     const density = gridDensity(barPx);
-    const labelEvery = editorLabelEvery(barPx);
-    ctx.font = `${ls.weight} ${Math.round(ls.size * dpr)}px ui-monospace, monospace`;
-    ctx.textBaseline = "top";
     // The measured phrase lines on their bars, exactly where the planner snaps a structure window.
     const phrases = phraseBars(grid);
-    for (const b of laneBeats({ grid, ...map }, xToAudio(g, 0), xToAudio(g, w))) {
+    for (const b of beats) {
       if (b.time < 0 || b.time > spec.duration || (!b.downbeat && density !== "beats")) continue;
       const x = Math.round(audioToX(g, b.audio) * dpr);
       const phrase = b.downbeat && isPhraseTime(phrases, b.time, 0.01);
@@ -290,18 +369,6 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
         ctx.globalAlpha = line.alpha * dim;
         ctx.fillStyle = b.downbeat ? barColor : GRID_BEAT_COLOR;
         ctx.fillRect(x - (lw >> 1), 0, lw, H);
-      }
-      if (b.bar != null && (b.bar - 1) % labelEvery === 0) {
-        const label = String(b.bar);
-        const pad = Math.round(2 * dpr);
-        const tx = x + Math.round(3 * dpr);
-        const ty = labelAt === "top" ? Math.round(2 * dpr) : H - Math.round((ls.size + 4) * dpr);
-        ctx.globalAlpha = ls.box;
-        ctx.fillStyle = "#000000";
-        ctx.fillRect(tx - pad, ty - Math.round(dpr), ctx.measureText(label).width + 2 * pad, Math.round((ls.size + 2) * dpr));
-        ctx.globalAlpha = ls.alpha;
-        ctx.fillStyle = barColor;
-        ctx.fillText(label, tx, ty);
       }
     }
     ctx.globalAlpha = 1;
@@ -329,6 +396,12 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
 
   function drawCurves(ctx: CanvasRenderingContext2D, curves: CurveSet, x0: number, x1: number) {
     const ly = lanes();
+    const { dpr } = size.current;
+    const outerInset = laneLabelGeometry("top", live.current.props.laneHeight * dpr, dpr).tintTop / dpr;
+    const bands = [
+      { lane: curves.out, top: ly.out.top + outerInset + 5, bottom: ly.out.bottom - 5 },
+      { lane: curves.in, top: ly.in.top + 5, bottom: ly.in.bottom - outerInset - 5 },
+    ];
     const any = (pick: (l: Lane) => Float32Array) => [curves.out, curves.in].some(l => pick(l).some(v => v !== 0));
     const eqActive = any(l => l.eqLo) || any(l => l.eqMid) || any(l => l.eqHi);
     const multiBand = any(l => l.eqMid) || any(l => l.eqHi);
@@ -347,9 +420,9 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     for (const pass of [false, true]) {
       for (const f of families) {
         if (f.active !== pass) continue;
-        for (const [lane, band] of [[curves.out, ly.out], [curves.in, ly.in]] as const) {
+        for (const { lane, top, bottom } of bands) {
           const levels = Array.from(f.pick(lane), v => curveLevel(f.kind, v));
-          strokeCurve(ctx, curvePolyline(levels, x0, x1, band.top + 5, band.bottom - 5), f.color, f.active ? 1 : 0.35, f.dashed);
+          strokeCurve(ctx, curvePolyline(levels, x0, x1, top, bottom), f.color, f.active ? 1 : 0.35, f.dashed);
         }
       }
     }
@@ -438,31 +511,47 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     return () => { if (drawRef.current === stableDraw) drawRef.current = null; };
   }, [drawRef, stableDraw]);
 
+  useLayoutEffect(() => { colors.current.clear(); }, [theme]);
+
   // Controlled: once no drag or spring is running, the props are the truth again (a committed change has arrived, or was refused).
   useLayoutEffect(() => {
     if (!drag.current && !anim.current) pending.current = null;
     stableDraw();
   });
 
-  useEffect(() => {
-    const el = wrap.current, c = canvas.current;
-    if (!el || !c) return;
+  const hasOutCorner = Boolean(slots?.outCorner), hasInStart = Boolean(slots?.inStart), hasInCorner = Boolean(slots?.inCorner);
+  useLayoutEffect(() => {
+    const el = wrap.current, c = canvas.current, root = stage.current;
+    if (!el || !c || !root) return;
+    const outCorner = root.querySelector<HTMLElement>('[data-lane-corner="out"]');
+    const inStart = root.querySelector<HTMLElement>('[data-lane-corner="in-start"]');
+    const inCorner = root.querySelector<HTMLElement>('[data-lane-corner="in"]');
     // The layout box, never getBoundingClientRect(): the dialog opens from a 0.96 scale, and a transform fires no
     // ResizeObserver, so a size read during it would stay for good (the hit tests then miss the drawn edges).
     const fit = (entries?: ResizeObserverEntry[]) => {
-      const box = entries?.[0]?.contentRect;
-      const w = box?.width ?? el.offsetWidth, h = box?.height ?? el.offsetHeight;
+      const box = entries?.find(entry => entry.target === el)?.contentRect;
+      const w = box?.width ?? (entries ? size.current.w : el.offsetWidth);
+      const h = box?.height ?? (entries ? size.current.h : el.offsetHeight);
       const dpr = window.devicePixelRatio || 1;
-      size.current = { w, h, dpr };
-      c.width = Math.max(1, Math.round(w * dpr));
-      c.height = Math.max(1, Math.round(h * dpr));
+      size.current = {
+        w, h, dpr,
+        out: { statusRight: null, cornerLeft: outCorner?.offsetWidth ? outCorner.offsetLeft : null },
+        in: {
+          statusRight: inStart?.offsetWidth ? inStart.offsetLeft + inStart.offsetWidth : null,
+          cornerLeft: inCorner?.offsetWidth ? inCorner.offsetLeft : null,
+        },
+      };
+      const width = Math.max(1, Math.round(w * dpr)), height = Math.max(1, Math.round(h * dpr));
+      if (c.width !== width) c.width = width;
+      if (c.height !== height) c.height = height;
       stableDraw();
     };
     fit();
     const ro = new ResizeObserver(entries => fit(entries));
     ro.observe(el);
+    for (const corner of [outCorner, inStart, inCorner]) if (corner) ro.observe(corner);
     return () => ro.disconnect();
-  }, [stableDraw]);
+  }, [stableDraw, hasOutCorner, hasInStart, hasInCorner]);
 
   useEffect(() => () => { anim.current?.stop(); pulse.current?.stop(); }, []);
 
