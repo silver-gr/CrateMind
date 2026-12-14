@@ -25,15 +25,26 @@ export const VIEW_MIN_BARS = 2;
 export const VIEW_MAX_BARS = 32;
 export const BAR_STEPS = [1, 2, 4, 8, 16, 32] as const;
 
-/** The editor's stage (the two lanes and the strip under them): fixed heights, never the window's, so no control on
- *  or under the lanes moves while the window, a flag chip or a hint changes. */
-export const LANE_HEIGHT = 190;
-/** CSS px between the outgoing (top) and incoming (bottom) lanes; the window's grips sit in it. */
+/** CSS px between the outgoing (top) and incoming (bottom) lanes; the grips and preview sit on its centre. */
 export const LANE_GAP = 6;
-export const LANES_HEIGHT = 2 * LANE_HEIGHT + LANE_GAP;
 /** The strip under the lanes: the warnings at its start, «Διάρκεια» at its centre. */
 export const STRIP_HEIGHT = 36;
-export const STAGE_HEIGHT = LANES_HEIGHT + STRIP_HEIGHT;
+export const stageHeight = (lane: number) => 2 * lane + LANE_GAP + STRIP_HEIGHT;
+
+/** Left edge of a mark's label box. Prefer the right of the line, then the left, while clearing the padded play box. */
+export function markLabelPlacement(lineX: number, gap: number, width: number,
+  label: { width: number; top: number; bottom: number },
+  play?: { left: number; right: number; top: number; bottom: number },
+): number | null {
+  const overlapsVertically = play && label.top < play.bottom && label.bottom > play.top;
+  for (const left of [lineX + gap, lineX - gap - label.width]) {
+    const right = left + label.width;
+    if (left < 0 || right > width) continue;
+    if (play && overlapsVertically && left < play.right && right > play.left) continue;
+    return left;
+  }
+  return null;
+}
 
 /** The view's zoom, 2..32 bars of the outgoing lane; not a number is 8. */
 export const clampViewBars = (bars: number): number =>

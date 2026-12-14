@@ -10,6 +10,32 @@ export const PRESET_LABELS: Record<Preset, string> = {
   none: "Χωρίς μετάβαση",
 };
 
+export const PRESET_BLURBS: Record<Exclude<Preset, "custom">, string> = {
+  auto: "Διαλέγεται από κλειδιά, BPM και προφίλ των δύο tracks",
+  fade: "Ομαλό crossfade, χωρίς EQ και φίλτρο",
+  afterglow: "Ομαλό crossfade, τα μπάσα αλλάζουν στη μέση",
+  blend: "Επικάλυψη, οι τρεις ζώνες του EQ αλλάζουν μαζί",
+  band_by_band: "Πρίμα, μετά μεσαία, τα μπάσα στο τέλος",
+  long_blend: "Μπάσα στη μέση, μεσαία και πρίμα στο τέλος",
+  rise: "LP ανοίγει το επόμενο, HP κλείνει αυτό που φεύγει",
+  wave: "LP και στα δύο, τα μπάσα αλλάζουν στη μέση",
+  melt: "HP και fade και στα δύο, μπάσα στη μέση",
+  dissolve: "Μισό HP σε αυτό που φεύγει, μπάσα και cut στο τέλος",
+  surge: "HP ανοίγει το επόμενο, 4 beat loop, μπάσα από την αρχή",
+  lull_drop: "HP σε αυτό που φεύγει, μικρή ηρεμία, μετά το επόμενο γεμάτο",
+  slam: "Cut στη μέση του παραθύρου, τα μπάσα φεύγουν μετά το πρώτο beat",
+  echo_out: "Ηχώ σε αυτό που φεύγει, cut στη μέση",
+  none: "Cut στο τέλος, χωρίς επικάλυψη",
+};
+
+export const PRESET_GROUP_LABELS = {
+  smooth: "Ομαλές",
+  eq: "Με EQ",
+  bothFilters: "Φίλτρο και στα δύο",
+  oneFilter: "Φίλτρο στο ένα",
+  cuts: "Κοφτές",
+} as const;
+
 export const VOLUME_LABELS: Record<VolumeCurve, string> = {
   smooth: "Ομαλό crossfade", overlap: "Επικάλυψη", fade_fade: "Fade in / fade out", cut_fade: "Cut in / fade out",
   fade_cut: "Fade in / cut out", center_cut: "Κεντρικό cut", linear: "Γραμμικό crossfade", fade_fast: "Fade in / γρήγορο out",

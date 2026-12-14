@@ -8,11 +8,12 @@ import { waveformColor, wavePaletteId } from "../../lib/wavePalette";
 import { gridStyle, GRID_BAR_COLOR, GRID_BEAT_COLOR } from "../../lib/gridStyle";
 import { isPhraseTime } from "../../lib/trackStructure";
 import type { CurveSet, Lane } from "../../lib/transitions/curves";
+import { PLAY_SIZE } from "../../lib/transitions/editorLayout";
 import { phraseBars } from "../../lib/transitions/structurePlacement";
 import type { LoopBeats } from "../../lib/transitions/types";
 import {
-  audioToSource, audioToX, clampViewBars, curveLevel, curvePolyline, DRAG_THRESHOLD_PX, hitTestWindow, LANE_GAP, LANE_HEIGHT, LANES_HEIGHT,
-  laneBeats, laneColumns, nudgeInLane, nudgeInLaneBar, playheadXs, rubberband, snapWindow, sourceToAudio, STAGE_HEIGHT, stepBars, stepBeat, STRIP_HEIGHT,
+  audioToSource, audioToX, clampViewBars, curveLevel, curvePolyline, DRAG_THRESHOLD_PX, hitTestWindow, LANE_GAP,
+  laneBeats, laneColumns, markLabelPlacement, nudgeInLane, nudgeInLaneBar, playheadXs, rubberband, snapWindow, sourceToAudio, stageHeight, stepBars, stepBeat, STRIP_HEIGHT,
   viewGeometry, WAVEFORM_COPY, wheelGate, windowAudioS, windowDescription, xToAudio, zoomStep,
   type LaneMap, type LaneSpec, type ViewGeometry, type WheelGesture, type WindowHit, type WindowState,
 } from "../../lib/transitions/dualWaveform";
@@ -26,6 +27,7 @@ export interface TransitionWaveformProps {
   /** Incoming lane; `anchorS` is the incoming start (inStartS) and `rate` is rateIn ?? 1. */
   in: LaneSpec;
   window: { outStartS: number; bars: number };
+  laneHeight: number;
   /** Centre of the view in audio seconds (0 = window start) and the zoom the view opens at. */
   view: { centerAudioS: number; bars: number };
   curves: CurveSet | null;
@@ -53,8 +55,9 @@ export interface TransitionWaveformProps {
 }
 
 /** What the editor puts on the stage: «Παράθυρο» at the outgoing lane's top right, the zoom at the incoming lane's
- *  bottom left, «Είσοδος» at its bottom right, the warnings and «Διάρκεια» in the strip under the lanes. */
+ *  bottom left, «Είσοδος» at its bottom right, preview between the lanes and the warnings and «Διάρκεια» in the strip. */
 export interface StageSlots {
+  play?: ReactNode;
   outCorner?: ReactNode;
   inStart?: ReactNode;
   inCorner?: ReactNode;
@@ -69,6 +72,7 @@ interface LaneCache { key: string; canvas: HTMLCanvasElement | null }
 
 const HANDLE_W = 8;
 const HANDLE_H = 28;
+const PLAY_HALF_WITH_PADDING = PLAY_SIZE / 2 + 6;
 /** The preview playheads share the decks' playhead colour (the app's cyan in both themes). */
 const PLAYHEAD = "--cm-cyan";
 
@@ -88,7 +92,7 @@ function useDetail(trackId: number, revision: number | null | undefined): Detail
 /** Two stacked zoomed waveforms (outgoing above, incoming below) on one audio axis, with the bar grid, the draggable
  *  N-bar window, the loop region, the automation curves and the preview playheads. */
 export function TransitionWaveform(props: TransitionWaveformProps) {
-  const { out, in: inn, window: win, view, drawRef, slots } = props;
+  const { out, in: inn, window: win, laneHeight, view, drawRef, slots } = props;
   const stage = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -163,9 +167,11 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     return viewGeometry({ centerAudioS: P.view.centerAudioS, bars: live.current.zoom }, barAudio, size.current.w);
   }
 
-  /** The two lanes' fixed bands: never the window's height, so nothing on or under them moves with it. */
+  /** The bands change with the app window, independently of the transition window. */
   function lanes() {
-    return { out: { top: 0, bottom: LANE_HEIGHT }, in: { top: LANE_HEIGHT + LANE_GAP, bottom: LANES_HEIGHT }, bottom: LANES_HEIGHT };
+    const height = live.current.props.laneHeight;
+    const inTop = height + LANE_GAP, bottom = inTop + height;
+    return { out: { top: 0, bottom: height }, in: { top: inTop, bottom }, bottom };
   }
 
   /** The lane's waveform columns and grid, rendered once per (view, transform, size, palette, theme) into an offscreen canvas. */
@@ -173,7 +179,8 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     const { w, dpr } = size.current;
     const L = live.current;
     const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round((bottom - top) * dpr));
-    const key = [spec.trackId, spec.revision ?? 0, detail ? detail.digestHex || 1 : 0, W, H, L.palette, L.strongGrid, L.theme, g.centerAudioS, g.pxPerSec, map.anchorS, map.rate, spec.duration, (spec.marks ?? []).map(m => m.timeS).join(",")].join("|");
+    const hasPlay = Boolean(L.props.slots?.play);
+    const key = [spec.trackId, spec.revision ?? 0, detail ? detail.digestHex || 1 : 0, W, H, L.palette, L.strongGrid, L.theme, g.centerAudioS, g.pxPerSec, map.anchorS, map.rate, spec.duration, hasPlay, (spec.marks ?? []).map(m => m.timeS).join(",")].join("|");
     const cache = caches.current[which];
     if (cache.key === key && cache.canvas) return cache.canvas;
     const c = cache.canvas ?? document.createElement("canvas");
@@ -206,15 +213,22 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       }
     }
     drawGrid(ctx, spec, map, g, W, H, which === "out" ? "top" : "bottom");
-    drawMarks(ctx, spec, map, g, W, H, which === "out" ? "bottom" : "top");
+    drawMarks(ctx, spec, map, g, W, H, which === "out" ? "bottom" : "top", top);
     return c;
   }
 
   /** The lane's amber markers, labelled on the edge the bar numbers do not use. */
-  function drawMarks(ctx: CanvasRenderingContext2D, spec: LaneSpec, map: LaneMap, g: ViewGeometry, W: number, H: number, labelAt: "top" | "bottom") {
+  function drawMarks(ctx: CanvasRenderingContext2D, spec: LaneSpec, map: LaneMap, g: ViewGeometry, W: number, H: number, labelAt: "top" | "bottom", laneTop: number) {
     const { dpr } = size.current;
+    const P = live.current.props;
     const amber = color("--cm-amber");
     const fontPx = 10, pad = Math.round(3 * dpr);
+    const ty = labelAt === "top" ? Math.round(2 * dpr) : H - Math.round((fontPx + 5) * dpr);
+    const top = ty - Math.round(dpr), height = Math.round((fontPx + 4) * dpr);
+    const playX = g.width / 2 * dpr;
+    const playY = (P.laneHeight + LANE_GAP / 2) * dpr - Math.round(laneTop * dpr);
+    const half = PLAY_HALF_WITH_PADDING * dpr;
+    const play = P.slots?.play ? { left: playX - half, right: playX + half, top: playY - half, bottom: playY + half } : undefined;
     ctx.font = `500 ${Math.round(fontPx * dpr)}px ui-sans-serif, system-ui, sans-serif`;
     ctx.textBaseline = "top";
     for (const m of spec.marks ?? []) {
@@ -224,14 +238,15 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       ctx.globalAlpha = 0.9;
       ctx.fillStyle = amber;
       ctx.fillRect(x - (lw >> 1), 0, lw, H);
-      const ty = labelAt === "top" ? Math.round(2 * dpr) : H - Math.round((fontPx + 5) * dpr);
-      const tw = ctx.measureText(m.label).width;
+      const width = ctx.measureText(m.label).width + 2 * pad;
+      const left = markLabelPlacement(x, lw, W, { width, top, bottom: top + height }, play);
+      if (left === null) continue;
       ctx.globalAlpha = 0.7;
       ctx.fillStyle = "#000000";
-      ctx.fillRect(x + lw, ty - Math.round(dpr), tw + 2 * pad, Math.round((fontPx + 4) * dpr));
+      ctx.fillRect(left, top, width, height);
       ctx.globalAlpha = 1;
       ctx.fillStyle = amber;
-      ctx.fillText(m.label, x + lw + pad, ty);
+      ctx.fillText(m.label, left + pad, ty);
     }
     ctx.globalAlpha = 1;
   }
@@ -372,6 +387,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       ctx.fillRect(px - lw / 2, 0, lw, bottom);
       ctx.fillRect(dir > 0 ? px - lw / 2 : px + lw / 2 - tick, 0, tick, lw);
       ctx.fillRect(dir > 0 ? px - lw / 2 : px + lw / 2 - tick, bottom - lw, tick, lw);
+      if (P.slots?.play && Math.abs(x - g.width / 2) <= PLAY_HALF_WITH_PADDING + HANDLE_W / 2) continue;
       const gy = (ly.out.bottom + ly.in.top) / 2 - HANDLE_H / 2;
       ctx.beginPath();
       ctx.roundRect((x - HANDLE_W / 2) * dpr, gy * dpr, HANDLE_W * dpr, HANDLE_H * dpr, 3 * dpr);
@@ -644,7 +660,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       data-theme="dark"
       data-transition-stage
       className="@container/stage relative shrink-0 select-none overflow-hidden rounded-lg bg-black/80 text-cm-text ring-1 ring-white/10 dark:bg-black/40"
-      style={{ height: STAGE_HEIGHT }}
+      style={{ height: stageHeight(laneHeight) }}
     >
       <div
         ref={wrap}
@@ -655,7 +671,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
         aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Alt+ArrowLeft Alt+ArrowRight Alt+Shift+ArrowLeft Alt+Shift+ArrowRight [ ]"
         data-transition-waveform
         className="absolute inset-x-0 top-0 touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        style={{ height: LANES_HEIGHT }}
+        style={{ height: stageHeight(laneHeight) - STRIP_HEIGHT }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={e => endDrag(e, false)}
@@ -668,6 +684,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
           {windowDescription(out.grid, win.outStartS, win.bars)}. {WAVEFORM_COPY.hint}
         </span>
       </div>
+      {slots?.play && <div data-stage-play className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2" style={{ top: laneHeight + LANE_GAP / 2 }}>{slots.play}</div>}
       {slots?.outCorner && <div data-lane-corner="out" className="absolute top-1.5 right-1.5">{slots.outCorner}</div>}
       {slots?.inStart && <div data-lane-corner="in-start" className="absolute left-1.5" style={{ bottom: STRIP_HEIGHT + 6 }}>{slots.inStart}</div>}
       {slots?.inCorner && <div data-lane-corner="in" className="absolute right-1.5" style={{ bottom: STRIP_HEIGHT + 6 }}>{slots.inCorner}</div>}

@@ -4,15 +4,16 @@ import { Children, isValidElement, type ReactElement, type ReactNode } from "rea
 import { DurationPicker, EntryNudges, IntroLead, TempoMatch, TransitionWarnings, WindowNudges, formatRate } from "../src/components/transitions/TransitionLength";
 import { TransitionOverview, overviewLayout, overviewViewport, clampViewCenter } from "../src/components/transitions/TransitionOverview";
 import { TransitionParams, PARAM_FIELDS, loopOptions } from "../src/components/transitions/TransitionParams";
-import { TransitionPresets, PRESET_HUE, PRESET_ORDER, presetColor } from "../src/components/transitions/TransitionPresets";
+import { TransitionPresets, presetColor } from "../src/components/transitions/TransitionPresets";
 import { TransitionStructureTiming } from "../src/components/transitions/TransitionStructureTiming";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import { resetFxRack, setAvailable } from "../src/lib/fxRack";
 import { readFileSync } from "node:fs";
 import { STRUCTURE_COPY, stretchChip } from "../src/lib/transitions/copy";
-import { CONTROL_COPY, EQ_LABELS, FILTER_LABELS, PRESET_LABELS, VOLUME_LABELS } from "../src/lib/transitions/copy";
+import { CONTROL_COPY, EQ_LABELS, FILTER_LABELS, PRESET_BLURBS, PRESET_LABELS, VOLUME_LABELS } from "../src/lib/transitions/copy";
 import type { LaneSpec } from "../src/lib/transitions/dualWaveform";
-import { EQ_CURVES, FILTER_CURVES, LOOP_BEATS, PRESET_KEYS, VOLUME_CURVES, type TransitionParams as Params } from "../src/lib/transitions/types";
+import { GRID_GAP, GRID_ROW_HEIGHT, LEGEND_HEIGHT, PRESET_GRID, PRESET_GROUPS, PRESET_PICKER_HEIGHT, presetHue, presetInk } from "../src/lib/transitions/presetGroups";
+import { EQ_CURVES, FILTER_CURVES, LOOP_BEATS, PRESET_KEYS, VOLUME_CURVES, type Preset, type TransitionParams as Params } from "../src/lib/transitions/types";
 
 const noop = () => {};
 const greek = /[Ͱ-Ͽἀ-῿]/;
@@ -29,87 +30,131 @@ const attr = (html: string, label: string) => {
   return html.slice(start, html.indexOf(">", at) + 1);
 };
 
+const presetButton = (html: string, preset: Preset) => {
+  const at = html.indexOf(`data-preset="${preset}"`);
+  if (at < 0) throw new Error(`Missing preset button: ${preset}`);
+  return html.slice(html.lastIndexOf("<button", at), html.indexOf("</button>", at) + "</button>".length);
+};
+
+const LEGEND_CLASS = "grid h-5 grid-cols-5 gap-1.5";
+
 describe("TransitionPresets", () => {
-  test("Greek chip labels, the active chip is pressed, Auto first, Custom last", () => {
+  test("15 named and described cells run down five columns, Auto first and None last", () => {
     const html = renderToStaticMarkup(<TransitionPresets value="blend" onChange={noop} />);
-    for (const key of PRESET_KEYS.filter(k => k !== "custom")) expect(html).toContain(PRESET_LABELS[key]);
-    expect(html).not.toContain(PRESET_LABELS.custom);
-    expect(html).not.toMatch(/>(blend|auto|slam|none)</);
-    expect(html.match(/aria-pressed="true"/g)?.length).toBe(1);
-    const pressed = html.slice(html.indexOf('aria-pressed="true"'));
-    expect(pressed.slice(0, pressed.indexOf("</button>"))).toContain(PRESET_LABELS.blend);
-    expect(html).toContain(`aria-label="${CONTROL_COPY.presets}"`);
-    expect(PRESET_ORDER[0]).toBe("auto");
-    expect(PRESET_ORDER.at(-2)).toBe("none");
-    expect(PRESET_ORDER.at(-1)).toBe("custom");
-    expect(new Set(PRESET_ORDER)).toEqual(new Set(PRESET_KEYS));
-    // Two columns: 15 chips and 16 both make eight rows, so «Προσαρμογή» appearing last moves no other chip.
-    expect(html).toContain('data-transition-presets="true" class="grid grid-cols-2');
-  });
-
-  test("each preset its own colour: 14 hues apart from each other, from the playhead's cyan and from rose", () => {
-    const named = PRESET_ORDER.filter(p => p !== "none" && p !== "custom");
-    const hues = named.map(p => PRESET_HUE[p]);
-    expect(hues.every(h => typeof h === "number")).toBe(true);
-    expect(new Set(hues).size).toBe(14);
-    const gap = (a: number, b: number) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
-    for (const [i, a] of hues.entries()) {
-      for (const b of hues.slice(i + 1)) expect(gap(a!, b!)).toBeGreaterThanOrEqual(18);
-      for (const banned of [205, 232, 18]) expect(gap(a!, banned)).toBeGreaterThanOrEqual(20);
+    expect(PRESET_GRID).toEqual([
+      ["auto", "fade", "afterglow"], ["blend", "band_by_band", "long_blend"], ["rise", "wave", "melt"],
+      ["dissolve", "surge", "lull_drop"], ["slam", "echo_out", "none"],
+    ]);
+    const cells = [...html.matchAll(/data-preset="([^"]+)"/g)].map(match => match[1]);
+    expect(cells).toEqual(PRESET_GRID.flat());
+    const keys = PRESET_KEYS.filter(k => k !== "custom");
+    expect(cells.toSorted()).toEqual(keys.toSorted());
+    for (const key of keys) {
+      const cell = presetButton(html, key);
+      expect(cell).toContain(PRESET_LABELS[key]);
+      expect(cell).toContain(PRESET_BLURBS[key]);
     }
-    for (const p of PRESET_ORDER) expect(presetColor(p)).toBeTruthy();
-    expect(presetColor("blend")).toBe("oklch(var(--cm-substyle-ink) 327)");
-    // Neighbouring hues alternate between the two inks, so 18° apart still reads apart.
-    expect(presetColor("dissolve")).toBe("oklch(var(--cm-preset-ink-alt) 345)");
-    expect(presetColor("fade")).toBe("oklch(var(--cm-substyle-ink) 255)");
-    expect(presetColor("melt")).toBe("oklch(var(--cm-preset-ink-alt) 273)");
-    expect(presetColor("none")).toBe("var(--cm-faint)");
-    expect(presetColor("custom")).toBe("var(--cm-text)");
-    const html = renderToStaticMarkup(<TransitionPresets value="blend" onChange={noop} />);
-    const pressed = html.slice(html.lastIndexOf("<button", html.indexOf('aria-pressed="true"')));
-    expect(pressed.slice(0, pressed.indexOf(">"))).toContain("bg-(--preset)/22");
+    expect(presetButton(html, "fade")).toContain(`data-tip="${PRESET_BLURBS.fade}"`);
+    expect(presetButton(html, "auto")).toContain(`data-tip="${PRESET_BLURBS.auto}"`);
+    expect(html).not.toMatch(/>(blend|auto|slam|none)</);
+    expect(html).toContain('role="group"');
+    expect(html).toContain(`aria-label="${CONTROL_COPY.presets}"`);
+    expect(html).toContain('data-transition-presets="true" class="flex h-full flex-col gap-1.5" style="height:212px"');
+    expect(html).toContain(`class="grid min-h-0 grid-flow-col grid-cols-5 grid-rows-[repeat(3,${GRID_ROW_HEIGHT}px)] gap-1.5"`);
+    expect([GRID_ROW_HEIGHT, GRID_GAP, LEGEND_HEIGHT, PRESET_PICKER_HEIGHT]).toEqual([58, 6, 20, 212]);
   });
 
-  test("«Προσαρμογή» appears only (and pressed) for custom", () => {
+  test("each group's adjacent members share its hue family and keep clear of the other groups and deck accents", () => {
+    expect(PRESET_GROUPS.map(({ hue }) => hue)).toEqual([262, 74, 340, 300, 112]);
+    const gap = (a: number, b: number) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+    for (const [column, { hue, members }] of PRESET_GROUPS.entries()) {
+      expect(PRESET_GRID[column].filter(p => p !== "auto" && p !== "none")).toEqual(members);
+      const offsets = members.length === 2 ? [-4, 4] : [-8, 0, 8];
+      for (const [i, member] of members.entries()) {
+        const memberHue = presetHue(member)!;
+        expect(memberHue).toBe(hue + offsets[i]);
+        expect(presetInk(member)).toBe(i === 1 ? "--cm-preset-ink-alt" : "--cm-substyle-ink");
+        for (const reserved of [205, 232, 18, 142, 145]) expect(gap(memberHue, reserved)).toBeGreaterThanOrEqual(20);
+        for (const other of PRESET_GROUPS.slice(column + 1).flatMap(group => group.members)) {
+          expect(gap(memberHue, presetHue(other)!)).toBeGreaterThanOrEqual(20);
+        }
+      }
+    }
+    expect(presetColor("blend")).toBe("oklch(var(--cm-substyle-ink) 66)");
+    expect(presetColor("surge")).toBe("oklch(var(--cm-preset-ink-alt) 300)");
+    expect(presetColor("fade")).toBe("oklch(var(--cm-substyle-ink) 258)");
+    expect(presetColor("echo_out")).toBe("oklch(var(--cm-preset-ink-alt) 116)");
+    for (const neutral of ["auto", "none", "custom"] as const) {
+      expect(presetHue(neutral)).toBeUndefined();
+      expect(presetColor(neutral)).toBe("var(--cm-text)");
+    }
+  });
+
+  test("pressed and hovered cells use the main text colour, including the neutral cells", () => {
+    for (const value of ["blend", "auto", "none"] as const) {
+      const html = renderToStaticMarkup(<TransitionPresets value={value} onChange={noop} />);
+      expect(html.match(/aria-pressed="true"/g)?.length).toBe(1);
+      const pressed = presetButton(html, value);
+      expect(pressed).toContain('aria-pressed="true"');
+      expect(pressed).toContain(PRESET_LABELS[value]);
+      expect(pressed).toContain("border-(--preset) bg-(--preset)/22");
+      expect(pressed).toContain("text-xs font-semibold");
+      expect(pressed).toContain('class="line-clamp-2 text-2xs text-cm-text"');
+      for (const key of PRESET_GRID.flat().filter(p => p !== value)) {
+        const resting = presetButton(html, key);
+        expect(resting).toContain("bg-(--preset)/12");
+        expect(resting).toContain("hover:bg-(--preset)/18");
+        expect(resting).toContain("text-cm-muted group-hover/preset:text-cm-text");
+      }
+    }
+  });
+
+  test("the five groups have a legend dot and «Προσαρμογή» appears pressed at its end only for custom", () => {
+    const normal = renderToStaticMarkup(<TransitionPresets value="blend" onChange={noop} />);
+    expect(normal).not.toContain('data-preset="custom"');
+    expect(normal).not.toContain(PRESET_LABELS.custom);
     const html = renderToStaticMarkup(<TransitionPresets value="custom" onChange={noop} />);
-    expect(html).toContain(PRESET_LABELS.custom);
-    const pressed = html.slice(html.indexOf('aria-pressed="true"'));
-    expect(pressed.slice(0, pressed.indexOf("</button>"))).toContain(PRESET_LABELS.custom);
+    const legendAt = html.indexOf(`class="${LEGEND_CLASS}"`);
+    expect(legendAt).toBeGreaterThan(0);
+    expect(html.slice(0, legendAt).match(/data-preset=/g)?.length).toBe(15);
+    const legend = html.slice(legendAt);
+    expect([...legend.matchAll(/class="micro-caption truncate text-cm-muted">([^<]+)</g)].map(match => match[1]))
+      .toEqual(PRESET_GROUPS.map(group => group.label));
+    for (const { hue } of PRESET_GROUPS) expect(legend).toContain(`background-color:oklch(var(--cm-substyle-ink) ${hue})`);
+    const custom = presetButton(legend, "custom");
+    expect(legend.indexOf(custom)).toBeGreaterThan(legend.indexOf(PRESET_GROUPS[4].label));
+    expect(html.match(/aria-pressed="true"/g)?.length).toBe(1);
+    expect(custom).toContain('aria-pressed="true"');
+    expect(custom).toContain(PRESET_LABELS.custom);
+    expect(custom).not.toContain("data-tip");
   });
 });
 
 describe("TransitionPresets: the hand presets", () => {
-  const chip = (label: string) => {
-    const html = renderToStaticMarkup(<TransitionPresets value="blend" onChange={noop} />);
-    const at = html.indexOf(`>${label}</span></button>`);
-    return html.slice(html.lastIndexOf("<button", at), at);
-  };
+  const cell = (preset: Preset) => presetButton(renderToStaticMarkup(<TransitionPresets value="blend" onChange={noop} />), preset);
   afterEach(() => resetFxRack());
 
   test("each says what it does; without the FX rack «Έξοδος με echo» says it plays as a plain cut", () => {
-    expect(chip(PRESET_LABELS.echo_out)).toContain(`data-tip="${CONTROL_COPY.echoOut}"`);
-    expect(chip(PRESET_LABELS.long_blend)).toContain(`data-tip="${CONTROL_COPY.longBlend}"`);
-    expect(chip(PRESET_LABELS.lull_drop)).toContain(`data-tip="${CONTROL_COPY.lullDrop}"`);
-    expect(chip(PRESET_LABELS.band_by_band)).toContain(`data-tip="${CONTROL_COPY.bandByBand}"`);
+    setAvailable(true);
+    expect(cell("echo_out")).toContain(`data-tip="${CONTROL_COPY.echoOut}"`);
+    expect(cell("long_blend")).toContain(`data-tip="${CONTROL_COPY.longBlend}"`);
+    expect(cell("lull_drop")).toContain(`data-tip="${CONTROL_COPY.lullDrop}"`);
+    expect(cell("band_by_band")).toContain(`data-tip="${CONTROL_COPY.bandByBand}"`);
     setAvailable(false);
-    expect(chip(PRESET_LABELS.echo_out)).toContain(`data-tip="${CONTROL_COPY.echoNoFx}"`);
-    expect(chip(PRESET_LABELS.echo_out)).not.toContain("disabled");
+    expect(cell("echo_out")).toContain(`data-tip="${CONTROL_COPY.echoNoFx}"`);
+    expect(cell("echo_out")).not.toContain("disabled");
     expect(CONTROL_COPY.echoNoFx).toContain("απλό cut");
   });
 });
 
 describe("TransitionPresets: Auto on a saved row", () => {
-  test("the Auto chip stays focusable but is aria-disabled and points to «Επαναφορά σε Αυτόματο»", () => {
-    const chip = (html: string) => {
-      const label = html.indexOf(`>${PRESET_LABELS.auto}</span></button>`);
-      return html.slice(html.lastIndexOf("<button", label), label);
-    };
-    const locked = chip(renderToStaticMarkup(<TransitionPresets value="melt" onChange={noop} autoLocked />));
+  test("the Auto cell stays focusable but is aria-disabled and points to «Επαναφορά σε Αυτόματο»", () => {
+    const locked = presetButton(renderToStaticMarkup(<TransitionPresets value="melt" onChange={noop} autoLocked />), "auto");
     expect(locked).toContain('aria-disabled="true"');
     expect(locked).toContain(`data-tip="${CONTROL_COPY.autoLocked}"`);
     expect(locked).not.toContain('disabled=""');
     expect(CONTROL_COPY.autoLocked).toContain("«Επαναφορά σε Αυτόματο»");
-    expect(chip(renderToStaticMarkup(<TransitionPresets value="melt" onChange={noop} />))).not.toContain("aria-disabled");
+    expect(presetButton(renderToStaticMarkup(<TransitionPresets value="melt" onChange={noop} />), "auto")).not.toContain("aria-disabled");
   });
 });
 

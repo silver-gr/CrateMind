@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
-  EDITOR_COPY, EQ_LABELS, FILTER_LABELS, LOOP_LABELS, MIX_COPY, PRESET_LABELS, REASON_LABELS, VOLUME_LABELS,
+  EDITOR_COPY, EQ_LABELS, FILTER_LABELS, LOOP_LABELS, MIX_COPY, PRESET_BLURBS, PRESET_GROUP_LABELS, PRESET_LABELS, REASON_LABELS, VOLUME_LABELS,
   STRUCTURE_COPY, describeAuto, loopLabel, presetLabel, reasonLabel, stretchChip, structureHint,
 } from "../src/lib/transitions/copy";
 import { tempoDeviation, tempoMatchRate } from "../src/lib/transitions/planner";
@@ -43,6 +43,15 @@ describe("transition copy", () => {
     expectGreek(EQ_LABELS, EQ_CURVES);
     expectGreek(FILTER_LABELS, FILTER_CURVES);
     expectGreek(REASON_LABELS, REASON_CODES);
+  });
+
+  test("the picker has Greek blurbs for its cells and a caption for each group", () => {
+    expectGreek(PRESET_BLURBS, PRESET_KEYS.filter(k => k !== "custom"));
+    for (const blurb of Object.values(PRESET_BLURBS)) expect(blurb).toMatch(GREEK);
+    expectGreek(PRESET_GROUP_LABELS, ["smooth", "eq", "bothFilters", "oneFilter", "cuts"]);
+    expect(PRESET_GROUP_LABELS).toEqual({
+      smooth: "Ομαλές", eq: "Με EQ", bothFilters: "Φίλτρο και στα δύο", oneFilter: "Φίλτρο στο ένα", cuts: "Κοφτές",
+    });
   });
 
   test("every reason code the backend's Auto can answer with is a frontend code, so it has its Greek", () => {

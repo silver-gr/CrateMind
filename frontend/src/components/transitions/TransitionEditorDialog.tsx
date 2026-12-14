@@ -4,6 +4,7 @@ import { api } from "../../lib/api";
 import { barSeconds, buildBeatGrid, snapToBar, timeAfterBars, useBeatGridDto, type BeatGrid } from "../../lib/beatGrid";
 import { shownKey, uncertainKey } from "../../lib/camelot";
 import { cn } from "../../lib/cn";
+import { TOP_BAR_HEIGHT } from "../../lib/deckView";
 import { Blend, Pause, Pencil, Play, RotateCcw, Save, Trash2, TriangleAlert, X } from "../../lib/icons";
 import { deckTransportOf } from "../../lib/mix/deckTransport";
 import { getMixSession, stopMixSession, subscribeMix } from "../../lib/mix/mixSession";
@@ -19,8 +20,8 @@ import { useDownbeat } from "../../lib/trackDownbeat";
 import { useTrackStructure } from "../../lib/trackStructureStore";
 import { CONTROL_COPY, EDITOR_COPY, MIX_COPY, STRUCTURE_COPY, flagChips, stretchChip, structureHint } from "../../lib/transitions/copy";
 import { sampleCurves } from "../../lib/transitions/curves";
-import { LANES_HEIGHT, nudgeInLane, nudgeInLaneBar, snapWindow, STAGE_HEIGHT, stepBeat, windowAudioS, VIEW_MAX_BARS, type LaneSpec, type WindowState } from "../../lib/transitions/dualWaveform";
-import { EDITOR_HEIGHT_CSS, EDITOR_TOP, OVERVIEW_GAP, OVERVIEW_HEIGHT } from "../../lib/transitions/editorLayout";
+import { LANE_GAP, nudgeInLane, nudgeInLaneBar, snapWindow, stageHeight, stepBeat, windowAudioS, VIEW_MAX_BARS, type LaneSpec, type WindowState } from "../../lib/transitions/dualWaveform";
+import { BAND_GAP, BAND_HEIGHT, EDITOR_MAX_WIDTH, EDITOR_TOP, OPTIONS_WIDTH, OVERVIEW_GAP, OVERVIEW_HEIGHT, PLAY_SIZE, editorFit } from "../../lib/transitions/editorLayout";
 import { draftTransition, editorReducer, initEditor, isDirty, savePayload } from "../../lib/transitions/editorState";
 import { transitionFlags } from "../../lib/transitions/flags";
 import { introFor, withIntro } from "../../lib/transitions/introLead";
@@ -56,6 +57,11 @@ const trackName = (t: Track) => t.title || t.file_name;
 const beatOf = (grid: BeatGrid, t: number) => barSeconds(grid, t) / 4;
 /** Space toggles the preview unless a control that owns Space (or typing) has focus. */
 const OWNS_SPACE = 'button, input, textarea, select, a[href], [role="combobox"], [role="switch"], [role="slider"], [role="option"], [role="menuitem"], [contenteditable="true"]';
+
+function readEditorFit() {
+  const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--cm-titlebar-height"));
+  return editorFit(window.innerHeight, Number.isFinite(bar) ? bar : TOP_BAR_HEIGHT);
+}
 
 /** The grid a deck would build for this track: imported grid, else BPM + entry cue, with the user's downbeat. */
 function useLaneData(track: Track) {
@@ -99,26 +105,34 @@ function OverviewTag({ side, dim, children }: { side: "out" | "in"; dim: boolean
   );
 }
 
-/** The stage while it has no lanes (loading, no beatgrid, «Χωρίς μετάβαση»): the same dark screen at the same height,
- *  the reason in the lanes' place and «Διάρκεια» in the strip, so nothing in the editor moves when the lanes arrive. */
-function StagePlaceholder({ text, center, end }: { text: string; center: ReactNode; end: ReactNode }) {
+/** Without lanes, the stage keeps its height, preview and strip, with the reason under the preview. */
+function StagePlaceholder({ text, laneHeight, play, center, end }: { text: string; laneHeight: number; play: ReactNode; center: ReactNode; end: ReactNode }) {
+  const playY = laneHeight + LANE_GAP / 2;
   return (
     <div data-theme="dark" data-transition-stage className="@container/stage relative shrink-0 select-none overflow-hidden rounded-lg bg-black/80 text-cm-text ring-1 ring-white/10 dark:bg-black/40"
-      style={{ height: STAGE_HEIGHT }}>
-      <div className="absolute inset-x-0 top-0 grid place-items-center px-6 text-center text-sm text-cm-muted" style={{ height: LANES_HEIGHT }}>{text}</div>
+      style={{ height: stageHeight(laneHeight) }}>
+      <div data-stage-play className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2" style={{ top: playY }}>{play}</div>
+      <div className="absolute inset-x-0 px-6 text-center text-sm text-cm-muted" style={{ top: playY + PLAY_SIZE / 2 + 8 }}>{text}</div>
       <StageStrip center={center} end={end} />
     </div>
   );
 }
 
 /**
- * «Επεξεργασία μετάβασης»: one pair's transition, edited in a window of a fixed height (`EDITOR_HEIGHT`, 552 px; the
- * owner, 2026-12-10): the presets, selects, switches and preview button in a left column, the overview and stage
- * (two lanes of a fixed height with their controls drawn over them) on the right. The draft lives in
+ * «Επεξεργασία μετάβασης»: one pair's transition, with two full-width lanes above the presets and options. The draft lives in
  * `editorReducer`; the window is the saved anchors or, until the user moves it, the planner's own choice. Preview plays
  * the unsaved draft on the decks through a preview mix session.
  */
 export function TransitionEditorDialog({ open, setId, from, to, transition, onClose, onSaved }: TransitionEditorDialogProps) {
+  const [fit, setFit] = useState(readEditorFit);
+  useEffect(() => {
+    if (!open) return;
+    const onResize = () => setFit(readEditorFit());
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [open]);
+
   const [state, dispatch] = useReducer(editorReducer, transition, initEditor);
   const dirty = isDirty(state);
   const dirtyRef = useRef(dirty);
@@ -265,7 +279,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   };
   useEffect(() => { if (!dirty) setConfirmClose(false); }, [dirty]);
 
-  // Toasts stand in the window's corner while the editor is open (it is reported as an app window), never over it.
+  // Toasts stand in the window's corner while the editor is open (it is reported as an app window).
   useEffect(() => { noteWindowOpen("transition", open); return () => noteWindowOpen("transition", false); }, [open]);
 
   // ---- preview ------------------------------------------------------------------------------------------------
@@ -328,7 +342,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   const focusPresets = (e: Event) => {
     e.preventDefault();
     const group = contentRef.current?.querySelector<HTMLElement>("[data-transition-presets]");
-    (group?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? group?.querySelector<HTMLElement>("button"))?.focus();
+    (group?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? group?.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
   };
 
   const description = `${trackName(from.track)} → ${trackName(to.track)}`;
@@ -336,6 +350,21 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   const confirmText = useId();
   const notice = !mixable ? EDITOR_COPY.unmixable : cut ? EDITOR_COPY.cutNotice : !grids ? EDITOR_COPY.noGrid : null;
 
+  const play = (
+    <Tip text={<TipWithKey shortcut={EDITOR_COPY.previewHint}>{previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}</TipWithKey>}>
+      <Button
+        data-play-button
+        size="icon-lg"
+        className="shrink-0 rounded-full active:scale-[0.96] motion-reduce:active:scale-100"
+        aria-label={previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}
+        aria-keyshortcuts="Space"
+        disabled={!mixable && !previewing}
+        onClick={togglePreview}
+      >
+        {previewing ? <Pause aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="ml-0.5 size-4" />}
+      </Button>
+    </Tip>
+  );
   const duration = <DurationPicker bars={liveBars ?? bars} onBars={setBars} />;
   const intro = timing && !cut && firstBass != null ? (
     <IntroLead bars={introBars} ownWindow={p.in_anchor_s != null} onChange={n => {
@@ -356,10 +385,9 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
         // A toast over the editor is closed or acted on, never a press outside it: without this a press on a toast (a
         // swipe to dismiss it, a misclick) would close a clean editor or raise the unsaved-changes card.
         onInteractOutside={e => { const at = e.target; if (at instanceof Element && at.closest("[data-sonner-toaster]")) e.preventDefault(); }}
-        style={{ top: EDITOR_TOP, height: EDITOR_HEIGHT_CSS }}
+        style={{ top: EDITOR_TOP, height: fit.height, maxWidth: EDITOR_MAX_WIDTH }}
         className={cn(
-          // A fixed height (editorLayout.ts), full width less a 1 rem gutter: the lanes never change size with the window.
-          "right-4 left-4 flex w-auto max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-none",
+          "cm-dense right-4 left-4 mx-auto flex w-auto translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0",
           // Reduced motion: the sheet only fades.
           "motion-reduce:data-[state=open]:zoom-in-100 motion-reduce:data-[state=closed]:zoom-out-100",
         )}
@@ -386,9 +414,60 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
             </div>
           </header>
 
-          {/* Body: two columns of fixed heights; only a window shorter than the editor makes it scroll. */}
-          <div className="grid min-h-0 flex-1 grid-cols-[304px_minmax(0,1fr)] gap-4 overflow-y-auto px-4 py-3">
-            <div data-editor-params className="flex min-h-0 min-w-0 flex-col gap-4">
+          <div className={cn("flex min-h-0 flex-1 flex-col px-4 py-3", fit.scroll && "overflow-y-auto")}>
+            <div className="@container/ov relative shrink-0" style={{ height: OVERVIEW_HEIGHT }}>
+              {lanes
+                ? <TransitionOverview out={lanes.out} in={lanes.in} window={{ outStartS, bars }} view={view} onViewChange={setCenter} />
+                : <div className="absolute inset-0 rounded-md bg-cm-line/5" />}
+              <OverviewTag side="out" dim={dims.out}><LaneTag label={EDITOR_COPY.outgoing} track={from.track} bpm={out.bpm} tone="out" /></OverviewTag>
+              <OverviewTag side="in" dim={dims.in}><LaneTag label={EDITOR_COPY.incoming} track={to.track} bpm={inn.bpm} tone="in" /></OverviewTag>
+            </div>
+            <div data-overview-gap aria-hidden="true" className="shrink-0" style={{ height: OVERVIEW_GAP }} />
+            {lanes && !cut ? (
+              <TransitionWaveform
+                out={lanes.out}
+                in={lanes.in}
+                laneHeight={fit.lane}
+                window={{ outStartS, bars }}
+                view={view}
+                curves={curves}
+                loopBeats={p.loop_beats}
+                playhead={playhead}
+                drawRef={drawRef}
+                onWindowChange={next => { ensureAnchors(); dispatch({ type: "window", ...next }); }}
+                onViewChange={setCenter}
+                onZoomChange={setZoom}
+                onLiveBars={setLiveBars}
+                slots={{
+                  play,
+                  outCorner: <WindowNudges onNudge={(dir, unit) => {
+                    if (!grids) return;
+                    const t = unit === "bar" ? timeAfterBars(grids.out, outStartS, dir) : stepBeat(grids.out, outStartS, dir);
+                    commitWindow({ outStartS: t, bars, inStartS }, unit);
+                  }} />,
+                  inCorner: <EntryNudges onNudge={(dir, unit) => {
+                    if (!grids) return;
+                    const nudge = unit === "bar" ? nudgeInLaneBar : nudgeInLane;
+                    commitWindow({ outStartS, bars, inStartS: nudge(grids.in, inStartS, dir) }, "beat");
+                  }} />,
+                  stripStart: <TransitionWarnings
+                    unmixable={!mixable}
+                    stretch={grids && stretchChip(tempoDeviation(60 / beatOf(grids.out, outStartS), 60 / beatOf(grids.in, inStartS)), p)}
+                    flags={grids && !cut ? flagChips(transitionFlags({ grid: grids.out, structure: out.structure }, { grid: grids.in, structure: inn.structure },
+                      dj ? { ...from.track, melody: from.profile?.melody } : from.track,
+                      dj ? { ...to.track, melody: to.profile?.melody } : to.track, p, { outStartS, inStartS, bars, rateIn })) : undefined}
+                  />,
+                  inStart: <ZoomControls bars={view.bars} onZoom={setZoom} onReset={() => setViewState(null)} canReset={viewState !== null} />,
+                  stripCenter: duration,
+                  stripEnd: intro,
+                }}
+              />
+            ) : (
+              <StagePlaceholder text={notice ?? EDITOR_COPY.loading} laneHeight={fit.lane} play={play} center={cut ? null : duration} end={intro} />
+            )}
+            <div aria-hidden="true" className="shrink-0" style={{ height: BAND_GAP }} />
+            <div data-editor-band className="grid shrink-0 gap-4"
+              style={{ height: BAND_HEIGHT, gridTemplateColumns: `minmax(0,1fr) ${OPTIONS_WIDTH}px` }}>
               <TransitionPresets
                 value={p.preset}
                 autoLocked={!state.auto}
@@ -397,9 +476,9 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                   else dispatch({ type: "preset", preset });
                 }}
               />
-              <TransitionParams value={p} onChange={patch => dispatch({ type: "params", patch })} />
-              <div className="mt-auto flex items-center gap-3">
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div data-editor-options className="flex min-w-0 flex-col">
+                <TransitionParams value={p} onChange={patch => dispatch({ type: "params", patch })} />
+                <div className="mt-auto flex flex-col gap-2">
                   <TempoMatch on={p.tempo_match} disabled={cut} onChange={on => dispatch({ type: "tempoMatch", on })} rateText={formatRate(p.tempo_match ? rateIn : 1)} />
                   {/* A global switch: it stays usable on a «Χωρίς μετάβαση» pair. */}
                   <TransitionStructureTiming
@@ -408,71 +487,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                     hint={timing && !cut && resolved ? structureHint(resolved.reasons, p.out_anchor_s != null && p.in_anchor_s != null, resolved.intro) : null}
                   />
                 </div>
-                <Tip text={<TipWithKey shortcut={EDITOR_COPY.previewHint}>{previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}</TipWithKey>}>
-                  <Button
-                    data-play-button
-                    size="icon"
-                    className="shrink-0 rounded-full active:scale-[0.96] motion-reduce:active:scale-100"
-                    aria-label={previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}
-                    aria-keyshortcuts="Space"
-                    disabled={!mixable && !previewing}
-                    onClick={togglePreview}
-                  >
-                    {previewing ? <Pause aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="ml-0.5 size-4" />}
-                  </Button>
-                </Tip>
               </div>
-            </div>
-
-            <div className="flex min-w-0 flex-col">
-              <div className="@container/ov relative shrink-0" style={{ height: OVERVIEW_HEIGHT }}>
-                {lanes
-                  ? <TransitionOverview out={lanes.out} in={lanes.in} window={{ outStartS, bars }} view={view} onViewChange={setCenter} />
-                  : <div className="absolute inset-0 rounded-md bg-cm-line/5" />}
-                <OverviewTag side="out" dim={dims.out}><LaneTag label={EDITOR_COPY.outgoing} track={from.track} bpm={out.bpm} tone="out" /></OverviewTag>
-                <OverviewTag side="in" dim={dims.in}><LaneTag label={EDITOR_COPY.incoming} track={to.track} bpm={inn.bpm} tone="in" /></OverviewTag>
-              </div>
-              <div data-overview-gap aria-hidden="true" className="shrink-0" style={{ height: OVERVIEW_GAP }} />
-              {lanes && !cut ? (
-                <TransitionWaveform
-                  out={lanes.out}
-                  in={lanes.in}
-                  window={{ outStartS, bars }}
-                  view={view}
-                  curves={curves}
-                  loopBeats={p.loop_beats}
-                  playhead={playhead}
-                  drawRef={drawRef}
-                  onWindowChange={next => { ensureAnchors(); dispatch({ type: "window", ...next }); }}
-                  onViewChange={setCenter}
-                  onZoomChange={setZoom}
-                  onLiveBars={setLiveBars}
-                  slots={{
-                    outCorner: <WindowNudges onNudge={(dir, unit) => {
-                      if (!grids) return;
-                      const t = unit === "bar" ? timeAfterBars(grids.out, outStartS, dir) : stepBeat(grids.out, outStartS, dir);
-                      commitWindow({ outStartS: t, bars, inStartS }, unit);
-                    }} />,
-                    inCorner: <EntryNudges onNudge={(dir, unit) => {
-                      if (!grids) return;
-                      const nudge = unit === "bar" ? nudgeInLaneBar : nudgeInLane;
-                      commitWindow({ outStartS, bars, inStartS: nudge(grids.in, inStartS, dir) }, "beat");
-                    }} />,
-                    stripStart: <TransitionWarnings
-                      unmixable={!mixable}
-                      stretch={grids && stretchChip(tempoDeviation(60 / beatOf(grids.out, outStartS), 60 / beatOf(grids.in, inStartS)), p)}
-                      flags={grids && !cut ? flagChips(transitionFlags({ grid: grids.out, structure: out.structure }, { grid: grids.in, structure: inn.structure },
-                        dj ? { ...from.track, melody: from.profile?.melody } : from.track,
-                        dj ? { ...to.track, melody: to.profile?.melody } : to.track, p, { outStartS, inStartS, bars, rateIn })) : undefined}
-                    />,
-                    inStart: <ZoomControls bars={view.bars} onZoom={setZoom} onReset={() => setViewState(null)} canReset={viewState !== null} />,
-                    stripCenter: duration,
-                    stripEnd: intro,
-                  }}
-                />
-              ) : (
-                <StagePlaceholder text={notice ?? EDITOR_COPY.loading} center={cut ? null : duration} end={intro} />
-              )}
             </div>
           </div>
         </div>
