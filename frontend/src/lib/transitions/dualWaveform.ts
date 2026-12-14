@@ -30,11 +30,14 @@ export const VIEW_MIN_BARS = 2;
 export const VIEW_MAX_FLOOR = 32;
 export const BAR_STEPS = [1, 2, 4, 8, 16, 32] as const;
 
-/** CSS px between the outgoing (top) and incoming (bottom) lanes; the grips and preview sit on its centre. */
-export const LANE_GAP = 6;
-/** The strip under the lanes: the warnings at its start, «Διάρκεια» at its centre. */
-export const STRIP_HEIGHT = 36;
-export const stageHeight = (lane: number) => 2 * lane + LANE_GAP + STRIP_HEIGHT;
+/** CSS px between the outgoing (top) and incoming (bottom) lanes: the rail, with the window's bar and grips, the length,
+ *  the preview, the warnings and «Εισαγωγή». */
+export const LANE_GAP = 36;
+/** The bar numbers and part tags stand on a row outside each lane: above the outgoing one, below the incoming one. */
+export const LABEL_ROW = 22;
+/** The stage's 1 px frame, top and bottom, inside its height. */
+export const STAGE_BORDER = 2;
+export const stageHeight = (lane: number) => 2 * lane + 2 * LABEL_ROW + LANE_GAP + STAGE_BORDER;
 
 /** Left edge of a mark's label box. Prefer the right of the line, then the left, while clearing the padded play box. */
 export function markLabelPlacement(lineX: number, gap: number, width: number,

@@ -1,18 +1,23 @@
 import type { CSSProperties } from "react";
 import { cn } from "../../lib/cn";
-import { SlidersHorizontal, Zap } from "../../lib/icons";
+import { SlidersHorizontal } from "../../lib/icons";
 import { useFxRackStore } from "../../lib/fxRack";
-import { CONTROL_COPY, PRESET_BLURBS, PRESET_LABELS } from "../../lib/transitions/copy";
-import { PRESET_GRID, PRESET_GROUPS, PRESET_PICKER_HEIGHT, presetHue, presetInk } from "../../lib/transitions/presetGroups";
-import type { Preset } from "../../lib/transitions/types";
+import { CONTROL_COPY, PRESET_BLURBS, PRESET_LABELS, presetHeading } from "../../lib/transitions/copy";
+import { PICKER_HEADING_GAP, PRESET_COLUMNS, PRESET_PICKER_HEIGHT, PRESET_SKETCH, type CellPreset } from "../../lib/transitions/presetGroups";
+import type { NamedPreset, Preset } from "../../lib/transitions/types";
 import { Tip } from "../ui/tooltip";
 
-export function presetColor(preset: Preset): string {
-  const hue = presetHue(preset);
-  return hue === undefined ? "var(--cm-text)" : `oklch(var(${presetInk(preset)}) ${hue})`;
+/** A type's 24 × 12 sketch: the outgoing line faint, the incoming one in its group's colour (`--group`). */
+function PresetSketch({ preset }: { preset: CellPreset }) {
+  const { out, in: inn, dashed } = PRESET_SKETCH[preset];
+  const dash = dashed ? "2 2" : undefined;
+  return (
+    <svg width="24" height="12" viewBox="0 0 24 12" aria-hidden="true" className="shrink-0 fill-none @max-[1100px]/editor:hidden">
+      <polyline points={out} strokeWidth={1.5} strokeDasharray={dash} className="stroke-cm-faint" />
+      <polyline points={inn} strokeWidth={1.5} strokeDasharray={dash} className="stroke-(--group)" />
+    </svg>
+  );
 }
-
-type CellPreset = Exclude<Preset, "custom">;
 
 function PresetCell({ preset, pressed, ariaDisabled, tip, onClick }: {
   preset: CellPreset; pressed: boolean; ariaDisabled: boolean; tip: string; onClick(): void;
@@ -25,32 +30,26 @@ function PresetCell({ preset, pressed, ariaDisabled, tip, onClick }: {
         aria-pressed={pressed}
         aria-disabled={ariaDisabled || undefined}
         onClick={onClick}
-        style={{ "--preset": presetColor(preset) } as CSSProperties}
         className={cn(
-          "group/preset flex min-w-0 flex-col items-start rounded-lg border px-2 pt-1 text-left text-cm-text outline-none transition-[background-color,border-color,box-shadow,scale] duration-150 focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.97]",
+          "flex h-8.5 min-w-0 items-center gap-2 rounded-lg px-2.5 text-left text-ui outline-none transition-[background-color,color,box-shadow,scale] duration-150 focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.97] @max-[1100px]/editor:px-1.5",
           pressed
-            ? "border-(--preset) bg-(--preset)/22"
-            : "border-(--preset)/25 bg-(--preset)/12 hover:border-(--preset)/50 hover:bg-(--preset)/18",
+            ? "bg-(--cm-selected) font-semibold text-cm-text inset-ring inset-ring-cm-cyan"
+            : "text-cm-muted hover:bg-(--cm-hover) hover:text-cm-text",
           ariaDisabled && "cursor-not-allowed opacity-50",
         )}
       >
-        <span className={cn("flex w-full items-center gap-1.5 text-xs", pressed ? "font-semibold" : "font-medium")}>
-          {preset === "auto" && <Zap aria-hidden="true" className="size-3 shrink-0" />}
-          {preset !== "auto" && preset !== "none" && (
-            <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-(--preset)" />
-          )}
-          <span className="min-w-0 truncate">{PRESET_LABELS[preset]}</span>
-        </span>
-        <span className={cn("line-clamp-2 text-2xs", pressed ? "text-cm-text" : "text-cm-muted group-hover/preset:text-cm-text")}>
-          {PRESET_BLURBS[preset]}
-        </span>
+        <PresetSketch preset={preset} />
+        <span className="min-w-0 truncate">{PRESET_LABELS[preset]}</span>
       </button>
     </Tip>
   );
 }
 
-/** The editor scopes opening focus to this group. A locked Auto cell still calls onChange so the editor can explain the lock. */
-export function TransitionPresets({ value, onChange, autoLocked = false }: { value: Preset; onChange(p: Preset): void; autoLocked?: boolean }) {
+/** The editor scopes opening focus to this group. A locked Auto cell still calls onChange so the editor can explain the lock.
+ *  `resolved` is the type Auto plays, named in the heading («Αυτόματο → Ανάμειξη»). */
+export function TransitionPresets({ value, onChange, autoLocked = false, resolved = null }: {
+  value: Preset; onChange(p: Preset): void; autoLocked?: boolean; resolved?: NamedPreset | null;
+}) {
   const fx = useFxRackStore().available;
   const tips: Partial<Record<CellPreset, string>> = {
     auto: autoLocked ? CONTROL_COPY.autoLocked : undefined,
@@ -59,34 +58,40 @@ export function TransitionPresets({ value, onChange, autoLocked = false }: { val
     lull_drop: CONTROL_COPY.lullDrop,
     band_by_band: CONTROL_COPY.bandByBand,
   };
+  const heading = presetHeading(value, resolved);
   return (
     <div role="group" aria-label={CONTROL_COPY.presets} data-transition-presets
-      className="flex h-full flex-col gap-1.5" style={{ height: PRESET_PICKER_HEIGHT }}>
-      <div className="grid min-h-0 grid-flow-col grid-cols-5 grid-rows-[repeat(3,58px)] gap-1.5">
-        {PRESET_GRID.flat().map(p => (
-          <PresetCell
-            key={p}
-            preset={p}
-            pressed={p === value}
-            ariaDisabled={p === "auto" && autoLocked}
-            tip={tips[p] ?? PRESET_BLURBS[p]}
-            onClick={() => { if (p !== value) onChange(p); }}
-          />
-        ))}
+      className="flex min-w-0 flex-col" style={{ height: PRESET_PICKER_HEIGHT, gap: PICKER_HEADING_GAP }}>
+      <div data-preset-heading className="flex h-5 min-w-0 shrink-0 items-baseline gap-2.5 overflow-hidden whitespace-nowrap">
+        <span className="micro-label shrink-0 text-cm-muted">{CONTROL_COPY.presets}</span>
+        <span className="shrink-0 text-ui font-semibold text-cm-text">{heading.name}</span>
+        <span className="min-w-0 truncate text-ui text-cm-faint">{heading.blurb}</span>
+        {value === "custom" && (
+          <button type="button" data-preset="custom" aria-pressed="true"
+            className="ml-auto flex h-5 shrink-0 items-center gap-1 self-center rounded-full border border-cm-text bg-cm-text/22 px-1.5 text-2xs font-semibold text-cm-text outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <SlidersHorizontal aria-hidden="true" className="size-3 shrink-0" />
+            {PRESET_LABELS.custom}
+          </button>
+        )}
       </div>
-      <div className="grid h-5 grid-cols-5 gap-1.5">
-        {PRESET_GROUPS.map(({ label, hue }, i) => (
-          <div key={label} className="flex min-w-0 items-center gap-1.5 px-2">
-            <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: `oklch(var(--cm-substyle-ink) ${hue})` }} />
-            <span className="micro-caption truncate text-cm-muted">{label}</span>
-            {i === PRESET_GROUPS.length - 1 && value === "custom" && (
-              <button type="button" data-preset="custom" aria-pressed="true"
-                className="ml-auto flex h-full shrink-0 items-center gap-1 rounded-full border border-cm-text bg-cm-text/22 px-1.5 text-2xs font-semibold text-cm-text outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <SlidersHorizontal aria-hidden="true" className="size-3 shrink-0" />
-                {PRESET_LABELS.custom}
-              </button>
-            )}
+      <div className="grid min-h-0 grid-cols-6 gap-3 @max-[1100px]/editor:gap-1.5">
+        {PRESET_COLUMNS.map(column => (
+          <div key={column.label} data-preset-column className="flex min-w-0 flex-col gap-0.5"
+            style={{ "--group": `var(${column.token})` } as CSSProperties}>
+            <span className="flex h-5 min-w-0 items-center gap-1.5 px-2.5 text-2xs text-cm-faint @max-[1100px]/editor:px-1.5">
+              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-(--group)" />
+              <span className="truncate">{column.label}</span>
+            </span>
+            {column.members.map(p => (
+              <PresetCell
+                key={p}
+                preset={p}
+                pressed={p === value}
+                ariaDisabled={p === "auto" && autoLocked}
+                tip={tips[p] ?? PRESET_BLURBS[p]}
+                onClick={() => { if (p !== value) onChange(p); }}
+              />
+            ))}
           </div>
         ))}
       </div>

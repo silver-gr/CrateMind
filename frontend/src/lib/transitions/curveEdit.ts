@@ -9,7 +9,6 @@ import { eqDb, filterParams, lowKillHz } from "../mixer";
 import { CURVE_EDIT_COPY } from "./copy";
 import { lineError, lockedEnd, pointsAt, POINTS_MAX } from "./curvePoints";
 import { curveLevel, DRAG_THRESHOLD_PX, hitTestWindow, LANE_GAP } from "./dualWaveform";
-import { PLAY_SIZE } from "./editorLayout";
 import { FAMILY_KEY, type CurveLine, type CurvePoint, type CurvePointKey, type CurvePoints } from "./types";
 
 /** A curve as the lanes draw it (the options rows' families). */
@@ -38,9 +37,10 @@ export const POINT_HIT_PX = 9;
 export const EDIT_MIN_PX = 80;
 /** Distances this close count as a tie. */
 const TIE_PX = 0.5;
-/** The bands' outer padding, and their inner edge kept clear of the preview button and its padding (D17). */
+/** The bands' outer padding, and their inner edge's distance from the rail (D17; since the redesign's D3 ▶ is on the
+ *  rail, so a plain 16 px, as far in as the outer edge). */
 export const BAND_PAD = 5;
-export const BAND_INNER_CLEAR = PLAY_SIZE / 2 + 6 - LANE_GAP / 2;
+export const BAND_INNER_CLEAR = 16;
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 /** Rounded to a millionth; −0 becomes 0. */
@@ -57,11 +57,12 @@ export function halfBarUs(grid: BeatGrid, outStartS: number, bars: number): numb
 
 export interface Band { top: number; bottom: number }
 export interface CurveBands { out: Band; in: Band }
-/** Where the curves are drawn, in the lanes' CSS px: inside the label row on the outer edge, 23 px clear of the gap. */
-export function curveBands(laneHeight: number, outerInset: number): CurveBands {
-  const inTop = laneHeight + LANE_GAP;
+/** Where the curves are drawn, in the stage's CSS px: `outerInset` + `BAND_PAD` in from each lane's outer edge and
+ *  `BAND_INNER_CLEAR` from the rail; `top` is the outgoing lane's top (the label row above it). */
+export function curveBands(laneHeight: number, outerInset: number, top = 0): CurveBands {
+  const inTop = top + laneHeight + LANE_GAP;
   return {
-    out: { top: outerInset + BAND_PAD, bottom: laneHeight - BAND_INNER_CLEAR },
+    out: { top: top + outerInset + BAND_PAD, bottom: top + laneHeight - BAND_INNER_CLEAR },
     in: { top: inTop + BAND_INNER_CLEAR, bottom: inTop + laneHeight - outerInset - BAND_PAD },
   };
 }

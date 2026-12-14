@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
 import { barSeconds, buildBeatGrid, snapToBar, timeAfterBars, useBeatGridDto, type BeatGrid } from "../../lib/beatGrid";
@@ -24,14 +24,17 @@ import { escapeStep, halfBarUs, type CurveSelection, type CurveSide } from "../.
 import { lineError } from "../../lib/transitions/curvePoints";
 import { sampleCurves, seedLine } from "../../lib/transitions/curves";
 import {
-  fitView, LANE_GAP, nudgeInLane, nudgeInLaneBar, snapWindow, stageHeight, stepBeat, viewMaxBars, windowAudioS, zoomView,
+  fitView, LABEL_ROW, LANE_GAP, nudgeInLane, nudgeInLaneBar, snapWindow, stageHeight, stepBeat, viewMaxBars, windowAudioS, zoomView,
   type LaneSpec, type TransitionView, type WindowState,
 } from "../../lib/transitions/dualWaveform";
-import { BAND_GAP, BAND_HEIGHT, EDITOR_MAX_WIDTH, EDITOR_TOP, OPTIONS_WIDTH, OVERVIEW_GAP, OVERVIEW_HEIGHT, PLAY_SIZE, editorFit } from "../../lib/transitions/editorLayout";
+import {
+  BAND_GAP, BAND_HEIGHT, BAND_PAD_TOP, BODY_PAD_BOTTOM, BODY_PAD_TOP, BODY_PAD_X, EDITOR_MAX_WIDTH, EDITOR_TOP, OPTIONS_WIDTH, OPTIONS_WIDTH_COMPACT,
+  OVERVIEW_GAP, OVERVIEW_HEIGHT, editorFit,
+} from "../../lib/transitions/editorLayout";
 import { canRedo, canUndo, draftTransition, historyReducer, initHistory, isDirty, savePayload, type HistoryAction } from "../../lib/transitions/editorState";
 import { transitionFlags } from "../../lib/transitions/flags";
 import { introFor, withIntro } from "../../lib/transitions/introLead";
-import { laneParts } from "../../lib/transitions/laneParts";
+import { laneParts, laneUnsure } from "../../lib/transitions/laneParts";
 import { isMixable } from "../../lib/transitions/mixable";
 import { resolveAnchors, tempoDeviation, tempoMatchRate, type LaneInput } from "../../lib/transitions/planner";
 import { bassEntryS, bassStopS } from "../../lib/transitions/structurePlacement";
@@ -39,19 +42,18 @@ import { FAMILY_KEY, pairKey, type CurveLine, type SetTransition } from "../../l
 import type { SetTrackRow, Track } from "../../lib/types";
 import { usePartChips } from "../../lib/usePartChips";
 import type { StripBracket } from "../structure/PartStrip";
-import { Artwork } from "../ui/Artwork";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
 import { KeyBadge } from "../ui/KeyBadge";
 import { Kbd, TipWithKey } from "../ui/KeyboardHint";
 import { Tip } from "../ui/tooltip";
 import { isMacPlatform } from "../../lib/settingsWindow";
-import { DurationPicker, EntryNudges, IntroLead, TempoMatch, TransitionWarnings, WindowNudges, ZoomControls, formatRate } from "./TransitionLength";
-import { TAG_SHARE, TransitionOverview, followWindow, overviewLayout, overviewTagDims } from "./TransitionOverview";
+import { DurationPicker, EntryNudges, IntroLead, TempoMatch, TransitionWarnings, WindowNudges, ZoomControls, formatRate, gridChip } from "./TransitionLength";
+import { CARD_MAX_WIDTH, TAG_SHARE, TransitionOverview, followWindow, overviewLayout } from "./TransitionOverview";
 import { TransitionParams, type CurveFamily } from "./TransitionParams";
 import { TransitionPresets } from "./TransitionPresets";
 import { TransitionStructureTiming } from "./TransitionStructureTiming";
-import { StageStrip, TransitionWaveform } from "./TransitionWaveform";
+import { STAGE_FRAME, StageGround, TransitionWaveform } from "./TransitionWaveform";
 
 export interface TransitionEditorDialogProps {
   open: boolean;
@@ -91,46 +93,50 @@ function useLaneData(track: Track, dropGapBars: Prefs["dropGapBars"]) {
   return { grid, cues, bpm, duration, structure, parts, chips };
 }
 
-/** A track's tag, drawn over its end of the overview: cover, «ΕΞΟΔΟΣ» / «ΕΙΣΟΔΟΣ», key, BPM, then title and artist. */
-function LaneTag({ label, track, bpm, tone }: { label: string; track: Track; bpm: number | null; tone: "out" | "in" }) {
+/** A track's card over its end of the overview: its deck's letter, «Έξοδος» / «Είσοδος» over title · artist, then BPM
+ *  and key. As a tile (when it gives way on the overview) only the letter shows. */
+function TrackCard({ side, track, bpm, tile }: { side: "out" | "in"; track: Track; bpm: number | null; tile: boolean }) {
+  const outgoing = side === "out";
   return (
-    <div className="flex h-10 min-w-0 items-center gap-2 overflow-hidden rounded-md bg-cm-panel/90 py-1 pr-2 pl-1 shadow-sm ring-1 ring-cm-border">
-      <Artwork seed={track.id} revision={track.modified_time} className="size-8 shrink-0 rounded @max-[640px]/ov:hidden" />
-      <div className="min-w-0">
-        <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-          <span className={cn("text-legend font-semibold uppercase tracking-wider", tone === "out" ? "text-cm-faint" : "text-cm-cyan/80")}>{label}</span>
+    <div className={cn("@container/card flex h-full w-full min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-cm-border-hi bg-cm-bg-2",
+      tile ? "justify-center" : "pr-3.5 pl-2.5")}>
+      <span aria-hidden="true" className={cn("grid size-10 shrink-0 place-items-center rounded-[10px] font-mono text-base font-semibold",
+        outgoing ? "bg-cm-deck-a/14 text-cm-deck-a" : "bg-cm-deck-b/14 text-cm-deck-b")}>
+        {outgoing ? "A" : "B"}
+      </span>
+      {!tile && (
+        <div className="flex min-w-0 flex-1 animate-in items-center gap-3 fade-in duration-150">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-2xs text-cm-faint">{outgoing ? EDITOR_COPY.outgoing : EDITOR_COPY.incoming}</span>
+            <span className="truncate text-sm font-semibold text-cm-text">
+              {trackName(track)}
+              {track.artist && <span className="font-normal text-cm-muted"> · {track.artist}</span>}
+            </span>
+          </div>
+          <span className="shrink-0 font-mono text-ui whitespace-nowrap text-cm-text tabular-nums @max-[300px]/card:hidden">
+            {bpm != null ? bpm.toFixed(1) : "—"} <span className="text-cm-faint">BPM</span>
+          </span>
           <KeyBadge keyText={shownKey(track)} uncertain={uncertainKey(track)} />
-          <span className="shrink-0 font-mono text-2xs tabular-nums text-cm-muted @max-[520px]/ov:hidden">{bpm != null ? `${bpm.toFixed(1)} BPM` : "— BPM"}</span>
         </div>
-        <div className="truncate text-xs">
-          <span className="font-medium text-cm-text">{trackName(track)}</span>
-          {track.artist && <span className="text-cm-muted"> • {track.artist}</span>}
-        </div>
+      )}
+    </div>
+  );
+}
+
+/** Without lanes (a cut, no grid, loading, an unmixable pair) the stage keeps its frame and height: empty rows and lanes,
+ *  the reason centred in the outgoing lane, and the rail with the length (none on a cut), preview and «Εισαγωγή» centred. */
+function StagePlaceholder({ text, laneHeight, play, length, intro }: { text: string; laneHeight: number; play: ReactNode; length: ReactNode; intro: ReactNode }) {
+  const railTop = LABEL_ROW + laneHeight;
+  return (
+    <div data-theme="dark" data-transition-stage className={STAGE_FRAME} style={{ height: stageHeight(laneHeight) }}>
+      <StageGround laneHeight={laneHeight} />
+      <div className="absolute inset-x-0 flex items-center justify-center px-6 text-center text-sm text-cm-muted" style={{ top: LABEL_ROW, height: laneHeight }}>{text}</div>
+      <div aria-hidden="true" className="absolute inset-x-0 h-0.5 bg-cm-border" style={{ top: railTop + LANE_GAP / 2 - 1 }} />
+      <div data-rail className="absolute inset-x-0 flex items-center justify-center gap-2" style={{ top: railTop, height: LANE_GAP }}>
+        {length}
+        <div data-stage-play className="flex">{play}</div>
+        {intro}
       </div>
-    </div>
-  );
-}
-
-/** Where a tag stands: at its end of the overview, at most `TAG_SHARE` of its width. It never takes the pointer, so a
- *  press on it reaches the overview, and it turns faint over the view rectangle or the window's band. */
-function OverviewTag({ side, dim, children }: { side: "out" | "in"; dim: boolean; children: ReactNode }) {
-  return (
-    <div className={cn("pointer-events-none absolute inset-y-1 flex items-center transition-opacity duration-150", side === "out" ? "left-1" : "right-1", dim && "opacity-30")}
-      style={{ maxWidth: `${TAG_SHARE * 100}%` }}>
-      {children}
-    </div>
-  );
-}
-
-/** Without lanes, the stage keeps its height, preview and strip, with the reason under the preview. */
-function StagePlaceholder({ text, laneHeight, play, center, end }: { text: string; laneHeight: number; play: ReactNode; center: ReactNode; end: ReactNode }) {
-  const playY = laneHeight + LANE_GAP / 2;
-  return (
-    <div data-theme="dark" data-transition-stage className="@container/stage relative shrink-0 select-none overflow-hidden rounded-lg bg-black/80 text-cm-text ring-1 ring-white/10 dark:bg-black/40"
-      style={{ height: stageHeight(laneHeight) }}>
-      <div data-stage-play className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2" style={{ top: playY }}>{play}</div>
-      <div className="absolute inset-x-0 px-6 text-center text-sm text-cm-muted" style={{ top: playY + PLAY_SIZE / 2 + 8 }}>{text}</div>
-      <StageStrip center={center} end={end} />
     </div>
   );
 }
@@ -462,7 +468,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     <Tip text={<TipWithKey shortcut={EDITOR_COPY.previewHint}>{previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}</TipWithKey>}>
       <Button
         data-play-button
-        size="icon-lg"
+        size="icon-sm"
         className="shrink-0 rounded-full active:scale-[0.96] motion-reduce:active:scale-100"
         aria-label={previewing ? EDITOR_COPY.stopPreview : MIX_COPY.preview}
         aria-keyshortcuts="Space"
@@ -480,7 +486,9 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
       setViewState(null);
     }} />
   ) : null;
-  const dims = lanes ? overviewTagDims(lanes.out, lanes.in, { outStartS, bars }, view) : { out: false, in: false };
+  const trackCard = (side: "out" | "in", tile: boolean) => side === "out"
+    ? <TrackCard side="out" track={from.track} bpm={out.bpm} tile={tile} />
+    : <TrackCard side="in" track={to.track} bpm={inn.bpm} tile={tile} />;
 
   return (
     <Dialog open={open} onOpenChange={next => { if (!next) requestClose(); }}>
@@ -505,12 +513,18 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
           "motion-reduce:data-[state=open]:zoom-in-100 motion-reduce:data-[state=closed]:zoom-out-100",
         )}
       >
-        <div inert={confirmClose} className={cn("flex min-h-0 flex-1 flex-col motion-safe:transition-opacity motion-safe:duration-150", confirmClose && "opacity-35")}>
-          <header className="flex h-12 shrink-0 items-center gap-3 border-b border-black/10 px-4 dark:border-white/10">
-            <DialogTitle className="flex min-w-0 items-center gap-2 text-base leading-normal font-semibold tracking-tight">
-              <Blend aria-hidden="true" className="size-4.5 shrink-0 text-cm-muted" />
-              <span className="truncate">{MIX_COPY.editorTitle}</span>
+        <div inert={confirmClose} className={cn("@container/editor flex min-h-0 flex-1 flex-col motion-safe:transition-opacity motion-safe:duration-150", confirmClose && "opacity-35")}>
+          <header className="flex h-14 shrink-0 items-center gap-3 border-b border-cm-border pr-3.5 pl-5">
+            <DialogTitle className="flex min-w-0 items-center gap-3 leading-normal">
+              <Blend aria-hidden="true" className="size-5 shrink-0 text-cm-muted" />
+              <span className="title-display truncate text-lg font-medium">{MIX_COPY.editorTitle}</span>
             </DialogTitle>
+            {dirty && (
+              <span data-unsaved-mark className="ml-2 flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap text-cm-faint">
+                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-cm-amber" />
+                <span className="@max-[900px]/editor:sr-only">{MIX_COPY.unsaved}</span>
+              </span>
+            )}
             <DialogDescription className="sr-only">{description}</DialogDescription>
             <div className="ml-auto flex items-center gap-2">
               <div role="group" aria-label={`${EDITOR_COPY.undo} / ${EDITOR_COPY.redo}`} className="flex items-center">
@@ -533,23 +547,31 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                 </Button>
               )}
               <Button size="sm" disabled={!dirty || saving} onClick={() => { void save(); }} className="min-w-28 active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-40 disabled:saturate-0">
-                <Save aria-hidden="true" />{saving ? EDITOR_COPY.saving : MIX_COPY.save}
+                {saving ? EDITOR_COPY.saving : MIX_COPY.save}
               </Button>
-              <Button ref={closeRef} size="icon" variant="ghost" aria-label={MIX_COPY.close} title={MIX_COPY.close} onClick={event => requestClose(event.currentTarget)}>
+              <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-cm-border" />
+              <Button ref={closeRef} size="icon-sm" variant="ghost" aria-label={MIX_COPY.close} title={MIX_COPY.close} onClick={event => requestClose(event.currentTarget)}>
                 <X aria-hidden="true" />
               </Button>
             </div>
           </header>
 
-          <div className={cn("flex min-h-0 flex-1 flex-col px-4 py-3", fit.scroll && "overflow-y-auto")}>
-            <div className="@container/ov relative shrink-0" style={{ height: OVERVIEW_HEIGHT }}>
+          <div className={cn("flex min-h-0 flex-1 flex-col", fit.scroll && "overflow-y-auto")}
+            style={{ padding: `${BODY_PAD_TOP}px ${BODY_PAD_X}px ${BODY_PAD_BOTTOM}px` }}>
+            <div className="relative shrink-0" style={{ height: OVERVIEW_HEIGHT }}>
               {lanes
                 ? <TransitionOverview out={lanes.out} in={lanes.in} window={{ outStartS, bars }} view={view}
-                    outChips={out.chips} inChips={inn.chips} brackets={brackets} onBracket={onBracket}
+                    outChips={out.chips} inChips={inn.chips} brackets={brackets} onBracket={onBracket} card={trackCard}
                     onViewChange={centerAudioS => setViewState({ bars: view.bars, centerAudioS })} />
-                : <div className="absolute inset-0 rounded-md bg-cm-line/5" />}
-              <OverviewTag side="out" dim={dims.out}><LaneTag label={EDITOR_COPY.outgoing} track={from.track} bpm={out.bpm} tone="out" /></OverviewTag>
-              <OverviewTag side="in" dim={dims.in}><LaneTag label={EDITOR_COPY.incoming} track={to.track} bpm={inn.bpm} tone="in" /></OverviewTag>
+                : <>
+                    <div className="absolute inset-0 rounded-md bg-cm-line/5" />
+                    {(["out", "in"] as const).map(side => (
+                      <div key={side} className={cn("pointer-events-none absolute inset-y-0 flex", side === "out" ? "left-0" : "right-0")}
+                        style={{ width: `min(${CARD_MAX_WIDTH}px, ${TAG_SHARE * 100}%)` }}>
+                        {trackCard(side, false)}
+                      </div>
+                    ))}
+                  </>}
             </div>
             <div data-overview-gap aria-hidden="true" className="shrink-0" style={{ height: OVERVIEW_GAP }} />
             {lanes && !cut ? (
@@ -583,41 +605,49 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                     const t = unit === "bar" ? timeAfterBars(grids.out, outStartS, dir) : stepBeat(grids.out, outStartS, dir);
                     commitWindow({ outStartS: t, bars, inStartS }, unit);
                   }} />,
+                  zoom: <ZoomControls bars={view.bars} max={maxBars} onZoom={zoomTo} onReset={() => setViewState(null)} canReset={viewState !== null} />,
                   inCorner: <EntryNudges onNudge={(dir, unit) => {
                     if (!grids) return;
                     const nudge = unit === "bar" ? nudgeInLaneBar : nudgeInLane;
                     commitWindow({ outStartS, bars, inStartS: nudge(grids.in, inStartS, dir) }, "beat");
                   }} />,
-                  stripStart: <TransitionWarnings
+                  railLength: duration,
+                  railWarnings: <TransitionWarnings
                     unmixable={!mixable}
+                    grid={grids && gridChip(laneUnsure(grids.out), laneUnsure(grids.in))}
                     stretch={grids && stretchChip(tempoDeviation(60 / beatOf(grids.out, outStartS), 60 / beatOf(grids.in, inStartS)), p)}
                     flags={grids && !cut ? flagChips(transitionFlags({ grid: grids.out, structure: out.structure }, { grid: grids.in, structure: inn.structure },
                       dj ? { ...from.track, melody: from.profile?.melody } : from.track,
                       dj ? { ...to.track, melody: to.profile?.melody } : to.track, p, { outStartS, inStartS, bars, rateIn })) : undefined}
                   />,
-                  inStart: <ZoomControls bars={view.bars} max={maxBars} onZoom={zoomTo} onReset={() => setViewState(null)} canReset={viewState !== null} />,
-                  stripCenter: duration,
-                  stripEnd: intro,
+                  railIntro: intro,
                 }}
               />
             ) : (
-              <StagePlaceholder text={notice ?? EDITOR_COPY.loading} laneHeight={fit.lane} play={play} center={cut ? null : duration} end={intro} />
+              <StagePlaceholder text={notice ?? EDITOR_COPY.loading} laneHeight={fit.lane} play={play} length={cut ? null : duration} intro={intro} />
             )}
             <div aria-hidden="true" className="shrink-0" style={{ height: BAND_GAP }} />
-            <div data-editor-band className="grid shrink-0 gap-4"
-              style={{ height: BAND_HEIGHT, gridTemplateColumns: `minmax(0,1fr) ${OPTIONS_WIDTH}px` }}>
+            <div data-editor-band
+              className="grid shrink-0 grid-cols-[minmax(0,1fr)_var(--options)] gap-4 border-t border-cm-border @max-[1100px]/editor:grid-cols-[minmax(0,1fr)_var(--options-compact)]"
+              style={{ height: BAND_HEIGHT, paddingTop: BAND_PAD_TOP, "--options": `${OPTIONS_WIDTH}px`, "--options-compact": `${OPTIONS_WIDTH_COMPACT}px` } as CSSProperties}>
               <TransitionPresets
                 value={p.preset}
+                resolved={state.row.resolved_preset}
                 autoLocked={!state.auto}
                 onChange={preset => {
                   if (preset === "auto" && !state.auto) toast.info(CONTROL_COPY.autoLocked);
                   else { setSelected(null); dispatch({ type: "preset", preset }); }
                 }}
               />
-              <div data-editor-options className="flex min-w-0 flex-col">
-                <TransitionParams value={p} onChange={patch => { setSelected(null); dispatch({ type: "params", patch }); }}
+              <div data-editor-options className="flex min-w-0 flex-col gap-2.5 border-l border-cm-border pl-4">
+                <div className="flex h-5 shrink-0 items-baseline justify-between gap-3 overflow-hidden whitespace-nowrap @max-[1100px]/editor:hidden">
+                  <span className="micro-label shrink-0 text-cm-muted">{CONTROL_COPY.settings}</span>
+                  <span className="truncate text-2xs text-cm-faint">{CONTROL_COPY.settingsHint}</span>
+                </div>
+                <TransitionParams value={p} lit={family} onChange={patch => { setSelected(null); dispatch({ type: "params", patch }); }}
                   onFocusCurve={f => { if ((lineCurve ?? f) !== family) setSelected(null); setFocusCurve(f); }} />
-                <div className="mt-auto flex flex-col gap-2">
+                {/* One row of two at full width; stacked in the compact column (2 × 28 + 4), the same height. */}
+                <div data-editor-switches className="mt-0.5 flex h-7 shrink-0 items-center justify-between gap-3 *:min-h-7 @max-[1100px]/editor:mt-0 @max-[1100px]/editor:h-15 @max-[1100px]/editor:flex-col @max-[1100px]/editor:items-stretch @max-[1100px]/editor:justify-center @max-[1100px]/editor:gap-1">
                   <TempoMatch on={p.tempo_match} disabled={cut} onChange={on => dispatch({ type: "tempoMatch", on })} rateText={formatRate(p.tempo_match ? rateIn : 1)} />
                   {/* A global switch: it stays usable on a «Χωρίς μετάβαση» pair. */}
                   <TransitionStructureTiming

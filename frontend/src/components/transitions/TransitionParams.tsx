@@ -29,8 +29,8 @@ export function loopOptions(bars: number): Option[] {
   ];
 }
 
-function Field({ label, family, value, options, disabled, onValue, onFocusRow }: {
-  label: string; family: string; value: string; options: Option[]; disabled: boolean; onValue(v: string): void;
+function Field({ label, family, lit = false, value, options, disabled, onValue, onFocusRow }: {
+  label: string; family: string; lit?: boolean; value: string; options: Option[]; disabled: boolean; onValue(v: string): void;
   /** The row is pointed at, focused or open (true), or none of them any more (false). */
   onFocusRow?(on: boolean): void;
 }) {
@@ -43,13 +43,13 @@ function Field({ label, family, value, options, disabled, onValue, onFocusRow }:
     onFocusRow?.(held.current.over || held.current.focus || held.current.open);
   };
   return (
-    <div className="flex min-w-0 items-center gap-2" onPointerEnter={() => report({ over: true })} onPointerLeave={() => report({ over: false })}
+    <div className="flex h-8 min-w-0 items-center gap-2.5" onPointerEnter={() => report({ over: true })} onPointerLeave={() => report({ over: false })}
       onFocus={() => report({ focus: true })} onBlur={() => report({ focus: false })}>
-      <label htmlFor={id} className="flex w-16 shrink-0 items-center gap-1.5 text-2xs font-medium text-cm-muted">
-        <span aria-hidden="true" className={cn("h-3 w-[3px] rounded-full", family)}></span>{label}
+      <label htmlFor={id} className={cn("flex w-18 shrink-0 items-center gap-2 text-ui", lit ? "font-semibold text-cm-text" : "text-cm-muted")}>
+        <span aria-hidden="true" className={cn("h-4 w-[3px] shrink-0 rounded-[2px]", family)}></span>{label}
       </label>
       <Select value={value} onValueChange={onValue} disabled={disabled} onOpenChange={open => report({ open })}>
-        <SelectTrigger id={id} size="sm" className="min-w-0 flex-1 text-xs">
+        <SelectTrigger id={id} size="sm" className="w-full min-w-0 flex-1 text-ui">
           <SelectValue>{current}</SelectValue>
         </SelectTrigger>
         <SelectContent>
@@ -60,9 +60,12 @@ function Field({ label, family, value, options, disabled, onValue, onFocusRow }:
   );
 }
 
-/** Volume / EQ / filter curve and loop selects, one per row with the label at its left. Emits patches only; the editor decides when that makes the preset «Προσαρμογή». */
-export function TransitionParams({ value, onChange, onFocusCurve }: {
+/** Volume / EQ / filter curve and loop selects, one per row with the caption outside at its left (its bar the colour of
+ *  that curve's line on the lanes; `lit`, the family lit on the lanes, sets its caption in ink). Emits patches only; the
+ *  editor decides when that makes the preset «Προσαρμογή». */
+export function TransitionParams({ value, onChange, onFocusCurve, lit = null }: {
   value: Params; onChange(patch: Partial<Params>): void;
+  lit?: CurveFamily | null;
   /** The curve whose row is pointed at, focused or open, for the lanes to fade the others; null when none is. */
   onFocusCurve?(curve: CurveFamily | null): void;
 }) {
@@ -73,17 +76,17 @@ export function TransitionParams({ value, onChange, onFocusCurve }: {
     return !!(shape?.out?.length || shape?.in?.length);
   };
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       {PARAM_FIELDS.map(f => {
         const custom = shaped(f.curve);
         return (
-          <Field key={f.key} label={f.label} family={f.family} value={custom ? "custom" : value[f.key]}
+          <Field key={f.key} label={f.label} family={f.family} lit={lit === f.curve} value={custom ? "custom" : value[f.key]}
             options={custom ? [CUSTOM_OPTION, ...f.options] : f.options} disabled={cut}
             onValue={v => { if (v !== "custom") onChange({ [f.key]: v } as Partial<Params>); }}
             onFocusRow={onFocusCurve && (on => onFocusCurve(on ? f.curve : null))} />
         );
       })}
-      <Field label={MIX_COPY.loop} family="bg-cm-amber/50" value={value.loop_beats == null ? "none" : String(value.loop_beats)}
+      <Field label={MIX_COPY.loop} family="bg-cm-chartreuse" value={value.loop_beats == null ? "none" : String(value.loop_beats)}
         options={loopOptions(value.bars)} disabled={cut}
         onValue={v => onChange({ loop_beats: v === "none" ? null : (Number(v) as LoopBeats) })} />
     </div>

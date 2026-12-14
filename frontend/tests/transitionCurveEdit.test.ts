@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildBeatGrid, type BeatGrid } from "../src/lib/beatGrid";
-import { laneLabelGeometry } from "../src/lib/deckScroll";
 import {
   addOnLine, BAND_INNER_CLEAR, curveBands, curveHit, curveMenu, escapeStep, halfBarUs, hitLines, insertShape, levelOf, moveCurve, pointLabel, pointXY,
   pressCurve, releaseCurve, removePoint, samplesLine, shapeStart, SHAPE_KINDS, valueOf, type CurveEdit, type CurveGeo, type CurveGesture, type CurveHit,
@@ -11,8 +10,7 @@ import { CURVE_EDIT_COPY } from "../src/lib/transitions/copy";
 import { pointsAt } from "../src/lib/transitions/curvePoints";
 import { lineError, POINTS_MAX } from "../src/lib/transitions/curvePoints";
 import { sampleCurves, seedLine } from "../src/lib/transitions/curves";
-import { LANE_GAP } from "../src/lib/transitions/dualWaveform";
-import { PLAY_SIZE } from "../src/lib/transitions/editorLayout";
+import { LABEL_ROW, LANE_GAP } from "../src/lib/transitions/dualWaveform";
 import type { CurveLine } from "../src/lib/transitions/types";
 
 const straight = (bpm: number): BeatGrid => buildBeatGrid({ bpm, straight: true, anchor_s: 0, first_downbeat_index: 0, beats: null }, null, null)!;
@@ -43,19 +41,23 @@ describe("half-bar lines (D6)", () => {
   });
 });
 
-describe("the curve bands clear the preview button (D17)", () => {
-  test.each([290, 244, 216])("at %i px lanes", laneHeight => {
-    const outer = laneLabelGeometry("top", laneHeight, 1).tintTop;
-    const bands = curveBands(laneHeight, outer);
-    const centre = laneHeight + LANE_GAP / 2, clear = PLAY_SIZE / 2 + 6;
-    expect(BAND_INNER_CLEAR).toBe(23);
-    expect(bands.out.bottom).toBeLessThanOrEqual(centre - clear);
-    expect(bands.in.top).toBeGreaterThanOrEqual(centre + clear);
-    expect(laneHeight - bands.out.bottom).toBe(23);
-    expect(bands.in.top - (laneHeight + LANE_GAP)).toBe(23);
-    expect(bands.out.top).toBe(outer + 5);
-    expect(bands.in.bottom).toBe(2 * laneHeight + LANE_GAP - outer - 5);
-    expect(bands.out.bottom - bands.out.top).toBeGreaterThan(100);
+describe("the curve bands sit 16 px inside each lane (D17; the redesign's D3: ▶ is on the rail)", () => {
+  test.each([290, 244, 100])("at %i px lanes", laneHeight => {
+    // As the stage calls it: the outgoing lane starts under its label row.
+    const bands = curveBands(laneHeight, 11, LABEL_ROW);
+    const outTop = LABEL_ROW, inTop = LABEL_ROW + laneHeight + LANE_GAP;
+    expect(BAND_INNER_CLEAR).toBe(16);
+    expect(bands.out).toEqual({ top: outTop + 16, bottom: outTop + laneHeight - 16 });
+    expect(bands.in).toEqual({ top: inTop + 16, bottom: inTop + laneHeight - 16 });
+    // `top` offsets both bands and nothing else.
+    const bare = curveBands(laneHeight, 11);
+    expect(bare.out).toEqual({ top: bands.out.top - LABEL_ROW, bottom: bands.out.bottom - LABEL_ROW });
+    expect(bare.in).toEqual({ top: bands.in.top - LABEL_ROW, bottom: bands.in.bottom - LABEL_ROW });
+    expect(bands.out.bottom - bands.out.top).toBeGreaterThanOrEqual(laneHeight - 32);
+  });
+
+  test("the stage asks for them so", () => {
+    expect(src("components/transitions/TransitionWaveform.tsx")).toContain("return curveBands(live.current.props.laneHeight, 11, LABEL_ROW);");
   });
 });
 
@@ -643,7 +645,7 @@ describe("source pins of the right-click menu", () => {
     expect(waveform).toContain("onContextMenu={onCurveContextMenu}");
     expect(waveform.indexOf("<ActionContextMenu")).toBeLessThan(waveform.indexOf("ref={wrap}"));
     expect(waveform.indexOf("</ActionContextMenu>")).toBeGreaterThan(waveform.indexOf("<canvas ref={canvas}"));
-    expect(waveform.slice(waveform.indexOf("</ActionContextMenu>")).trimStart()).toMatch(/^<\/ActionContextMenu>\s*\{slots\?\.play && <div data-stage-play/);
+    expect(waveform.slice(waveform.indexOf("</ActionContextMenu>")).trimStart()).toMatch(/^<\/ActionContextMenu>\s*\{\/\*[^*]*\*\/\}\s*\{slots\?\.outCorner && <div data-lane-corner="out"/);
   });
 
   test("the menu code stands between lanes() and onKeyDown(), never after «Over the whole stage»", () => {

@@ -1,10 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { BeatGrid } from "../src/lib/beatGrid";
-import { laneLabelGeometry } from "../src/lib/deckScroll";
 import { STRUCTURE_SURE, type TrackStructure } from "../src/lib/trackStructure";
-import { audioToSource, audioToX, laneBeats, sourceToAudio, viewGeometry, xToAudio } from "../src/lib/transitions/dualWaveform";
-import { lanePartRects, laneParts } from "../src/lib/transitions/laneParts";
+import { audioToSource, audioToX, LABEL_ROW, laneBeats, sourceToAudio, viewGeometry, xToAudio } from "../src/lib/transitions/dualWaveform";
+import { editorLaneGeometry, editorLaneStyle, lanePartRects, laneParts, laneUnsure } from "../src/lib/transitions/laneParts";
 
 const grid = { kind: "straight", anchor: 0, period: 0.5, estimated: false, overridden: false, phrases: [0, 16, 32, 48, 64, 80] } satisfies BeatGrid;
 const duration = 96;
@@ -50,40 +49,62 @@ describe("transition lane parts", () => {
     expect(labels.every(({ label }) => label.tag === null)).toBe(true);
   });
 
-  test.each(["top", "bottom"] as const)("part rectangles meet at the rounded bar column on the %s lane", edge => {
+  test.each(["top", "bottom"] as const)("part rectangles meet at the rounded bar column on the %s lane, inside the lane, never in its row", edge => {
     const g = { centerAudioS: 24, width: 800, pxPerSec: 18.75 }, map = { anchorS: 3.25, rate: 0.8 }, dpr = 2;
-    const height = 300;
+    // A 128 px lane and its 22 px row: 300 device px, the row above the outgoing lane and below the incoming one.
+    const height = 300, row = LABEL_ROW * dpr, lane = height - row;
     const bar = laneBeats({ grid, ...map }, xToAudio(g, 0), xToAudio(g, g.width)).find(beat => beat.time === 32)!;
     expect(bar.downbeat).toBe(true);
     expect(audioToSource(map, bar.audio)).toBe(32);
     const x = Math.round(audioToX(g, bar.audio) * dpr);
-    const tintY = edge === "top" ? 58 : 0;
-    const softY = edge === "top" ? 0 : height - 2, bassY = edge === "top" ? 0 : height - 4;
+    const tintY = edge === "top" ? row : 0;
+    // The part line on the lane's outer edge: its top for the outgoing lane (just under the row), its bottom for the incoming.
+    const softY = edge === "top" ? row : lane - 2, bassY = edge === "top" ? row : lane - 4;
     const parts = laneParts(structure, grid, duration);
-    const sure = layout(parts, { g, map, dpr, edge });
+    const sure = layout(parts, { g, map, dpr, edge, height });
     expect(sure.tints).toEqual([
-      { x: 0, width: x, y: tintY, height: 242, kind: "intro", alpha: 0.16 },
-      { x, width: 1600 - x, y: tintY, height: 242, kind: "drop", alpha: 0.16 },
+      { x: 0, width: x, y: tintY, height: lane, kind: "intro", alpha: 0.07 },
+      { x, width: 1600 - x, y: tintY, height: lane, kind: "drop", alpha: 0.07 },
     ]);
     expect(sure.lines).toEqual([
       { x: 0, width: x, y: softY, height: 2, kind: "intro", alpha: 0.9 },
       { x, width: 1600 - x, y: bassY, height: 4, kind: "drop", alpha: 0.9 },
     ]);
-    expect(sure.labelCenter).toBe(laneLabelGeometry(edge, height, dpr).labelCenter);
-    expect(sure.tagAlpha).toBe(0.25);
+    // The labels are centred in the row.
+    expect(sure.labelCenter).toBe(edge === "top" ? row / 2 : lane + row / 2);
+    expect(sure.labelCenter).toBe(editorLaneGeometry(edge, height, dpr).labelCenter);
+    expect(editorLaneGeometry(edge, height, dpr)).toMatchObject({ laneTop: tintY, laneHeight: lane });
+    expect(sure.tagAlpha).toBe(0.16);
 
-    const faint = layout(laneParts({ ...structure, quality: STRUCTURE_SURE - 0.01 }, grid, duration), { g, map, dpr, edge });
-    expect(faint.tints).toEqual(sure.tints.map(rect => ({ ...rect, alpha: 0.08 })));
+    const faint = layout(laneParts({ ...structure, quality: STRUCTURE_SURE - 0.01 }, grid, duration), { g, map, dpr, edge, height });
+    expect(faint.tints).toEqual(sure.tints.map(rect => ({ ...rect, alpha: 0.035 })));
     expect(faint.lines).toEqual(sure.lines.map(rect => ({ ...rect, alpha: 0.45 })));
-    expect(faint.tagAlpha).toBe(0.12);
+    expect(faint.tagAlpha).toBe(0.08);
   });
 
-  test("the part's first number counts from its block or the track start and preserves an unsure bar's question mark", () => {
+  test("the rows' type: mono 11 px numbers in the faint ink, 16 px tags at 11 px, radius 4", () => {
+    const style = editorLaneStyle(2);
+    expect(style.numberFont).toBe('400 22px "JetBrains Mono Variable", ui-monospace, monospace');
+    expect(style.tagFont).toContain("500 22px ");
+    expect(style).toMatchObject({ numberInk: "--cm-faint", tagHeight: 32, tagRadius: 8, tagTextInset: 10 });
+  });
+
+  test("the part's first number counts from its block or the track start, with no «?» on an unsure bar line (the rail says it)", () => {
     const uncertainGrid = { ...grid, source: "cratemind", barConfidence: 0.3 };
     const parts = laneParts(structure, uncertainGrid, duration);
     const drop = (mode: "phrase" | "continuous") => layout(parts, { grid: uncertainGrid, mode }).labels.find(({ part }) => part)?.label;
-    expect(drop("phrase")).toEqual({ text: "1?", tag: { kind: "drop", text: "Drop" } });
-    expect(drop("continuous")).toEqual({ text: "17?", tag: { kind: "drop", text: "Drop" } });
+    expect(drop("phrase")).toEqual({ text: "1", tag: { kind: "drop", text: "Drop" } });
+    expect(drop("continuous")).toEqual({ text: "17", tag: { kind: "drop", text: "Drop" } });
+  });
+
+  test("laneUnsure: an unsure bar line or an uncorrected estimate", () => {
+    const stored = { ...grid, source: "cratemind", barConfidence: 0.3 } satisfies BeatGrid;
+    expect(laneUnsure(stored)).toBe(true);
+    expect(laneUnsure({ ...stored, overridden: true })).toBe(false);
+    expect(laneUnsure({ ...grid, estimated: true })).toBe(true);
+    expect(laneUnsure({ ...grid, estimated: true, overridden: true })).toBe(false);
+    expect(laneUnsure({ ...grid, source: "djay" })).toBe(false);
+    expect(laneUnsure({ ...stored, barConfidence: 0.9 })).toBe(false);
   });
 
   test("labels and complete tag boxes clear both canvas edges and the corner clusters", () => {

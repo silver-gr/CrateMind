@@ -109,6 +109,8 @@ export {
   IconCopy as Copy,
   IconChevronLeft as ChevronLeft,
   IconChevronRight as ChevronRight,
+  IconChevronsLeft as ChevronsLeft,
+  IconChevronsRight as ChevronsRight,
   IconEye as Eye,
   IconEyeOff as EyeOff,
   IconReplace as Replace,

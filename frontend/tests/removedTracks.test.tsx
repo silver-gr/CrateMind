@@ -131,7 +131,7 @@ describe("a removed track's id can be given to another file", () => {
     for (const [file, uses] of [
       ["components/TrackTable.tsx", 1], ["components/DeckHeader.tsx", 1], ["components/MiniPlayer.tsx", 1],
       ["components/ProfileEditor.tsx", 1], ["components/SetTimeline.tsx", 1], ["pages/TaggingQueue.tsx", 1],
-      ["components/transitions/TransitionEditorDialog.tsx", 1],
+      ["components/transitions/TransitionEditorDialog.tsx", 0],
     ] as const) {
       const text = source(file);
       expect([file, text.split("<Artwork").length - 1]).toEqual([file, uses]);
