@@ -68,4 +68,8 @@ test("outside the Mac see-through the card holds only the clear lanes' slider, w
   expect(html).toContain(">55%<");
   expect(html).not.toContain("Πλαϊνές στήλες και decks");
   expect(html.match(/data-setting-row="/g)?.length).toBe(1);
+  // Each slider has its own reset, an icon with a tooltip (the owner, 2026-12-14), disabled while at its default.
+  expect(html).toContain('aria-label="Επαναφορά: Διαφανές πάνελ κυματομορφών, 55%"');
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Επαναφορά: Διαφανές πάνελ κυματομορφών, 55%"|<button[^>]*aria-label="Επαναφορά: Διαφανές πάνελ κυματομορφών, 55%"[^>]*disabled=""/);
+  expect(read("../src/components/SeeThroughSettings.tsx")).toContain("<Tip text={`Επαναφορά στο ${fallback}%`} off={isDefault}>");
 });

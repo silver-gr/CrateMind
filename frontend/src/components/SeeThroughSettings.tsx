@@ -1,6 +1,8 @@
 import { SettingRow, SettingsCard } from "./settings/SettingRow";
 import { Button } from "./ui/button";
 import { Slider } from "./ui/slider";
+import { Tip } from "./ui/tooltip";
+import { RotateCcw } from "../lib/icons";
 import { getPref, setPref, usePref } from "../lib/prefs";
 import { holdSeeThroughTuning, useSeeThroughOn } from "../lib/seeThrough";
 import { SEE_THROUGH_DEFAULTS, SOLID_MAX, type SeeThroughLevels } from "../lib/seeThroughLevels";
@@ -27,16 +29,30 @@ const CLEAR_LANES_ROW: Row = {
   help: "Όσο είναι ανοιχτό το «Διαφανές πάνελ κυματομορφών» (κουμπί κάτω από τις κυματομορφές): πόσο φαίνεται το φόντο της εφαρμογής μέσα από αυτές.",
 };
 
+/** One slider's value back to its default (the owner, 2026-12-14: a reset on each slider, an icon with a tooltip, no text). */
+function resetLevel(key: keyof SeeThroughLevels) {
+  setPref("seeThrough", { ...getPref("seeThrough"), [key]: SEE_THROUGH_DEFAULTS[key] });
+}
+
 function LevelRow({ row, value }: { row: Row; value: number }) {
   const text = `${value}%`;
+  const fallback = SEE_THROUGH_DEFAULTS[row.key];
+  const isDefault = value === fallback;
   return (
     <SettingRow label={row.label} help={row.help}>
-      <div className="flex w-60 items-center gap-3">
+      <div className="flex w-69 items-center gap-3">
         {/* Each move is written at once: the window behind changes as the slider moves (its overlay steps aside meanwhile). */}
         <Slider min={0} max={row.max ?? 100} step={1} value={[value]} aria-label={row.label} aria-valuetext={text}
           onPointerDown={holdSeeThroughTuning}
           onValueChange={([next]) => setPref("seeThrough", { ...getPref("seeThrough"), [row.key]: next })} />
         <span className="w-9 shrink-0 text-right font-mono text-2xs tabular-nums text-cm-text">{text}</span>
+        {/* As the FX buttons' rows (FxButtonSettings): disabled, with no tooltip, while the slider is at its default. */}
+        <Tip text={`Επαναφορά στο ${fallback}%`} off={isDefault}>
+          <Button variant="outline" size="xs" className="w-6 shrink-0 px-0" aria-label={`Επαναφορά: ${row.label}, ${fallback}%`}
+            disabled={isDefault} onClick={() => resetLevel(row.key)}>
+            <RotateCcw aria-hidden="true" className="size-3.5" />
+          </Button>
+        </Tip>
       </div>
     </SettingRow>
   );
