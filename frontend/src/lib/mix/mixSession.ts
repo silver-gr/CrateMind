@@ -59,7 +59,13 @@ export interface MixSession {
   plain: boolean;
   /** A list session keeps going with the recommender's next track when its list ends (lib/mix/endlessFeed.ts). */
   endless: boolean;
+  /** A live bracket drag's window for the pair (`from`, `to`), set only by an accepted `override` event; it wins over
+   *  the pair's saved anchors and bars until the hand-over, a stop or the end. Readers test `override == null`. */
+  override: LiveOverride | null;
 }
+
+/** The window a live bracket drag chose for the playing pair (source seconds on each track, whole bars). */
+export type LiveOverride = { from: number; to: number; outStartS: number; inStartS: number; bars: number };
 
 /** Expected-slot tokens before a real one is seen: the caller loaded it (ADOPT; a loaded slot's token is ≥ 1) or the conductor must (TO_LOAD). */
 export const ADOPT = 0;
@@ -98,6 +104,10 @@ export type MixEvent =
   | { type: "ejected"; deck: DeckId }
   | { type: "readyTimeout" }
   | { type: "setChanged"; tracks: Track[]; transitions: SetTransition[] }
+  /** A live bracket drag (lib/mix/liveBrackets.ts): `now` is the audio clock the sender read. */
+  | ({ type: "override"; session: number; now: number } & LiveOverride)
+  /** A live save answered: the saved row replaces the pair's transition in the playing queue. */
+  | { type: "pairSaved"; transition: SetTransition }
   | { type: "setEndless"; on: boolean }
   /** `outPlaying`: the current deck is playing (a paused deck never skips). */
   | { type: "skip"; now: number; outPlaying: boolean }
@@ -109,16 +119,20 @@ export type MixEvent =
 const ARM_LEAD_S = 4;
 const ARM_BEFORE_END_S = 8;
 const LAST_CHANCE_S = 2;
+/** A live override needs the window more than this far ahead: no arm happens earlier (the deadline is ≥ t0 − 8). */
+export const LIVE_LOCK_S = ARM_BEFORE_END_S;
+/** Anchors this close count as the same (a saved row against the override). */
+const ANCHOR_EPS = 0.001;
 
 const IDLE: MixSession = {
   id: 0, status: "idle", mode: "set", setId: null, setTitle: "", queue: [], index: 0, currentDeck: "A", expected: { A: null, B: null },
   ready: { A: false, B: false }, transitionAt: null, window: null, transitionPreset: null, restore: null, error: null, attempt: 0, replans: 0,
-  forceCut: false, skipped: false, plain: false, endless: false,
+  forceCut: false, skipped: false, plain: false, endless: false, override: null,
 };
 
 export const otherDeck = (d: DeckId): DeckId => (d === "A" ? "B" : "A");
 const live = (s: MixSession) => s.status !== "idle" && s.status !== "stopping";
-const stopWith = (s: MixSession, error: string | null): MixSession => ({ ...s, status: "stopping", window: null, error });
+const stopWith = (s: MixSession, error: string | null): MixSession => ({ ...s, status: "stopping", window: null, error, override: null });
 
 function toQueue(tracks: Track[], transitions: SetTransition[]): QueueEntry[] {
   return tracks.map((track, i) => {
@@ -136,7 +150,10 @@ export const inTransitionWindow = (s: MixSession, now: number): boolean =>
 export const canSkip = (s: MixSession, now: number, outPlaying: boolean): boolean =>
   (s.status === "playing" || s.status === "armed") && outPlaying && !s.skipped && !!s.queue[s.index + 1]
   && s.ready[otherDeck(s.currentDeck)] && !inTransitionWindow(s, now);
-/** Fresh per-transition bookkeeping. */
+const validAnchor = (x: number) => Number.isFinite(x) && x >= 0;
+const sameOverride = (a: LiveOverride, b: LiveOverride) =>
+  a.from === b.from && a.to === b.to && a.outStartS === b.outStartS && a.inStartS === b.inStartS && a.bars === b.bars;
+/** Fresh per-transition bookkeeping (the override is the pair's, not the attempt's: it is kept). */
 const freshPair = { transitionAt: null, window: null, replans: 0, forceCut: false, skipped: false } as const;
 
 function sameWindow(a: PlannedWindow | null, b: PlannedWindow | null): boolean {
@@ -220,7 +237,7 @@ export function nextStep(s: MixSession, e: MixEvent): MixSession {
       const freed = s.currentDeck;
       const after = s.queue[index + 1];
       return {
-        ...s, ...freshPair, status: "playing", index, currentDeck: otherDeck(freed),
+        ...s, ...freshPair, override: null, status: "playing", index, currentDeck: otherDeck(freed),
         expected: { ...s.expected, [freed]: after ? { trackId: after.trackId, token: TO_LOAD } : null },
         ready: { ...s.ready, [freed]: false }, transitionPreset: presetOf(s.queue[index + 1] ? s.queue[index] : undefined),
       };
@@ -258,7 +275,40 @@ export function nextStep(s: MixSession, e: MixEvent): MixSession {
         expected = { ...expected, [nextDeck]: next ? { trackId: next.trackId, token: TO_LOAD } : null };
         ready = { ...ready, [nextDeck]: false };
       }
-      return { ...s, queue, index: 0, expected, ready, window: committed ? s.window : null, transitionPreset: presetOf(next ? queue[0] : undefined) };
+      // The override stays only for the same pair, and in a set mix only while the pair's row carries its window
+      // (an editor save or «Επαναφορά σε Αυτόματο» of the pair wins).
+      const o = s.override;
+      const row = queue[0].transition;
+      const keep = o != null && queue[0].trackId === o.from && next?.trackId === o.to && (s.setId === null || (row != null
+        && row.out_anchor_s != null && Math.abs(row.out_anchor_s - o.outStartS) <= ANCHOR_EPS
+        && row.in_anchor_s != null && Math.abs(row.in_anchor_s - o.inStartS) <= ANCHOR_EPS && row.bars === o.bars));
+      return {
+        ...s, queue, index: 0, expected, ready, window: committed ? s.window : null, transitionPreset: presetOf(next ? queue[0] : undefined),
+        override: keep ? o : null,
+      };
+    }
+    case "override": {
+      const w = s.window;
+      if (s.mode !== "set" || s.status !== "playing" || e.session !== s.id || s.skipped || s.plain || s.forceCut
+        || w == null || w.kind !== "mix" || w.provisional
+        || s.queue[s.index]?.trackId !== e.from || s.queue[s.index + 1]?.trackId !== e.to
+        || s.transitionAt == null || !(s.transitionAt - e.now > LIVE_LOCK_S)
+        || !validAnchor(e.outStartS) || !validAnchor(e.inStartS) || !Number.isInteger(e.bars) || e.bars < 1) return s;
+      const o: LiveOverride = { from: e.from, to: e.to, outStartS: e.outStartS, inStartS: e.inStartS, bars: e.bars };
+      return s.override != null && sameOverride(s.override, o) ? s : { ...s, override: o };
+    }
+    case "pairSaved": {
+      const t = e.transition;
+      // A plain session never carries a transition.
+      if (!live(s) || s.plain || s.setId !== t.set_id) return s;
+      let hit = false;
+      const queue = s.queue.map((q, i) => {
+        if (q.trackId !== t.from_track_id || s.queue[i + 1]?.trackId !== t.to_track_id) return q;
+        hit = true;
+        return { ...q, transition: t };
+      });
+      if (!hit) return s;
+      return { ...s, queue, transitionPreset: presetOf(queue[s.index + 1] ? queue[s.index] : undefined) };
     }
     case "setEndless":
       return live(s) && s.mode === "set" && s.setId === null && s.endless !== e.on ? { ...s, endless: e.on } : s;
@@ -267,10 +317,10 @@ export function nextStep(s: MixSession, e: MixEvent): MixSession {
     case "stop":
       return live(s) ? stopWith(s, null) : s;
     case "stopped":
-      return s.status === "stopping" ? { ...s, status: "idle", transitionAt: null, window: null } : s;
+      return s.status === "stopping" ? { ...s, status: "idle", transitionAt: null, window: null, override: null } : s;
     case "ended": {
       if (!live(s)) return s;
-      if (s.index >= s.queue.length - 1) return { ...s, status: "idle", transitionAt: null, window: null };
+      if (s.index >= s.queue.length - 1) return { ...s, status: "idle", transitionAt: null, window: null, override: null };
       return s.status === "playing" ? stopWith(s, MIX_MESSAGES.armFailed) : s;
     }
   }
@@ -356,8 +406,12 @@ const DEFAULT_PARAMS: TransitionParams = { ...PRESETS.fade, preset: "fade", out_
 /** «Απλή αναπαραγωγή»: the incoming track from 0:00 (wins over cues and structure) at its own tempo (no rate: pitch 0). */
 export const PLAIN_PARAMS: TransitionParams = { ...PRESETS.fade, preset: "fade", out_anchor_s: null, in_anchor_s: 0, tempo_match: false };
 
-const laneOf = (t: DeckTransport): LaneInput =>
+export const laneOf = (t: DeckTransport): LaneInput =>
   ({ trackId: t.trackId ?? 0, grid: t.grid, duration: t.duration, cues: t.cues, rate: t.rate, onEngine: t.onEngine });
+/** The playing pair's parameters before an override or an anchor: what the conductor's plan starts from. */
+export function pairParams(s: MixSession): TransitionParams {
+  return s.plain ? PLAIN_PARAMS : s.queue[s.index]?.transition ?? DEFAULT_PARAMS;
+}
 /** A cut where the mix window would have ended. */
 const asCut = (p: TransitionPlan): TransitionPlan => p.kind === "cut" ? p
   : { ...p, kind: "cut", outStartS: p.outEndS, inEndS: p.inStartS, windowAudioS: 0, bars: 0, rateIn: null, loop: null, curves: null };
@@ -515,7 +569,20 @@ export function runConductor(deps: ConductorDeps): Conductor {
     const inReady = s.ready[otherDeck(s.currentDeck)] && inn?.ready === true;
     const inLane: LaneInput = inReady && inn ? (s.plain ? { ...laneOf(inn), cues: [] } : laneOf(inn))
       : { trackId: 0, grid: out.grid, duration: Number.MAX_VALUE, cues: [], rate: 1, onEngine: out.onEngine };
-    let params = s.plain ? PLAIN_PARAMS : entry.transition ?? DEFAULT_PARAMS;
+    let params = pairParams(s);
+    const o = s.override;
+    if (o != null && o.from === entry.trackId && o.to === s.queue[s.index + 1].trackId) {
+      params = { ...params, out_anchor_s: o.outStartS, in_anchor_s: o.inStartS, bars: o.bars };
+    }
+    // Behind the playhead (a set mix, no «Παράλειψη» anchor, no forced cut): an outgoing anchor less than 1 s of audio
+    // ahead could only be armed on a failure path, so the pair is planned without it.
+    const guarded = outAnchor == null && !s.forceCut && !s.plain && s.mode === "set";
+    const aheadS = guarded ? out.position() + out.rate : 0;
+    let dropped = false;
+    if (guarded && params.out_anchor_s != null && params.out_anchor_s < aheadS) {
+      params = { ...params, out_anchor_s: null };
+      dropped = true;
+    }
     if (outAnchor != null) params = { ...params, out_anchor_s: outAnchor };
     const outLane = s.plain ? { ...laneOf(out), cues: [] } : laneOf(out);
     // Structure only once the incoming deck is ready and never for a forced cut: until then the plan, and with it the
@@ -527,6 +594,8 @@ export function runConductor(deps: ConductorDeps): Conductor {
       if (s.mode === "set") outLane.notBeforeS = out.position() + out.rate;   // 1 s ahead of the playhead
     }
     let plan = planTransition(outLane, inLane, params);
+    // Still behind (a passed exit cue or default window): a cut at the track's real end.
+    if (guarded && dropped && plan.kind === "mix" && plan.outStartS < aheadS) plan = { ...asCut(plan), outStartS: out.duration, outEndS: out.duration };
     // Preview: the deck was seeked for one window; a structure that arrives after the seek must not move it behind the playhead.
     // A caller's anchor («Παράλειψη») wins over that pin.
     if (previewOutS != null && outAnchor == null && plan.kind === "mix" && plan.outStartS !== previewOutS) plan = planTransition(outLane, inLane, { ...params, out_anchor_s: previewOutS });

@@ -6,9 +6,9 @@ import { DEFAULT_AMOUNT, DEFAULT_PRESET_ID } from "../src/lib/fxRack/presets";
 import type { MediaLike } from "../src/lib/media";
 import { setTransportOwner, type DeckTransport } from "../src/lib/mix/deckTransport";
 import {
-  ADOPT, MIX_MESSAGES, TO_LOAD, dispatchMix, getMixSession, nextStep, runConductor, skipToTransition, startMixSession, stopMixSession,
-  type Conductor, type ConductorDeps, type MixSession, type PlannedWindow,
-  STRUCTURE_WAIT_MS,
+  ADOPT, LIVE_LOCK_S, MIX_MESSAGES, TO_LOAD, dispatchMix, getMixSession, nextStep, runConductor, skipToTransition, startMixSession, stopMixSession,
+  type Conductor, type ConductorDeps, type MixEvent, type MixSession, type PlannedWindow,
+  PLAIN_PARAMS, STRUCTURE_WAIT_MS, pairParams,
 } from "../src/lib/mix/mixSession";
 import { activeRunner } from "../src/lib/mix/transitionRunner";
 import { NEUTRAL_FX, type MixerState } from "../src/lib/mixer";
@@ -68,7 +68,7 @@ describe("reducer", () => {
       queue: T.map((track, i) => ({ trackId: track.id, track, transition: TR[i] ?? null })), index: 0, currentDeck: "A",
       expected: { A: { trackId: 1, token: ADOPT }, B: { trackId: 2, token: ADOPT } },
       ready: { A: false, B: false }, transitionAt: null, window: null, transitionPreset: "auto", restore, error: null, attempt: 0,
-      replans: 0, forceCut: false, skipped: false, plain: false, endless: false,
+      replans: 0, forceCut: false, skipped: false, plain: false, endless: false, override: null,
     });
   });
 
@@ -1263,5 +1263,381 @@ describe("endless", () => {
     const s = { ...listStart({ endless: true, tracks: [T[0]] }), status: "playing" as const };
     expect(s.endless).toBe(true);
     expect(nextStep(s, { type: "ended" }).status).toBe("idle");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Live brackets: the session's override, the saved row patch, and an anchor the playhead has passed.
+
+type OverrideEvent = Extract<MixEvent, { type: "override" }>;
+const ov = (o: Partial<OverrideEvent> = {}): OverrideEvent =>
+  ({ type: "override", session: 1, now: 10, from: 1, to: 2, outStartS: 184, inStartS: 8, bars: 4, ...o });
+const OV = { from: 1, to: 2, outStartS: 184, inStartS: 8, bars: 4 };
+/** A set mix playing 1 → 2 with its planned mix window 20 s ahead (transitionAt 30 at now 10). */
+const live20 = () => nextStep(playing(), { type: "tick", now: 10, t0: 30, outEnd: 46, window: mixWindow });
+const cutWindow: PlannedWindow = { kind: "cut", outStartS: 198, outEndS: 198, inStartS: 0, inEndS: 0, bars: 0, windowAudioS: 0, rateIn: null, provisional: false };
+/** A list session (no set) playing 1 → 2 with the same window. */
+function listLive(): MixSession {
+  const s = nextStep({ ...getMixSession(), status: "idle" }, {
+    type: "start", id: 1, mode: "set", setId: null, setTitle: "x", tracks: T, transitions: [], startIndex: 0, restore,
+  });
+  const ready = nextStep(nextStep(adopt(s), { type: "ready", deck: "A" }), { type: "ready", deck: "B" });
+  return nextStep(ready, { type: "tick", now: 10, t0: 30, outEnd: 46, window: mixWindow });
+}
+
+describe("reducer: the live override", () => {
+  test("LIVE_LOCK_S is the earliest arm, 8 s before the window", () => {
+    expect(LIVE_LOCK_S).toBe(8);
+  });
+
+  test("accepted 20 s ahead while a set mix plays the pair; nothing else changes; equal values return the same state", () => {
+    const s = live20();
+    expect(s.override).toBeNull();
+    const a = nextStep(s, ov());
+    expect(a.override).toEqual(OV);
+    expect({ ...a, override: null }).toEqual(s);
+    expect(nextStep(a, ov())).toBe(a);
+    expect(nextStep(a, ov({ now: 12 }))).toBe(a);
+    expect(nextStep(a, ov({ outStartS: 186 })).override).toEqual({ ...OV, outStartS: 186 });
+    // just over the lock, and anchors at 0:00
+    expect(nextStep(s, ov({ now: 21.99 })).override).toEqual(OV);
+    expect(nextStep(s, ov({ outStartS: 0, inStartS: 0, bars: 1 })).override).toEqual({ ...OV, outStartS: 0, inStartS: 0, bars: 1 });
+    // a session built without the field (an older literal) still takes one
+    const { override: _o, ...legacy } = s;
+    expect(nextStep(legacy as MixSession, ov()).override).toEqual(OV);
+  });
+
+  test("refused unless every condition holds", () => {
+    const s = live20();
+    const cases: [string, MixSession, OverrideEvent][] = [
+      ["preview", { ...s, mode: "preview" }, ov()],
+      ["loading", { ...s, status: "loading" }, ov()],
+      ["stopping", { ...s, status: "stopping" }, ov()],
+      ["armed", { ...s, status: "armed" }, ov()],
+      ["transitioning", { ...s, status: "transitioning" }, ov()],
+      ["idle", { ...s, status: "idle" }, ov()],
+      ["another session", s, ov({ session: 2 })],
+      ["another outgoing track", s, ov({ from: 2 })],
+      ["another incoming track", s, ov({ to: 3 })],
+      ["the next pair", s, ov({ from: 2, to: 3 })],
+      ["skipped", { ...s, skipped: true }, ov()],
+      ["plain", { ...s, plain: true }, ov()],
+      ["a forced cut", { ...s, forceCut: true }, ov()],
+      ["a provisional window", { ...s, window: { ...mixWindow, provisional: true } }, ov()],
+      ["a cut window", { ...s, window: cutWindow }, ov()],
+      ["no window", { ...s, window: null }, ov()],
+      ["transitionAt null", { ...s, transitionAt: null }, ov()],
+      ["8 s ahead", s, ov({ now: 22 })],
+      ["less than 8 s ahead", s, ov({ now: 25 })],
+      ["past the window", s, ov({ now: 31 })],
+      ["a NaN clock", s, ov({ now: NaN })],
+      ["a negative outgoing anchor", s, ov({ outStartS: -0.001 })],
+      ["a negative incoming anchor", s, ov({ inStartS: -1 })],
+      ["a NaN outgoing anchor", s, ov({ outStartS: NaN })],
+      ["an infinite incoming anchor", s, ov({ inStartS: Infinity })],
+      ["bars 0", s, ov({ bars: 0 })],
+      ["bars negative", s, ov({ bars: -4 })],
+      ["bars not whole", s, ov({ bars: 2.5 })],
+      ["bars NaN", s, ov({ bars: NaN })],
+    ];
+    for (const [name, base, e] of cases) expect([name, nextStep(base, e) === base]).toEqual([name, true]);
+    // the next pair is refused while 1 → 2 plays, and accepted once it is the playing pair
+    const armed = nextStep(nextStep(s, { type: "tick", now: 26, t0: 30, outEnd: 46 }), { type: "armed", t0: 30, window: mixWindow });
+    const next = nextStep(nextStep(armed, { type: "transitionDone", result: "completed", reason: null }), { type: "tick", now: 40, t0: 60, outEnd: 76, window: mixWindow });
+    expect(next).toMatchObject({ status: "playing", index: 1 });
+    expect(nextStep(next, ov({ now: 40 })).override).toBeNull();
+    expect(nextStep(next, ov({ now: 40, from: 2, to: 3 })).override).toEqual({ ...OV, from: 2, to: 3 });
+  });
+
+  test("ticks and a tempo re-plan before T0 keep it; the hand-over, a stop, a takeover and the last track's end clear it", () => {
+    const o = nextStep(live20(), ov());
+    const w: PlannedWindow = { ...mixWindow, outStartS: 184, outEndS: 192, inStartS: 8, inEndS: 16, bars: 4, windowAudioS: 8 };
+    const ticked = nextStep(o, { type: "tick", now: 11, t0: 24, outEnd: 32, window: w });
+    expect(ticked.override).toBe(o.override);
+    const armed = nextStep(nextStep(ticked, { type: "tick", now: 20, t0: 24, outEnd: 32 }), { type: "armed", t0: 24, window: w });
+    expect(armed.status).toBe("armed");
+    expect(armed.override).toBe(o.override);
+    expect(nextStep(armed, { type: "armFailed", error: "too-late" }).override).toBe(o.override);
+    const replanned = nextStep(armed, { type: "transitionDone", result: "aborted", reason: "rate-changed", started: false });
+    expect(replanned.status).toBe("playing");
+    expect(replanned.override).toBe(o.override);
+    const done = nextStep(armed, { type: "transitionDone", result: "completed", reason: null });
+    expect(done.index).toBe(1);
+    expect(done.override).toBeNull();
+    expect(nextStep(armed, { type: "transitionDone", result: "aborted", reason: "rate-changed", started: true }).override).toBeNull();
+    expect(nextStep(armed, { type: "transitionDone", result: "aborted", reason: "pause" }).override).toBeNull();
+    const st = nextStep(o, { type: "stop", reason: "user" });
+    expect(st.override).toBeNull();
+    expect(nextStep({ ...st, override: OV }, { type: "stopped" }).override).toBeNull();
+    expect(nextStep(o, { type: "ejected", deck: "B" }).override).toBeNull();
+    expect(nextStep(o, { type: "ended" })).toMatchObject({ status: "stopping", override: null });
+    const last = { ...done, index: 2, override: OV };
+    expect(nextStep(last, { type: "ended" })).toMatchObject({ status: "idle", override: null });
+  });
+
+  test("setChanged keeps it for the pair's row with its window and for a list mix; a reset, other anchors and another pair clear it", () => {
+    const o = nextStep(live20(), ov());
+    const row = (x: Partial<SetTransition> = {}) => blend(1, 2, { out_anchor_s: 184, in_anchor_s: 8, bars: 4, persisted: true, ...x });
+    const changed = (s: MixSession, tracks: Track[], transitions: SetTransition[]) => nextStep(s, { type: "setChanged", tracks, transitions });
+    expect(changed(o, T, [row(), TR[1]]).override).toBe(o.override);
+    expect(changed(o, T, [row({ out_anchor_s: 184.0009, in_anchor_s: 7.9991 }), TR[1]]).override).toBe(o.override);
+    expect(changed(o, T, [blend(1, 2), TR[1]]).override).toBeNull(); // «Επαναφορά σε Αυτόματο»: no anchors
+    expect(changed(o, T, [row({ out_anchor_s: 184.002 }), TR[1]]).override).toBeNull();
+    expect(changed(o, T, [row({ in_anchor_s: 10 }), TR[1]]).override).toBeNull();
+    expect(changed(o, T, [row({ in_anchor_s: null }), TR[1]]).override).toBeNull();
+    expect(changed(o, T, [row({ bars: 8 }), TR[1]]).override).toBeNull();
+    expect(changed(o, T, [TR[1]]).override).toBeNull(); // no row for the pair
+    expect(changed(o, [T[0], T[2], T[1]], [blend(1, 3, { out_anchor_s: 184, in_anchor_s: 8, bars: 4 }), blend(3, 2)]).override).toBeNull();
+    // a list mix keeps it for the same pair (Automix appending, a removal elsewhere), never for another pair
+    const list = nextStep(listLive(), ov());
+    expect(list.override).toEqual(OV);
+    expect(changed(list, T, []).override).toBe(list.override);
+    expect(changed(list, [...T, track(4)], []).override).toBe(list.override);
+    expect(changed(list, [T[0], T[2], T[1]], []).override).toBeNull();
+  });
+
+  test("pairSaved patches every entry of the pair, takes the preset from the playing entry, and ignores another set", () => {
+    const s = live20();
+    const saved = blend(1, 2, { id: 11, preset: "long_blend", out_anchor_s: 184, in_anchor_s: 8, bars: 4, persisted: true });
+    const p = nextStep(s, { type: "pairSaved", transition: saved });
+    expect(p.queue[0].transition).toBe(saved);
+    expect(p.queue[1].transition).toBe(TR[1]);
+    expect(p.transitionPreset).toBe("long_blend");
+    expect({ ...p, queue: s.queue, transitionPreset: s.transitionPreset }).toEqual(s);
+    // at index 1: the playing pair 2 → 3, and a save of the pair that already played
+    const armed = nextStep(nextStep(s, { type: "tick", now: 26, t0: 30, outEnd: 46 }), { type: "armed", t0: 30, window: mixWindow });
+    const at1 = nextStep(armed, { type: "transitionDone", result: "completed", reason: null });
+    expect(at1.index).toBe(1);
+    const saved23 = blend(2, 3, { id: 12, preset: "echo_out", persisted: true });
+    const q = nextStep(at1, { type: "pairSaved", transition: saved23 });
+    expect(q.queue[1].transition).toBe(saved23);
+    expect(q.transitionPreset).toBe("echo_out");
+    const q2 = nextStep(at1, { type: "pairSaved", transition: saved });
+    expect(q2.queue[0].transition).toBe(saved);
+    expect(q2.queue[1].transition).toBe(TR[1]);
+    expect(q2.transitionPreset).toBe("auto");
+    // a twice-held pair: both entries
+    let twice = nextStep({ ...getMixSession(), status: "idle" }, {
+      type: "start", id: 1, mode: "set", setId: 7, setTitle: "x", tracks: [T[0], T[1], T[0], T[1]], transitions: [blend(1, 2), blend(2, 1)], startIndex: 0, restore,
+    });
+    twice = nextStep(nextStep(adopt(twice), { type: "ready", deck: "A" }), { type: "ready", deck: "B" });
+    const t2 = nextStep(twice, { type: "pairSaved", transition: saved });
+    expect(t2.queue.map(e => e.transition)).toEqual([saved, twice.queue[1].transition, saved, null]);
+    // ignored: another set, another pair, a list mix, a stopped or idle session, a plain session
+    expect(nextStep(s, { type: "pairSaved", transition: { ...saved, set_id: 8 } })).toBe(s);
+    expect(nextStep(s, { type: "pairSaved", transition: blend(3, 1) })).toBe(s);
+    expect(nextStep(s, { type: "pairSaved", transition: blend(1, 3) })).toBe(s);
+    const list = listLive();
+    expect(nextStep(list, { type: "pairSaved", transition: saved })).toBe(list);
+    const stopping = nextStep(s, { type: "stop", reason: "user" });
+    expect(nextStep(stopping, { type: "pairSaved", transition: saved })).toBe(stopping);
+    const idle = { ...s, status: "idle" as const };
+    expect(nextStep(idle, { type: "pairSaved", transition: saved })).toBe(idle);
+    const plain = { ...s, plain: true };
+    expect(nextStep(plain, { type: "pairSaved", transition: saved })).toBe(plain);
+  });
+
+  test("pairParams: plain, the playing pair's row, else the default fade", () => {
+    const s = live20();
+    expect(pairParams(s)).toBe(TR[0]);
+    expect(pairParams({ ...s, plain: true })).toBe(PLAIN_PARAMS);
+    const rowless = nextStep(s, { type: "setChanged", tracks: T, transitions: [] });
+    expect(pairParams(rowless)).toMatchObject({ preset: "fade", out_anchor_s: null, in_anchor_s: null, tempo_match: true });
+  });
+});
+
+describe("conductor: the live override and passed anchors", () => {
+  /** As startSet, with the given transitions. */
+  function startWith(transitions: SetTransition[], mode: "set" | "preview" = "set") {
+    slots = { A: { track: T[0], token: 5, autoPlay: mode === "set" }, B: { track: T[1], token: 3, autoPlay: false } };
+    startMixSession({ mode, setId: 7, setTitle: "Βράδυ", tracks: T, transitions, startIndex: 0, restore });
+  }
+  const anchored = (out_anchor_s: number) => [blend(1, 2, { out_anchor_s, persisted: true }), TR[1]];
+  /** A on a 300 s track (120 BPM), playing from `from` at ctx 10. */
+  const long = (from: number) => {
+    decks.A.media = new FakeMedia("A");
+    decks.A.media.duration = 300;
+    decks.A.media.start(from);
+  };
+  const cutAt = (s: number): PlannedWindow => ({ kind: "cut", outStartS: s, outEndS: s, inStartS: 0, inEndS: 0, bars: 0, windowAudioS: 0, rateIn: null, provisional: false });
+  const dragged: PlannedWindow = { ...mixWindow, outStartS: 184, outEndS: 192, inStartS: 8, inEndS: 16, bars: 4, windowAudioS: 8 };
+
+  test("the next tick's window and the following arm's plan carry the override; the hand-over clears it", async () => {
+    const c = conduct(makeDeps());
+    startSet();
+    at(10);
+    const s = getMixSession();
+    expect(s).toMatchObject({ status: "playing", transitionAt: 22, window: mixWindow, override: null });
+    dispatchMix(ov({ session: s.id }));
+    expect(getMixSession().override).toEqual(OV);
+    at(10);
+    expect(getMixSession()).toMatchObject({ status: "playing", transitionAt: 24, window: dragged });
+    at(19.9);
+    expect(getMixSession().status).toBe("playing");
+    at(20);
+    expect(getMixSession()).toMatchObject({ status: "armed", transitionAt: 24, window: dragged, override: OV });
+    expect(writes("B", "playAt")).toEqual([["B", "playAt", 24, 8, 1]]);
+    at(24);
+    expect(getMixSession().status).toBe("transitioning");
+    at(32.3);
+    await flush();
+    at(32.3);
+    expect(getMixSession()).toMatchObject({ status: "playing", index: 1, currentDeck: "B", override: null, error: null });
+    expect(toasts).toEqual([]);
+    c.dispose();
+  });
+
+  test("a seek past a dragged window: its outgoing anchor is dropped, its entry and bars kept, and it still hands over", async () => {
+    const c = conduct(makeDeps());
+    startSet();
+    at(10);
+    dispatchMix(ov({ session: getMixSession().id }));
+    at(10);
+    expect(getMixSession().window).toEqual(dragged);
+    at(12);
+    decks.A.media.start(186); // the user seeks the playing deck past 184
+    at(12);
+    // the default 4-bar window: 190 → 198, from 186 at ctx 12
+    expect(getMixSession()).toMatchObject({ status: "armed", transitionAt: 16, window: { ...dragged, outStartS: 190, outEndS: 198 }, override: OV });
+    expect(writes("B", "playAt")).toEqual([["B", "playAt", 16, 8, 1]]);
+    at(24.3);
+    await flush();
+    at(24.3);
+    expect(getMixSession()).toMatchObject({ status: "playing", index: 1, currentDeck: "B", error: null });
+    expect(toasts).toEqual([]);
+    c.dispose();
+  });
+
+  test("a seek past a dragged window and the default one: a cut at the track's end", () => {
+    const c = conduct(makeDeps());
+    startSet();
+    at(10);
+    dispatchMix(ov({ session: getMixSession().id }));
+    at(10);
+    at(12);
+    decks.A.media.start(195);
+    at(12);
+    expect(getMixSession()).toMatchObject({ status: "armed", transitionAt: 17, window: { ...cutAt(200), inStartS: 8, inEndS: 8 }, forceCut: false, replans: 0 });
+    expect(writes("B", "playAt")).toEqual([["B", "playAt", 17, 8, 1]]);
+    c.dispose();
+  });
+
+  test("a saved anchor 2 s behind the playhead plans the default window and arms on time", () => {
+    const c = conduct(makeDeps());
+    startWith(anchored(168));
+    at(10);
+    expect(getMixSession()).toMatchObject({ status: "playing", transitionAt: 22, window: mixWindow });
+    at(18);
+    expect(getMixSession()).toMatchObject({ status: "armed", replans: 0, forceCut: false, error: null });
+    expect(writes("B", "playAt")).toEqual([["B", "playAt", 22, 0, 1]]);
+    expect(toasts).toEqual([]);
+    c.dispose();
+  });
+
+  test("a saved anchor and the exit cue both behind (anchor 230, cue 240, playhead 250 of 300): a cut at 300, no failed arm, no stop", async () => {
+    long(250);
+    decks.A.cues = [cue(1, "exit", 240)];
+    const c = conduct(makeDeps());
+    startWith(anchored(230));
+    at(10);
+    expect(getMixSession()).toMatchObject({ status: "playing", transitionAt: 60, window: cutAt(300) });
+    at(51.9);
+    expect(getMixSession().status).toBe("playing");
+    at(52);
+    expect(getMixSession()).toMatchObject({ status: "armed", replans: 0, forceCut: false, window: cutAt(300) });
+    expect(writes("B", "playAt")).toEqual([["B", "playAt", 60, 0, 1]]);
+    at(60.01);
+    await flush();
+    at(60.01);
+    expect(getMixSession()).toMatchObject({ status: "playing", index: 1, currentDeck: "B", error: null });
+    expect(toasts).toEqual([]);
+    c.dispose();
+  });
+
+  test("a saved anchor behind and the default window in the past (playhead 290 of 300): a cut at 300, no failed arm, no stop", async () => {
+    long(290);
+    const c = conduct(makeDeps());
+    startWith(anchored(230));
+    at(10);
+    expect(getMixSession()).toMatchObject({ status: "playing", transitionAt: 20, window: cutAt(300) });
+    at(12);
+    expect(getMixSession()).toMatchObject({ status: "armed", replans: 0, forceCut: false });
+    expect(writes("B", "playAt")).toEqual([["B", "playAt", 20, 0, 1]]);
+    at(20.01);
+    await flush();
+    at(20.01);
+    expect(getMixSession()).toMatchObject({ status: "playing", index: 1, currentDeck: "B", error: null });
+    expect(toasts).toEqual([]);
+    c.dispose();
+  });
+
+  test("without a saved anchor nothing is dropped: a default window in the past takes today's failure path", () => {
+    long(290);
+    const c = conduct(makeDeps());
+    startSet();
+    at(10);
+    // today's failure path: one re-plan, then a forced cut at the passed window's end (298)
+    expect(getMixSession()).toMatchObject({ status: "armed", replans: 2, forceCut: true, transitionAt: 18, window: cutAt(298) });
+    expect(writes("B", "playAt")).toEqual([["B", "playAt", 18, 0, 1]]);
+    c.dispose();
+  });
+
+  test("a saved anchor behind plus «Παράλειψη» with the next bar 0.6 s ahead still arms a mix on that bar", () => {
+    const c = conduct(makeDeps());
+    startWith(anchored(168));
+    at(10);
+    at(11.4);
+    skipToTransition();
+    at(11.4);
+    expect(getMixSession()).toMatchObject({ status: "armed", skipped: true, transitionAt: 12, window: { ...mixWindow, outStartS: 172, outEndS: 188 } });
+    expect(writes("B", "playAt")).toEqual([["B", "playAt", 12, 0, 1]]); // 171.4 + 0.5 → bar 172
+    c.dispose();
+  });
+
+  test.each([
+    ["0.5 s ahead is treated as passed: the default window", 170.5, 282, 122],
+    ["exactly 1 s ahead is used", 171, 171, 11],
+    ["30 s ahead is used", 200, 200, 40],
+  ])("a saved anchor %s", (_name, anchor, outStartS, transitionAt) => {
+    long(170);
+    const c = conduct(makeDeps());
+    startWith(anchored(anchor));
+    at(10);
+    expect(getMixSession().window).toMatchObject({ kind: "mix", outStartS });
+    expect(getMixSession().transitionAt).toBe(transitionAt);
+    c.dispose();
+  });
+
+  test("a forced cut is unchanged: a saved anchor behind gives the cut at its window's end", () => {
+    decks.B.ready = false;
+    const c = conduct(makeDeps());
+    startWith(anchored(168));
+    at(10);
+    expect(getMixSession().window).toEqual({ ...mixWindow, provisional: true }); // not forced yet: the default window
+    at(18);
+    expect(getMixSession().forceCut).toBe(true);
+    at(19);
+    expect(getMixSession().window).toEqual({ ...cutAt(184), provisional: true }); // 168 + 8 bars, as before
+    decks.B.ready = true;
+    at(20);
+    expect(getMixSession()).toMatchObject({ status: "armed", transitionAt: 24, window: cutAt(184) });
+    expect(writes("B", "playAt")).toEqual([["B", "playAt", 24, 0, 1]]);
+    expect(toasts).toEqual([MIX_COPY.lateCut]);
+    c.dispose();
+  });
+
+  test("a preview is unchanged: it seeks for a saved anchor behind the paused playhead", () => {
+    decks.A.media = new FakeMedia("A");
+    decks.A.media.held = 175;
+    const c = conduct(makeDeps());
+    startWith(anchored(168), "preview");
+    at(10);
+    expect(writes("A", "seekTo")).toEqual([["A", "seekTo", 160]]); // 168 − 4 bars
+    decks.A.media.emit("seeked");
+    decks.A.media.emit("playing");
+    at(10);
+    expect(getMixSession()).toMatchObject({ status: "armed", window: { ...mixWindow, outStartS: 168, outEndS: 184 } });
+    expect(writes("B", "playAt")).toEqual([["B", "playAt", 18, 0, 1]]);
+    c.dispose();
   });
 });
