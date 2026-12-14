@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { tracks } from "../design-lab/fixtures";
+import { preferenceStorage as labPreferences } from "../design-lab/memory";
 import { crates, presets, results } from "../design-lab/search";
 import { deckMatchTerms, toggleTerms } from "../src/lib/libraryExtras";
 import { toggleBand, toggleValue } from "../src/lib/tasteFilters";
@@ -9,6 +10,16 @@ import { screens } from "../design-lab/studio";
 import { previewOrder } from "../design-lab/screens/Plans";
 import { libraryViews } from "../src/lib/libraryViews";
 import { DEFAULT_REORDER } from "../src/lib/setReorder";
+
+test("the lab can read and write preferences on first render without a desktop load", () => {
+  expect(labPreferences.isLoaded()).toBe(true);
+  const key = "cm:lab-startup-test";
+  expect(labPreferences.getItem(key)).toBeNull();
+  labPreferences.setItem(key, "compact");
+  expect(labPreferences.getItem(key)).toBe("compact");
+  labPreferences.removeItem(key);
+  expect(labPreferences.getItem(key)).toBeNull();
+});
 
 test("every lab preset and pinned crate finds fixture tracks", () => {
   expect(results("")).toEqual(tracks);
