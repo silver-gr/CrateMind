@@ -63,9 +63,10 @@ interface ViewState {
   factsA: HTMLElement | null; factsB: HTMLElement | null;
   overviewA: HTMLElement | null; overviewB: HTMLElement | null;
   mode: DeckViewMode;
+  meter: boolean;
 }
 interface DeckSlots { wave: HTMLElement | null; facts: HTMLElement | null; overview: HTMLElement | null; mode: DeckViewMode }
-let state: ViewState = { waveA: null, waveB: null, factsA: null, factsB: null, overviewA: null, overviewB: null, mode: "hidden" };
+let state: ViewState = { waveA: null, waveB: null, factsA: null, factsB: null, overviewA: null, overviewB: null, mode: "hidden", meter: false };
 const EMPTY: DeckSlots = { wave: null, facts: null, overview: null, mode: "hidden" };
 let snaps: Record<DeckId, DeckSlots> = { A: EMPTY, B: EMPTY };
 const listeners = new Set<() => void>();
@@ -94,4 +95,10 @@ export const getDeckSlots = (deck: DeckId) => snaps[deck];
 /** A deck's own slots. The object only changes when one of that deck's slots or the mode changes. */
 export function useDeckView(deck: DeckId): DeckSlots {
   return useSyncExternalStore(subscribe, () => snaps[deck]);
+}
+
+/** Whether the panel shows the phrase meter, either between the lanes or in a strip. */
+const meterShown = () => state.meter;
+export function useDeckViewMeter(): boolean {
+  return useSyncExternalStore(subscribe, meterShown, meterShown);
 }

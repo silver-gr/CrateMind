@@ -143,6 +143,7 @@ export {
   IconArrowsMaximize as Maximize2,
   IconArrowsMinimize as Minimize2,
   IconBlendMode as Blend,
+  IconTimeline as Timeline,
   IconRuler2 as Ruler,
   IconArrowsUpDown as ArrowUpDown,
   IconScan as Scan,

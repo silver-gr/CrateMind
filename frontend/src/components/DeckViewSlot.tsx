@@ -100,9 +100,10 @@ export default function DeckViewSlot({ dockHeight, onHeight, position }: { dockH
   const height = deckViewHeight(mode, laneHeight, blocks, layout) + (nextUp ? NEXT_UP_HEIGHT : 0) + (meterStrip ? PHRASE_METER_HEIGHT : 0);
   useEffect(() => { onHeight(height); }, [height, onHeight]);
   useEffect(() => { setDeckView({ mode }); }, [mode]);
-  // Only the mode here: when «deckViewPosition» changes, this (old) panel's cleanup runs after the new panel's ref callbacks,
-  // so clearing the slots would wipe the new panel's. The new panel's mode effect runs after this cleanup.
-  useEffect(() => () => { setDeckView({ mode: "hidden" }); onHeight(0); }, [onHeight]);
+  useEffect(() => { setDeckView({ meter }); }, [meter]);
+  // When «deckViewPosition» changes, the old panel's cleanup runs after the new panel's ref callbacks.
+  // Each ref clears its own slot. The new panel publishes its mode and meter after this cleanup.
+  useEffect(() => () => { setDeckView({ mode: "hidden", meter: false }); onHeight(0); }, [onHeight]);
 
   // On top, the panel tells the Mac app's see-through its shape, so the whole background stops at its rounded corners.
   const panelRef = useRef<HTMLDivElement>(null);

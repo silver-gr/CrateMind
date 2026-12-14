@@ -9,10 +9,10 @@ mock.module("../src/lib/audio/master-tap.worklet.js?worker&url", () => ({ defaul
 mock.module("../src/lib/audio/masterTap.worker.ts?worker&url", () => ({ default: "/test/masterTap.worker.js" }));
 (globalThis as { __MAXIMIZER__?: boolean }).__MAXIMIZER__ = true;
 mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new ArrayBuffer(8), createMaximizer: () => { throw new Error("not stubbed"); } }));
-const { ANALYSIS_DECK_PAUSE, ANALYZE_NEW, AnalysisChip, AnalysisWaitingChip, WAITING_TIERS, WORDMARK_TIERS, analysisChipText, analysisPercent, analysisState, clockText, RIGHT_GROUP, RIGHT_GROUP_ALL, rightGroup, rightGroupWidth, UpdateChip, UPDATE_STATIC, UPDATE_TIERS } = await import("../src/components/layout/TopBar");
+const { ANALYSIS_DECK_PAUSE, ANALYZE_NEW, AnalysisChip, AnalysisWaitingChip, WAITING_TIERS, WORDMARK_TIERS, analysisChipText, analysisPercent, analysisState, clockText, DECK_VIEW_WIDTH, RIGHT_GROUP, RIGHT_GROUP_ALL, rightGroup, rightGroupWidth, UpdateChip, UPDATE_STATIC, UPDATE_TIERS } = await import("../src/components/layout/TopBar");
 /** A right group with only the named items showing. */
 const only = (...on: Array<keyof typeof RIGHT_GROUP_ALL>) =>
-  ({ panelRight: false, search: false, settings: false, background: false, theme: false, clock: false, update: false, ...Object.fromEntries(on.map(key => [key, true])) }) as typeof RIGHT_GROUP_ALL;
+  ({ panelRight: false, search: false, settings: false, background: false, theme: false, clock: false, update: false, deckView: false, ...Object.fromEntries(on.map(key => [key, true])) }) as typeof RIGHT_GROUP_ALL;
 
 const { updateAnnouncement } = await import("../src/lib/appUpdate");
 const { loudnessTip } = await import("../src/components/layout/AppearanceControls");
@@ -158,13 +158,14 @@ describe("the bar over the title strip", () => {
     expect(pwa).toMatch(/\[data-top-bar\] \{\s*top: calc\(env\(titlebar-area-y, 0px\) \+ env\(titlebar-area-height, 0px\)\);/);
     expect(bar).toContain("data-top-bar");
   });
-  test("right of the centre: update, search, theme, background, settings, the clock, then every panel button at the edge", () => {
+  test("right of the centre: update, deck views, search, theme, background, settings, the clock, then every panel button at the edge", () => {
     const right = bar.slice(bar.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.length).toBeLessThan(bar.length);
     // The owner's order of 2026-12-11, read from the window's edge inwards: the panel buttons, the clock, settings,
-    // the background, the theme, the search.
+    // the background, the theme, the search, then the new deck views and the update chip.
     const order = [
       '<UpdateChip state={update} short hidden={!right.update} measureRef={updateRef} />',
+      '<DeckViewToggles className={right.deckView ? undefined : "hidden"} />',
       '<SearchBarButton className={right.search ? undefined : "hidden"} />',
       '<ThemeToggle tooltipSide="bottom" className={cn(barIcon, !right.theme && "hidden")} />',
       '<BackgroundSettingsButton className={right.background ? undefined : "hidden"} />',
@@ -198,7 +199,7 @@ describe("the bar over the title strip", () => {
     const full = rightGroupWidth(RIGHT_GROUP_ALL, base);
     // Search, theme, background, settings and the panel button; the clock with its two margins.
     expect(full).toBe(28 * 5 + 70 + 5 * 7.5);
-    expect(rightGroup({ ...base, room: full })).toEqual({ ...RIGHT_GROUP_ALL, update: false });
+    expect(rightGroup({ ...base, room: full })).toEqual({ ...RIGHT_GROUP_ALL, update: false, deckView: false });
     expect(rightGroup({ ...base, room: full - 1 })).toEqual(only("panelRight", "search", "settings", "background", "theme"));
     expect(rightGroup({ ...base, room: 170 })).toEqual(only("panelRight", "search", "settings", "background", "theme"));
     expect(rightGroup({ ...base, room: 169 })).toEqual(only("panelRight", "settings", "background", "theme"));
@@ -210,7 +211,7 @@ describe("the bar over the title strip", () => {
     expect(rightGroup({ ...base, room: 63 })).toEqual(only("panelRight"));
     // Outside full screen no clock is drawn, so it takes no room.
     expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, clock: 0 })).toBe(170);
-    expect(rightGroup({ ...base, clock: 0, room: 170 })).toEqual({ ...RIGHT_GROUP_ALL, update: false });
+    expect(rightGroup({ ...base, clock: 0, room: 170 })).toEqual({ ...RIGHT_GROUP_ALL, update: false, deckView: false });
     // The panel button never goes, off Windows, even with no room at all.
     expect(rightGroup({ ...base, room: -200 })).toEqual(only("panelRight"));
     // On Windows it moves to the left buttons only when even it would reach REC.
@@ -224,12 +225,36 @@ describe("the bar over the title strip", () => {
     const base = { panel: true, clock: 60, windows: true, update: 88 };
     const full = rightGroupWidth(RIGHT_GROUP_ALL, base);
     expect(full).toBe(28 * 5 + 70 + 88 + 6 * 7.5);
-    expect(rightGroup({ ...base, room: full })).toEqual(RIGHT_GROUP_ALL);
-    expect(rightGroup({ ...base, room: full - 1 })).toEqual({ ...RIGHT_GROUP_ALL, clock: false });
+    expect(rightGroup({ ...base, room: full })).toEqual({ ...RIGHT_GROUP_ALL, deckView: false });
+    expect(rightGroup({ ...base, room: full - 1 })).toEqual({ ...RIGHT_GROUP_ALL, clock: false, deckView: false });
     expect(rightGroup({ ...base, room: 123.5 })).toEqual(only("panelRight", "update"));
     expect(rightGroup({ ...base, room: 123 })).toEqual(only("panelRight"));
     expect(rightGroup({ ...base, room: 27 })).toEqual(only());
     expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, update: 53 })).toBe(full - 35);
+  });
+  test("the full-screen group fits exactly beside MAX and armed REC, then drops the clock one pixel under", () => {
+    const base = { panel: true, split: true, clock: 60, windows: false, update: 88, deckView: true };
+    // Search, theme, background, settings and two panel buttons, then the clock, update chip and deck views.
+    expect(DECK_VIEW_WIDTH).toBe(63.5);
+    expect(rightGroupWidth(RIGHT_GROUP_ALL, base)).toBe(6 * 28 + 70 + 88 + 63.5 + 8 * 7.5);
+    // Synthetic edges with MAX and the armed stop inside the measured centre cluster.
+    const end = 1400;
+    const armedRecRight = 938.5;
+    const room = end - armedRecRight - RIGHT_GROUP.clearance;
+    expect(room).toBe(449.5);
+    expect(rightGroup({ ...base, room })).toEqual(RIGHT_GROUP_ALL);
+    expect(rightGroup({ ...base, room: room - 1 })).toEqual({ ...RIGHT_GROUP_ALL, clock: false });
+  });
+  test("deck views give way after the theme and before the update, with no width or gap when hidden", () => {
+    const base = { panel: true, split: true, clock: 60, windows: false, update: 88, deckView: true };
+    expect(rightGroup({ ...base, room: 265.5 })).toEqual(only("panelRight", "update", "deckView", "theme"));
+    expect(rightGroup({ ...base, room: 264.5 })).toEqual(only("panelRight", "update", "deckView"));
+    expect(rightGroup({ ...base, room: 230 })).toEqual(only("panelRight", "update", "deckView"));
+    const hidden = rightGroup({ ...base, room: 229 });
+    expect(hidden).toEqual(only("panelRight", "update"));
+    expect(rightGroupWidth(hidden, base)).toBe(2 * 28 + 88 + 2 * 7.5);
+    expect(rightGroupWidth(only(), base)).toBe(0);
+    expect(rightGroupWidth(only("deckView"), { ...base, deckView: false })).toBe(0);
   });
   test("the split's button counts in the right group before the right panel's, and moves with it on Windows", () => {
     const base = { panel: true, clock: 60, windows: false, update: 0 };
