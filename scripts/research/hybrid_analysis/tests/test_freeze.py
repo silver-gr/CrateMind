@@ -99,9 +99,12 @@ def _update(path, sql, args=()):
         db.execute(sql, args)
 
 
-@pytest.mark.parametrize("beat_list", [False, True])
-def test_offline_cli_projects_both_grid_formats_without_modifying_inputs(tmp_path, beat_list):
+@pytest.mark.parametrize("beat_list, version", [(False, 6), (True, 6), (True, 7)])
+def test_offline_cli_projects_both_grid_formats_without_modifying_inputs(tmp_path, beat_list, version):
     catalog, selection, audio, data, times = _build_library(tmp_path, beat_list=beat_list)
+    if version == 7:
+        _update(catalog, "ALTER TABLE track_structures ADD COLUMN entrances TEXT")
+        _update(catalog, "UPDATE track_structures SET version = 7, entrances = ?", ('{"set":1,"rows":[]}',))
     originals = [p.read_bytes() for p in (catalog, selection, audio)]
     output = tmp_path / "manifest.json"
     command = [

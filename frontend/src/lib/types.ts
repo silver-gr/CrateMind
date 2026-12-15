@@ -1127,6 +1127,7 @@ export interface LibraryRemovalLost {
   played: number;
   name_answers: number;
   source_links: number;
+  drop_answers: number;
 }
 export interface LibraryRemovalResult {
   scope: "missing" | "folder" | "tracks";

@@ -59,6 +59,7 @@ RULES: dict[tuple[str, str], str] = {
     ("track_tags", "track_id"): "archive",
     ("track_cues", "track_id"): "archive",
     ("track_downbeats", "track_id"): "archive",
+    ("drop_verdicts", "track_id"): "archive",
     ("set_tracks", "track_id"): "archive",
     ("playlist_tracks", "track_id"): "archive",
     ("set_transitions", "from_track_id"): "archive",
@@ -242,6 +243,7 @@ def _lost(session: Session, ids: list[int]) -> dict:
         "plays": rows("play_events"),
         "played": distinct("play_events"),
         "name_answers": rows("name_decisions", f"track_id IN {IDS} AND revoked_at IS NULL"),
+        "drop_answers": rows("drop_verdicts"),
         "source_links": rows("track_soundcloud_matches"),
     }
 

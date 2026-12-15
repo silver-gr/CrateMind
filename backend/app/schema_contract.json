@@ -1,10 +1,12 @@
 {
-  "fingerprint": "d49d865e9cc9465e5968b91ddd533526f64578cab85c9c1cccbae8b74055d3a0",
+  "fingerprint": "91f7e1d46f6b65a2eaa7f325c76cf47bf6f056071e8ef7de505b974aa74971d3",
   "initialization_sql": {
     "catalog": [
       "CREATE TABLE artist_profiles (\n\tid INTEGER NOT NULL, \n\tnormalized_name VARCHAR NOT NULL, \n\tcanonical_name VARCHAR NOT NULL, \n\taliases_json VARCHAR, \n\ttrack_count INTEGER NOT NULL, \n\tscene_cluster VARCHAR, \n\tprimary_subgenre VARCHAR, \n\tsecondary_subgenres_json VARCHAR, \n\ttypical_bpm_min FLOAT, \n\ttypical_bpm_max FLOAT, \n\tenergy_min FLOAT, \n\tenergy_max FLOAT, \n\tset_role_hints_json VARCHAR, \n\tconfidence_label VARCHAR, \n\tneeds_review BOOLEAN NOT NULL, \n\tnotes VARCHAR, \n\traw_llm_json VARCHAR, \n\tlast_enriched_at DATETIME, \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id)\n)",
       "CREATE TABLE artist_reviews (\n\tartist_id INTEGER NOT NULL, \n\tbaseline_json VARCHAR NOT NULL, \n\tcandidate_json VARCHAR, \n\tstate VARCHAR NOT NULL, \n\terror VARCHAR, \n\tconfirmed_choice VARCHAR, \n\tconfirmed_at DATETIME, \n\tupdated_at DATETIME NOT NULL, \n\tPRIMARY KEY (artist_id), \n\tFOREIGN KEY(artist_id) REFERENCES artist_profiles (id)\n)",
       "CREATE TABLE audit_log (\n\tid INTEGER NOT NULL, \n\taction VARCHAR NOT NULL, \n\tentity_type VARCHAR, \n\tentity_id INTEGER, \n\tbefore_json VARCHAR, \n\tafter_json VARCHAR, \n\tcreated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id)\n)",
+      "CREATE TABLE drop_models (\n\tid INTEGER NOT NULL, \n\tcreated_at DATETIME NOT NULL, \n\tfeature_set INTEGER NOT NULL, \n\tweights TEXT, \n\ttrained_through INTEGER NOT NULL, \n\tverdicts INTEGER NOT NULL, \n\ttracks INTEGER NOT NULL, \n\tscores TEXT, \n\tadopted BOOLEAN NOT NULL, \n\tstate VARCHAR NOT NULL, \n\treason VARCHAR, \n\tPRIMARY KEY (id)\n)",
+      "CREATE TABLE drop_verdicts (\n\tid INTEGER NOT NULL, \n\ttrack_id INTEGER NOT NULL, \n\tstart_s FLOAT NOT NULL, \n\tverdict BOOLEAN NOT NULL, \n\tfeatures TEXT, \n\tfeature_set INTEGER, \n\trevision INTEGER NOT NULL, \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id) ON DELETE CASCADE\n)",
       "CREATE TABLE duplicate_group_tracks (\n\tgroup_id INTEGER NOT NULL, \n\ttrack_id INTEGER NOT NULL, \n\trole VARCHAR, \n\tPRIMARY KEY (group_id, track_id), \n\tFOREIGN KEY(group_id) REFERENCES duplicate_groups (id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id)\n)",
       "CREATE TABLE duplicate_groups (\n\tid INTEGER NOT NULL, \n\treason VARCHAR, \n\tstatus VARCHAR NOT NULL, \n\tcreated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id)\n)",
       "CREATE TABLE facets (\n\tid INTEGER NOT NULL, \n\t\"key\" VARCHAR NOT NULL, \n\tlabel VARCHAR NOT NULL, \n\tmulti BOOLEAN NOT NULL, \n\tsort_order INTEGER NOT NULL, \n\tPRIMARY KEY (id)\n)",
@@ -30,12 +32,13 @@
       "CREATE VIRTUAL TABLE track_search USING fts5(\n    artist, title, album, label, genre, comment, notes, tags\n)",
       "CREATE TABLE track_soundcloud_matches (\n\ttrack_id INTEGER NOT NULL, \n\tsoundcloud_track_id INTEGER NOT NULL, \n\tconfidence FLOAT NOT NULL, \n\tmethod VARCHAR NOT NULL, \n\treasons_json VARCHAR NOT NULL, \n\tmatched_at VARCHAR NOT NULL, \n\tconfirmed_at VARCHAR, \n\tPRIMARY KEY (track_id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id), \n\tFOREIGN KEY(soundcloud_track_id) REFERENCES soundcloud_tracks (soundcloud_track_id)\n)",
       "CREATE TABLE track_sounds (\n\tid INTEGER NOT NULL, \n\ttrack_id INTEGER NOT NULL, \n\tmethod VARCHAR NOT NULL, \n\tvector BLOB, \n\tbpm FLOAT, \n\tfamily INTEGER, \n\tfamily_method VARCHAR, \n\tcreated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (track_id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id) ON DELETE CASCADE\n)",
-      "CREATE TABLE track_structures (\n\tid INTEGER NOT NULL, \n\ttrack_id INTEGER NOT NULL, \n\tversion INTEGER NOT NULL, \n\tquality FLOAT, \n\tdata VARCHAR, \n\tcreated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (track_id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id) ON DELETE CASCADE\n)",
+      "CREATE TABLE track_structures (\n\tid INTEGER NOT NULL, \n\ttrack_id INTEGER NOT NULL, \n\tversion INTEGER NOT NULL, \n\tquality FLOAT, \n\tdata VARCHAR, \n\tcreated_at DATETIME NOT NULL, \n\tentrances TEXT, \n\tPRIMARY KEY (id), \n\tUNIQUE (track_id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id) ON DELETE CASCADE\n)",
       "CREATE TABLE track_tags (\n\ttrack_id INTEGER NOT NULL, \n\ttag_id INTEGER NOT NULL, \n\tsource VARCHAR NOT NULL, \n\tconfidence FLOAT, \n\tPRIMARY KEY (track_id, tag_id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id), \n\tFOREIGN KEY(tag_id) REFERENCES tags (id)\n)",
       "CREATE TABLE tracks (\n\tid INTEGER NOT NULL, \n\tabsolute_path VARCHAR NOT NULL, \n\tnormalized_path VARCHAR NOT NULL, \n\tvolume_root VARCHAR, \n\tfile_name VARCHAR NOT NULL, \n\textension VARCHAR NOT NULL, \n\tfile_size INTEGER, \n\tmodified_time FLOAT, \n\tcreated_time FLOAT, \n\tduration FLOAT, \n\tbitrate INTEGER, \n\tsample_rate INTEGER, \n\tchannels INTEGER, \n\tcodec VARCHAR, \n\tcontainer VARCHAR, \n\tartist VARCHAR, \n\tartist_normalized VARCHAR, \n\ttitle VARCHAR, \n\talbum VARCHAR, \n\tlabel VARCHAR, \n\tyear INTEGER, \n\tgenre VARCHAR, \n\tcomment VARCHAR, \n\tbpm FLOAT, \n\tkey_text VARCHAR, \n\trating INTEGER, \n\traw_artist VARCHAR, \n\traw_title VARCHAR, \n\traw_album VARCHAR, \n\traw_track_no VARCHAR, \n\traw_state VARCHAR, \n\tbpm_analyzed FLOAT, \n\tbpm_analyzed_raw FLOAT, \n\tbpm_analyzed_confidence FLOAT, \n\tbpm_analyzed_method VARCHAR, \n\tkey_analyzed VARCHAR, \n\tkey_analyzed_confidence FLOAT, \n\tkey_analyzed_method VARCHAR, \n\tkey_djay VARCHAR, \n\tkey_traktor VARCHAR, \n\tkey_manual VARCHAR, \n\tanalyzed_at DATETIME, \n\tanalysis_error VARCHAR, \n\tbpm_essentia FLOAT, \n\tbpm_essentia_confidence FLOAT, \n\tbpm_essentia_method VARCHAR, \n\tessentia_analyzed_at DATETIME, \n\tessentia_error VARCHAR, \n\tbpm_disagreement BOOLEAN, \n\tbpm_disagreement_percent FLOAT, \n\tbpm_reccobeats FLOAT, \n\treccobeats_track_id VARCHAR, \n\tkey_reccobeats VARCHAR, \n\treccobeats_source VARCHAR, \n\treccobeats_catalog_checked_at DATETIME, \n\treccobeats_catalog_error VARCHAR, \n\treccobeats_analyzed_at DATETIME, \n\treccobeats_error VARCHAR, \n\tgetsongbpm_song_id VARCHAR, \n\tbpm_getsongbpm FLOAT, \n\tkey_getsongbpm VARCHAR, \n\tgetsongbpm_updated_at DATETIME, \n\tgetsongbpm_error VARCHAR, \n\tbpm_consensus FLOAT, \n\tbpm_consensus_sources VARCHAR, \n\tbpm_needs_review BOOLEAN, \n\tbpm_grid FLOAT, \n\tcyanite_track_id VARCHAR, \n\tcyanite_status VARCHAR, \n\tbpm_cyanite FLOAT, \n\tbpm_cyanite_range_adjusted FLOAT, \n\tkey_cyanite VARCHAR, \n\tcyanite_updated_at DATETIME, \n\tcyanite_error VARCHAR, \n\tloudness_lufs FLOAT, \n\tloudness_peak_db FLOAT, \n\tloudness_measured_at DATETIME, \n\tquality VARCHAR, \n\tquality_cutoff_hz INTEGER, \n\tquality_kbps INTEGER, \n\tquality_clips FLOAT, \n\tquality_errors INTEGER, \n\tquality_method INTEGER, \n\tquality_measured_at DATETIME, \n\tquality_ignored_at DATETIME, \n\tquality_before_change VARCHAR, \n\tquick_hash VARCHAR, \n\tfull_hash VARCHAR, \n\tplay_count INTEGER NOT NULL, \n\tlast_played_at DATETIME, \n\timported_at DATETIME NOT NULL, \n\tlast_scanned_at DATETIME NOT NULL, \n\tmissing BOOLEAN NOT NULL, \n\tPRIMARY KEY (id)\n)",
       "CREATE INDEX ix_artist_profiles_canonical_name ON artist_profiles (canonical_name)",
       "CREATE INDEX ix_artist_profiles_needs_review ON artist_profiles (needs_review)",
       "CREATE UNIQUE INDEX ix_artist_profiles_normalized_name ON artist_profiles (normalized_name)",
+      "CREATE INDEX ix_drop_verdicts_track_id ON drop_verdicts (track_id)",
       "CREATE INDEX ix_duplicate_groups_status ON duplicate_groups (status)",
       "CREATE UNIQUE INDEX ix_facets_key ON facets (\"key\")",
       "CREATE INDEX ix_jobs_status ON jobs (status)",
@@ -592,6 +595,277 @@
         },
         "foreign_keys": [],
         "indices": [],
+        "strict": false,
+        "virtual": null,
+        "without_rowid": false
+      },
+      "drop_models": {
+        "checks": [],
+        "columns": {
+          "adopted": {
+            "affinity": "NUMERIC",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 0
+          },
+          "created_at": {
+            "affinity": "NUMERIC",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 0
+          },
+          "feature_set": {
+            "affinity": "INTEGER",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 0
+          },
+          "id": {
+            "affinity": "INTEGER",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 1
+          },
+          "reason": {
+            "affinity": "TEXT",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": false,
+            "primary_key": 0
+          },
+          "scores": {
+            "affinity": "TEXT",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": false,
+            "primary_key": 0
+          },
+          "state": {
+            "affinity": "TEXT",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 0
+          },
+          "tracks": {
+            "affinity": "INTEGER",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 0
+          },
+          "trained_through": {
+            "affinity": "INTEGER",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 0
+          },
+          "verdicts": {
+            "affinity": "INTEGER",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 0
+          },
+          "weights": {
+            "affinity": "TEXT",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": false,
+            "primary_key": 0
+          }
+        },
+        "foreign_keys": [],
+        "indices": [],
+        "strict": false,
+        "virtual": null,
+        "without_rowid": false
+      },
+      "drop_verdicts": {
+        "checks": [],
+        "columns": {
+          "created_at": {
+            "affinity": "NUMERIC",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 0
+          },
+          "feature_set": {
+            "affinity": "INTEGER",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": false,
+            "primary_key": 0
+          },
+          "features": {
+            "affinity": "TEXT",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": false,
+            "primary_key": 0
+          },
+          "id": {
+            "affinity": "INTEGER",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 1
+          },
+          "revision": {
+            "affinity": "INTEGER",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 0
+          },
+          "start_s": {
+            "affinity": "REAL",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 0
+          },
+          "track_id": {
+            "affinity": "INTEGER",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 0
+          },
+          "updated_at": {
+            "affinity": "NUMERIC",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 0
+          },
+          "verdict": {
+            "affinity": "NUMERIC",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": true,
+            "primary_key": 0
+          }
+        },
+        "foreign_keys": [
+          [
+            0,
+            "tracks",
+            "track_id",
+            "id",
+            "NO ACTION",
+            "CASCADE",
+            "NONE"
+          ]
+        ],
+        "indices": [
+          {
+            "origin": "c",
+            "partial": false,
+            "parts": [
+              [
+                "track_id",
+                0,
+                "BINARY",
+                1
+              ],
+              [
+                null,
+                0,
+                "BINARY",
+                0
+              ]
+            ],
+            "sql": "create index ix_drop_verdicts_track_id on drop_verdicts ( track_id )",
+            "unique": false
+          }
+        ],
         "strict": false,
         "virtual": null,
         "without_rowid": false
@@ -4962,6 +5236,17 @@
             "primary_key": 0
           },
           "data": {
+            "affinity": "TEXT",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": false,
+            "primary_key": 0
+          },
+          "entrances": {
             "affinity": "TEXT",
             "autoincrement": false,
             "collation": "binary",

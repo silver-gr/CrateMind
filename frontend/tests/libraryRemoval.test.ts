@@ -17,7 +17,7 @@ const track = (id: number, over: Partial<Track> = {}): Track => ({
 });
 const NOTHING: LibraryRemovalLost = {
   rated: 0, tagged: 0, with_cues: 0, with_downbeat: 0, with_grid: 0, in_sets: 0, set_rows: 0, sets: 0, transitions: 0,
-  pair_notes: 0, plays: 0, played: 0, name_answers: 0, source_links: 0,
+  pair_notes: 0, plays: 0, played: 0, name_answers: 0, source_links: 0, drop_answers: 0,
 };
 
 describe("the dialog's words", () => {
@@ -49,7 +49,7 @@ describe("the dialog's words", () => {
     expect(lostLines({})).toEqual([]);
     expect(lostLines({
       rated: 8, tagged: 5, with_cues: 3, with_downbeat: 1, with_grid: 10, in_sets: 12, set_rows: 14, sets: 3, transitions: 4,
-      pair_notes: 2, plays: 7, played: 4, name_answers: 1, source_links: 2,
+      pair_notes: 2, plays: 7, played: 4, name_answers: 1, source_links: 2, drop_answers: 3,
     })).toEqual([
       "8 έχουν βαθμολογίες, κατάσταση ή σημειώσεις",
       "5 έχουν ετικέτες ή τιμές λεξιλογίων",
@@ -60,8 +60,11 @@ describe("the dialog's words", () => {
       "7 αναπαραγωγές σβήνονται από το ιστορικό",
       "2 σημειώσεις μετάβασης σβήνονται",
       "1 απάντησή σου για ονόματα σβήνεται",
+      "3 απαντήσεις σου για drops σβήνονται",
       "2 συνδέσεις με SoundCloud σβήνονται",
     ]);
+    expect(lostLines({ ...NOTHING, drop_answers: 1 })).toEqual(["1 απάντησή σου για drops σβήνεται"]);
+    expect(lostLines({ ...NOTHING, drop_answers: 2 }, 1)).toEqual(["2 απαντήσεις σου για drops σβήνονται"]);
     expect(lostLines({ ...NOTHING, in_sets: 1, set_rows: 1, sets: 1, plays: 1 })).toEqual([
       "1 είναι μέσα σε sets (1 set): η θέση του σβήνεται",
       "1 αναπαραγωγή σβήνεται από το ιστορικό",
@@ -121,9 +124,10 @@ describe("the dialog's words", () => {
   test("no English key or count name reaches the words", () => {
     const text = JSON.stringify(removalConfirm({ scope: "folder", root_key: "k", path: "/x" }, {
       count: 3, returning: 1,
-      lost: { rated: 1, tagged: 1, with_cues: 1, with_downbeat: 1, with_grid: 1, in_sets: 1, set_rows: 1, sets: 1, transitions: 1, pair_notes: 1, plays: 1, played: 1, name_answers: 1, source_links: 1 },
+      lost: { rated: 1, tagged: 1, with_cues: 1, with_downbeat: 1, with_grid: 1, in_sets: 1, set_rows: 1, sets: 1, transitions: 1, pair_notes: 1, plays: 1, played: 1, name_answers: 1, source_links: 1, drop_answers: 1 },
     }));
-    for (const key of ["rated", "with_cues", "set_rows", "pair_notes", "returning", "root_key", "missing", "dry_run"]) expect(text).not.toContain(key);
+    expect(text).toContain("1 απάντησή σου για drops σβήνεται");
+    for (const key of ["rated", "with_cues", "set_rows", "pair_notes", "returning", "root_key", "missing", "dry_run", "drop_answers"]) expect(text).not.toContain(key);
   });
 });
 

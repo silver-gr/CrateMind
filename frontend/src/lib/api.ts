@@ -101,7 +101,8 @@ import type {
 } from "./types";
 import type { SetTransition, TransitionParams } from "./transitions/types";
 import type { CarriedTransition } from "./transitions/carry";
-import type { StructureSummary, TrackStructure } from "./trackStructure";
+import { learnedDropsOn, type StructureSummary, type TrackStructure } from "./trackStructure";
+import type { DropLearningStatus, DropVerdictResult } from "./learnedDrops";
 import type { WaveStripDto } from "./waveStrip";
 
 const BASE = "/api";
@@ -218,7 +219,7 @@ export const api = {
   listFolders: () => req<FolderCount[]>("/tracks/folders"),
   getTrack: (id: number) => req<SoundCloudTrackDetail>(`/tracks/${id}`),
   /** A track's sections and phrase lines; rejects (404) when it has no structure. */
-  getTrackStructure: (id: number) => req<TrackStructure>(`/tracks/${id}/structure`),
+  getTrackStructure: (id: number) => req<TrackStructure>(`/tracks/${id}/structure${learnedDropsOn() ? "?drops=learned" : ""}`),
   /** «Παρόμοιος ήχος»: the tracks whose sound is nearest to this one's, nearest first (read-only). */
   getSimilarSound: (id: number, limit = 12) => req<SimilarSoundResult>(`/tracks/${id}/similar?limit=${limit}`),
   getSimilarOrder: (id: number) => req<SimilarOrder>(`/tracks/${id}/similar-order`),
@@ -226,7 +227,16 @@ export const api = {
   /** «Οικογένειες ήχου»: the families the analysis grouped the library into, with the facts that name them (read-only). */
   getSoundFamilies: () => req<SoundFamiliesResult>("/sound-families"),
   /** The sections of up to 300 tracks, keyed by track id; tracks without a structure are left out. */
-  getTrackStructures: (ids: number[]) => req<Record<string, StructureSummary>>(`/tracks/structures?ids=${ids.join(",")}`),
+  getTrackStructures: (ids: number[]) =>
+    req<Record<string, StructureSummary>>(`/tracks/structures?ids=${ids.join(",")}${learnedDropsOn() ? "&drops=learned" : ""}`),
+  setDropVerdict: (trackId: number, start_s: number, verdict: boolean) =>
+    req<DropVerdictResult>(`/tracks/${trackId}/drop-verdict`, { method: "POST", body: JSON.stringify({ start_s, verdict }) }),
+  deleteDropVerdict: (trackId: number, start_s: number) =>
+    req<{ removed: boolean }>(`/tracks/${trackId}/drop-verdict?start_s=${encodeURIComponent(start_s)}`, { method: "DELETE" }),
+  getDropLearning: () => req<DropLearningStatus>("/drop-learning"),
+  adoptDropModel: (id: number) =>
+    req<DropLearningStatus>("/drop-learning/adopt", { method: "POST", body: JSON.stringify({ id }) }),
+  revertDropModel: () => req<DropLearningStatus>("/drop-learning/revert", { method: "POST" }),
   getWaveformStrips: (ids: number[]) => req<Record<string, WaveStripDto | null>>(`/tracks/waveform-strips?ids=${ids.join(",")}`),
   getTrackCues: (trackId: number) => req<TrackCue[]>(`/tracks/${trackId}/cues`),
   createTrackCue: (trackId: number, input: TrackCueCreate) =>

@@ -14,9 +14,14 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 from .beatgrid_detect import BAR_LINE_SURE, MIN_CONFIDENCE
 from .drop_weights import CUTOFF, INTERCEPT, WEIGHTS
+from .track_structure import Entrance
 
 if TYPE_CHECKING:
     from .track_structure import Section, Structure
+
+FEATURE_SET = 1
+FEATURES = tuple(WEIGHTS)
+_MEAN, _SCALE, _COEF = np.asarray(list(WEIGHTS.values())).T
 
 
 def _unnamed_mains(sections: tuple[Section, ...]) -> list[int]:
@@ -202,11 +207,17 @@ def _measure(
     return x
 
 
+def standardized(x: np.ndarray) -> np.ndarray:
+    return np.clip((x - _MEAN) / _SCALE, -4, 4)
+
+
+def probability(z: np.ndarray, intercept: float, coef: np.ndarray) -> np.ndarray:
+    return 1 / (1 + np.exp(-(intercept + z @ coef)))
+
+
 def _scores(features: dict[str, np.ndarray]) -> np.ndarray:
-    mean, scale, weight = np.asarray(list(WEIGHTS.values())).T
-    values = np.column_stack([features[name] for name in WEIGHTS])
-    standardized = np.clip((values - mean) / scale, -4, 4)
-    return 1 / (1 + np.exp(-(INTERCEPT + standardized @ weight)))
+    values = np.column_stack([features[name] for name in FEATURES])
+    return probability(standardized(values), INTERCEPT, _COEF)
 
 
 def _peaks(beats: np.ndarray, scores: np.ndarray) -> list[int]:
@@ -254,6 +265,11 @@ def mark_entrances(
     features = _measure(
         per_beat, swing, power, beats, pauses, mains, np.asarray(anchors), np.asarray(phrases)
     )
+    entrances = tuple(
+        Entrance(int(i), int(beat), tuple(float(features[name][row]) for name in FEATURES))
+        for row, (i, beat) in enumerate(zip(indices, beats, strict=True))
+    )
+    structure = replace(structure, entrances=entrances)
     selected = _peaks(beats, _scores(features))
     if not selected:
         return structure

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { renderToString } from "react-dom/server";
 import { api } from "../src/lib/api";
-import { clearStructureCache, keptStructure, peekTrackStructure, requestStructureSummaries, useDeckStructure, useStructureSummary, useTrackStructure, useTrackStructureState } from "../src/lib/trackStructureStore";
+import { clearStructureCache, keptStructure, peekTrackStructure, refreshStructures, requestStructureSummaries, useDeckStructure, useStructureSummary, useTrackStructure, useTrackStructureState } from "../src/lib/trackStructureStore";
 import type { StructureSection, StructureSummary, TrackStructure } from "../src/lib/trackStructure";
 
 const sections: StructureSection[] = [{ start_s: 0.2, beats: 128, bass: false, level: 0.3 }, { start_s: 51.4, beats: 256, bass: true, level: 1 }];
@@ -146,5 +146,68 @@ describe("the decks' structure keeps the last one while an analysis's new answer
     } finally {
       api.getTrackStructure = originalOne;
     }
+  });
+});
+
+describe("refreshing drop labels", () => {
+  const originalOne = api.getTrackStructure;
+  const full: TrackStructure = { track_id: 46, version: 7, quality: 0.9, sections, anchors: [51.4], phrases: [51.4] };
+  const updated = { ...full, sections: [sections[0], { ...sections[1], drop_verdict: true }] };
+  afterEach(() => { api.getTrackStructure = originalOne; });
+
+  function Label() {
+    const summary = useStructureSummary(full.track_id);
+    return <span>{summary ? (summary.sections[1].drop_verdict ? "Drop" : "Groove") : "?"}</span>;
+  }
+
+  test("keeps both cached values during the refresh, replaces both on arrival, keeps them on failure", async () => {
+    api.getTrackStructure = async () => full;
+    api.getTrackStructures = async () => ({ [full.track_id]: full });
+    peekTrackStructure(full.track_id);
+    requestStructureSummaries([full.track_id]);
+    await settle();
+    expect(peekTrackStructure(full.track_id)).toBe(full);
+    expect(renderToString(<Label />)).toBe("<span>Groove</span>");
+
+    const pendingFull = Promise.withResolvers<TrackStructure>();
+    const pendingBatch = Promise.withResolvers<Record<string, StructureSummary>>();
+    api.getTrackStructure = () => pendingFull.promise;
+    api.getTrackStructures = () => pendingBatch.promise;
+    refreshStructures([full.track_id]);
+    expect(peekTrackStructure(full.track_id)).toBe(full);
+    expect(renderToString(<Label />)).toBe("<span>Groove</span>");
+    pendingFull.resolve(updated);
+    pendingBatch.resolve({ [full.track_id]: updated });
+    await settle();
+    expect(peekTrackStructure(full.track_id)).toBe(updated);
+    expect(renderToString(<Label />)).toBe("<span>Drop</span>");
+
+    api.getTrackStructure = async () => { throw new Error("offline"); };
+    api.getTrackStructures = async () => { throw new Error("offline"); };
+    refreshStructures([full.track_id]);
+    await settle();
+    expect(peekTrackStructure(full.track_id)).toBe(updated);
+    expect(renderToString(<Label />)).toBe("<span>Drop</span>");
+  });
+
+  test("a global refresh supersedes requests made before the switch even when nothing is cached", async () => {
+    const oldFull = Promise.withResolvers<TrackStructure>();
+    const oldBatch = Promise.withResolvers<Record<string, StructureSummary>>();
+    api.getTrackStructure = () => oldFull.promise;
+    api.getTrackStructures = () => oldBatch.promise;
+    expect(peekTrackStructure(full.track_id)).toBeUndefined();
+    requestStructureSummaries([full.track_id]);
+    await settle();
+    expect(renderToString(<Label />)).toBe("<span>?</span>");
+
+    api.getTrackStructure = async () => updated;
+    api.getTrackStructures = async () => ({ [full.track_id]: updated });
+    refreshStructures();
+    await settle();
+    oldFull.resolve(full);
+    oldBatch.resolve({ [full.track_id]: full });
+    await settle();
+    expect(peekTrackStructure(full.track_id)).toBe(updated);
+    expect(renderToString(<Label />)).toBe("<span>Drop</span>");
   });
 });

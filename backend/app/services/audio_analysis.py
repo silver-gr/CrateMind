@@ -890,6 +890,8 @@ def _store_grid(session, track_id: int, grid: Optional[beatgrid_detect.GridResul
 def _store_structure(session, track_id: int, structure: Optional[track_structure.Structure]) -> None:
     """Upsert the track's structure row. No structure is stored too (no data), so the track is not
     decoded again on every run."""
+    from .drop_entrances import FEATURE_SET, FEATURES
+
     row = session.exec(select(TrackStructure).where(TrackStructure.track_id == track_id)).first()
     if row is None:
         row = TrackStructure(track_id=track_id, version=track_structure.VERSION)
@@ -903,6 +905,14 @@ def _store_structure(session, track_id: int, structure: Optional[track_structure
         {"sections": [asdict(section, dict_factory=compact) for section in structure.sections],
          "anchors": list(structure.anchors), "phrases": list(structure.phrases),
          "fills": [asdict(fill) for fill in structure.fills], "bpm": structure.bpm}, separators=(",", ":"))
+    row.entrances = None if structure is None else json.dumps({
+        "set": FEATURE_SET,
+        "rows": [
+            {"i": entrance.section, "beat": entrance.beat, "x": entrance.x}
+            for entrance in structure.entrances
+            if len(entrance.x) == len(FEATURES) and all(math.isfinite(value) for value in entrance.x)
+        ],
+    }, separators=(",", ":"), allow_nan=False)
     row.created_at = datetime.now(UTC)
     session.add(row)
 

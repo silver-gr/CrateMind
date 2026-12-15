@@ -9,14 +9,45 @@ import { getMixSession } from "../mix/mixSession";
 import { sectionLoopOf } from "../sectionLoop";
 import { PHRASE_MENU_REASONS } from "../phraseSync";
 import { phraseNudgePress, phraseNudgeWhy, phraseSyncPress, readPhraseSync } from "../phraseSyncActions";
+import { answerDrop, learnedDropsOn, verdictTarget, type DropVerdictTarget } from "../learnedDrops";
 import { getPref } from "../prefs";
 import { cancelAll, runSectionEnd, sectionEndState } from "../preTriggerStore";
 import { usePlayer, useTwoDeck, type DeckId } from "../player";
+import { peekTrackStructure } from "../trackStructureStore";
 import type { Track } from "../types";
-import { DECK_REASONS, deckControlReasons, type DeckControls } from "./deckMenu";
+import { DECK_REASONS, deckControlReasons, DROP_VERDICT_REASONS, type DeckControls, type DropVerdictControls } from "./deckMenu";
 import { MENU_REASONS } from "./trackMenu";
 import { mapMenu, type MenuSource } from "./entries";
 import { detailTrack, useTrackMenu, type TrackMenuSubject } from "./useTrackMenu";
+
+type AnswerDrop = (trackId: number, target: DropVerdictTarget, verdict: boolean | null) => unknown;
+
+// «Είναι drop;» per deck, read when its menu opens and held until it closes: the open menu re-runs `deckControls` on every
+// render (`OpenEntries`), and an answer is about the part the label named then, wherever the playhead has gone since.
+const heldVerdicts = new Map<DeckId, { trackId: number; controls: DropVerdictControls }>();
+
+/** Reads the main part at the deck's playhead now and holds it for the open menu. */
+export function holdDropVerdict(deck: DeckId, trackId: number, answer: AnswerDrop = answerDrop): DropVerdictControls {
+  const structure = peekTrackStructure(trackId);
+  const target = verdictTarget(structure, deckTransportOf(deck)?.position() ?? Number.NaN);
+  const controls: DropVerdictControls = {
+    target,
+    reason: target ? null : structure ? DROP_VERDICT_REASONS.noBass : DROP_VERDICT_REASONS.noStructure,
+    answer: verdict => { if (target) void answer(trackId, target, verdict); },
+  };
+  heldVerdicts.set(deck, { trackId, controls });
+  return controls;
+}
+
+export function releaseDropVerdict(deck: DeckId): void {
+  heldVerdicts.delete(deck);
+}
+
+/** The reading held for this deck's track; one taken now when the menu opened without it. */
+export function heldDropVerdict(deck: DeckId, trackId: number): DropVerdictControls {
+  const held = heldVerdicts.get(deck);
+  return held?.trackId === trackId ? held.controls : holdDropVerdict(deck, trackId);
+}
 
 /**
  * A two-deck deck's loop, key lock, key shift and «Sync φράσης» as the menu shows them, read when it opens. The entries send what the
@@ -51,6 +82,8 @@ function deckControls(deck: DeckId, track: Track): DeckControls {
     },
     // «Στο τέλος του μέρους», only with «Ενέργειες στο τέλος του μέρους» on.
     sectionEnd: getPref("preTrigger") ? { ...sectionEndState(deck), run: id => { runSectionEnd(deck, id); }, cancel: () => cancelAll(deck) } : undefined,
+    // «Είναι drop;», only with «Drops που μαθαίνουν από εσένα» on.
+    dropVerdict: learnedDropsOn() ? heldDropVerdict(deck, track.id) : undefined,
   };
 }
 
@@ -73,9 +106,17 @@ export function useDeckMenu(deck: DeckId, track: Track | null): { menu: MenuSour
   const deckMenu = useMemo(() => {
     if (!track) return undefined;
     const shown = fresh?.of === track ? { ...track, personal_status: fresh.status } : track;
-    return mapMenu<true, TrackMenuSubject>(menu, () => ({
+    const mapped = mapMenu<true, TrackMenuSubject>(menu, () => ({
       kind: "deck", deck, track: shown, eject: () => eject(deck), controls: twoDeck ? deckControls(deck, shown) : null,
     }));
+    return {
+      ...mapped,
+      onOpenChange: (open: boolean, target: true) => {
+        if (open && twoDeck && learnedDropsOn()) holdDropVerdict(deck, shown.id);
+        else releaseDropVerdict(deck);
+        mapped.onOpenChange?.(open, target);
+      },
+    };
   }, [menu, deck, track, fresh, eject, twoDeck]);
   return { menu: deckMenu, dialogs };
 }

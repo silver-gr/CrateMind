@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any, Optional
 
-from sqlalchemy import Boolean, CheckConstraint, Column, ForeignKey, Index, Integer, LargeBinary, UniqueConstraint, text
+from sqlalchemy import Boolean, CheckConstraint, Column, ForeignKey, Index, Integer, LargeBinary, Text, UniqueConstraint, text
 from sqlmodel import JSON, Field, SQLModel
 
 
@@ -237,6 +237,43 @@ class TrackStructure(SQLModel, table=True):
     quality: Optional[float] = None
     data: Optional[str] = None
     created_at: datetime = Field(default_factory=_now)
+    entrances: Optional[str] = Field(default=None, sa_type=Text)
+
+
+class DropVerdict(SQLModel, table=True):
+    """An explicit answer about a bass entrance, with the feature snapshot available at answer time."""
+
+    __tablename__ = "drop_verdicts"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    track_id: int = Field(
+        sa_column=Column(Integer, ForeignKey("tracks.id", ondelete="CASCADE"), nullable=False, index=True)
+    )
+    start_s: float
+    verdict: bool
+    features: Optional[str] = Field(default=None, sa_type=Text)
+    feature_set: Optional[int] = None
+    revision: int
+    created_at: datetime = Field(default_factory=_now)
+    updated_at: datetime = Field(default_factory=_now)
+
+
+class DropModel(SQLModel, table=True):
+    """One learning round and its outcome, including rounds that did not produce a fit."""
+
+    __tablename__ = "drop_models"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    created_at: datetime = Field(default_factory=_now)
+    feature_set: int
+    weights: Optional[str] = Field(default=None, sa_type=Text)
+    trained_through: int
+    verdicts: int
+    tracks: int
+    scores: Optional[str] = Field(default=None, sa_type=Text)
+    adopted: bool = False
+    state: str
+    reason: Optional[str] = None
 
 
 class TrackSound(SQLModel, table=True):

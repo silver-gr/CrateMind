@@ -1,9 +1,14 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { CueEditor, type CueState } from "../src/components/PlayerCues";
 import type { MenuEntry } from "../src/lib/menus/entries";
-import { DECK_REASONS, deckControlReasons, deckMenuEntries, phraseEntry, type DeckControls, type PhraseControls, type SectionEndControls } from "../src/lib/menus/deckMenu";
+import { api } from "../src/lib/api";
+import { answerDrop, type AnswerDropIo, type DropVerdictTarget } from "../src/lib/learnedDrops";
+import { DECK_REASONS, deckControlReasons, deckMenuEntries, DROP_VERDICT_REASONS, dropVerdictEntry, phraseEntry, type DeckControls, type DropVerdictControls, type PhraseControls, type SectionEndControls } from "../src/lib/menus/deckMenu";
+import { heldDropVerdict, holdDropVerdict, releaseDropVerdict } from "../src/lib/menus/useDeckMenu";
+import { registerDeckTransport } from "../src/lib/mix/deckTransport";
+import { forgetStructures, peekTrackStructure } from "../src/lib/trackStructureStore";
 import { cuePadMenuEntries, PAD_REASONS, type CuePadMenuContext } from "../src/lib/menus/cuePadMenu";
 import { MENU_REASONS, type TrackMenuContext } from "../src/lib/menus/trackMenu";
 import type { DJSet, Track, TrackCue } from "../src/lib/types";
@@ -30,6 +35,7 @@ function trackContext(over: Partial<TrackMenuContext> = {}, calls: Calls = []): 
   };
 }
 
+const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 const labels = (entries: MenuEntry[]) => entries.map(e => (e.type === "separator" ? "—" : e.label));
 function find(entries: MenuEntry[], label: string): MenuEntry {
   const hit = entries.find(e => e.type !== "separator" && e.label === label);
@@ -311,7 +317,6 @@ describe("pad editor and wiring", () => {
     expect(editor()).not.toContain("Επιβεβαίωση διαγραφής cue");
   });
 
-  const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 
   test("a Control-click (the Mac's right-click) never presses a pad", () => {
     expect(source("components/CuePads.tsx")).toMatch(/onClick=\{event => \{\s*\/\/[^\n]*\n\s*if \(event\.ctrlKey\) return;/);
@@ -404,5 +409,143 @@ describe("deck menu: «Στο τέλος του μέρους»", () => {
     const sub = find(entries(sectionEnd({ pending: 0 })), "Στο τέλος του μέρους");
     if (sub.type !== "sub") throw new Error("not a submenu");
     expect(state(find(sub.entries, "Ακύρωση όλων")).disabled).toBe(true);
+  });
+});
+
+describe("deck menu: «Είναι drop;»", () => {
+  const base: DeckControls = { looping: false, keylock: false, loopReason: null, keylockReason: null, loop: () => {}, toggleKeylock: () => {} };
+  const target = (verdict: boolean | null = null): DropVerdictTarget => ({ section: 3, start_s: 151, called: "Drop", verdict });
+  const controls = (over: Partial<DropVerdictControls> = {}, calls: Calls = []): DropVerdictControls =>
+    ({ target: target(), reason: null, answer: recorder(calls)("answer"), ...over });
+  const entries = (d?: DropVerdictControls) => deckMenuEntries("A", track(), trackContext(), () => {}, { ...base, dropVerdict: d });
+  const sub = (d: DropVerdictControls) => {
+    const entry = find(entries(d), "Είναι drop;");
+    if (entry.type !== "sub") throw new Error("not a submenu");
+    return entry;
+  };
+
+  test("off: the menu is today's, entry for entry", () => {
+    // Entry for entry, every field but the handlers (new closures on every build).
+    expect(JSON.stringify(entries())).toBe(JSON.stringify(deckMenuEntries("A", track(), trackContext(), () => {}, base)));
+    expect(labels(entries())).not.toContain("Είναι drop;");
+    // Only with the switch on does the deck hand the menu its answer controls.
+    expect(source("lib/menus/useDeckMenu.tsx")).toContain("dropVerdict: learnedDropsOn() ? heldDropVerdict(deck, track.id) : undefined,");
+  });
+
+  test("on: the entrance and its name now, the two answers, then «Χωρίς απάντηση»; the answer given is checked", () => {
+    const shown = labels(entries(controls()));
+    expect(shown.indexOf("Είναι drop;")).toBe(shown.indexOf("Key lock") + 1);
+    expect(state(sub(controls()))).toEqual({ disabled: false, reason: undefined });
+    expect(labels(sub(controls()).entries)).toEqual(["Είσοδος μπάσου 2:31 · τώρα: Drop", "Ναι, είναι drop", "Όχι, δεν είναι drop", "—", "Χωρίς απάντηση"]);
+    const checks = (verdict: boolean | null) => sub(controls({ target: target(verdict) })).entries
+      .map(e => (e.type === "radio" ? e.checked : null)).filter(e => e !== null);
+    expect(checks(null)).toEqual([false, false]);
+    expect(checks(true)).toEqual([true, false]);
+    expect(checks(false)).toEqual([false, true]);
+    expect(state(find(sub(controls()).entries, "Χωρίς απάντηση")).disabled).toBe(true);
+    expect(state(find(sub(controls({ target: target(true) })).entries, "Χωρίς απάντηση")).disabled).toBe(false);
+    expect(labels(sub(controls({ target: { ...target(), called: "Groove" } })).entries)[0]).toBe("Είσοδος μπάσου 2:31 · τώρα: Groove");
+  });
+
+  test("each press answers once; the answer already given sends nothing", () => {
+    const calls: Calls = [];
+    const yes = sub(controls({ target: target(true) }, calls)).entries;
+    select(find(yes, "Ναι, είναι drop"));
+    select(find(yes, "Όχι, δεν είναι drop"));
+    select(find(yes, "Χωρίς απάντηση"));
+    expect(calls).toEqual([{ name: "answer", args: [false] }, { name: "answer", args: [null] }]);
+  });
+
+  test("no main part at the playhead, or no structure: the entry stays, disabled with the reason", () => {
+    expect(state(sub(controls({ target: null, reason: DROP_VERDICT_REASONS.noBass })))).toEqual({ disabled: true, reason: "Εδώ δεν παίζει μπάσο" });
+    expect(state(sub(controls({ target: null, reason: DROP_VERDICT_REASONS.noStructure })))).toEqual({ disabled: true, reason: "Το track δεν έχει μετρημένη δομή" });
+    expect(sub(controls({ target: null, reason: DROP_VERDICT_REASONS.noBass })).entries).toEqual([]);
+  });
+});
+
+describe("deck menu: «Είναι drop;» on a deck", () => {
+  const id = 9301;
+  // Intro, a groove from 32 s, a break from 64 s, a drop from 80 s (120 BPM, 2 s a bar).
+  const structure = {
+    track_id: id, version: 7, quality: 0.9, anchors: [32, 80], phrases: [],
+    sections: [
+      { start_s: 0, beats: 64, bass: false, level: 0.2 },
+      { start_s: 32, beats: 64, bass: true, level: 0.8 },
+      { start_s: 64, beats: 32, bass: false, level: 0.3 },
+      // An 8-bar pause names this return «Drop»; the owner's «όχι» makes it «Groove».
+      { start_s: 80, beats: 64, bass: true, level: 0.9, drop_verdict: false },
+    ],
+  };
+  let position = 90;
+  let unregister = () => {};
+  const restores: (() => void)[] = [];
+  beforeEach(async () => {
+    position = 90;
+    const request = spyOn(api, "getTrackStructure").mockResolvedValue(structure as never);
+    restores.push(() => request.mockRestore());
+    unregister = registerDeckTransport("A", () => ({
+      trackId: id, ready: true, playing: true, onEngine: true, engine: null, media: null, rate: 1,
+      position: () => position, duration: 240, grid: null, cues: [], bpm: 120, trackBpm: 120, play() {}, pause() {}, seekTo() {},
+    }));
+    peekTrackStructure(id);
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  afterEach(() => {
+    releaseDropVerdict("A");
+    unregister();
+    forgetStructures([id]);
+    for (const restore of restores.splice(0)) restore();
+  });
+
+  test("read when the menu opens and held while it is open, even when the playhead moves on", () => {
+    const answers: unknown[][] = [];
+    const opened = holdDropVerdict("A", id, (...args) => { answers.push(args); });
+    expect(opened.target).toEqual({ section: 3, start_s: 80, called: "Groove", verdict: false });
+    position = 40; // into the groove: the open menu still names the drop
+    const again = heldDropVerdict("A", id);
+    expect(again).toBe(opened);
+    const entry = dropVerdictEntry(again);
+    const entries = entry.type === "sub" ? entry.entries : [];
+    expect(labels(entries)[0]).toBe("Είσοδος μπάσου 1:20 · τώρα: Groove");
+    select(find(entries, "Ναι, είναι drop"));
+    expect(answers).toEqual([[id, { section: 3, start_s: 80, called: "Groove", verdict: false }, true]]);
+    // The next opening reads the playhead again.
+    releaseDropVerdict("A");
+    expect(heldDropVerdict("A", id).target?.start_s).toBe(32);
+    const hook = source("lib/menus/useDeckMenu.tsx");
+    expect(hook).toMatch(/onOpenChange: \(open: boolean, target: true\) => \{\s*if \(open && twoDeck && learnedDropsOn\(\)\) holdDropVerdict\(deck, shown\.id\);\s*else releaseDropVerdict\(deck\);/);
+    expect(hook).toContain("controls: twoDeck ? deckControls(deck, shown) : null");
+  });
+
+  test("a break, a missing structure: the reasons", () => {
+    position = 70;
+    expect(holdDropVerdict("A", id)).toMatchObject({ target: null, reason: DROP_VERDICT_REASONS.noBass });
+    expect(holdDropVerdict("A", id + 1)).toMatchObject({ target: null, reason: DROP_VERDICT_REASONS.noStructure });
+  });
+
+  test("an answer refreshes only that track's names and its toast replaces the one before", async () => {
+    const toasts: { message: string; id?: string }[] = [];
+    const refreshed: (readonly number[] | undefined)[] = [];
+    const io: AnswerDropIo = {
+      api: {
+        setDropVerdict: async (_id, start_s, verdict) => ({ verdict: { start_s, verdict, counts_as: "trainable" }, training: null }),
+        deleteDropVerdict: async () => ({ removed: true }),
+        adoptDropModel: async () => { throw new Error("not called"); },
+      },
+      refreshStructures: ids => { refreshed.push(ids); },
+      toast: { success: (message, notice) => { toasts.push({ message, id: notice?.id }); }, error: message => { toasts.push({ message }); } },
+    };
+    const held = holdDropVerdict("A", id, (trackId, t, verdict) => answerDrop(trackId, t, verdict, io));
+    held.answer(true);
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+    held.answer(null);
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+    expect(refreshed).toEqual([[id], [id]]);
+    expect(toasts).toEqual([{ message: "Drop στο 1:20: ναι", id: "drop-verdict" }, { message: "Η απάντηση για το 1:20 σβήστηκε", id: "drop-verdict" }]);
+    for (const file of ["lib/menus/useDeckMenu.tsx", "lib/learnedDrops.ts", "components/DropLearningSettings.tsx"]) {
+      expect(source(file)).not.toContain("clearStructureCache");
+      expect(source(file)).not.toContain("forgetStructures");
+    }
   });
 });

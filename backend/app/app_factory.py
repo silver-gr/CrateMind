@@ -192,7 +192,8 @@ def create_app(profile: RuntimeProfile | None = None, *, dataset_lease=None) -> 
 def _build_app(profile: RuntimeProfile) -> FastAPI:
     with runtime_profile(profile):
         from .config import get_settings
-        from .api import (artists, backups, deck_rescue, djay, duplicates, export, export_folder, facets, gig_prep, history,
+        from .api import (artists, backups, deck_rescue, djay, drop_learning, duplicates, export, export_folder, facets,
+                          gig_prep, history,
                           identity, library_removal, milkdrop, music_mirror, now_playing, osc_out,
                           llm_settings, names_decisions, names_status, playlist_import, recordings, replace_list, scan, searches,
                           set_plan, set_reorder, set_transitions, sets, sound_families, tags, taste_conversions,
@@ -223,7 +224,7 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
                        export, artists, playlist_import,
                        identity, djay, history, recordings, deck_rescue, llm_settings, names_status, names_decisions,
                        taste_conversions, library_removal, backups, traktor, export_folder, replace_list,
-                       sound_families, gig_prep, now_playing, music_mirror, osc_out, milkdrop):
+                       sound_families, gig_prep, now_playing, music_mirror, osc_out, milkdrop, drop_learning):
             if profile is RuntimeProfile.DESKTOP_CORE:
                 from fastapi import APIRouter
                 router = APIRouter()

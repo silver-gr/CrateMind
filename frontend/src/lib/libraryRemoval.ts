@@ -88,6 +88,9 @@ export function lostLines(lost: Partial<LibraryRemovalLost>, total = 2): string[
   if (n("name_answers")) {
     lines.push(n("name_answers") === 1 ? "1 απάντησή σου για ονόματα σβήνεται" : `${count(n("name_answers"))} απαντήσεις σου για ονόματα σβήνονται`);
   }
+  if (n("drop_answers")) {
+    lines.push(n("drop_answers") === 1 ? "1 απάντησή σου για drops σβήνεται" : `${count(n("drop_answers"))} απαντήσεις σου για drops σβήνονται`);
+  }
   if (n("source_links")) {
     lines.push(n("source_links") === 1 ? "1 σύνδεση με SoundCloud σβήνεται" : `${count(n("source_links"))} συνδέσεις με SoundCloud σβήνονται`);
   }
