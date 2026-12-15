@@ -749,6 +749,22 @@ FOLLOWUP_ROUTES = [{
      "backend/tests/test_gig_prep.py::test_a_stopped_copy_keeps_finished_files_and_removes_only_its_part_file"),
     ("POST", "/api/gig-copy/pick",
      "backend/tests/test_gig_prep.py::test_a_picked_folder_takes_the_copy_and_a_music_folder_is_refused"),
+)] + [{
+    # «Drops που μαθαίνουν από εσένα» (api/drop_learning.py). The owner's drop answers and the learned models live
+    # only in CrateMind's own drop_verdicts and drop_models tables (and audit rows); the fit is NumPy inside the
+    # request. Nothing reads audio, a tag or a DJ app's files.
+    "method": method,
+    "path": path,
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "drop_learning",
+    "oracle": "backend/tests/test_drop_learning_api.py::" + oracle,
+} for method, path, oracle in (
+    ("POST", "/api/tracks/{track_id}/drop-verdict", "test_an_answer_is_stored_replaced_and_served"),
+    ("DELETE", "/api/tracks/{track_id}/drop-verdict", "test_delete_removes_every_match_within_half_a_beat"),
+    ("GET", "/api/drop-learning", "test_the_status_writes_nothing"),
+    ("POST", "/api/drop-learning/adopt", "test_adopt_takes_only_the_latest_proposal"),
+    ("POST", "/api/drop-learning/revert", "test_revert_swaps_through_the_base"),
 )]
 # Separately authorized changes to a captured route's desktop disposition. They
 # are applied to copies by effective_routes(); the historical capture keeps its

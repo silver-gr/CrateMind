@@ -15,6 +15,7 @@ from sqlmodel import Session, SQLModel, select
 from app.models import (
     AuditLog,
     DJSet,
+    DropVerdict,
     DuplicateGroup,
     DuplicateGroupTrack,
     Fingerprint,
@@ -83,6 +84,8 @@ def _everything(session: Session, track_id: int, other_id: int) -> dict:
         PlaylistTrack(search_id=crate.id, track_id=track_id),
         TrackCue(track_id=track_id, position_ms=1000, kind="cue"),
         TrackDownbeat(track_id=track_id, downbeat_s=0.5),
+        DropVerdict(track_id=track_id, start_s=16, verdict=True, revision=1),
+        DropVerdict(track_id=track_id, start_s=32, verdict=False, revision=2),
         TrackBeatgrid(track_id=track_id, source="cratemind", bpm=140.0, straight=True, anchor_s=0.1),
         TrackStructure(track_id=track_id, version=4, data="{}"),
         TrackSound(track_id=track_id, method="sound-v1", vector=b"\0\0\0\0"),
@@ -234,6 +237,7 @@ def test_a_removed_track_takes_every_row_that_names_it_and_nothing_else(db, tmp_
     assert dry["lost"] == {
         "rated": 1, "tagged": 1, "with_cues": 1, "with_downbeat": 1, "with_grid": 1, "in_sets": 1, "set_rows": 1,
         "sets": 1, "transitions": 2, "pair_notes": 2, "plays": 1, "played": 1, "name_answers": 1, "source_links": 1,
+        "drop_answers": 2,
     }
     assert _bundles(tmp_path) == []          # a count takes no backup and writes nothing
     # A grid row that only records "no grid could be made" is not a grid the user loses.
@@ -273,6 +277,9 @@ def test_a_removed_track_takes_every_row_that_names_it_and_nothing_else(db, tmp_
     assert row.entity_id == gone and kept["track"]["absolute_path"] == "/music/gone.mp3"
     assert kept["track_dj_profile"][0]["notes"] == "keep me" and kept["set_tracks"][0]["note"] == "the drop"
     assert kept["track_tags"][0]["tag_name"] == f"tag-{gone}"
+    assert sorted((answer["start_s"], answer["verdict"], answer["revision"]) for answer in kept["drop_verdicts"]) == [
+        (16.0, 1, 1), (32.0, 0, 2),
+    ]
     assert {name for name, rule in ((t, r) for (t, _c), r in library_removal.RULES.items()) if rule == "archive"} <= set(kept)
     assert not {"fingerprints", "track_beatgrids", "track_structures", "track_sounds", "track_names"} & set(kept)
     assert json.loads(row.after_json) == {"batch": header.id, "scope": "tracks", "path": "/music/gone.mp3"}

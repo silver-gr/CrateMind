@@ -1,5 +1,5 @@
 import { afterEach, mock } from "bun:test";
-import { REAL_DROP_GAP_BEATS, setDropGapBeats } from "../src/lib/trackStructure";
+import { REAL_DROP_GAP_BEATS, setDropGapBeats, setLearnedDrops } from "../src/lib/trackStructure";
 
 /* Loaded before every test file (bunfig.toml). Vite's worklet, worker and virtual imports do not load under bun, and the
    files that import the audio engine must not depend on another file having faked them first: the order of the files is
@@ -13,5 +13,8 @@ mock.module("../src/lib/fxRack/fx-rack.worklet.js?worker&url", url("/test/fx-rac
 // Read once, when lib/audio/maximizer.ts first loads: it must be set before any file imports it.
 (globalThis as { __MAXIMIZER__?: boolean }).__MAXIMIZER__ = true;
 mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new ArrayBuffer(8), createMaximizer: () => { throw new Error("not stubbed"); } }));
-// «Drop μετά από παύση μπάσου» is a module-level value: a test that changes it never reaches the next one.
-afterEach(() => setDropGapBeats(REAL_DROP_GAP_BEATS));
+// Both drop switches are module-level values.
+afterEach(() => {
+  setDropGapBeats(REAL_DROP_GAP_BEATS);
+  setLearnedDrops(false);
+});

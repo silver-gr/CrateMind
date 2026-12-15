@@ -12,6 +12,7 @@ import { ActionContextMenu } from "../components/ui/context-menu";
 import { api } from "../lib/api";
 import { buildBeatGrid, useBeatGridDto } from "../lib/beatGrid";
 import { ANALYSIS_FINISHED } from "../lib/bpmUpdates";
+import { STRUCTURE_LABELS_CHANGED } from "../lib/trackStructureStore";
 import { cn } from "../lib/cn";
 import { AudioWaveform, ChevronLeft, ChevronRight, Search } from "../lib/icons";
 import { useWaveStrip } from "../lib/waveStripStore";
@@ -101,11 +102,15 @@ export default function PhraseFinder({ rows, rowsLoading, onQuery, onOpenTrack }
   const [detail, setDetail] = useState<{ id: number; structure: TrackStructure | null; cues: TrackCue[] } | null>(null);
   const [revision, setRevision] = useState(0);
 
-  // An analysis measures structures: what is on screen is asked again when one finishes.
+  // Ask for what is on screen when analysis measures structures or learning changes their labels.
   useEffect(() => {
     const refresh = () => setRevision(n => n + 1);
     window.addEventListener(ANALYSIS_FINISHED, refresh);
-    return () => window.removeEventListener(ANALYSIS_FINISHED, refresh);
+    window.addEventListener(STRUCTURE_LABELS_CHANGED, refresh);
+    return () => {
+      window.removeEventListener(ANALYSIS_FINISHED, refresh);
+      window.removeEventListener(STRUCTURE_LABELS_CHANGED, refresh);
+    };
   }, []);
 
   useEffect(() => {

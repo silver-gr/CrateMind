@@ -133,6 +133,47 @@ describe("measured drop entrances", () => {
   });
 });
 
+describe("explicit drop answers", () => {
+  const sections = lay([
+    [8, false], [32, true], [2, false], [16, true], [12, false], [16, true], [8, false],
+  ]);
+  const answered = sections.map((s, i) => i === 3 ? { ...s, drop_verdict: true } : i === 5 ? { ...s, drop_verdict: false } : s);
+  const [shortReturn, longReturn] = [sections[3].start_s, sections[5].start_s];
+  const duration = structureDuration(sections);
+  const grid: BeatGrid = { kind: "straight", anchor: 0, period: BEAT, estimated: false, overridden: false, source: "cratemind" };
+  const structure = { quality: 0.9, sections, anchors: [sections[1].start_s, shortReturn, longReturn], phrases: [] };
+  const updated = { ...structure, sections: answered };
+
+  for (const gap of [16, 32]) {
+    test(`answers take precedence at the same entrances with a ${gap}-beat gap rule`, () => {
+      setDropGapBeats(gap);
+      expect(sectionNames(sections).slice(3, 6)).toEqual(["Groove", "Break", "Drop"]);
+      expect(sectionNames(answered).slice(3, 6)).toEqual(["Drop", "Break", "Groove"]);
+      expect(sectionParts(answered).slice(3, 6).map(p => p.name)).toEqual(["Drop", "Break", "Groove"]);
+      expect(nextRealDrop(sections, sections[2].start_s, duration)).toBe(longReturn);
+      expect(nextRealDrop(answered, sections[2].start_s, duration)).toBe(shortReturn);
+      expect(nextRealDrop(answered, shortReturn, duration)).toBeNull();
+      expect(incomingDrop(structure, grid, sections[2].start_s)).toEqual({ time: longReturn, kind: "drop" });
+      expect(incomingDrop(updated, grid, sections[2].start_s)).toEqual({ time: shortReturn, kind: "drop" });
+      for (const preDropBars of [0, 8]) {
+        const rules = { ...DEFAULT_CUE_RULES, preDropBars };
+        expect(cueSuggestions(updated, grid, duration, rules)).toEqual(cueSuggestions(structure, grid, duration, rules));
+        expect(deckCueCandidates(updated, grid, duration, rules)?.entries.map(c => [c.slot, c.time_s]))
+          .toEqual(preDropBars === 0 ? [[6, shortReturn]] : []);
+      }
+    });
+  }
+
+  test("a negative answer consumes the build-up, and answers on non-mains do not rename them", () => {
+    const yes = { drop_verdict: true };
+    const sections = lay([
+      [8, false, undefined, yes], [8, true, "buildup", yes], [16, true, undefined, { drop_verdict: false, entrance_drop: true }],
+      [2, false, undefined, yes], [16, true],
+    ]);
+    expect(realDrops(sections)).toEqual([false, false, false, false, false]);
+  });
+});
+
 describe("the names on the parts, the mix points and «Επόμενο drop»", () => {
   // Intro, groove (v5 role), a 2-bar stop, the bass back (stored as a drop), a 16-bar break, a drop with an inner v5 drop.
   const sections = lay([

@@ -67,7 +67,11 @@ def test_scoring_matches_the_frozen_fit_on_an_artificial_entrance():
         inputs["per_beat"], inputs["swing"], inputs["power"], start, start, start, start, start
     )
     assert x.keys() == de.WEIGHTS.keys()
-    assert de._scores(x)[0] == pytest.approx(0.7679003043592665, abs=1e-10)
+    values = np.column_stack([x[name] for name in de.FEATURES])
+    coef = np.asarray(list(de.WEIGHTS.values())).T[2]
+    scores = de._scores(x)
+    assert scores[0] == pytest.approx(0.7679003043592665, abs=1e-10)
+    np.testing.assert_array_equal(scores, de.probability(de.standardized(values), de.INTERCEPT, coef))
     assert de.CUTOFF == 0.7495062344522583
 
 

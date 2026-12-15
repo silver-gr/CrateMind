@@ -38,7 +38,7 @@ bass-outs are too irregular to anchor anything, so neither is used.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 import numpy as np
@@ -47,7 +47,7 @@ from .beatgrid_detect import FPS, _FRAME0_S, _ONSET_LEAD_S
 from .structure_changes import Change, arrange, beat_power
 from .tempo import SAME_TEMPO, positive_bpm
 
-VERSION = 6                      # TrackStructure.version: bump when the method changes
+VERSION = 7                      # version 7 stores entrance features alongside the version 6 structure
 PHRASE_BEATS = 32                # 8 bars
 MIN_QUALITY = 0.7                # below this the low end does not split into loud and quiet (one bell curve gives 0.64)
 _MIN_BEATS = 64
@@ -95,6 +95,13 @@ class Fill:
 
 
 @dataclass(frozen=True)
+class Entrance:
+    section: int
+    beat: int
+    x: tuple[float, ...]
+
+
+@dataclass(frozen=True)
 class Structure:
     quality: float               # share of the low-end variance the loud/quiet split explains (0..1)
     sections: tuple[Section, ...]
@@ -102,6 +109,7 @@ class Structure:
     phrases: tuple[float, ...]   # seconds: every phrase line, anchors included
     fills: tuple[Fill, ...] = ()  # bass stops under three bars inside a bass section, and the stop inside a build-up
     bpm: Optional[float] = None  # the tempo of the beats it was measured along (set by the caller)
+    entrances: tuple[Entrance, ...] = field(default=(), compare=False)
 
 
 def tempo_factor(grid_bpm: Optional[float], bpm: Optional[float]) -> float:

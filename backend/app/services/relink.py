@@ -22,7 +22,8 @@ from . import fingerprint_match, scanner
 DURATION_TOLERANCE = 3.0  # seconds; a retag never changes the audio's length
 # The user's own work on a track. Analysis results (fingerprint, beatgrid, structure) are not: every file gets those.
 _TASTE = (("track_dj_profile", "track_id"), ("track_tags", "track_id"), ("track_cues", "track_id"),
-          ("track_downbeats", "track_id"), ("set_tracks", "track_id"), ("playlist_tracks", "track_id"),
+          ("track_downbeats", "track_id"), ("drop_verdicts", "track_id"),
+          ("set_tracks", "track_id"), ("playlist_tracks", "track_id"),
           ("set_transitions", "from_track_id"),
           ("set_transitions", "to_track_id"), ("track_pair_notes", "from_track_id"),
           ("track_pair_notes", "to_track_id"), ("play_events", "track_id"))

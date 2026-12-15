@@ -1,5 +1,7 @@
-import { ArrowLeftRight, ChevronLeft, ChevronRight, Disc3, DoubleTempo, Eject, HalfTempo, Hourglass, Lock, Music2, Pause, Repeat, RotateCcw, SkipForward, X } from "../icons";
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Disc3, DoubleTempo, Eject, HalfTempo, Hourglass, Lock, MessageQuestion, Music2, Pause, Repeat, RotateCcw, SkipForward, X } from "../icons";
 import { KEY_SHIFT_ORDER, keyShiftLabel, keyShiftText, shiftedCode } from "../keyShift";
+import type { DropVerdictTarget } from "../learnedDrops";
+import { formatClock } from "../trackStructure";
 import type { DeckId } from "../player";
 import type { Track } from "../types";
 import { SEPARATOR, tidy, type MenuEntry } from "./entries";
@@ -32,7 +34,26 @@ export interface DeckControls {
   phrase?: PhraseControls;
   /** «Στο τέλος του μέρους» («Ενέργειες στο τέλος του μέρους» on); left out, the menu has no such entry. */
   sectionEnd?: SectionEndControls;
+  /** «Είναι drop;» («Drops που μαθαίνουν από εσένα» on); left out, the menu has no such entry. */
+  dropVerdict?: DropVerdictControls;
 }
+
+/**
+ * «Είναι drop;»: the main part the deck played when the menu opened (frozen then, so a click answers about the label the
+ * owner saw, even if the playhead has moved on); null with its reason when there is none to answer about.
+ */
+export interface DropVerdictControls {
+  target: DropVerdictTarget | null;
+  /** Why there is nothing to answer about; null with a target. */
+  reason: string | null;
+  /** «Ναι» (true), «Όχι» (false) or «Χωρίς απάντηση» (null), for the frozen track and entrance. */
+  answer(verdict: boolean | null): void;
+}
+
+export const DROP_VERDICT_REASONS = {
+  noBass: "Εδώ δεν παίζει μπάσο",
+  noStructure: "Το track δεν έχει μετρημένη δομή",
+} as const;
 
 export type SectionEndRowId = "pause" | "drop" | "break" | "bass" | "loop";
 /** A deck's «Στο τέλος του μέρους» as the menu shows it, read when it opens (lib/preTriggerStore.ts `sectionEndState`). */
@@ -109,7 +130,29 @@ function controlEntries(c: DeckControls): MenuEntry[] {
     { type: "check", icon: Lock, label: "Key lock", checked: c.keylock, disabled: c.keylockReason !== null, reason: c.keylockReason ?? undefined, onSelect: c.toggleKeylock },
     ...(c.keyShift ? [keyShiftEntry(c.keyShift)] : []),
     ...(c.phrase ? [phraseEntry(c.phrase)] : []),
+    ...(c.dropVerdict ? [dropVerdictEntry(c.dropVerdict)] : []),
   ];
+}
+
+/**
+ * «Είναι drop;»: the entrance and what the lane calls it now («Είσοδος μπάσου 2:31 · τώρα: Drop»), «Ναι, είναι drop» and
+ * «Όχι, δεν είναι drop» (the answer given is checked; pressing it again sends nothing), then «Χωρίς απάντηση». With no
+ * main part at the playhead it stays, disabled with the reason.
+ */
+export function dropVerdictEntry(d: DropVerdictControls): MenuEntry {
+  const t = d.target;
+  const send = (verdict: boolean | null) => () => { if (t && t.verdict !== verdict) d.answer(verdict); };
+  return {
+    type: "sub", icon: MessageQuestion, label: "Είναι drop;",
+    disabled: !t, reason: t ? undefined : d.reason ?? DROP_VERDICT_REASONS.noBass,
+    entries: t ? [
+      { type: "label", label: `Είσοδος μπάσου ${formatClock(t.start_s)} · τώρα: ${t.called}` },
+      { type: "radio", label: "Ναι, είναι drop", checked: t.verdict === true, onSelect: send(true) },
+      { type: "radio", label: "Όχι, δεν είναι drop", checked: t.verdict === false, onSelect: send(false) },
+      SEPARATOR,
+      { type: "item", icon: X, label: "Χωρίς απάντηση", disabled: t.verdict === null, onSelect: send(null) },
+    ] : [],
+  };
 }
 
 const SECTION_END_ICON = { pause: Pause, drop: SkipForward, break: SkipForward, bass: SkipForward, loop: Repeat } as const;

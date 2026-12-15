@@ -255,9 +255,11 @@ def collection_gaps(q: str = "", session: Session = Depends(get_session)):
 
 
 @router.get("/structures")
-def get_structures(ids: str = Query(max_length=4000), session: Session = Depends(get_session)):
+def get_structures(ids: str = Query(max_length=4000), drops: Literal["learned"] | None = None,
+                   session: Session = Depends(get_session)):
     """The sections of several tracks at once (`ids`: up to 300, comma-separated), for a list's mini
-    maps. Tracks without a structure are left out."""
+    maps. Tracks without a structure are left out. `drops=learned` serves the learned drop names and the owner's
+    answers (services/drop_learning.py); without it the response is what it always was."""
     try:
         track_ids = [int(part) for part in ids.split(",") if part.strip()]
     except ValueError:
@@ -266,6 +268,13 @@ def get_structures(ids: str = Query(max_length=4000), session: Session = Depends
         raise HTTPException(422, "at most 300 ids")
     rows = session.exec(select(TrackStructure).where(
         ids_in(TrackStructure.track_id, track_ids), TrackStructure.data.is_not(None))).all()
+    if drops == "learned":
+        from ..services import drop_learning
+
+        parsed = {row.track_id: (json.loads(row.data), row.entrances) for row in rows}
+        drop_learning.apply(session, parsed)
+        return {str(row.track_id): {"quality": row.quality, "sections": parsed[row.track_id][0]["sections"]}
+                for row in rows}
     return {str(row.track_id): {"quality": row.quality, "sections": json.loads(row.data)["sections"]} for row in rows}
 
 
@@ -413,13 +422,19 @@ MANUAL_BPM_BOUNDS = (30.0, 400.0)
 
 
 @router.get("/{track_id}/structure")
-def get_structure(track_id: int, session: Session = Depends(get_session)):
-    """The track's sections and phrase lines (services/track_structure.py); 404 when it has none."""
+def get_structure(track_id: int, drops: Literal["learned"] | None = None, session: Session = Depends(get_session)):
+    """The track's sections and phrase lines (services/track_structure.py); 404 when it has none. `drops=learned`
+    serves the learned drop names and the owner's answers (services/drop_learning.py)."""
     _cue_track(session, track_id)
     row = session.exec(select(TrackStructure).where(TrackStructure.track_id == track_id)).first()
     if row is None or row.data is None:
         raise HTTPException(404, "structure not found")
-    return {"track_id": track_id, "version": row.version, "quality": row.quality, **json.loads(row.data)}
+    data = json.loads(row.data)
+    if drops == "learned":
+        from ..services import drop_learning
+
+        drop_learning.apply(session, {track_id: (data, row.entrances)})
+    return {"track_id": track_id, "version": row.version, "quality": row.quality, **data}
 
 
 @router.get("/{track_id}/grid-measured")

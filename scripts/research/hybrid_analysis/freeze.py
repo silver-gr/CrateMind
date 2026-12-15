@@ -193,8 +193,8 @@ def _record(db, pick):
     _check(len(row) == len(grids) == 1, "missing or ambiguous native structure and grid")
     row, grid = row[0], dict(grids[0])
     _check(
-        row["version"] == 6 and row["data"] and _number(row["duration"], 30, 1200),
-        "expected a v6 structure with track duration",
+        row["version"] in (6, 7) and row["data"] and _number(row["duration"], 30, 1200),
+        "expected a v6 or v7 structure with track duration",
     )
     _check(
         grid["source_version"] == 3

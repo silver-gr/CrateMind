@@ -6,6 +6,7 @@ import type { StructureSummary, TrackStructure } from "./trackStructure";
 
 /** The batch route takes at most this many ids. */
 const BATCH = 300;
+export const STRUCTURE_LABELS_CHANGED = "cratemind:structure-labels-changed";
 const summaries = new Map<number, StructureSummary | null>();   // null: asked, the track has none
 const structures = new Map<number, TrackStructure | null>();
 const queued = new Set<number>();
@@ -16,19 +17,25 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 function notify() { listeners.forEach(listener => listener()); }
 
-async function flush() {
-  const ids = [...queued].slice(0, BATCH);
+async function readSummaries(ids: number[], keepOnMiss = false): Promise<void> {
   const request = Symbol();
-  ids.forEach(id => { queued.delete(id); inFlight.set(id, request); });
-  timer = queued.size ? setTimeout(flush, 0) : null;
-  // A failed request counts as "none" until the next analysis or reload, so a broken route is not asked on every scroll.
+  ids.forEach(id => inFlight.set(id, request));
   const found = await api.getTrackStructures(ids).catch((): Record<string, StructureSummary> => ({}));
   ids.forEach(id => {
     if (inFlight.get(id) !== request) return;
     inFlight.delete(id);
-    summaries.set(id, found[id] ?? null);
+    const summary = found[id] ?? null;
+    if (summary || !keepOnMiss || !summaries.has(id)) summaries.set(id, summary);   // a failed refresh keeps a known value
   });
   notify();
+}
+
+function flush(): void {
+  const ids = [...queued].slice(0, BATCH);
+  ids.forEach(id => queued.delete(id));
+  timer = queued.size ? setTimeout(flush, 0) : null;
+  // A failed ordinary read counts as "none" until the next analysis or reload.
+  if (ids.length) void readSummaries(ids);
 }
 
 /** Ask for the sections of `ids`; tracks already known, queued or on their way are skipped. */
@@ -52,12 +59,18 @@ export function useStructureSummary(trackId: number): StructureSummary | null | 
 /** Ask for a track's full structure, unless it is known or on its way. */
 function fetchStructure(trackId: number): void {
   if (structures.has(trackId) || inFlight.has(-trackId)) return;
+  void readStructure(trackId);
+}
+
+async function readStructure(trackId: number, keepOnMiss = false): Promise<void> {
+  const key = -trackId;                                          // negative ids: full structures, apart from the summaries
   const request = Symbol();
-  inFlight.set(-trackId, request);                                   // negative ids: the full structure, apart from the summaries
-  void api.getTrackStructure(trackId).catch(() => null).then(structure => {
-    if (inFlight.get(-trackId) !== request) return;
-    inFlight.delete(-trackId); structures.set(trackId, structure); notify();
-  });
+  inFlight.set(key, request);
+  const structure = await api.getTrackStructure(trackId).catch(() => null);
+  if (inFlight.get(key) !== request) return;
+  inFlight.delete(key);
+  if (structure || !keepOnMiss || !structures.has(trackId)) structures.set(trackId, structure);
+  notify();
 }
 
 /** A track's full structure (sections, anchors, phrase lines): undefined while loading, null when it has none (or the read failed). */
@@ -98,6 +111,23 @@ export function useDeckStructure(trackId: number | null): TrackStructure | null 
 export function peekTrackStructure(trackId: number): TrackStructure | null | undefined {
   fetchStructure(trackId);
   return structures.get(trackId);
+}
+
+/** A verdict, model or preference can rename parts. Keep the cached geometry usable while the new labels load. */
+export function refreshStructures(ids?: readonly number[]): void {
+  const summaryIds = new Set(ids ?? summaries.keys());
+  const structureIds = new Set(ids ?? structures.keys());
+  if (!ids) {
+    for (const id of inFlight.keys()) {
+      if (id < 0) structureIds.add(-id);
+      else summaryIds.add(id);
+    }
+  }
+  const batches = [...summaryIds];
+  for (const id of batches) queued.delete(id);
+  for (let i = 0; i < batches.length; i += BATCH) void readSummaries(batches.slice(i, i + BATCH), true);
+  for (const id of structureIds) void readStructure(id, true);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(STRUCTURE_LABELS_CHANGED));
 }
 
 /** An analysis measures structures: forget what is cached, so rows and decks on screen ask again. */

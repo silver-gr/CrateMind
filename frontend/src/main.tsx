@@ -10,6 +10,7 @@ import { loadPreferences, preferenceStorage } from "./lib/preferenceStorage";
 import { applyTheme, followSystemTheme, getTheme } from "./lib/theme";
 import { getPref, moveOldDefaultBackground, subscribePrefs } from "./lib/prefs";
 import { dropGapBeatsFrom, setDropGapBeats } from "./lib/trackStructure";
+import { followLearnedDrops } from "./lib/learnedDrops";
 import { initTour } from "./lib/tour";
 import { installMidiBridge } from "./lib/midi";
 import { createFlx4Decoder } from "./lib/midiFlx4";
@@ -68,6 +69,7 @@ async function bootstrap() {
     // «Drop μετά από παύση μπάσου»: read when a track's names are computed; a change (Settings, a reset) applies from then on.
     setDropGapBeats(dropGapBeatsFrom(getPref("dropGapBars")));
     subscribePrefs(prefs => setDropGapBeats(dropGapBeatsFrom(prefs.dropGapBars)));
+    followLearnedDrops();
     if (isDesktopRuntime()) {
       interceptExternalLinks(message => toast.error(message));
       window.addEventListener("pagehide", () => { void preferenceStorage.flush().catch(() => {}); });

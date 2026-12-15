@@ -4,6 +4,7 @@ import { cuePadsFollowOf, cuePartCountOf, cueSuggestModeOf, ghostsFor } from "..
 import { usePref } from "../lib/prefs";
 import { SECTION_COLOR, sectionSpans } from "../lib/sectionSpans";
 import { CUE_POINT_IDS, cueRulesFrom, formatClock, type CuePointId, type TrackStructure } from "../lib/trackStructure";
+import { DropLearningSettings } from "./DropLearningSettings";
 import { ChoiceGroup, SettingRow } from "./settings/SettingRow";
 import { SmartChip } from "./ui/SmartChip";
 
@@ -111,6 +112,7 @@ export function CueRulesSettings() {
         <ChoiceGroup ariaLabel="Drop μετά από παύση μπάσου" value={dropGapBars === "4" ? "4" : "8"} onChange={setDropGap}
           options={[{ value: "4", label: "4 bars" }, { value: "8", label: "8 bars" }]} />
       </SettingRow>
+      <DropLearningSettings />
       <SettingRow label="Cue πριν το drop" help="Πόσα bars πριν επιστρέψει το μπάσο μπαίνει το pad 7. Αν το break δεν είναι μακρύτερο, το pad μένει άδειο.">
         <ChoiceGroup ariaLabel="Cue πριν το drop" value={preDrop} onChange={setPreDrop}
           options={[{ value: "0", label: "Στο drop" }, { value: "4", label: "4 bars" }, { value: "8", label: "8 bars" }, { value: "16", label: "16 bars" }]} />
