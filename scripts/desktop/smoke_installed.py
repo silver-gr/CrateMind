@@ -25,6 +25,8 @@ from verify_bundle import resource_root
 EXPECTED_BPM_RANGE = (139, 141)
 EXPECTED_KEY = "C major"
 BPM_METHOD = "librosa-onset-multilag-v2@133-286"
+# The method stored by the packaged backend (app.services.key_keynet.METHOD).
+KEYNET_METHOD = "keynet-mtg-f16-v1"
 # A C-major triad plus a decaying broadband click at 140 BPM. 270 s covers the
 # 30/120/210 s sections that estimate_file_bpm reads.
 CLIP_SECONDS = 270
@@ -200,7 +202,12 @@ def analysed_track(backend: Backend) -> dict:
     bpm,method,key=track.get("bpm_analyzed"),track.get("bpm_analyzed_method"),track.get("key_analyzed")
     if bpm is None or not EXPECTED_BPM_RANGE[0]<=bpm<=EXPECTED_BPM_RANGE[1] or method!=BPM_METHOD or key!=EXPECTED_KEY:
         raise RuntimeError(f"Unexpected analysis: bpm={bpm} method={method} key={key}")
-    return {"bpm":bpm,"confidence":track.get("bpm_analyzed_confidence"),"method":method,"key":key,"key_confidence":track.get("key_analyzed_confidence")}
+    keynet, keynet_method = track.get("key_keynet"), track.get("key_keynet_method")
+    if not keynet or keynet_method != KEYNET_METHOD:
+        raise RuntimeError(f"Unexpected KeyNet analysis: key={keynet} method={keynet_method}")
+    return {"bpm": bpm, "confidence": track.get("bpm_analyzed_confidence"), "method": method,
+            "key": key, "key_confidence": track.get("key_analyzed_confidence"),
+            "keynet": keynet, "keynet_method": keynet_method}
 
 
 def main() -> int:

@@ -134,12 +134,14 @@ def test_the_key_source_is_resolve_keys_own_word(db, tmp_path):
         Track(absolute_path="/e.wav", key_djay="A minor", key_traktor="8A", key_analyzed="Am"),
         Track(absolute_path="/f.wav", key_djay="5A", key_traktor="7B"),  # two apps apart: Traktor's, marked
         Track(absolute_path="/g.wav", key_djay="7B", **own),  # apart, CrateMind sure: its own
+        Track(absolute_path="/h.wav", key_keynet="A minor", key_analyzed="Am"),  # CrateMind and KeyNet agree
     ]
     db.add_all(tracks)
     db.commit()
     with export_csv(db, tracks, tmp_path / "t.csv").open(encoding="utf-8-sig", newline="") as handle:
         sources = [row["Πηγή key"] for row in csv.DictReader(handle, delimiter=";")]
-    assert sources == ["analyzed", "djay", "traktor", "analyzed+djay", "analyzed+djay+traktor", "traktor", "analyzed"]
+    assert sources == ["analyzed", "djay", "traktor", "analyzed+djay", "analyzed+djay+traktor", "traktor", "analyzed",
+                       "analyzed+keynet"]
 
 
 def test_a_dj_set_report_names_each_tracks_role_and_energy_band(tmp_path):

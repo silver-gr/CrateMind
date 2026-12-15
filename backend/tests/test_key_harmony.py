@@ -70,7 +70,7 @@ def test_key_stats_endpoint_and_library_filters_agree(client):
     stats = response.json()
     assert {k: v for k, v in stats.items() if k != "counts"} == {
         "total": 10, "keyed": 6, "missing": 2, "unrecognized": 2,
-        "manual": 0, "metadata": 3, "djay": 1, "traktor": 0, "analyzed": 2,
+        "manual": 0, "metadata": 3, "djay": 1, "traktor": 0, "analyzed": 2, "keynet": 0,
     }
     assert len(stats["counts"]) == 24
     assert stats["counts"]["8A"] == 3
@@ -95,6 +95,22 @@ def test_scoped_key_stats_and_scoped_counts_agree(client):
         for code, expected in stats["counts"].items():
             scoped = client.get("/api/tracks/count", params={"q": f"key:{code}", "within": query}).json()["count"]
             assert scoped == expected, (query, code)
+
+
+def test_key_stats_groups_tracks_by_their_keynet_key_too(db):
+    """Two tracks alike in everything but KeyNet's key fall in separate groups, each counted by its own source:
+    with no app and CrateMind's key not sure, an agreeing KeyNet key leaves CrateMind's key shown, a differing one
+    is shown (marked) in its place."""
+    from app.services import musical_key
+
+    alike = dict(key_analyzed="A minor", key_analyzed_confidence=0.5, key_analyzed_method="cqt-octave-trained-v2")
+    db.add_all([Track(absolute_path="/agree.wav", key_keynet="A minor", **alike),
+                Track(absolute_path="/apart.wav", key_keynet="E minor", **alike)])
+    db.commit()
+    stats = musical_key.key_stats(db)
+    assert (stats["total"], stats["keyed"], stats["analyzed"], stats["keynet"]) == (2, 2, 1, 1)
+    assert (stats["counts"]["8A"], stats["counts"]["9A"]) == (1, 1)
+    assert {t.absolute_path for t in search.search(db, "key:9A")} == {"/apart.wav"}
 
 
 def test_empty_key_stats_is_success_with_zero_counts(client):

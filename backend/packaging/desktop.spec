@@ -14,7 +14,8 @@ hidden = collect_submodules("app", filter=lambda name: not any(
     )))
 a = Analysis([str(backend / "packaging/desktop_entry.py")], pathex=[str(backend)],
     binaries=[], datas=[(str(backend / "app/schema_contract.json"), "app"),
-                       (str(backend / "app/desktop_runtime/deno_schema_contract.json"), "app/desktop_runtime")],
+                       (str(backend / "app/desktop_runtime/deno_schema_contract.json"), "app/desktop_runtime"),
+                       (str(backend / "app/services/keynet_weights.npz"), "app/services")],
     hiddenimports=hidden + ["uvicorn.logging", "uvicorn.loops.asyncio", "uvicorn.protocols.http.h11_impl", "uvicorn.lifespan.on"],
     hookspath=[], excludes=["essentia", "sklearn", "numba.np.ufunc.omppool", "numba.np.ufunc.tbbpool", "tkinter", "pytest", "app.main", "app.api.analysis", "app.api.soundcloud", "app.services.reccobeats", "app.services.getsongbpm"],
     noarchive=False)

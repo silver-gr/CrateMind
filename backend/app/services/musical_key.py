@@ -57,6 +57,10 @@ CALIBRATED_KEY_METHODS = frozenset({"cqt-octave-trained-v2"})
 # How much a marked key from djay or Traktor counts in the recommender's key fit (measured 2026-12-01: 31% to
 # 45% of such keys were right on human-labelled excerpts). A marked key of CrateMind's own counts by its confidence.
 APP_KEY_WEIGHT = 0.4
+# How much a marked KeyNet key counts (2026-12-15). A heuristic set near the measured hit rates of the KeyNet keys the
+# fallback shows (34/66 = 51.5% on GiantSteps+, 118/253 = 46.6% on the library held out, 26/47 = 55.3% on its 3/3
+# tracks: .omc/research/keynet-eval-2026-12-15, report_full.txt C and D3), by APP_KEY_WEIGHT's reasoning; not fitted.
+KEYNET_KEY_WEIGHT = 0.5
 
 
 def own_key_first(confidence: float | None, method: str | None) -> bool:
@@ -67,9 +71,9 @@ def own_key_first(confidence: float | None, method: str | None) -> bool:
 @dataclass(frozen=True)
 class ShownKey:
     """The key a track shows (stripped, as stored, or None), where it comes from ("manual", "metadata", "analyzed",
-    "djay", "traktor"; None without a key) and whether it carries the uncertain mark. `agree` names every source
-    whose key is the shown one, in the order analyzed, djay, traktor: two or three when analyses agree, else the
-    source alone (none without a key). Twin `agree` of `resolveKey` in lib/camelot.ts (key_vectors.json)."""
+    "djay", "traktor", "keynet"; None without a key) and whether it carries the uncertain mark. `agree` names every
+    source whose key is the shown one, in the order analyzed, djay, traktor, keynet: two to four when analyses agree,
+    else the source alone (none without a key). Twin `agree` of `resolveKey` in lib/camelot.ts (key_vectors.json)."""
     key: str | None
     source: str | None
     uncertain: bool
@@ -77,7 +81,8 @@ class ShownKey:
 
 
 def resolve_key(tag: str | None, djay: str | None, analyzed: str | None, confidence: float | None = None,
-                method: str | None = None, traktor: str | None = None, manual: str | None = None) -> ShownKey:
+                method: str | None = None, traktor: str | None = None, manual: str | None = None,
+                keynet: str | None = None) -> ShownKey:
     """Which key a track shows (decided by measurement, 2026-12-01: .omc/research/traktor-key-2026-12-01).
 
     A key picked by hand (`tracks.key_manual`, the owner's decision of 2026-12-06) wins over everything, with no
@@ -86,6 +91,11 @@ def resolve_key(tag: str | None, djay: str | None, analyzed: str | None, confide
     matter; a key that does not parse agrees with nothing) are shown with no mark, O's spelling first, then D's.
     All three differ: Traktor's, marked. Two that differ: O when sure (`own_key_first`), else the app's key, and
     Traktor's between djay and Traktor; marked. One alone: shown, marked only when it is O and O is not sure.
+
+    KeyNet's key (K, `tracks.key_keynet`, 2026-12-15: docs/KEY_DETECTION.md) is a fourth analysis that counts only
+    next to O. The key most of the four share wins with no mark; a 2-2 tie goes to the pair that holds O (the loop
+    below does both: a 3-1 split has its pair first, a 2-2 split always holds O). When nothing agrees, neither app
+    has a key and O is not sure, K is shown, marked, in O's place; in every other case K changes nothing.
     Frontend `resolveKey` in lib/camelot.ts must stay in step (backend/tests/fixtures/twins/key_vectors.json)."""
     if manual and manual.strip():
         return ShownKey(manual.strip(), "manual", False, ("manual",))
@@ -95,6 +105,8 @@ def resolve_key(tag: str | None, djay: str | None, analyzed: str | None, confide
                if value and value.strip()}
     if not present:
         return ShownKey(None, None, False)
+    if "analyzed" in present and keynet and keynet.strip():
+        present["keynet"] = keynet.strip()
     codes = {name: to_camelot(value) for name, value in present.items()}
     names = list(present)
     for i, first in enumerate(names):
@@ -102,6 +114,10 @@ def resolve_key(tag: str | None, djay: str | None, analyzed: str | None, confide
             agree = tuple(name for name in names if codes[name] == codes[first])
             return ShownKey(present[first], first, False, agree)
     sure = own_key_first(confidence, method)
+    if "keynet" in present and "djay" not in present and "traktor" not in present and not sure:
+        return ShownKey(present["keynet"], "keynet", True, ("keynet",))
+    present.pop("keynet", None)
+    names = list(present)
     if len(present) == 1:
         return ShownKey(present[names[0]], names[0], names[0] == "analyzed" and not sure, (names[0],))
     if len(present) == 3 or "analyzed" not in present:
@@ -113,17 +129,18 @@ def resolve_key(tag: str | None, djay: str | None, analyzed: str | None, confide
 
 def effective_key(tag: str | None, djay: str | None, analyzed: str | None,
                   confidence: float | None = None, method: str | None = None, traktor: str | None = None,
-                  manual: str | None = None) -> str | None:
+                  manual: str | None = None, keynet: str | None = None) -> str | None:
     """The shown key's text (`resolve_key`)."""
-    return resolve_key(tag, djay, analyzed, confidence, method, traktor, manual).key
+    return resolve_key(tag, djay, analyzed, confidence, method, traktor, manual, keynet).key
 
 
 def normalized_effective_key(tag: str | None, djay: str | None, analyzed: str | None,
                              confidence: float | None = None, method: str | None = None,
-                             traktor: str | None = None, manual: str | None = None) -> str | None:
+                             traktor: str | None = None, manual: str | None = None,
+                             keynet: str | None = None) -> str | None:
     """The shown key as a Camelot code; registered as the SQL function `cratemind_key` (db.py), so search's
     `key:` field, its key sort and the Library's key all come from `resolve_key` itself."""
-    return to_camelot(effective_key(tag, djay, analyzed, confidence, method, traktor, manual))
+    return to_camelot(effective_key(tag, djay, analyzed, confidence, method, traktor, manual, keynet))
 
 
 def key_stats(session: Session, q: str = "") -> dict:
@@ -132,26 +149,28 @@ def key_stats(session: Session, q: str = "") -> dict:
     every track row, missing ones too."""
     result = {
         "total": 0, "keyed": 0, "missing": 0, "unrecognized": 0,
-        "manual": 0, "metadata": 0, "djay": 0, "traktor": 0, "analyzed": 0, "counts": dict.fromkeys(ALL_CAMELOT, 0),
+        "manual": 0, "metadata": 0, "djay": 0, "traktor": 0, "analyzed": 0, "keynet": 0,
+        "counts": dict.fromkeys(ALL_CAMELOT, 0),
     }
     own_first = case(
         (and_(Track.key_analyzed_method.in_(CALIBRATED_KEY_METHODS),
               Track.key_analyzed_confidence >= OWN_KEY_MIN_CONFIDENCE), 1), else_=0)
-    stmt = select(Track.key_text, Track.key_djay, Track.key_analyzed, Track.key_traktor, Track.key_manual, own_first,
-                  func.count())
+    stmt = select(Track.key_text, Track.key_djay, Track.key_analyzed, Track.key_traktor, Track.key_manual,
+                  Track.key_keynet, own_first, func.count())
     if q.strip():
         from . import search  # search imports this module
 
         matching = search._build_query(session, q).with_only_columns(Track.id).subquery()
         stmt = stmt.where(Track.id.in_(select(matching.c.id)))
     groups = session.exec(
-        stmt.group_by(Track.key_text, Track.key_djay, Track.key_analyzed, Track.key_traktor, Track.key_manual, own_first)
+        stmt.group_by(Track.key_text, Track.key_djay, Track.key_analyzed, Track.key_traktor, Track.key_manual,
+                      Track.key_keynet, own_first)
     ).all()
     sure_method = next(iter(CALIBRATED_KEY_METHODS))
-    for tag, djay, analyzed, traktor, manual, own, count in groups:
+    for tag, djay, analyzed, traktor, manual, keynet, own, count in groups:
         result["total"] += count
         shown = resolve_key(tag, djay, analyzed, OWN_KEY_MIN_CONFIDENCE if own else None,
-                            sure_method if own else None, traktor, manual)
+                            sure_method if own else None, traktor, manual, keynet)
         code = to_camelot(shown.key)
         if code is None:
             result["missing" if shown.key is None else "unrecognized"] += count

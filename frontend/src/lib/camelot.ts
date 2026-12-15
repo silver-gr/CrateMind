@@ -101,6 +101,8 @@ export type KeySources = {
   key_text?: string | null;
   key_djay?: string | null;
   key_traktor?: string | null;
+  /** KeyNet's key: a fourth analysis that counts only next to CrateMind's own key (`resolveKey`). */
+  key_keynet?: string | null;
   key_analyzed?: string | null;
   key_analyzed_confidence?: number | null;
   key_analyzed_method?: string | null;
@@ -118,21 +120,24 @@ export function ownKeyFirst(track?: KeySources | null): boolean {
     && (track.key_analyzed_confidence ?? 0) >= OWN_KEY_MIN_CONFIDENCE;
 }
 
-export type KeySource = "manual" | "metadata" | "analyzed" | "djay" | "traktor";
+export type KeySource = "manual" | "metadata" | "analyzed" | "djay" | "traktor" | "keynet";
 type AnalysisSource = Exclude<KeySource, "manual" | "metadata">;
 export type ShownKey = {
   key: string | null;
   source: KeySource | null;
   uncertain: boolean;
-  /** The analyses whose key is the shown one (two or three when they agree; one when it is shown alone or marked). */
+  /** The analyses whose key is the shown one (two to four when they agree; one when it is shown alone or marked). */
   agree: KeySource[];
 };
 
 /** Which key a track shows: a key picked by hand (`key_manual`, no mark; the owner's decision of 2026-12-06: it
  * outranks everything); else a key tag (no mark); else the key two of CrateMind's own, djay's and Traktor's agree on
  * (no mark); all three differ: Traktor's, marked; two that differ: CrateMind's when sure, else the app's (Traktor's
- * between djay and Traktor), marked; one alone: shown, marked only when it is CrateMind's and not sure. Mirrors
- * `resolve_key` in backend/app/services/musical_key.py; both read backend/tests/fixtures/twins/key_vectors.json. */
+ * between djay and Traktor), marked; one alone: shown, marked only when it is CrateMind's and not sure. KeyNet's key
+ * (2026-12-15) is a fourth analysis that counts only next to CrateMind's: the key most of the four share wins (no
+ * mark), a 2-2 tie going to the pair that holds CrateMind's; when nothing agrees, no app has a key and CrateMind's is
+ * not sure, KeyNet's is shown, marked, in its place; otherwise KeyNet changes nothing. Mirrors `resolve_key` in
+ * backend/app/services/musical_key.py; both read backend/tests/fixtures/twins/key_vectors.json. */
 export function resolveKey(track?: KeySources | null): ShownKey {
   const manual = track?.key_manual?.trim();
   if (manual) return { key: manual, source: "manual", uncertain: false, agree: ["manual"] };
@@ -143,7 +148,11 @@ export function resolveKey(track?: KeySources | null): ShownKey {
     if (value?.trim()) present.push([source, value.trim()]);
   }
   if (present.length === 0) return { key: null, source: null, uncertain: false, agree: [] };
+  const keynet = track?.key_keynet?.trim();
+  if (keynet && present[0][0] === "analyzed") present.push(["keynet", keynet]);
   const code = (value: string) => { const cam = toCamelot(value); return cam ? camelotCode(cam) : null; };
+  // The first source with a later one of the same code: with four analyses that is the most votes, a 2-2 tie going
+  // to the pair that holds CrateMind's key (a 3-1 split has its pair first; a 2-2 split always holds CrateMind's).
   for (let i = 0; i < present.length; i++) {
     const own = code(present[i][1]);
     const agree = present.filter(([, value]) => own !== null && code(value) === own).map(([source]) => source);
@@ -151,6 +160,11 @@ export function resolveKey(track?: KeySources | null): ShownKey {
   }
   const sure = ownKeyFirst(track);
   const value = (source: KeySource) => present.find(([name]) => name === source)?.[1] ?? null;
+  // Nothing agrees: with no app's key and CrateMind's not sure, KeyNet's is shown, marked; else KeyNet drops out.
+  if (value("keynet") && !value("djay") && !value("traktor") && !sure) {
+    return { key: value("keynet"), source: "keynet", uncertain: true, agree: ["keynet"] };
+  }
+  if (value("keynet")) present.pop();
   const shown = (source: KeySource, uncertain: boolean): ShownKey => ({ key: value(source), source, uncertain, agree: [source] });
   if (present.length === 1) return shown(present[0][0], present[0][0] === "analyzed" && !sure);
   if (present.length === 3 || !value("analyzed")) return shown("traktor", true);
@@ -170,18 +184,18 @@ export function writtenKey(track?: KeySources | null): string | null {
   return track?.key_manual?.trim() || track?.key_text?.trim() || null;
 }
 
-/** Whether the shown key is one of the three analyses' (not picked by hand, not the file's tag). */
+/** Whether the shown key is one of the analyses' (not picked by hand, not the file's tag). */
 export function keyFromAnalysis(track?: KeySources | null): boolean {
   const source = resolveKey(track).source;
   return source !== null && source !== "manual" && source !== "metadata";
 }
 
-/** The key the three analyses give (`resolveKey` without the hand key and the tag): what `shownKey` falls back on. */
+/** The key the analyses give (`resolveKey` without the hand key and the tag): what `shownKey` falls back on. */
 export function fallbackKey(track?: KeySources | null): string | null {
   return resolveKey(track ? { ...track, key_manual: null, key_text: null } : track).key;
 }
 
-const SOURCE_NAME: Record<AnalysisSource, string> = { analyzed: "CrateMind", djay: "djay", traktor: "Traktor" };
+const SOURCE_NAME: Record<AnalysisSource, string> = { analyzed: "CrateMind", djay: "djay", traktor: "Traktor", keynet: "KeyNet" };
 
 function names(sources: KeySource[]): string {
   const words = sources.map(source => SOURCE_NAME[source as AnalysisSource]);
@@ -200,7 +214,7 @@ export function keySourceText(track: KeySources): string | undefined {
   const confidence = track.key_analyzed_confidence;
   const own = `Ανάλυση ήχου${confidence ? ` · ${Math.round(confidence * 100)}% εμπιστοσύνη` : ""}`;
   if (shown.agree.length > 1) return `Συμφωνούν ${names(shown.agree)}`;
-  const present = (["analyzed", "djay", "traktor"] as const).filter(source => hasKey(track, source));
+  const present = (["analyzed", "djay", "traktor", "keynet"] as const).filter(source => hasKey(track, source));
   if (present.length > 1) {
     return `Δεν συμφωνούν ${names([...present])}· δείχνει το key του ${SOURCE_NAME[shown.source]}`
       + (shown.source === "analyzed" && confidence ? ` (${Math.round(confidence * 100)}% εμπιστοσύνη)` : "");
@@ -208,8 +222,10 @@ export function keySourceText(track: KeySources): string | undefined {
   return shown.source === "analyzed" ? own : `Key από την ανάλυση του ${SOURCE_NAME[shown.source]}`;
 }
 
+/** Whether an analysis has a key for the track; KeyNet's counts only next to CrateMind's own (`resolveKey`). */
 function hasKey(track: KeySources, source: AnalysisSource): boolean {
-  const value = { analyzed: track.key_analyzed, djay: track.key_djay, traktor: track.key_traktor }[source];
+  if (source === "keynet" && !hasKey(track, "analyzed")) return false;
+  const value = { analyzed: track.key_analyzed, djay: track.key_djay, traktor: track.key_traktor, keynet: track.key_keynet }[source];
   return !!value?.trim();
 }
 

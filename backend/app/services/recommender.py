@@ -22,7 +22,7 @@ from ..artist_vocab import normalize_artist_genre
 from ..models import (
     ArtistProfile, DuplicateGroup, DuplicateGroupTrack, PlayEvent, Track, TrackDJProfile, TrackPairNote,
 )
-from .musical_key import APP_KEY_WEIGHT, resolve_key, to_camelot as normalized_camelot
+from .musical_key import APP_KEY_WEIGHT, KEYNET_KEY_WEIGHT, resolve_key, to_camelot as normalized_camelot
 from .taste_profile import BAND_VALUES, band_of, role_parts
 from .tempo import bpm_source, effective_bpm
 
@@ -79,23 +79,26 @@ def to_camelot(key_text: Optional[str]) -> Optional[str]:
 def shown_key(track: Track):
     """The track's shown key with its source and uncertain mark (`musical_key.resolve_key`)."""
     return resolve_key(track.key_text, track.key_djay, track.key_analyzed, track.key_analyzed_confidence,
-                       track.key_analyzed_method, track.key_traktor, track.key_manual)
+                       track.key_analyzed_method, track.key_traktor, track.key_manual, track.key_keynet)
 
 
 def effective_key(track: Track) -> Optional[str]:
-    """The key the track shows (musical_key.resolve_key: a key picked by hand, else a tag, else the key two of three
+    """The key the track shows (musical_key.resolve_key: a key picked by hand, else a tag, else the key most of the
     analyses agree on, ...)."""
     return shown_key(track).key
 
 
 def key_weight(track: Track) -> float:
     """How much a track's key counts in key fit: fully for a key shown without the uncertain mark. A marked key
-    counts by its confidence when it is CrateMind's own, and by APP_KEY_WEIGHT when it is djay's or Traktor's."""
+    counts by its confidence when it is CrateMind's own, by KEYNET_KEY_WEIGHT when it is KeyNet's, and by
+    APP_KEY_WEIGHT when it is djay's or Traktor's."""
     shown = shown_key(track)
     if not shown.uncertain:
         return 1.0
     if shown.source == "analyzed":
         return min(1.0, max(0.0, track.key_analyzed_confidence or 0.0))
+    if shown.source == "keynet":
+        return KEYNET_KEY_WEIGHT
     return APP_KEY_WEIGHT
 
 

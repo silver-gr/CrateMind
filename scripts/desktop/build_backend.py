@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def source_manifest() -> dict:
     paths = [path for directory in (ROOT / "backend/app", ROOT / "backend/packaging")
-             for path in directory.rglob("*") if path.is_file() and path.suffix in {".py", ".json", ".spec"}]
+             for path in directory.rglob("*") if path.is_file() and path.suffix in {".py", ".json", ".spec", ".npz"}]
     paths += [ROOT / "backend/pyproject.toml", ROOT / "backend/uv.lock", Path(__file__).resolve()]
     hashes = {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
               for path in sorted(paths)}

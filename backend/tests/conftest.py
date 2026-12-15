@@ -58,6 +58,13 @@ from sqlmodel import Session
 
 
 @pytest.fixture(autouse=True)
+def _keynet_off(monkeypatch):
+    from app.services import analysis_pending
+
+    monkeypatch.setattr(analysis_pending, "keynet_tools", lambda: False)
+
+
+@pytest.fixture(autouse=True)
 def _background_work_ends_with_its_test():
     """The app's background work (job threads, the analysis child and the thread that waits for it, the
     «Καθαρά ονόματα» queue) runs on daemon threads that end with the app's process. Here every test shares

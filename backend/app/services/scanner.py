@@ -369,10 +369,11 @@ def _refresh_track(
         before = existing.duration
         _apply_columns(existing, record, _FILE_COLUMNS)
         # Tag edits change size/mtime but never the duration: a new duration means new audio,
-        # so its stored loudness (Auto Gain's gain and peak cap) and its sound («Παρόμοιος ήχος») no longer apply.
+        # so its stored loudness, sound («Παρόμοιος ήχος») and KeyNet vote no longer apply.
         new_audio = before is not None and existing.duration is not None and abs(before - existing.duration) > 0.5
         if new_audio:
             playback_loudness.clear(existing)
+            existing.key_keynet = existing.key_keynet_method = None
             for sound in session.exec(select(TrackSound).where(TrackSound.track_id == existing.id)).all():
                 session.delete(sound)
         # File quality is measured from these bytes: any change (a better copy put in the same place) measures it

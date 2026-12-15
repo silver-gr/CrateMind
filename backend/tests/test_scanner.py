@@ -5,7 +5,7 @@ import pytest
 from sqlmodel import select
 
 from app.models import AuditLog, DJSet, SetTrack, Track, TrackDJProfile, TrackSound
-from app.services import scanner
+from app.services import analysis_pending, scanner
 from tests.conftest import make_wav
 
 
@@ -86,7 +86,7 @@ def test_scan_is_idempotent(db, tmp_path):
     assert len(db.exec(select(Track)).all()) == 2
 
 
-def test_new_audio_clears_the_loudness_but_a_same_length_rewrite_keeps_it(db, tmp_path, monkeypatch):
+def test_new_audio_clears_loudness_sound_and_keynet_but_a_same_length_rewrite_keeps_them(db, tmp_path, monkeypatch):
     import os
     from datetime import UTC, datetime
 
@@ -101,6 +101,7 @@ def test_new_audio_clears_the_loudness_but_a_same_length_rewrite_keeps_it(db, tm
     scanner.scan(db, [lib])
     row = db.exec(select(Track)).one()
     row.loudness_lufs, row.loudness_peak_db, row.loudness_measured_at = -9.0, -1.5, datetime.now(UTC)
+    row.key_keynet, row.key_keynet_method = "A minor", analysis_pending.KEYNET_METHOD
     db.add(row)
     db.add(TrackSound(track_id=row.id, method="sound-v1", vector=None))   # «Παρόμοιος ήχος» goes with it
     db.commit()
@@ -111,6 +112,7 @@ def test_new_audio_clears_the_loudness_but_a_same_length_rewrite_keeps_it(db, tm
     db.refresh(row)
     assert (row.loudness_lufs, row.loudness_measured_at is not None) == (-9.0, True)
     assert db.exec(select(TrackSound)).one().track_id == row.id
+    assert (row.key_keynet, row.key_keynet_method) == ("A minor", analysis_pending.KEYNET_METHOD)
 
     make_wav(a, seconds=4.0, freq_seed=2)                # new audio: measured again next analysis
     os.utime(a, (a.stat().st_atime, a.stat().st_mtime + 10))
@@ -118,6 +120,7 @@ def test_new_audio_clears_the_loudness_but_a_same_length_rewrite_keeps_it(db, tm
     db.refresh(row)
     assert (row.loudness_lufs, row.loudness_peak_db, row.loudness_measured_at) == (None, None, None)
     assert db.exec(select(TrackSound)).all() == []
+    assert (row.key_keynet, row.key_keynet_method) == (None, None)
 
 
 def test_removed_file_marked_missing_not_deleted(db, tmp_path):

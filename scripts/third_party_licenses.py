@@ -46,6 +46,8 @@ CHECKED = ("Python", "JavaScript", "Rust", "Media tools")
 RUST_TARGETS = ("aarch64-apple-darwin", "x86_64-pc-windows-msvc")
 # Things no package manager reports: (repo path that must exist, name, licence, note, class override).
 VENDORED = [
+    ("backend/app/services/keynet_weights.npz", "KeyNet weights (MusicalKeyCNN)", "MIT",
+     "a1ex90/MusicalKeyCNN keynet.pt (git blob c3c4d4f9), trained on the GiantSteps MTG Key Dataset; text in frontend/public/licenses/keynet.txt", None),
     ("frontend/src/lib/audio/maximizerEngine/master_me/COPYING", "master_me 1.3.1 (wasm)", "GPL-3.0",
      "the Maximizer's engine; sources and rebuild steps beside the wasm, text in frontend/public/licenses/; GPL-3, 'or later' not stated", None),
     ("frontend/projectm-source/COPYING", "projectM 4.1.8 (wasm)", "LGPL-2.1-or-later",

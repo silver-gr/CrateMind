@@ -415,7 +415,8 @@ def test_schema_pending_false_for_initialized_true_for_missing_objects(db, tmp_p
     catalog = dbmod._settings.db_file
     assert dbmod.schema_pending(catalog, None) is False
     for statement in ('DROP INDEX ix_tracks_artist_normalized',
-                      'ALTER TABLE tracks DROP COLUMN created_time'):
+                      'ALTER TABLE tracks DROP COLUMN created_time',
+                      'ALTER TABLE tracks DROP COLUMN key_keynet'):
         copy = tmp_path / f'c{abs(hash(statement))}.sqlite'
         shutil.copyfile(catalog, copy)
         with sqlite3.connect(copy) as connection:

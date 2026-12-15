@@ -281,6 +281,7 @@ def test_spawn_probe_targets_run_in_process():
     spawn_probe.send_analysis(sender)
     result = receiver.recv()["result"]
     assert result["method"] == audio_analysis.BPM_METHOD and result["key"] is not None
+    assert result["keynet"] is not None
     assert result["therapy"]["method"] == "librosa-onset-wide-v1@40-240"
     assert abs(result["therapy"]["bpm"] - 60) <= 1
 

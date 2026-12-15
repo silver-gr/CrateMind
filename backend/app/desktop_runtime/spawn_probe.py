@@ -19,11 +19,9 @@ ANALYSIS_LIMIT_SECONDS = 150
 STDIN_REPRO_LIMIT_SECONDS = 20
 
 
-def _synthetic_clip(bpm: float):
+def _synthetic_clip(bpm: float, rate: int):
     """A C-major triad plus a decaying click at `bpm`, 30 s."""
     import numpy as np
-    from ..services import audio_analysis
-    rate = audio_analysis.SAMPLE_RATE
     t = np.arange(30 * rate) / rate
     clip = sum(np.sin(2 * np.pi * frequency * t) for frequency in (261.63, 329.63, 392.0)) * 0.15
     click = np.random.default_rng(0).uniform(-0.5, 0.5, int(0.03 * rate)) * np.exp(-np.arange(int(0.03 * rate)) / (0.005 * rate))
@@ -35,13 +33,14 @@ def _synthetic_clip(bpm: float):
 
 def analyze_synthetic_clip() -> dict:
     """Estimate BPM/key of a C-major triad plus a decaying click at 140 BPM."""
-    from ..services import audio_analysis
-    clip = _synthetic_clip(140)
+    from ..services import audio_analysis, key_keynet
+    clip = _synthetic_clip(140, audio_analysis.SAMPLE_RATE)
     bpm, _raw, _confidence, method = audio_analysis.estimate_bpm(clip)
     key, _key_confidence = audio_analysis.estimate_key(clip)
     if audio_analysis.librosa is None or method != audio_analysis.BPM_METHOD or key is None:
         raise RuntimeError(f"Frozen analysis failed: method={method} key={key}")
-    return {"bpm": bpm, "key": key, "method": method}
+    keynet = key_keynet.key_of_audio(_synthetic_clip(140, key_keynet.SAMPLE_RATE))
+    return {"bpm": bpm, "key": key, "method": method, "keynet": keynet}
 
 
 def analyze_therapy_clip() -> dict:
@@ -49,7 +48,8 @@ def analyze_therapy_clip() -> dict:
     from ..services import audio_analysis
     from ..services.tempo_ranges import TEMPO_RANGES
     therapy = TEMPO_RANGES["therapy"]
-    bpm, _raw, _confidence, method = audio_analysis.estimate_bpm(_synthetic_clip(60), therapy)
+    clip = _synthetic_clip(60, audio_analysis.SAMPLE_RATE)
+    bpm, _raw, _confidence, method = audio_analysis.estimate_bpm(clip, therapy)
     if method != therapy.method or abs(bpm - 60) > 1:
         raise RuntimeError(f"Frozen therapy analysis failed: bpm={bpm} method={method}")
     return {"bpm": bpm, "method": method}
@@ -137,6 +137,7 @@ def run_probes(log_dir: Path) -> list[dict]:
     result = analysis.get("result") or {}
     therapy = result.get("therapy") or {}
     if analysis["ok"] and (result.get("method") != audio_analysis.BPM_METHOD or result.get("key") is None
+                           or result.get("keynet") is None
                            or therapy.get("method") != TEMPO_RANGES["therapy"].method
                            or abs((therapy.get("bpm") or 0) - 60) > 1):
         analysis.update(ok=False, error=f"unexpected analysis {result!r}",

@@ -488,6 +488,27 @@ def test_the_key_method_twin_matches_the_detector():
     assert analysis_pending.KEY_METHOD == key_detect.METHOD
 
 
+def test_the_keynet_method_twin_matches_the_detector():
+    from app.services import key_keynet
+
+    assert analysis_pending.KEYNET_METHOD == key_keynet.METHOD
+
+
+def test_pending_counts_only_own_keys_due_for_keynet_when_tools_are_available(db, monkeypatch):
+    method = analysis_pending.KEYNET_METHOD
+    _analysed(db, "missing-keynet.mp3")
+    _analysed(db, "old-keynet.mp3", key_keynet="8A", key_keynet_method="old")
+    _analysed(db, "no-keynet-method.mp3", key_keynet="8A")
+    _analysed(db, "null-keynet.mp3", key_keynet_method=method)
+    _analysed(db, "current-keynet.mp3", key_keynet="8A", key_keynet_method=method)
+    _analysed(db, "no-own.mp3", key_analyzed=None)
+    db.commit()
+    assert analysis_pending.pending(db) == {"new": 0, "outdated": 0}
+
+    monkeypatch.setattr(analysis_pending, "keynet_tools", lambda: True)
+    assert analysis_pending.pending(db) == {"new": 0, "outdated": 4}
+
+
 def test_the_quality_method_twin_matches_the_measurement():
     from app.services import audio_quality
 

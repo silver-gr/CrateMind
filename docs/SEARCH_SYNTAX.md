@@ -163,7 +163,7 @@ and `limit:N` still follow the stored tag values in both positions.
 as approved).
 
 `key:` matches the key as the Library shows it (a key picked by hand, else the file tag, else the key two of
-CrateMind's, djay's and Traktor's analyses agree on; see `docs/KEY_DETECTION.md`) and takes any notation (`8A`, `Am`, `1m`) or a comma
+the analyses agree on: CrateMind's own, KeyNet's, djay's and Traktor's; see `docs/KEY_DETECTION.md`) and takes any notation (`8A`, `Am`, `1m`) or a comma
 list: `key:8A,9A,7A,8B bpm:140-146` finds the tracks that mix with an 8A track
 at that tempo. In a list, an item that is not a key is skipped; when none is a
 key the filter matches nothing (negated: everything); a negated key filter

@@ -63,6 +63,17 @@ describe("where the key comes from, in Greek", () => {
     expect(keySourceText({ key_analyzed: "E minor", ...sure })).toBe("Ανάλυση ήχου · 82% εμπιστοσύνη");
     expect(keySourceText({ key_text: "Am", key_traktor: "E minor" })).toBe("Key από tag αρχείου");
   });
+  test("KeyNet is named like the apps, and only next to CrateMind's own key", () => {
+    expect(keySourceText({ key_analyzed: "A minor", key_keynet: "Am" })).toBe("Συμφωνούν CrateMind και KeyNet");
+    expect(keySourceText({ key_analyzed: "A minor", key_keynet: "E minor" }))
+      .toBe("Δεν συμφωνούν CrateMind και KeyNet· δείχνει το key του KeyNet");
+    expect(keySourceText({ key_analyzed: "C major", key_djay: "Gb major", key_traktor: "A minor", key_keynet: "E minor" }))
+      .toBe("Δεν συμφωνούν CrateMind, djay, Traktor και KeyNet· δείχνει το key του Traktor");
+    expect(keySourceText({ key_analyzed: "A minor", key_djay: "E minor", key_traktor: "Em", key_keynet: "8A" }))
+      .toBe("Συμφωνούν CrateMind και KeyNet");
+    expect(keySourceText({ key_djay: "E minor", key_keynet: "A minor" })).toBe("Key από την ανάλυση του djay");
+    expect(resolveKey({ key_keynet: "A minor" })).toEqual({ key: null, source: null, uncertain: false, agree: [] });
+  });
   test("a key picked by hand says so, whatever else the track holds", () => {
     expect(keySourceText({ key_manual: "5A" })).toBe("Key με το χέρι");
     expect(keySourceText({ key_manual: "5A", key_text: "Am", key_analyzed: "A minor", key_djay: "Am", key_traktor: "8A", ...sure })).toBe("Key με το χέρι");

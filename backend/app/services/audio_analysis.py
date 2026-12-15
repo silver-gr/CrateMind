@@ -50,6 +50,7 @@ except Exception as exc:  # pragma: no cover
 
 from ..models import Job, Track, TrackBeatgrid, TrackSound, TrackStructure
 from . import (
+    analysis_pending,
     audio_quality,
     beatgrid_detect,
     key_detect,
@@ -99,6 +100,7 @@ class AnalysisResult:
     bpm_essentia_confidence: Optional[float] = None
     essentia_error: Optional[str] = None
     away: Optional[str] = None  # the decode failed and the file is not there: the folder that is away (_away_folder)
+    key_keynet: Optional[str] = None
 
 
 def _workers() -> int:
@@ -682,6 +684,12 @@ def analyze_file(
             except Exception as exc:
                 logger.warning("librosa_key_failed path=%r error=%s", path, exc)
                 res.error = (res.error + "; " if res.error else "") + f"key: {exc}"
+            del audio  # Release the 22 kHz decode before KeyNet starts its own decode.
+            if res.key and _decks_wait and analysis_pending.keynet_tools():
+                try:
+                    res.key_keynet = _keynet_for(path)
+                except Exception as exc:
+                    logger.warning("keynet_failed path=%r error=%s", path, exc)
     if run_essentia:
         try:
             bpm, confidence = estimate_bpm_essentia(path)
@@ -1113,14 +1121,16 @@ def detect_sounds(session, track_ids: list[int], *, job=None, done: int = 0) -> 
 
 
 def _key_targets(session, *, skip: set[int], track_ids: list[int] | None, limit: int | None) -> list[int]:
-    """Tracks whose key came from an older key method (or none recorded): the key phase re-keys them
-    without running BPM or providers again. `skip`: tracks this run's first pass analyses anyway (it
-    keys them with the current method)."""
+    """Analysed tracks with an old own key or a missing or old KeyNet vote. The key phase leaves
+    BPM and providers alone. `skip`: tracks this run's first pass analyses anyway."""
+    old_key = or_(Track.key_analyzed_method.is_(None), Track.key_analyzed_method != key_detect.METHOD)
+    if _decks_wait and analysis_pending.keynet_tools():
+        old_key = or_(old_key, analysis_pending.missing_keynet())
     stmt = select(Track.id).where(
         Track.missing == False,  # noqa: E712
         Track.analyzed_at.is_not(None),
         Track.key_analyzed.is_not(None),
-        or_(Track.key_analyzed_method.is_(None), Track.key_analyzed_method != key_detect.METHOD),
+        old_key,
     )
     if track_ids is not None:
         stmt = stmt.where(ids_in(Track.id, track_ids))
@@ -1135,33 +1145,67 @@ def _key_for(path: str) -> tuple[Optional[str], Optional[float]]:
     return estimate_key(decode_audio(path, seconds=key_detect.MAX_SECONDS))
 
 
+def _keynet_for(path: str) -> str:
+    from . import key_keynet
+
+    return key_keynet.estimate(path)
+
+
+def _update_keys(path: str, run_own: bool, run_keynet: bool) -> tuple[
+    tuple[Optional[str], Optional[float]] | None, str | None, list[str]
+]:
+    own = keynet = None
+    errors = []
+    if run_own:
+        try:
+            own = _key_for(path)
+        except Exception as exc:
+            errors.append(f"CrateMind: {exc}")
+    if run_keynet:
+        try:
+            keynet = _keynet_for(path)
+        except Exception as exc:
+            errors.append(f"KeyNet: {exc}")
+    return own, keynet, errors
+
+
 def detect_keys(session, track_ids: list[int], *, job=None, done: int = 0) -> dict:
-    """Re-key `track_ids` with the current key method. Writes only key_analyzed, its confidence and
-    method. A file that fails (decode or analysis) keeps its old key and is tried again next run."""
+    """Run only the detectors that need an update. Each successful detector writes its own
+    columns, so a failed detector can be retried on the next run."""
     keyed = failed = 0
     if not track_ids or stop_requested():
         return {"keys": 0, "keys_failed": 0}
-    tracks = {t.id: t for t in session.exec(select(Track).where(ids_in(Track.id, track_ids))).all()}
-    after_decks = _after_decks(session, job)
+    tracks = session.exec(select(Track, analysis_pending.missing_keynet()).where(
+        ids_in(Track.id, track_ids), Track.key_analyzed.is_not(None),
+    )).all()
+    with_keynet = _decks_wait and analysis_pending.keynet_tools()
+    update = _after_decks(session, job)(_update_keys)
     with _pool() as ex:
-        futures, paths = {}, {}
-        for t in tracks.values():
-            if (path := _source_path(t)) is not None:       # a track of a folder that is switched off or away is left as it is
-                futures[ex.submit(after_decks(_key_for), path)] = t.id
-                paths[t.id] = path
+        futures = {}
+        for track, missing_keynet in tracks:
+            run_own = track.key_analyzed_method != key_detect.METHOD
+            run_keynet = with_keynet and missing_keynet
+            if (run_own or run_keynet) and (path := _source_path(track)) is not None:
+                futures[ex.submit(update, path, run_own, run_keynet)] = track, path
         for count, finished in enumerate(_completed(futures), start=1 + len(tracks) - len(futures)):
             child_diagnostics.progress()
-            track = tracks[futures[finished]]
+            track, path = futures[finished]
             try:
-                key, confidence = finished.result()
-            except Exception as exc:  # noqa: BLE001  one bad file never stops the run
-                logger.warning("key_failed track_id=%s error=%s", track.id, exc)
-                _note_gone(track.id, paths.get(track.id))
+                own, keynet, errors = finished.result()
+            except Exception as exc:  # failures in the deck-wait wrapper are handled per track too
+                own = keynet = None
+                errors = [str(exc)]
+            if own is not None:
+                track.key_analyzed, track.key_analyzed_confidence = own
+                track.key_analyzed_method = key_detect.METHOD
+            if keynet is not None:
+                track.key_keynet = keynet
+                track.key_keynet_method = analysis_pending.KEYNET_METHOD
+            if errors:
+                logger.warning("key_failed track_id=%s errors=%s", track.id, "; ".join(errors))
+                _note_gone(track.id, path)
                 failed += 1
             else:
-                track.key_analyzed, track.key_analyzed_confidence = key, confidence
-                track.key_analyzed_method = key_detect.METHOD
-                session.add(track)
                 keyed += 1
             if job is not None:
                 job.processed = done + count
@@ -1541,6 +1585,9 @@ def analyze_all(
                 t.key_analyzed = res.key
                 t.key_analyzed_confidence = res.key_confidence
                 t.key_analyzed_method = key_detect.METHOD
+                if res.key_keynet is not None:
+                    t.key_keynet = res.key_keynet
+                    t.key_keynet_method = analysis_pending.KEYNET_METHOD
                 t.analyzed_at = now
                 t.analysis_error = res.error
                 if res.bpm is None and res.key is None:

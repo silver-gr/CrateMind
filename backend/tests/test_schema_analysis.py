@@ -28,6 +28,19 @@ def test_ensure_track_columns_is_idempotent(db):
     assert ANALYSIS_COLS <= cols
 
 
+def test_keynet_columns_exist_and_are_added_to_a_table_without_them(db):
+    """KeyNet's key and its method (2026-12-15): present after init, and added by ensure_track_columns to a catalog
+    from before them."""
+    cols = {row[1] for row in db.exec(text("PRAGMA table_info(tracks)"))}
+    assert {"key_keynet", "key_keynet_method"} <= cols
+    db.exec(text("ALTER TABLE tracks DROP COLUMN key_keynet"))
+    db.exec(text("ALTER TABLE tracks DROP COLUMN key_keynet_method"))
+    db.commit()
+    assert not {"key_keynet", "key_keynet_method"} & {row[1] for row in db.exec(text("PRAGMA table_info(tracks)"))}
+    dbmod.ensure_track_columns()
+    assert {"key_keynet", "key_keynet_method"} <= {row[1] for row in db.exec(text("PRAGMA table_info(tracks)"))}
+
+
 def test_track_model_roundtrips_analyzed_fields(db):
     t = Track(absolute_path="/x.wav", bpm=150, key_text="Am",
               bpm_analyzed=128.0, key_analyzed="A minor", missing=False)

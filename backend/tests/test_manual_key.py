@@ -146,7 +146,7 @@ def test_a_reset_empties_only_the_column_and_the_automatic_rule_decides_again(cl
 
 def test_a_blank_or_absent_hand_key_resolves_exactly_as_the_rule_without_it():
     """The column starts empty: for every vector from before the hand key, the answer is the six-argument rule's."""
-    older = [vector for vector in VECTORS if "key_manual" not in vector["track"]]
+    older = [vector for vector in VECTORS if "key_manual" not in vector["track"] and "key_keynet" not in vector["track"]]
     assert len(older) == 629
     for vector in older:
         f = vector["track"]

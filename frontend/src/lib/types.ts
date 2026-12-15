@@ -11,6 +11,8 @@ export interface KeyStats {
   djay: number;
   traktor: number;
   analyzed: number;
+  /** Tracks whose shown key is KeyNet's (marked, in place of CrateMind's unsure key; `musical_key.resolve_key`). */
+  keynet: number;
   counts: Record<string, number>;
 }
 
@@ -165,6 +167,9 @@ export interface Track {
   key_traktor?: string | null;
   /** A key picked by hand in the inspector (a Camelot code); shown before the tag and the analyses. */
   key_manual?: string | null;
+  /** KeyNet's key, a fourth analysis that counts only next to CrateMind's own key, and the method that made it. */
+  key_keynet?: string | null;
+  key_keynet_method?: string | null;
   /** Whole-track integrated loudness (LUFS) and true peak (dBTP); null until measured (or silent). */
   loudness_lufs?: number | null;
   loudness_peak_db?: number | null;

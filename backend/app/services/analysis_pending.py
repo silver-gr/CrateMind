@@ -11,14 +11,27 @@ from __future__ import annotations
 from sqlalchemy import and_, case, func, not_, or_
 from sqlmodel import Session, select
 
+from ..config import get_settings
 from ..models import Track, TrackBeatgrid, TrackSound, TrackStructure
 from . import beatgrid_detect, sound_features, track_structure
 from .library_paths import load_path_mappings
 
 # key_detect.METHOD, repeated here because key_detect imports librosa; tests/test_analysis_pending.py compares the two.
 KEY_METHOD = "cqt-octave-trained-v2"
+# key_keynet.METHOD, repeated here to keep librosa out of the API process.
+KEYNET_METHOD = "keynet-mtg-f16-v1"
 # audio_quality.METHOD, repeated here for the same reason (it imports NumPy); tests/test_scan_upkeep.py compares them.
 QUALITY_METHOD = 1
+
+
+def keynet_tools() -> bool:
+    settings = get_settings()
+    return bool(settings.ffmpeg and settings.ffprobe)
+
+
+def missing_keynet():
+    return or_(Track.key_keynet.is_(None), Track.key_keynet_method.is_(None),
+               Track.key_keynet_method != KEYNET_METHOD)
 
 
 def unscored_grid():
@@ -47,21 +60,24 @@ def _switched_off() -> list[str]:
 def pending(session: Session) -> dict[str, int]:
     """`new`: tracks never analysed. `outdated`: analysed tracks with no beat grid of the current method, a
     structure of an older one, a grid without its bar-line score, no loudness, no sound vector of the current
-    method («Παρόμοιος ήχος»), a key of an older method, or no file quality of the current method. A vector whose
-    groove no longer fits the track's BPM (`sound_features.groove_stale`) is left out: only the run can tell, since
-    the BPM in force is Python's."""
+    method («Παρόμοιος ήχος»), a key of an older method, a missing or old KeyNet key next to an own key
+    (when both tools are available), or no file quality of the current method. A vector whose groove no longer
+    fits the track's BPM (`sound_features.groove_stale`) is left out: only the run can tell, since the BPM in
+    force is Python's."""
     analysed = Track.analyzed_at.is_not(None)
     decoded = and_(analysed, or_(Track.analysis_error.is_(None), not_(Track.analysis_error.startswith("decode:"))))
     grid_now = select(TrackBeatgrid.track_id).where(TrackBeatgrid.source == beatgrid_detect.SOURCE,
                                                     TrackBeatgrid.source_version == beatgrid_detect.VERSION)
     old_structure = select(TrackStructure.track_id).where(TrackStructure.version != track_structure.VERSION)
     sound_now = select(TrackSound.track_id).where(TrackSound.method == sound_features.METHOD)
+    old_key = or_(Track.key_analyzed_method.is_(None), Track.key_analyzed_method != KEY_METHOD)
+    if keynet_tools():
+        old_key = or_(old_key, missing_keynet())
     outdated = or_(
         and_(decoded, or_(Track.id.not_in(grid_now), Track.id.in_(old_structure),
                           Track.id.in_(select(TrackBeatgrid.track_id).where(unscored_grid())),
                           Track.loudness_measured_at.is_(None), Track.id.not_in(sound_now))),
-        and_(analysed, Track.key_analyzed.is_not(None),
-             or_(Track.key_analyzed_method.is_(None), Track.key_analyzed_method != KEY_METHOD)),
+        and_(analysed, Track.key_analyzed.is_not(None), old_key),
         and_(analysed, or_(Track.quality_measured_at.is_(None), Track.quality_method.is_(None),
                            Track.quality_method != QUALITY_METHOD)),
     )
