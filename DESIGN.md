@@ -66,6 +66,10 @@ Since 2026-12-03 the look is **Quiet Void**: the calm, type-led surface of curre
 
 Tokens live in `frontend/src/index.css` as `--cm-*` in OKLCH and are mapped to Tailwind utilities (`bg-cm-*`, `text-cm-*`, `border-cm-*`). Two themes on `data-theme`: **Night Void** (`dark`, default) and **Solar Void** (`light`). Use tokens only; never a hex, a Tailwind palette colour (`emerald-400`) or `white`/`black` utilities in UI code.
 
+### Colour palettes
+
+«Ρυθμίσεις» › «Εμφάνιση» › «Χρωματική παλέτα» selects a palette independently of light, dark or system appearance. Quiet Void is the default described below. Copper, Forest and Cobalt override the same tokens in `frontend/src/styles/palettes.css`. The legacy `--cm-cyan` and `--cm-violet` slots carry the action and secondary accents. Use those tokens for UI, and `--cm-deck-a` and `--cm-deck-b` for deck identity. The CrateMind waveform renderer keys its colours by appearance and palette. Musical keys, genre identities and djay frequency colours keep their own scales.
+
 ### Surfaces
 
 | Token | Night Void | Solar Void | Use |

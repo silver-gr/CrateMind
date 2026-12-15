@@ -6,7 +6,8 @@
  */
 'use client';
 
-import { forwardRef, useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
+import { useColorPalette } from '../../lib/colorPalette';
 import { usePref } from '../../lib/prefs';
 import { useTheme, type Theme } from '../../lib/theme';
 
@@ -255,7 +256,12 @@ const SpecularButton = forwardRef<HTMLButtonElement, SpecularButtonProps>(({
     return () => query.removeEventListener('change', onChange);
   }, []);
   const calm = osReduce || reduceMotionPref || disabled;
-  const colors = THEME_COLORS[theme];
+  const palette = useColorPalette();
+  const colors = useMemo(() => {
+    if (palette === 'quiet' || typeof document === 'undefined') return THEME_COLORS[theme];
+    const style = getComputedStyle(document.documentElement);
+    return { line: style.getPropertyValue('--cm-cyan').trim(), base: style.getPropertyValue('--cm-violet').trim() };
+  }, [theme, palette]);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const setRefs = useCallback(
     (node: HTMLButtonElement | null) => {

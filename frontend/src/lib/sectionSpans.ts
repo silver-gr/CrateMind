@@ -1,3 +1,4 @@
+import { currentColorPalette } from "./colorPalette";
 import type { Theme } from "./theme";
 import { sectionParts, structureDuration, type MixPoint, type SectionKind, type StructureSection } from "./trackStructure";
 
@@ -7,7 +8,7 @@ export const SECTION_COLOR: Record<SectionKind, string> = {
   drop: "var(--cm-part-drop)", break: "var(--cm-part-break)", breakdown: "var(--cm-part-down)", buildup: "var(--cm-part-build)",
 };
 
-// Canvas cannot read CSS variables: each part colour is resolved when first asked for, once per theme, and kept only once
+// Canvas cannot read CSS variables: each part colour is resolved when first asked for, once per appearance and accent, and kept only once
 // it is not empty (a read before the stylesheet settled is tried again on the next draw). Never read at import.
 const partColours = new Map<string, string>();
 /**
@@ -18,7 +19,7 @@ export function partColour(kind: SectionKind, theme: Theme): string {
   const value = SECTION_COLOR[kind];
   const name = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
   if (!name) return value;
-  const key = `${theme}:${name}`;
+  const key = `${theme}:${currentColorPalette()}:${name}`;
   let resolved = partColours.get(key);
   if (!resolved) {
     resolved = getComputedStyle(document.documentElement).getPropertyValue(name).trim();

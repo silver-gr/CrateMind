@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { isDesktopRuntime, interceptExternalLinks } from "./lib/desktopRuntime";
 import { loadPreferences, preferenceStorage } from "./lib/preferenceStorage";
 import { applyTheme, followSystemTheme, getTheme } from "./lib/theme";
+import { restoreColorPalette } from "./lib/colorPalette";
 import { getPref, moveOldDefaultBackground, subscribePrefs } from "./lib/prefs";
 import { dropGapBeatsFrom, setDropGapBeats } from "./lib/trackStructure";
 import { followLearnedDrops } from "./lib/learnedDrops";
@@ -50,6 +51,7 @@ installDialogActivation(document);
 async function bootstrap() {
   try {
     await loadPreferences();
+    restoreColorPalette();
     if (visualsWindow) {
       applyTheme(getTheme());
       followSystemTheme();

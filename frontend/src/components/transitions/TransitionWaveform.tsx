@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type MutableRefObject, type PointerEvent, type ReactNode } from "react";
 import { animate, useReducedMotion } from "motion/react";
 import { usePref, type Prefs } from "../../lib/prefs";
+import { useColorPalette } from "../../lib/colorPalette";
 import { useTheme } from "../../lib/theme";
 import { barSeconds, timeAfterBars } from "../../lib/beatGrid";
 import { acquireDetailWaveform, type DetailWaveform } from "../../lib/detailWaveform";
@@ -189,6 +190,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
   const [prefReduce] = usePref("reduceMotion");
   const osReduce = useReducedMotion();
   const [theme] = useTheme();
+  const accent = useColorPalette();
   const viewNow = useRef(view);
   const wheelReports = useRef<TransitionView[]>([]);
   const outDetail = useDetail(out.trackId, out.revision);
@@ -738,7 +740,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     return () => { if (drawRef.current === stableDraw) drawRef.current = null; };
   }, [drawRef, stableDraw]);
 
-  useLayoutEffect(() => { colors.current.clear(); }, [theme]);
+  useLayoutEffect(() => { colors.current.clear(); }, [theme, accent]);
 
   // Controlled: once no drag or spring is running, the props are the truth again (a committed change has arrived, or was refused).
   useLayoutEffect(() => {

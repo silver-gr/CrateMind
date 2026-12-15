@@ -1,5 +1,6 @@
 import { PlaybackOptions } from "../components/PlaybackOptions";
 import { ThemeSwitch } from "../components/ThemeSwitch";
+import { PalettePicker } from "../components/settings/PalettePicker";
 import { FONT_SIZE_LABEL, FONT_SIZE_OPTIONS, ROW_SIZE_LABEL, ROW_SIZE_OPTIONS, TABLE_SIZE_HELP, fontSizeOf, rowSizeOf } from "../lib/tableLook";
 import { PAD_MODE_HELP } from "../lib/bankPads";
 import { PAD_BANK_LABEL } from "../lib/padBank";
@@ -545,6 +546,7 @@ export default function Settings() {
               <SettingRow label="Θέμα εμφάνισης">
                 <ThemeSwitch value={themeChoice} onChange={setThemeChoice} />
               </SettingRow>
+              <PalettePicker />
               <SettingRow label="Φόντο" help="Προσαρμόζεται στο θέμα της εφαρμογής. Η μειωμένη κίνηση κρατά το φόντο στατικό.">
                 <BackgroundPicker compact hideLabel />
               </SettingRow>

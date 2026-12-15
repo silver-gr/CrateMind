@@ -15,8 +15,8 @@ export function bandPress(scale: BandScale, value: number | null | undefined, ba
 /** A lit band's colour: band `i` (0-based) of `count`. Also the Library filter's band buttons. */
 export function fillColor(scale: BandScale, i: number, count: number): string {
   const t = count > 1 ? i / (count - 1) : 0;
-  if (scale === "energy") return `oklch(var(--cm-meter-ramp1) ${205 - 77 * t})`; // cyan→chartreuse, as Segmented's ramp; lightness per theme (index.css)
-  if (scale === "darkness") return `oklch(var(--cm-meter-ramp2) ${252 + 48 * t})`; // blue→violet
+  if (scale === "energy") return `oklch(var(--cm-meter-ramp1) calc(var(--cm-ramp1-from, 205) + var(--cm-ramp1-span, -77) * ${t}))`;
+  if (scale === "darkness") return `oklch(var(--cm-meter-ramp2) calc(var(--cm-ramp2-from, 252) + var(--cm-ramp2-span, 48) * ${t}))`;
   return "var(--color-cm-chartreuse)";
 }
 

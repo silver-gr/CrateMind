@@ -13,6 +13,7 @@ import {
 } from "../lib/deckScroll";
 import { DensityTileQueue, DENSITY_MIN_PPS, DENSITY_MAX_PPS, DENSITY_MAX_HEIGHT, type DensityRequest } from "../lib/waveformDensity";
 import { usePref, setPref } from "../lib/prefs";
+import { useColorPalette } from "../lib/colorPalette";
 import { wavePaletteId } from "../lib/wavePalette";
 import { gridColors, gridStyle } from "../lib/gridStyle";
 import { useTheme, type Theme } from "../lib/theme";
@@ -100,12 +101,12 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
   const [laneBarNumbers] = usePref("laneBarNumbers");
   const [playheadPref] = usePref("waveformPlayhead");
   const [sectionsOn] = usePref("waveformSections");
-  // Canvas cannot read CSS variables: theme tokens are resolved once per theme and cached.
+  // Canvas cannot read CSS variables: colour tokens are resolved once per appearance and accent.
   const [theme] = useTheme();
-  // CrateMind's colours differ per app theme, so the theme is part of the palette (and of every tile's key).
-  const palette = wavePaletteId(palettePref, theme);
+  const accent = useColorPalette();
+  const palette = wavePaletteId(palettePref, theme, accent);
   const colors = useRef(new Map<string, string>());
-  useEffect(() => { colors.current.clear(); }, [theme]);
+  useLayoutEffect(() => { colors.current.clear(); }, [theme, accent]);
   function color(value: string): string {
     const name = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
     if (!name) return value;

@@ -6,7 +6,7 @@
  * lows, about 0.83), whose saturation says how much one band leads (0.3 broadband … 1 one band) and whose value is the level.
  * This module reads those three back and paints them in the app's own hues, in OKLCH. Nothing is analysed again.
  *
- * The map uses the app's own accents (the owner's choice of 2026-11-28, over a first set of violet, lime, amber and rose
+ * Quiet Void uses the app's original accents (the owner's choice of 2026-11-28, over a first set of violet, lime, amber and rose
  * that kept away from the playhead's cyan and read as off-theme):
  *   lows (kick, bass) → violet · kick and hats together → blue · highs (hats, noise, snare rolls) → cyan ·
  *   highs with mids → teal · mids (leads, pads, voices) → neon green · mids with lows (rare) → a pale lavender, then a
@@ -15,15 +15,19 @@
  * The low end is the deepest colour and the mids and highs the lightest, so the bands differ in more than hue. A broadband
  * column (a full drop) loses chroma, toward white on the dark screen and toward ink on the light one.
  */
+import type { ColorPalette } from "./colorPalette";
 import type { Theme } from "./theme";
 
 /** The stored pref ("theme" is CrateMind's palette; the value's name is older than the palette). */
 export type WaveformPalette = "theme" | "frequency";
-/** What a renderer draws and keys its caches with: the pref, split by app theme for CrateMind's colours. */
-export type WavePaletteId = "frequency" | "cratemind-dark" | "cratemind-light";
+/** Rendered-waveform cache identity, including appearance and accent for CrateMind colours. */
+type AlternatePalette = Exclude<ColorPalette, "quiet">;
+export type WavePaletteId = "frequency" | `${"cratemind" | AlternatePalette}-${Theme}`;
 
-export const wavePaletteId = (palette: WaveformPalette, theme: Theme): WavePaletteId =>
-  palette === "frequency" ? "frequency" : theme === "light" ? "cratemind-light" : "cratemind-dark";
+export const wavePaletteId = (palette: WaveformPalette, theme: Theme, accent: ColorPalette = "quiet"): WavePaletteId =>
+  palette === "frequency" ? "frequency" : `${accent === "quiet" ? "cratemind" : accent}-${theme}`;
+
+export const isLightWavePalette = (palette: WavePaletteId): boolean => palette.endsWith("-light");
 
 /** One stop of the map: the stored (djay) hue 0..1, then the OKLCH lightness, chroma and hue (degrees, increasing) it becomes. */
 export type PaletteStop = readonly [storedHue: number, l: number, c: number, h: number];
@@ -129,6 +133,42 @@ function buildTable(spec: PaletteSpec): Float32Array {
   return table;
 }
 
+/** Chroma and hue by stored hue. Cobalt passes through neutral between distant band colours. */
+type BandColour = readonly [storedHue: number, chroma: number, hue: number];
+const ALTERNATE_BANDS: Record<AlternatePalette, readonly BandColour[]> = {
+  copper: [
+    [0, .15, 36], [.20, .04, 36], [.30, .08, 154], [.40, .15, 154],
+    [.525, .11, 115], [.65, .15, 82], [.74, .13, 69], [.83, .11, 56], [.92, .13, 45],
+  ],
+  forest: [
+    [0, .13, 148], [.20, .04, 148], [.30, .10, 58], [.40, .14, 58],
+    [.525, .11, 89], [.65, .16, 115], [.74, .14, 123], [.83, .12, 132], [.92, .13, 140],
+  ],
+  cobalt: [
+    [0, .16, 256], [.15, 0, 256], [.23, 0, 150], [.30, .08, 150], [.40, .14, 150],
+    [.525, .11, 108], [.65, .15, 62], [.74, .13, 67], [.83, .10, 72], [.89, 0, 72], [.94, 0, 256],
+  ],
+};
+
+function alternateSpec(base: PaletteSpec, accent: AlternatePalette): PaletteSpec {
+  return {
+    ...base,
+    stops: ALTERNATE_BANDS[accent].map(([storedHue, chroma, hue]) =>
+      [storedHue, paletteAt(base, storedHue)[0], chroma, hue]),
+  };
+}
+
+const PALETTES: Record<Exclude<WavePaletteId, "frequency">, PaletteSpec> = {
+  "cratemind-dark": CRATEMIND_DARK,
+  "cratemind-light": CRATEMIND_LIGHT,
+  "copper-dark": alternateSpec(CRATEMIND_DARK, "copper"),
+  "copper-light": alternateSpec(CRATEMIND_LIGHT, "copper"),
+  "forest-dark": alternateSpec(CRATEMIND_DARK, "forest"),
+  "forest-light": alternateSpec(CRATEMIND_LIGHT, "forest"),
+  "cobalt-dark": alternateSpec(CRATEMIND_DARK, "cobalt"),
+  "cobalt-light": alternateSpec(CRATEMIND_LIGHT, "cobalt"),
+};
+
 const tables = new Map<PaletteSpec, Float32Array>();
 function tableOf(spec: PaletteSpec): Float32Array {
   let table = tables.get(spec);
@@ -160,8 +200,8 @@ export function paletteColor(r: number, g: number, b: number, spec: PaletteSpec,
   return out;
 }
 
-/** Shared by the deck lanes, the overviews and the transition editor; the frequency colours stay the measured RGB. */
+/** Shared by the deck lanes, overviews and Library strips. The frequency colours stay the measured RGB. */
 export function waveformColor(r: number, g: number, b: number, palette: WavePaletteId, out: [number, number, number] = [0, 0, 0]): [number, number, number] {
   if (palette === "frequency") { out[0] = r; out[1] = g; out[2] = b; return out; }
-  return paletteColor(r, g, b, palette === "cratemind-light" ? CRATEMIND_LIGHT : CRATEMIND_DARK, out);
+  return paletteColor(r, g, b, PALETTES[palette], out);
 }

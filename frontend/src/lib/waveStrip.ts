@@ -8,7 +8,7 @@
  * The colour is painted as the deck's seek overview paints it (`overviewWaveform.ts`): full-strength hue colour, scaled
  * by the level's brightness, then through «Χρώματα κυματομορφής» (`waveformColor`), so the strip and the deck agree.
  */
-import { waveformColor, type WavePaletteId } from "./wavePalette";
+import { isLightWavePalette, waveformColor, type WavePaletteId } from "./wavePalette";
 import type { SectionSpan } from "./sectionSpans";
 import type { SectionKind } from "./trackStructure";
 
@@ -47,7 +47,7 @@ export function stripColour(colourByte: number, level: number, palette: WavePale
   const p = 1 - sat, q = 1 - sat * f, t = 1 - sat * (1 - f);
   const [r, g, b] = [[1, t, p], [q, 1, p], [p, 1, t], [p, q, 1], [t, p, 1], [1, p, q]][i];
   // The overview's scale: djay's 0.52 ceiling and a small lift on the dark screen; the whole way on the light one.
-  const paper = palette === "cratemind-light", gain = paper ? 1 : .52, lift = paper ? 0 : .03;
+  const paper = isLightWavePalette(palette), gain = paper ? 1 : .52, lift = paper ? 0 : .03;
   const scale = brightness(level / 255) * gain;
   return waveformColor(255 * (.9 * r * scale + lift), 255 * (.9 * g * scale + lift), 255 * (.9 * b * scale + lift), palette, out);
 }
@@ -67,7 +67,7 @@ export function renderStripRGBA(strip: WaveStrip, width: number, height: number,
   let top = 0;
   for (let i = 0; i < n; i++) if (strip.level[i] > top) top = strip.level[i];
   if (!top) return rgba;
-  const half = h / 2, rgb: [number, number, number] = [0, 0, 0], lift = palette === "cratemind-light" ? 1 : 1.6;
+  const half = h / 2, rgb: [number, number, number] = [0, 0, 0], lift = isLightWavePalette(palette) ? 1 : 1.6;
   for (let x = 0; x < w; x++) {
     const first = Math.min(n - 1, Math.floor(x * n / w)), end = Math.min(n, Math.max(first + 1, Math.floor((x + 1) * n / w)));
     let column = first;

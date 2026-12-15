@@ -6,6 +6,7 @@ import { OverlayScrollbar } from "./ui/OverlayScrollbar";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
 import { WaveStripCell } from "./WaveStripCell";
+import { useColorPalette } from "../lib/colorPalette";
 import { wavePaletteId } from "../lib/wavePalette";
 import { useTheme } from "../lib/theme";
 import { cn } from "../lib/cn";
@@ -302,7 +303,8 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
   // the cells exist only while shown, and the table itself subscribes to neither.
   const [palettePref] = usePref("waveformPalette");
   const [theme] = useTheme();
-  const wavePalette = wavePaletteId(palettePref, theme);
+  const accent = useColorPalette();
+  const wavePalette = wavePaletteId(palettePref, theme, accent);
 
   useImperativeHandle(
     ref,
@@ -780,7 +782,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       );
                       case "wave": return (
                         <div key={id} role="cell" data-wave-cell className="flex h-full min-w-0 items-center px-3">
-                          <WaveStripCell trackId={t.id} width={waveWidth} palette={wavePalette} theme={theme} duration={t.duration}
+                          <WaveStripCell trackId={t.id} width={waveWidth} palette={wavePalette} theme={theme} accent={accent} duration={t.duration}
                             tabIndex={isTabRow ? 0 : -1} onPick={onPlayAt && !t.missing ? seconds => onPlayAt(t, seconds) : undefined} />
                         </div>
                       );

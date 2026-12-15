@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { renderDensityTileRGBA, tileKey, tileKeyPrefix } from '../src/lib/deckScroll';
 import { renderOverviewRGBA } from '../src/lib/overviewWaveform';
+import { renderStripRGBA } from '../src/lib/waveStrip';
 import { CRATEMIND_DARK, CRATEMIND_LIGHT, fitChroma, oklchToSrgb, paletteAt, paletteColor, waveformColor, wavePaletteId, type WavePaletteId } from '../src/lib/wavePalette';
 import type { DetailWaveform } from '../src/lib/detailWaveform';
 
@@ -21,6 +22,9 @@ const hueGap = (a: number, b: number) => { const d = Math.abs(a - b) % 360; retu
 // The stored (djay model) colours of the three bands and of the two common mixes, at full level and saturation.
 const LOW = [255, 0, 0], MID = [0, 255, 102], HIGH = [0, 40, 255], KICK_AND_HATS = [255, 0, 255], LOW_MID = [255, 255, 0];
 const IDS: WavePaletteId[] = ['frequency', 'cratemind-dark', 'cratemind-light'];
+const ALTERNATE_BANDS = { copper: [36, 154, 82], forest: [148, 58, 115], cobalt: [256, 150, 62] } as const;
+const ALTERNATE_PALETTES = ['copper', 'forest', 'cobalt'] as const;
+const THEMES = ['dark', 'light'] as const;
 
 describe('palette ids', () => {
   test('the pref and the app theme give three different ids; the frequency colours ignore the theme', () => {
@@ -30,22 +34,38 @@ describe('palette ids', () => {
     expect(wavePaletteId('frequency', 'light')).toBe('frequency');
   });
   test('a lane tile key carries the palette id, so no two palettes share a tile', () => {
-    const keys = IDS.map(id => tileKey(7, 'abc', id, 256, 200, 2, 3));
-    expect(new Set(keys).size).toBe(3);
-    for (const [i, id] of IDS.entries()) {
+    const allIds = [...IDS, ...ALTERNATE_PALETTES.flatMap(accent => THEMES.map(theme => wavePaletteId('theme', theme, accent)))];
+    const keys = allIds.map(id => tileKey(7, 'abc', id, 256, 200, 2, 3));
+    expect(new Set(keys).size).toBe(9);
+    for (const [i, id] of allIds.entries()) {
       expect(keys[i].startsWith(tileKeyPrefix(7, 'abc', id))).toBe(true);
-      for (const other of IDS) if (other !== id) expect(keys[i].startsWith(tileKeyPrefix(7, 'abc', other))).toBe(false);
+      for (const other of allIds) if (other !== id) expect(keys[i].startsWith(tileKeyPrefix(7, 'abc', other))).toBe(false);
     }
   });
 });
 
 describe('frequency colours', () => {
+  test('ignore the app palette in either appearance', () => {
+    for (const accent of ALTERNATE_PALETTES) for (const theme of THEMES) {
+      expect(wavePaletteId('frequency', theme, accent)).toBe('frequency');
+    }
+  });
   test('stay the measured RGB', () => {
     for (const rgb of [[0, 0, 0], [51, 51, 51], [120, 80, 65], [35, 60, 100], LOW, HIGH]) expect(waveformColor(rgb[0], rgb[1], rgb[2], 'frequency')).toEqual(rgb as [number, number, number]);
   });
 });
 
 describe("CrateMind's colours", () => {
+  test('each alternative maps lows, mids and highs to its own colours in both appearances', () => {
+    for (const accent of ALTERNATE_PALETTES) for (const theme of THEMES) {
+      const id = wavePaletteId('theme', theme, accent);
+      for (const [index, [r, g, b]] of [LOW, MID, HIGH].entries()) {
+        expect(hueGap(hueOf(waveformColor(r, g, b, id)), ALTERNATE_BANDS[accent][index])).toBeLessThan(12);
+      }
+      const floor = theme === 'light' ? CRATEMIND_LIGHT.floor : CRATEMIND_DARK.floor;
+      expect(waveformColor(0, 0, 0, id)).toEqual([floor, floor, floor]);
+    }
+  });
   test('conversion: an OKLCH colour inside sRGB comes back as itself', () => {
     for (const [l, c, h] of [[.7, .1, 30], [.64, .2, 298], [.87, .15, 124], [.5, .05, 200]]) {
       const [L, a, b] = oklab(oklchToSrgb(l, fitChroma(l, c, h), h));
@@ -145,6 +165,23 @@ describe('the three renderers draw each palette differently from the same detail
     expect(f).toEqual([255, 20, 40, 200]);
     expect(distance(f, d)).toBeGreaterThan(.1); expect(distance(f, l)).toBeGreaterThan(.1); expect(distance(d, l)).toBeGreaterThan(.1);
     expect(d[3]).toBe(200); expect(l[3]).toBe(200);
+  });
+  test('changing the app palette recolours tiles, overviews and library strips without changing their shapes', () => {
+    const tile = { width: 8, height: 4, startSeconds: 0, pixelsPerSecond: 64, dpr: 1, alpha: new Uint8Array(32).fill(200) };
+    const strip = { duration: 1, level: new Uint8Array([0, 160, 255]), colour: new Uint8Array([0, 7, 7]) };
+    const renderers = [
+      (id: WavePaletteId) => renderDensityTileRGBA(detail, tile as never, id),
+      (id: WavePaletteId) => renderOverviewRGBA(detail, 40, 40, id),
+      (id: WavePaletteId) => renderStripRGBA(strip, 6, 8, id),
+    ];
+    for (const render of renderers) for (const theme of THEMES) {
+      const original = render(wavePaletteId('theme', theme));
+      for (const accent of ALTERNATE_PALETTES) {
+        const rendered = render(wavePaletteId('theme', theme, accent));
+        expect(rendered).not.toEqual(original);
+        expect(rendered.filter((_, offset) => offset % 4 === 3)).toEqual(original.filter((_, offset) => offset % 4 === 3));
+      }
+    }
   });
   test('overviews', () => {
     const centre = (id: WavePaletteId) => { const px = renderOverviewRGBA(detail, 40, 40, id), i = (19 * 40 + 20) * 4; return [px[i], px[i + 1], px[i + 2]]; };

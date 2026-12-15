@@ -302,10 +302,10 @@ describe("the rulers' clock", () => {
     expect(strip).toContain("hidden: () => document.hidden");
     expect(strip).toContain("if (document.hidden) return;");
     expect(strip).not.toContain("requestAnimationFrame");
-    // At rest the rulers draw only when a deck moved or the text changed, and after a resize, a theme or a share change.
+    // At rest the rulers draw only when a deck moved or the text changed, and after a resize, a palette, theme or share change.
     expect(strip).toContain("if (changed || stand !== lastStand.current)");
     expect(strip).toContain("new ResizeObserver(");
-    expect(strip).toContain("[share, theme]");
+    expect(strip).toContain("[share, theme, accent]");
     // The press keeps the live io; the text and the rulers read the kept one.
     expect(strip).toContain("const io = useMemo(() => keptStructureIo(), []);");
     expect(strip).toContain("phraseSyncPress(deck, { quietSuccess: true })");

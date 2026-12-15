@@ -104,7 +104,7 @@ describe('the deck overview with the switch on and off', () => {
     expect(header).toContain('const strip = Boolean(sectionsOn) && !blocksOn && colour === "frequency";');
     const spectral = readFileSync(new URL('../src/components/ui/SpectralOverview.tsx', import.meta.url), 'utf8');
     // Built in the bitmap effect only (never in `draw`, which runs per frame while the deck plays).
-    expect(spectral).toContain('}, [data, palette, draw, partsKey, unsure, theme]);');
+    expect(spectral).toContain('}, [data, palette, draw, partsKey, unsure, theme, accent]);');
     expect(spectral.slice(spectral.indexOf('const draw = useCallback'), spectral.indexOf('useEffect(() => {'))).not.toContain('paintParts');
   });
 });

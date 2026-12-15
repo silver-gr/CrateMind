@@ -1,5 +1,6 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
+import { useColorPalette } from "../../lib/colorPalette";
 import { type Theme, useTheme } from "../../lib/theme";
 
 // The neon mark is WebGL2 and its own chunk: the plain mark shows until it is in, and where it cannot run.
@@ -50,6 +51,16 @@ const NEON: Record<Theme, { ink: string; rest: number; lit: number; colors: stri
 export function PageMark({ decksTop = false }: { decksTop?: boolean }) {
   const { pathname } = useLocation();
   const [theme] = useTheme();
+  const palette = useColorPalette();
+  // The WebGL texture is built from literal CSS colours. Resolve the same stops as the wordmark.
+  const colors = useMemo(() => {
+    if (palette === "quiet" || typeof document === "undefined") return NEON[theme].colors;
+    const style = getComputedStyle(document.documentElement);
+    const action = style.getPropertyValue("--cm-cyan").trim();
+    const secondary = style.getPropertyValue("--cm-violet").trim();
+    const tail = style.getPropertyValue(theme === "dark" ? "--cm-bg-2" : "--cm-text").trim();
+    return theme === "dark" ? [NEON.dark.ink, action, secondary, tail] : [action, secondary, tail];
+  }, [theme, palette]);
   const [plain, setPlain] = useState(false);
   if (!hasPageMark(pathname)) return null;
   const neon = NEON[theme] ?? NEON.dark;
@@ -65,7 +76,7 @@ export function PageMark({ decksTop = false }: { decksTop?: boolean }) {
       <div className="-mr-[94px] -mb-[104px] aspect-square h-[min(488px,93%)] shrink-0">
         {plain ? still : (
           <Suspense fallback={still}>
-            <NeonLogo src="/logo-mark.svg" scale={MARK_SCALE} baseColor={neon.ink} colors={neon.colors} opacity={neon.lit} restOpacity={neon.rest / neon.lit}
+            <NeonLogo src="/logo-mark.svg" scale={MARK_SCALE} baseColor={neon.ink} colors={colors} opacity={neon.lit} restOpacity={neon.rest / neon.lit}
               radius={MARK_GLOW} softness={MARK_SOFTNESS} idle="none" igniteOnClick={false} igniteOnShow tourEvery={MARK_TOUR_EVERY_S} tourSeconds={MARK_TOUR_S}
               onUnsupported={() => setPlain(true)} />
           </Suspense>

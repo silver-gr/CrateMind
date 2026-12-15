@@ -1,5 +1,5 @@
 import type { DetailWaveform } from "./detailWaveform";
-import { waveformColor, type WavePaletteId } from "./wavePalette";
+import { isLightWavePalette, waveformColor, type WavePaletteId } from "./wavePalette";
 
 export const OVERVIEW_MAX_WIDTH = 4096;
 export const OVERVIEW_MAX_HEIGHT = 512;
@@ -91,7 +91,7 @@ export function renderOverviewRGBA(w: DetailWaveform, width: number, height: num
   const summary = overviewSummary(w);
   const q = Math.min(.95, Math.pow(.1, 10 * w.duration / width));
   const half = height / 2;
-  const paper = palette === "cratemind-light", glowGain = paper ? -160 : 255, base: [number, number, number] = [0, 0, 0];
+  const paper = isLightWavePalette(palette), glowGain = paper ? -160 : 255, base: [number, number, number] = [0, 0, 0];
   let previousRms = 0, previousPeak = 0, previousRed = 0, previousGreen = 0, previousBlue = 0;
   for (let x = 0; x < width; x++) {
     const lo = Math.max(0, Math.min(summary.bins - 1, Math.floor((x - .5) * summary.bins / width)));

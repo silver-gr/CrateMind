@@ -1,0 +1,143 @@
+/* Quiet Void stays in index.css. These are colour roles, independent of dark/light/system.
+   The existing cyan and violet slots carry actions and secondary accents throughout the app. */
+[data-palette="copper"] {
+  --cm-surface-h: 53;
+  --cm-action-h: 47;
+  --cm-secondary-h: 83;
+  --cm-other-deck-h: 154;
+  --cm-ramp1-from: 85;
+  --cm-ramp1-span: -51;
+  --cm-ramp2-from: 236;
+  --cm-ramp2-span: 25;
+  --cm-edge-h: 251;
+  --cm-groove-h: 154;
+  --cm-drop-h: 43;
+}
+[data-palette="forest"] {
+  --cm-surface-h: 155;
+  --cm-action-h: 148;
+  --cm-secondary-h: 109;
+  --cm-other-deck-h: 58;
+  --cm-ramp1-from: 149;
+  --cm-ramp1-span: -50;
+  --cm-ramp2-from: 86;
+  --cm-ramp2-span: -72;
+  --cm-edge-h: 248;
+  --cm-groove-h: 148;
+  --cm-drop-h: 70;
+}
+[data-palette="cobalt"] {
+  --cm-surface-h: 255;
+  --cm-action-h: 255;
+  --cm-secondary-h: 62;
+  --cm-other-deck-h: 72;
+  --cm-ramp1-from: 88;
+  --cm-ramp1-span: -55;
+  --cm-ramp2-from: 231;
+  --cm-ramp2-span: 31;
+  --cm-edge-h: 147;
+  --cm-groove-h: 254;
+  --cm-drop-h: 63;
+}
+
+/* The transition editor has an explicitly dark stage even in light mode. Swatches in Settings
+   have their own data-theme and data-palette, so switching never recolours the other samples. */
+[data-palette]:not([data-palette="quiet"]),
+:root[data-palette]:not([data-palette="quiet"]) [data-theme="dark"]:not([data-palette]) {
+  --cm-bg-2: oklch(0.212 0.011 var(--cm-surface-h));
+  --cm-panel: oklch(0.242 0.014 var(--cm-surface-h));
+  --cm-panel-2: oklch(0.278 0.016 var(--cm-surface-h));
+  --cm-well: oklch(0.16 0.009 var(--cm-surface-h) / 0.84);
+  --cm-glass: oklch(0.242 0.014 var(--cm-surface-h) / 0.96);
+  --cm-glass-strong: oklch(0.278 0.016 var(--cm-surface-h) / 0.98);
+  --cm-overlay: oklch(0.278 0.016 var(--cm-surface-h) / 0.97);
+  --cm-text: oklch(0.945 0.009 var(--cm-surface-h));
+  --cm-muted: oklch(0.775 0.014 var(--cm-surface-h));
+  --cm-faint: oklch(0.695 0.015 var(--cm-surface-h));
+  --cm-cyan: oklch(0.795 0.131 var(--cm-action-h));
+  --cm-violet: oklch(0.805 0.108 var(--cm-secondary-h));
+  --cm-blue: oklch(0.765 0.088 241);
+  --cm-magenta: oklch(0.755 0.125 359);
+  --cm-chartreuse: oklch(0.84 0.143 125);
+  --cm-amber: oklch(0.865 0.148 91);
+  --cm-rose: oklch(0.749 0.16 18);
+  /* Preserve the tempo scale, but give its numbers less saturation than active controls. */
+  --cm-bpm-chroma: 0.075;
+  --cm-meter-ramp1: 0.81 0.142;
+  --cm-meter-ramp2: 0.74 0.112;
+
+  --cm-deck-a-lit: oklch(0.813 0.168 var(--cm-action-h));
+  --cm-deck-b-lit: oklch(0.846 0.16 var(--cm-other-deck-h));
+  --cm-deck-a: var(--cm-deck-a-lit);
+  --cm-deck-b: var(--cm-deck-b-lit);
+  --cm-playhead: var(--cm-deck-a);
+  --cm-cap: oklch(0.36 0.018 var(--cm-surface-h));
+  --cm-wave-bg: oklch(0.138 0.011 var(--cm-surface-h));
+  --cm-wave-bg-translucent: oklch(0.138 0.011 var(--cm-surface-h) / var(--cm-wave-clear, 0.45));
+  --cm-part-edge: oklch(0.77 0.111 var(--cm-edge-h));
+  --cm-part-groove: oklch(0.79 0.131 var(--cm-groove-h));
+  --cm-part-drop: oklch(0.816 0.165 var(--cm-drop-h));
+  --cm-part-break: oklch(0.751 0.025 var(--cm-surface-h));
+  --cm-part-down: oklch(0.815 0.113 107);
+  --cm-part-build: oklch(0.76 0.134 13);
+
+  --cm-focus: oklch(0.795 0.131 var(--cm-action-h) / 0.75);
+  --cm-selection: oklch(0.795 0.131 var(--cm-action-h) / 0.26);
+  --cm-wordmark-mid: color-mix(in oklab, var(--cm-cyan), var(--cm-violet));
+  --cm-aurora-static:
+    radial-gradient(65rem 45rem at 13% 3%, oklch(0.42 0.089 var(--cm-action-h) / 0.3), transparent 68%),
+    radial-gradient(57rem 38rem at 94% 0%, oklch(0.45 0.074 var(--cm-secondary-h) / 0.21), transparent 68%),
+    radial-gradient(61rem 41rem at 55% 111%, oklch(0.34 0.067 var(--cm-surface-h) / 0.32), transparent 64%);
+}
+
+[data-palette]:not([data-palette="quiet"])[data-theme="light"] {
+  --cm-bg-2: oklch(0.978 0.005 var(--cm-surface-h));
+  --cm-panel: oklch(0.992 0.003 var(--cm-surface-h));
+  --cm-panel-2: oklch(1 0 0);
+  --cm-well: oklch(0.936 0.009 var(--cm-surface-h) / 0.85);
+  --cm-glass: oklch(0.992 0.003 var(--cm-surface-h) / 0.96);
+  --cm-glass-strong: oklch(1 0 0 / 0.98);
+  --cm-overlay: oklch(1 0 0 / 0.97);
+  --cm-text: oklch(0.204 0.016 var(--cm-surface-h));
+  --cm-muted: oklch(0.413 0.018 var(--cm-surface-h));
+  --cm-faint: oklch(0.48 0.023 var(--cm-surface-h));
+  --cm-cyan: oklch(0.435 0.13 var(--cm-action-h));
+  --cm-violet: oklch(0.441 0.116 var(--cm-secondary-h));
+  --cm-blue: oklch(0.456 0.125 241);
+  --cm-magenta: oklch(0.46 0.145 359);
+  --cm-chartreuse: oklch(0.436 0.129 125);
+  --cm-amber: oklch(0.455 0.123 78);
+  --cm-rose: oklch(0.472 0.176 18);
+  --cm-meter-ramp1: 0.55 0.133;
+  --cm-meter-ramp2: 0.48 0.117;
+  --cm-deck-a: var(--cm-cyan);
+  --cm-deck-b: oklch(0.43 0.135 var(--cm-other-deck-h));
+  --cm-cap: oklch(0.995 0.002 var(--cm-surface-h));
+  --cm-wave-bg: oklch(1 0 0 / 0.72);
+  --cm-wave-bg-translucent: oklch(1 0 0 / calc(var(--cm-wave-clear, 0.45) - 0.03));
+  --cm-part-edge: oklch(0.43 0.116 var(--cm-edge-h));
+  --cm-part-groove: oklch(0.435 0.135 var(--cm-groove-h));
+  --cm-part-drop: oklch(0.45 0.157 var(--cm-drop-h));
+  --cm-part-break: oklch(0.423 0.033 var(--cm-surface-h));
+  --cm-part-down: oklch(0.448 0.108 107);
+  --cm-part-build: oklch(0.46 0.144 13);
+  --cm-focus: oklch(0.435 0.13 var(--cm-action-h) / 0.76);
+  --cm-selection: oklch(0.435 0.13 var(--cm-action-h) / 0.19);
+  --cm-aurora-static:
+    radial-gradient(65rem 45rem at 13% 3%, oklch(0.8 0.083 var(--cm-action-h) / 0.24), transparent 68%),
+    radial-gradient(57rem 38rem at 94% 0%, oklch(0.87 0.072 var(--cm-secondary-h) / 0.24), transparent 68%),
+    radial-gradient(61rem 41rem at 55% 111%, oklch(0.86 0.059 var(--cm-surface-h) / 0.2), transparent 64%);
+}
+
+:root[data-palette]:not([data-palette="quiet"]) .cm-tip { --cm-cyan: var(--cm-deck-a-lit); }
+:root[data-palette]:not([data-palette="quiet"])[data-theme="light"] .cm-wordmark {
+  --cm-wordmark-glint: oklch(0.825 0.119 var(--cm-action-h) / 0.95);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-palette]:not([data-palette="quiet"])[data-theme],
+  :root[data-palette]:not([data-palette="quiet"]) [data-theme="dark"] {
+    --cm-glass: var(--cm-panel);
+    --cm-glass-strong: var(--cm-panel-2);
+    --cm-overlay: var(--cm-panel-2);
+  }
+}

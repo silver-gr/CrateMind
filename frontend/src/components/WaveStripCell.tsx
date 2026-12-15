@@ -1,7 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { SECTION_STRIP_UNSURE_ALPHA } from "../lib/deckScroll";
 import { cn } from "../lib/cn";
-import { SECTION_COLOR, sectionSpans, type SectionSpan } from "../lib/sectionSpans";
+import type { ColorPalette } from "../lib/colorPalette";
+import { partColour, SECTION_COLOR, sectionSpans, type SectionSpan } from "../lib/sectionSpans";
 import type { Theme } from "../lib/theme";
 import { mapBlocks, STRUCTURE_SURE, structureDuration, structureSummary, type SectionKind, type StructureSummary } from "../lib/trackStructure";
 import { useStructureSummary } from "../lib/trackStructureStore";
@@ -52,22 +53,6 @@ function subscribeRatio(listener: () => void) {
 }
 const usePixelRatio = () => useSyncExternalStore(subscribeRatio, ratio, () => 1);
 
-// Canvas cannot read CSS variables: each part colour is resolved once per theme, and kept only once it is not empty (a
-// read before the stylesheet settled is tried again on the next draw).
-const partColours = new Map<string, string>();
-function partColour(theme: Theme, kind: SectionKind): string {
-  const value = SECTION_COLOR[kind];
-  const name = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
-  if (!name) return value;
-  const key = `${theme}:${name}`;
-  let resolved = partColours.get(key);
-  if (!resolved) {
-    resolved = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    if (resolved) partColours.set(key, resolved);
-  }
-  return resolved;
-}
-
 /** The track's structure as the cell shows it: the last one it had for this track stays while an analysis's new answer is
  *  on its way (the store forgets every structure when an analysis finishes), so the colours do not blink. */
 function useCellStructure(trackId: number): StructureSummary | null | undefined {
@@ -79,7 +64,7 @@ function useCellStructure(trackId: number): StructureSummary | null | undefined 
 }
 
 type CellProps = {
-  trackId: number; width: number; height?: number; palette: WavePaletteId; theme: Theme;
+  trackId: number; width: number; height?: number; palette: WavePaletteId; theme: Theme; accent?: ColorPalette;
   /** `track.duration`: the block fallback's length when the track has no strip. */
   duration?: number | null;
   tabIndex?: number;
@@ -94,7 +79,7 @@ type CellProps = {
  * the track from the time clicked (the cell takes that click; a click with a modifier stays the row's: the selection, the
  * Mac's menu); without it a click is the row's (it opens the track), so the cell takes none itself.
  */
-export function WaveStripCell({ trackId, width, height = 26, palette, theme, duration, tabIndex = 0, onPick }: CellProps) {
+export function WaveStripCell({ trackId, width, height = 26, palette, theme, accent = "quiet", duration, tabIndex = 0, onPick }: CellProps) {
   const strip = useWaveStrip(trackId);
   const structure = useCellStructure(trackId);
   // Nothing until both are known: the two stores answer in either order, and drawing one before the other would flash
@@ -102,7 +87,7 @@ export function WaveStripCell({ trackId, width, height = 26, palette, theme, dur
   if (strip === undefined || structure === undefined) return null;
   const sections = structure && structure.sections.length ? structure : null;   // no sections counts as no structure
   const unsure = !!sections && !(sections.quality >= STRUCTURE_SURE);
-  if (strip) return <StripCanvas strip={strip} structure={sections} unsure={unsure} width={width} height={height} palette={palette} theme={theme} tabIndex={tabIndex} onPick={onPick} />;
+  if (strip) return <StripCanvas strip={strip} structure={sections} unsure={unsure} width={width} height={height} palette={palette} theme={theme} accent={accent} tabIndex={tabIndex} onPick={onPick} />;
   if (!sections) return null;   // neither
   const length = duration != null && duration > 0 ? duration : structureDuration(sections.sections);
   return <PartBlocks structure={sections} unsure={unsure} duration={length} width={width} height={height} tabIndex={tabIndex} onPick={length > 0 ? onPick : undefined} />;
@@ -183,8 +168,8 @@ function useWavePoint(duration: number, spans: readonly SectionSpan[], unsure: b
 
 const WAVE_FOCUS = "cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-cm-cyan";
 
-function StripCanvas({ strip, structure, unsure, width, height, palette, theme, tabIndex, onPick }: {
-  strip: WaveStrip; structure: StructureSummary | null; unsure: boolean; width: number; height: number; palette: WavePaletteId; theme: Theme;
+function StripCanvas({ strip, structure, unsure, width, height, palette, theme, accent, tabIndex, onPick }: {
+  strip: WaveStrip; structure: StructureSummary | null; unsure: boolean; width: number; height: number; palette: WavePaletteId; theme: Theme; accent: ColorPalette;
   tabIndex: number; onPick?: (seconds: number) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -206,14 +191,14 @@ function StripCanvas({ strip, structure, unsure, width, height, palette, theme, 
     for (const column of partColumns(spans, strip.duration, w)) {
       // A colour the engine refuses (an old WebKit without oklch()) leaves the fill as it was: that part keeps its own colours.
       context.fillStyle = "#000";
-      const colour = partColour(theme, column.kind);
+      const colour = partColour(column.kind, theme);
       if (colour) context.fillStyle = colour;
       if (context.fillStyle === "#000000") continue;
       context.fillRect(column.x, 0, column.w, h);
     }
     context.globalCompositeOperation = "source-over";
     context.globalAlpha = 1;
-  }, [strip, spans, unsure, theme, cssWidth, cssHeight, palette, dpr]);
+  }, [strip, spans, unsure, theme, accent, cssWidth, cssHeight, palette, dpr]);
   const label = cellLabel(strip.duration, structure);
   const { handlers, overlay } = useWavePoint(strip.duration, spans, unsure, label, tabIndex, onPick);
   return (

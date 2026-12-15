@@ -3,6 +3,7 @@ import type { DetailWaveform } from "../../lib/detailWaveform";
 import { renderOverviewRGBA, OVERVIEW_MAX_WIDTH, OVERVIEW_MAX_HEIGHT } from "../../lib/overviewWaveform";
 import { usePref } from "../../lib/prefs";
 import { useTheme } from "../../lib/theme";
+import { useColorPalette } from "../../lib/colorPalette";
 import { wavePaletteId } from "../../lib/wavePalette";
 import { partColour } from "../../lib/sectionSpans";
 import { SECTION_STRIP_UNSURE_ALPHA } from "../../lib/deckScroll";
@@ -61,7 +62,8 @@ export function SpectralOverview({ data, progress = 0, className, drawRef, parts
   const bitmap = useRef<HTMLCanvasElement | null>(null);
   const [palettePref] = usePref("waveformPalette");
   const [theme] = useTheme();
-  const palette = wavePaletteId(palettePref, theme);
+  const accent = useColorPalette();
+  const palette = wavePaletteId(palettePref, theme, accent);
   // The bitmap is rebuilt on a change of the parts' content, never of a new array with the same parts (the host
   // re-renders at the deck's timeupdate while it plays).
   const partsKey = useMemo(() => (parts?.length ? parts.map(p => `${p.start}:${p.end}:${p.kind}`).join("|") : ""), [parts]);
@@ -116,7 +118,7 @@ export function SpectralOverview({ data, progress = 0, className, drawRef, parts
       window.removeEventListener("resize", build);
       bitmap.current = null;
     };
-  }, [data, palette, draw, partsKey, unsure, theme]);
+  }, [data, palette, draw, partsKey, unsure, theme, accent]);
 
   useEffect(() => {
     if (drawRef) drawRef.current = draw;

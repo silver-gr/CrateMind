@@ -205,6 +205,8 @@ Two controllers are supported, the Numark Mixtrack Platinum FX and the Pioneer D
 
 ### Desktop and web
 
+In «Ρυθμίσεις» › «Εμφάνιση» › «Χρωματική παλέτα» (Settings › Appearance › Colour palette), choose Quiet Void, «Χαλκός» (Copper), «Δάσος» (Forest) or «Κοβάλτιο» (Cobalt). The choice takes effect immediately and stays on this device when you change the theme or background. CrateMind waveforms follow the palette. The djay option keeps the frequency colours.
+
 | | Desktop | Web (development environment) |
 |---|---|---|
 | Technology | Tauri 2, embedded Python backend | FastAPI on `:8000` + Vite on `:5173` |

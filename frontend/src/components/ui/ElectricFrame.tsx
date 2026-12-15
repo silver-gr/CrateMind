@@ -2,6 +2,7 @@ import { type ReactNode, useMemo } from "react";
 import { useReducedMotion } from "motion/react";
 import ElectricBorder from "../ElectricBorder";
 import { usePref } from "../../lib/prefs";
+import { useColorPalette } from "../../lib/colorPalette";
 import { useTheme } from "../../lib/theme";
 
 /**
@@ -9,7 +10,7 @@ import { useTheme } from "../../lib/theme";
  * hero. Reduced-motion (OS or pref) → a static themed glow border instead of the
  * RAF-driven canvas. `borderRadius` must match the wrapped surface (hero = 16).
  * It follows a theme token (default --cm-chartreuse), resolved to a hex
- * on each theme change (ElectricBorder needs a hex for hexToRgba). The fallbacks
+ * on each appearance or palette change (ElectricBorder needs a hex for hexToRgba). The fallbacks
  * (default Night #b1ef4a, Solar #2d7000) only apply where no canvas is available.
  * `active` fades the frame in and out; the decks pass their colour token and a thicker line.
  */
@@ -57,9 +58,10 @@ export function ElectricFrame({
   const osReduce = useReducedMotion();
   const [prefReduce] = usePref("reduceMotion");
   const [theme] = useTheme();
-  // setTheme toggles the <html> class before notifying listeners, so the token is current here.
+  const accent = useColorPalette();
+  // The theme and palette update the root before notifying their subscribers.
   const fallbackHex = theme === "light" ? fallback.light : fallback.dark;
-  const tone = useMemo(() => resolveToken(token, fallbackHex), [token, fallbackHex, theme]);
+  const tone = useMemo(() => resolveToken(token, fallbackHex), [token, fallbackHex, theme, accent]);
 
   if (osReduce || prefReduce) {
     return (

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./styles/deck.css";
+@import "./styles/palettes.css";
 @import "./styles/primitives.css";
 @import "./styles/shell.css";
 @import "./styles/bento.css";
@@ -1268,7 +1269,7 @@ body {
   color: transparent;
   background-image:
     linear-gradient(100deg, transparent 44%, var(--cm-wordmark-glint) 50%, transparent 56%),
-    linear-gradient(95deg, var(--cm-cyan), var(--cm-blue) 52%, var(--cm-violet));
+    linear-gradient(95deg, var(--cm-cyan), var(--cm-wordmark-mid, var(--cm-blue)) 52%, var(--cm-violet));
   background-size: 250% 100%, 100% 100%;
   background-position: 150% 0, 0 0;
   background-repeat: no-repeat;

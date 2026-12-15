@@ -5,6 +5,7 @@
 // change part together.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { Tip } from "./ui/tooltip";
+import { useColorPalette } from "../lib/colorPalette";
 import { cn } from "../lib/cn";
 import { ChevronLeft, ChevronRight } from "../lib/icons";
 import { getDeckPlayState, subscribeDeckPlayState } from "../lib/lastPlayingDeck";
@@ -197,11 +198,12 @@ function standKey(io: PhraseIo): string {
 /**
  * The live panel. Its text is read every 250 ms (never while the page is hidden) and drawn again only when it changed; the
  * rulers are drawn then when a deck moved or the text changed, 30 times a second while a deck plays, and after a resize, a
- * theme change or a new playhead share.
+ * palette or theme change, or a new playhead share.
  */
 export default function PhraseMeterStrip({ fill }: { fill?: boolean }) {
   const io = useMemo(() => keptStructureIo(), []);
   const [theme] = useTheme();
+  const accent = useColorPalette();
   const [playhead] = usePref("waveformPlayhead");
   const share = playheadShare(playhead);
   const canvases = useRef<Record<DeckId, HTMLCanvasElement | null>>({ A: null, B: null });
@@ -232,8 +234,8 @@ export default function PhraseMeterStrip({ fill }: { fill?: boolean }) {
     setInterval: (fn, ms) => window.setInterval(fn, ms),
     clearInterval: handle => window.clearInterval(handle as number),
   }), []);
-  // A new theme or playhead share: draw at once.
-  useEffect(() => { draw.current(); }, [share, theme]);
+  // Redraw at rest too, when the palette, appearance or playhead share changes.
+  useEffect(() => { draw.current(); }, [share, theme, accent]);
   useEffect(() => {
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => draw.current());

@@ -11,5 +11,5 @@ export function bpmColor(value?: number | null): string | undefined {
   const bpm = Math.max(135, Math.min(250, value));
   const band = bands.find(b => bpm < b.max) ?? bands[4];
   const fraction = (bpm - band.min) / (band.max - band.min);
-  return `oklch(var(--cm-key-lightness, 0.76) 0.17 ${band.hue + (band.end - band.hue) * fraction})`;
+  return `oklch(var(--cm-key-lightness, 0.76) var(--cm-bpm-chroma, 0.17) ${band.hue + (band.end - band.hue) * fraction})`;
 }

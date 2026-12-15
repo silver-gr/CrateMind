@@ -10,7 +10,8 @@ import { Disc3 } from "@/lib/icons";
  * 3. Keeps module-level memory sets for failed and loaded artwork to eliminate duplicate requests.
  * 4. Falls back to deterministic neon gradient tile keyed on seed if no artwork exists or during load.
  */
-const HUES = [205, 252, 300, 340, 128, 78, 18]; // cm cyan/blue/violet/magenta/chartreuse/amber/rose
+// Only the generated cover follows appearance. Keep each seed in its original slot.
+const HUES = ["var(--cm-action-h, 205)", 252, "var(--cm-secondary-h, 300)", 340, 128, 78, 18];
 
 // Module-level caches to avoid repeating failed requests or flashing re-renders across virtualized rows
 const failedArtworkIds = new Set<number>();

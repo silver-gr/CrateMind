@@ -83,7 +83,7 @@ export function AudioWaveform({ data, progress = 0, className, played = "var(--c
     const observer = new ResizeObserver(build);
     observer.observe(el);
     const theme = new MutationObserver(build);
-    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme", "data-palette"] });
     window.addEventListener("resize", build);
     build();
     return () => { observer.disconnect(); theme.disconnect(); window.removeEventListener("resize", build); };

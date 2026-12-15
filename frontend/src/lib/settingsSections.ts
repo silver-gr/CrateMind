@@ -1,4 +1,5 @@
 /** Settings window navigation: the toolbar's sections, the groups inside them that links land on, and the search. */
+import { COLOR_PALETTES } from "./colorPalette";
 
 export type SettingsSectionId =
   | "general"
@@ -27,7 +28,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "appearance",
     label: "Εμφάνιση",
-    keywords: "θέμα νυχτερινό κενό ηλιακό φως night solar φόντο πυκνότητα μειωμένη κίνηση σύμπτυξη πλαϊνής μπάρας κυματομορφή κυματομορφές μεταφοράς χρώματα συχνότητες θέση decks eq μέρη του track μέρη κομματιού στήλες αρχείων πίνακας ζώνες μπάρα αριθμός ενέργεια σκοτεινότητα μελωδία φράσεις φράση γραμμή φράσεων επισήμανση μερών αρίθμηση bars ανά φράση συνεχής μέρη του track milkdrop projectm presets οπτικά χρόνος ανά preset ρυθμός καρέ fps ανάλυση αγαπημένα διαφάνεια διάφανο διαφανές see-through επιφάνεια εργασίας κάρτες επάνω μπάρα ολόκληρα tracks κορυφή κυλιόμενες decks στην κορυφή",
+    // Include each visible choice so a search can land on the palette row from another section.
+    keywords: COLOR_PALETTES.map(p => p.label).join(" ") + " χρωματική παλέτα παλέτες θέμα νυχτερινό κενό ηλιακό φως night solar φόντο πυκνότητα μειωμένη κίνηση σύμπτυξη πλαϊνής μπάρας κυματομορφή κυματομορφές μεταφοράς χρώματα συχνότητες θέση decks eq μέρη του track μέρη κομματιού στήλες αρχείων πίνακας ζώνες μπάρα αριθμός ενέργεια σκοτεινότητα μελωδία φράσεις φράση γραμμή φράσεων επισήμανση μερών αρίθμηση bars ανά φράση συνεχής μέρη του track milkdrop projectm presets οπτικά χρόνος ανά preset ρυθμός καρέ fps ανάλυση αγαπημένα διαφάνεια διάφανο διαφανές see-through επιφάνεια εργασίας κάρτες επάνω μπάρα ολόκληρα tracks κορυφή κυλιόμενες decks στην κορυφή",
   },
   {
     id: "decks",
