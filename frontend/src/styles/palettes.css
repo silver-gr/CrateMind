@@ -39,6 +39,19 @@
   --cm-groove-h: 254;
   --cm-drop-h: 63;
 }
+[data-palette="custom"] {
+  --cm-surface-h: 260;
+  --cm-action-h: var(--cm-custom-a-h);
+  --cm-secondary-h: var(--cm-custom-b-h);
+  --cm-other-deck-h: var(--cm-secondary-h);
+  --cm-ramp1-from: var(--cm-secondary-h);
+  --cm-ramp1-span: -24;
+  --cm-ramp2-from: var(--cm-action-h);
+  --cm-ramp2-span: 22;
+  --cm-edge-h: 245;
+  --cm-groove-h: var(--cm-action-h);
+  --cm-drop-h: var(--cm-secondary-h);
+}
 
 /* The transition editor has an explicitly dark stage even in light mode. Swatches in Settings
    have their own data-theme and data-palette, so switching never recolours the other samples. */
@@ -90,7 +103,7 @@
     radial-gradient(61rem 41rem at 55% 111%, oklch(0.34 0.067 var(--cm-surface-h) / 0.32), transparent 64%);
 }
 
-[data-palette]:not([data-palette="quiet"])[data-theme="light"] {
+:where([data-palette]):not([data-palette="quiet"])[data-theme="light"] {
   --cm-bg-2: oklch(0.978 0.005 var(--cm-surface-h));
   --cm-panel: oklch(0.992 0.003 var(--cm-surface-h));
   --cm-panel-2: oklch(1 0 0);
@@ -127,6 +140,25 @@
     radial-gradient(65rem 45rem at 13% 3%, oklch(0.8 0.083 var(--cm-action-h) / 0.24), transparent 68%),
     radial-gradient(57rem 38rem at 94% 0%, oklch(0.87 0.072 var(--cm-secondary-h) / 0.24), transparent 68%),
     radial-gradient(61rem 41rem at 55% 111%, oklch(0.86 0.059 var(--cm-surface-h) / 0.2), transparent 64%);
+}
+
+/* The picker keeps the exact sRGB inputs. Only the displayed ink adapts to the surface.
+   The dark range also applies to the permanently dark transition stage and tooltip ink. */
+[data-palette="custom"][data-theme],
+:root[data-palette="custom"][data-theme] [data-theme="dark"]:not([data-palette]) {
+  --cm-deck-a-lit: oklch(clamp(0.77, var(--cm-custom-a-l), 0.94) min(0.18, var(--cm-custom-a-c)) var(--cm-action-h));
+  --cm-deck-b-lit: oklch(clamp(0.77, var(--cm-custom-b-l), 0.94) min(0.18, var(--cm-custom-b-c)) var(--cm-secondary-h));
+  --cm-cyan: var(--cm-deck-a-lit);
+  --cm-violet: var(--cm-deck-b-lit);
+  --cm-part-groove: var(--cm-cyan);
+  --cm-part-drop: var(--cm-violet);
+  --cm-focus: color-mix(in srgb, var(--cm-cyan) 75%, transparent);
+  --cm-selection: color-mix(in srgb, var(--cm-cyan) 24%, transparent);
+}
+[data-palette="custom"][data-theme="light"] {
+  --cm-cyan: oklch(clamp(0.31, var(--cm-custom-a-l), 0.45) min(0.15, var(--cm-custom-a-c)) var(--cm-action-h));
+  --cm-violet: oklch(clamp(0.31, var(--cm-custom-b-l), 0.45) min(0.15, var(--cm-custom-b-c)) var(--cm-secondary-h));
+  --cm-deck-b: var(--cm-violet);
 }
 
 :root[data-palette]:not([data-palette="quiet"]) .cm-tip { --cm-cyan: var(--cm-deck-a-lit); }

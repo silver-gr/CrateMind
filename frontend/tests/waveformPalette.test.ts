@@ -27,6 +27,21 @@ const ALTERNATE_PALETTES = ['copper', 'forest', 'cobalt'] as const;
 const THEMES = ['dark', 'light'] as const;
 
 describe('palette ids', () => {
+  test('editing either custom colour repaints cached waves and leaves frequency RGB alone', () => {
+    const pairs = ['custom-#F59A46-#B8E650', 'custom-#00AAFF-#B8E650', 'custom-#00AAFF-#CC2222'] as const;
+    for (const theme of THEMES) {
+      const ids = pairs.map(pair => wavePaletteId('theme', theme, pair));
+      expect(new Set(ids.map(id => tileKey(1, 'same', id, 100, 40, 2, 0))).size).toBe(3);
+      const low = (id: WavePaletteId) => waveformColor(255, 0, 0, id);
+      const mid = (id: WavePaletteId) => waveformColor(0, 255, 102, id);
+      const first = low(ids[0]);
+      expect(low(ids[1])).not.toEqual(first);
+      expect(mid(ids[1])).not.toEqual(mid(ids[2]));
+      expect(distance(mid(ids[1]), waveformColor(0, 40, 255, ids[1]))).toBeGreaterThan(.1);
+      expect(low(ids[0])).toEqual(first);
+      for (const pair of pairs) expect(wavePaletteId('frequency', theme, pair)).toBe('frequency');
+    }
+  });
   test('the pref and the app theme give three different ids; the frequency colours ignore the theme', () => {
     expect(wavePaletteId('theme', 'dark')).toBe('cratemind-dark');
     expect(wavePaletteId('theme', 'light')).toBe('cratemind-light');

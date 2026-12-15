@@ -42,7 +42,8 @@ describe('the wiring', () => {
   test('«Μέρη» stops the EQ recolour at the source', () => {
     expect(src).toContain('const [followEqPref] = usePref("waveformFollowEq");');
     expect(src).toContain('const followEq = followEqPref && laneColor !== "sections";');
-    expect(src).toContain('useEffect(() => { tiles.current.clear(); densityQueue.current?.reset(); }, [palette, followEq]);');
+    expect(src).toContain('useEffect(() => { tiles.current.clear(); densityQueue.current?.reset(); }, [followEq]);');
+    expect(src).toContain('painted.set(newPrefix + key.slice(oldPrefix.length), tile)');
     expect(src.split('eqDeck: followEq ? eqDeck : undefined').length - 1).toBe(2);
   });
 

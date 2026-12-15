@@ -227,7 +227,7 @@ describe('the colour row of a lane tile', () => {
   }
   const width = 96, height = 3, pps = 140, start = .05;
   const tile = { width, height, startSeconds: start, pixelsPerSecond: pps, dpr: 1, digestHex: 'x', alpha: new Uint8Array(width * height).fill(255) };
-  const IDS: WavePaletteId[] = ['frequency', 'cratemind-dark', 'cratemind-light'];
+  const IDS: WavePaletteId[] = ['frequency', 'cratemind-dark', 'cratemind-light', 'custom-#F59A46-#B8E650-dark', 'custom-#FF2299-#112233-light'];
 
   test("with a flat EQ it is exactly the colours the tile is made with (the setting's off state), in every palette", () => {
     for (const id of IDS) {
@@ -254,14 +254,15 @@ describe('the colour row of a lane tile', () => {
 describe('the setting is on by default and, switched off, the lane keeps its own path', () => {
   const lane = readFileSync(new URL('../src/components/DeckScrollWaveform.tsx', import.meta.url), 'utf8');
   test('on by default (since 2026-11-30)', () => { expect(DEFAULT_PREFS.waveformFollowEq).toBe(true); });
-  test('tiles are still coloured by renderDensityTileRGBA; the EQ is read and tiles marked only with the setting on', () => {
+  test('a palette change keeps the current ink, with live EQ read only while enabled', () => {
     expect(lane).toContain('renderDensityTileRGBA(L.detail, density, L.palette)');
     expect(lane).toContain('eqDeck: followEq ? eqDeck : undefined');
-    expect(lane).toContain('if (L.eqDeck) tile.eq =');
+    expect(lane).toContain('ink: { start: density.startSeconds, pps: density.pixelsPerSecond, key: EQ_FLAT_KEY }');
+    expect(lane).toContain('recolourTile(tile.canvas, detail, tile.ink, palette, tile.ink.key)');
     expect(lane).toContain('} else eqLane.current.key = null;');
-    expect(lane).toContain('if (tile.eq && eq !== null && tile.eq.key !== eq)');
+    expect(lane).toContain('if (eq !== null && tile.ink.key !== eq)');
     expect(lane.match(/laneEqKey\(/g)!.length).toBe(1);
-    expect(lane.match(/recolourTile\(/g)!.length).toBe(1);
+    expect(lane.match(/recolourTile\(/g)!.length).toBe(2);
   });
   test('the tile key does not know the setting', () => {
     expect(readFileSync(new URL('../src/lib/deckScroll.ts', import.meta.url), 'utf8')).not.toContain('waveEq');

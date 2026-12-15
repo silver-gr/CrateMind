@@ -205,7 +205,9 @@ Two controllers are supported, the Numark Mixtrack Platinum FX and the Pioneer D
 
 ### Desktop and web
 
-In «Ρυθμίσεις» › «Εμφάνιση» › «Χρωματική παλέτα» (Settings › Appearance › Colour palette), choose Quiet Void, «Χαλκός» (Copper), «Δάσος» (Forest) or «Κοβάλτιο» (Cobalt). The choice takes effect immediately and stays on this device when you change the theme or background. CrateMind waveforms follow the palette. The djay option keeps the frequency colours.
+In «Ρυθμίσεις» › «Εμφάνιση» › «Χρωματική παλέτα» (Settings › Appearance › Colour palette), choose Quiet Void, «Χαλκός» (Copper), «Δάσος» (Forest), «Κοβάλτιο» (Cobalt) or «Προσωπική» (Custom). The choice takes effect immediately and stays on this device when you change the theme or background. CrateMind waveforms follow the palette. The djay option keeps the frequency colours.
+
+In «Προσωπική», click the colour square or type a hex code such as `#F59A46`. The main colour applies to controls and Deck A. CrateMind suggests a second colour for Deck B. Choosing your own turns off «Αυτόματο» (Automatic). The arrows swap the two colours. The app adjusts brightness for readability and remembers your colours when you try another palette.
 
 | | Desktop | Web (development environment) |
 |---|---|---|

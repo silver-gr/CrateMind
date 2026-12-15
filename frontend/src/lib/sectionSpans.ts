@@ -11,6 +11,7 @@ export const SECTION_COLOR: Record<SectionKind, string> = {
 // Canvas cannot read CSS variables: each part colour is resolved when first asked for, once per appearance and accent, and kept only once
 // it is not empty (a read before the stylesheet settled is tried again on the next draw). Never read at import.
 const partColours = new Map<string, string>();
+let cachedPalette = currentColorPalette();
 /**
  * A part's colour for a canvas `fillStyle`. A caller sets `fillStyle = "#000"`, then this colour, and skips the fill when
  * `fillStyle` still reads `#000000` (an engine without `oklch()`), so a part keeps its frequency colours instead of turning black.
@@ -19,7 +20,11 @@ export function partColour(kind: SectionKind, theme: Theme): string {
   const value = SECTION_COLOR[kind];
   const name = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
   if (!name) return value;
-  const key = `${theme}:${currentColorPalette()}:${name}`;
+  if (cachedPalette !== currentColorPalette()) {
+    partColours.clear();
+    cachedPalette = currentColorPalette();
+  }
+  const key = `${theme}:${name}`;
   let resolved = partColours.get(key);
   if (!resolved) {
     resolved = getComputedStyle(document.documentElement).getPropertyValue(name).trim();

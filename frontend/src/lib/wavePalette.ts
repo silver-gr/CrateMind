@@ -15,14 +15,17 @@
  * The low end is the deepest colour and the mids and highs the lightest, so the bands differ in more than hue. A broadband
  * column (a full drop) loses chroma, toward white on the dark screen and toward ink on the light one.
  */
-import type { ColorPalette } from "./colorPalette";
+import type { ColorPalette, PresetPalette } from "./colorPalette";
+import { accentLch } from "./customPalette";
 import type { Theme } from "./theme";
 
 /** The stored pref ("theme" is CrateMind's palette; the value's name is older than the palette). */
 export type WaveformPalette = "theme" | "frequency";
 /** Rendered-waveform cache identity, including appearance and accent for CrateMind colours. */
-type AlternatePalette = Exclude<ColorPalette, "quiet">;
-export type WavePaletteId = "frequency" | `${"cratemind" | AlternatePalette}-${Theme}`;
+type AlternatePalette = Exclude<PresetPalette, "quiet">;
+type FixedWave = `${"cratemind" | AlternatePalette}-${Theme}`;
+type CustomWave = `${Exclude<ColorPalette, PresetPalette>}-${Theme}`;
+export type WavePaletteId = "frequency" | FixedWave | CustomWave;
 
 export const wavePaletteId = (palette: WaveformPalette, theme: Theme, accent: ColorPalette = "quiet"): WavePaletteId =>
   palette === "frequency" ? "frequency" : `${accent === "quiet" ? "cratemind" : accent}-${theme}`;
@@ -158,7 +161,7 @@ function alternateSpec(base: PaletteSpec, accent: AlternatePalette): PaletteSpec
   };
 }
 
-const PALETTES: Record<Exclude<WavePaletteId, "frequency">, PaletteSpec> = {
+const PALETTES: Record<FixedWave, PaletteSpec> = {
   "cratemind-dark": CRATEMIND_DARK,
   "cratemind-light": CRATEMIND_LIGHT,
   "copper-dark": alternateSpec(CRATEMIND_DARK, "copper"),
@@ -169,7 +172,33 @@ const PALETTES: Record<Exclude<WavePaletteId, "frequency">, PaletteSpec> = {
   "cobalt-light": alternateSpec(CRATEMIND_LIGHT, "cobalt"),
 };
 
-const tables = new Map<PaletteSpec, Float32Array>();
+// Keep only the last custom pair. Dragging a colour picker must not retain one lookup table per colour.
+let custom: { id: CustomWave; spec: PaletteSpec } | undefined;
+function waveSpec(id: FixedWave | CustomWave): PaletteSpec {
+  if (id === custom?.id) return custom.spec;
+  if (isFixedWave(id)) return PALETTES[id];
+  const [, primary, secondary] = id.split("-");
+  const a = accentLch(primary), b = accentLch(secondary);
+  const base = isLightWavePalette(id) ? CRATEMIND_LIGHT : CRATEMIND_DARK;
+  // Bass takes A, mids take B and highs keep a light neutral edge. Cross neutral before
+  // changing hue, so opposite picks do not introduce a third saturated colour.
+  const spec: PaletteSpec = {
+    ...base,
+    stops: [
+      [0, Math.min(.18, a.c), a.h], [.16, 0, a.h], [.22, 0, b.h],
+      [.4, Math.min(.18, b.c), b.h], [.65, 0, b.h], [.74, 0, a.h],
+      [.83, Math.min(.09, a.c), a.h],
+    ].map(([at, chroma, hue]) => [at, paletteAt(base, at)[0], chroma, hue]),
+  };
+  custom = { id, spec };
+  return spec;
+}
+
+function isFixedWave(id: FixedWave | CustomWave): id is FixedWave {
+  return !id.startsWith("custom-");
+}
+
+const tables = new WeakMap<PaletteSpec, Float32Array>();
 function tableOf(spec: PaletteSpec): Float32Array {
   let table = tables.get(spec);
   if (!table) { table = buildTable(spec); tables.set(spec, table); }
@@ -203,5 +232,5 @@ export function paletteColor(r: number, g: number, b: number, spec: PaletteSpec,
 /** Shared by the deck lanes, overviews and Library strips. The frequency colours stay the measured RGB. */
 export function waveformColor(r: number, g: number, b: number, palette: WavePaletteId, out: [number, number, number] = [0, 0, 0]): [number, number, number] {
   if (palette === "frequency") { out[0] = r; out[1] = g; out[2] = b; return out; }
-  return paletteColor(r, g, b, PALETTES[palette], out);
+  return paletteColor(r, g, b, waveSpec(palette), out);
 }

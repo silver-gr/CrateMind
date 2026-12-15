@@ -1,8 +1,8 @@
 /**
  * The canvas side of «Η κυματομορφή ακολουθεί το EQ» (colour maths: `waveEq.ts`). A lane tile is alpha(x, y) × colour(x),
  * so a new EQ needs no new tile: one row of colours is drawn over the tile's own pixels with "source-atop", which
- * replaces the colour and keeps every pixel's alpha. Nothing here runs, and no tile carries anything extra, while the
- * setting is off.
+ * replaces the colour and keeps every pixel's alpha. Palette changes reuse the same strip painter with the tile's
+ * last EQ key, flat while EQ following is off.
  */
 import type { StretchDeck } from "./audio/stretchDeck";
 import type { DetailWaveform } from "./detailWaveform";
@@ -11,7 +11,7 @@ import type { DeckId } from "./player";
 import { eqKey, eqStripRGBA } from "./waveEq";
 import type { WavePaletteId } from "./wavePalette";
 
-/** What a tile remembers while the setting is on: where it starts, its density and the EQ its colours show. */
+/** Where a tile starts, its density and the EQ its colours show. */
 export interface TileEq { start: number; pps: number; key: number }
 
 const STAGE = [0, 0, 0, 0];

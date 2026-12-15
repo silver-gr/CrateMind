@@ -56,8 +56,8 @@ export interface DeckPlayback { position: number; rate: number; cueing?: boolean
 const PLAYHEAD = "var(--cm-playhead)";
 const PLAYHEAD_ON_BEAT = "var(--cm-deck-b)";
 
-/** `eq` exists only on tiles made while «Η κυματομορφή ακολουθεί το EQ» is on. */
-interface Tile { canvas: HTMLCanvasElement; bytes: number; eq?: TileEq }
+/** A palette edit reuses the tile's shape. With EQ following off, its ink stays at EQ_FLAT_KEY. */
+interface Tile { canvas: HTMLCanvasElement; bytes: number; ink: TileEq }
 
 /**
  * Scrolling signed-PCM density waveform under the playhead (the lane's centre by default). It owns no clock: the host rAF calls `drawRef.current()`
@@ -117,7 +117,7 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
     }
     return resolved;
   }
-  useEffect(() => { tiles.current.clear(); densityQueue.current?.reset(); }, [palette, followEq]);
+  useEffect(() => { tiles.current.clear(); densityQueue.current?.reset(); }, [followEq]);
   // «Η κυματομορφή ακολουθεί το EQ»: the EQ this frame draws (null while the setting is off), when tiles were last recoloured, one pending extra frame, and since when the deck plays.
   const eqLane = useRef({ key: null as number | null, painted: 0, frame: 0, playingSince: 0 });
   const frameSoon = () => { eqLane.current.frame ||= requestAnimationFrame(() => { eqLane.current.frame = 0; latestDraw.current(); }); };
@@ -299,6 +299,24 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
   drawRef.current = draw;
   const latestDraw = useRef(draw);
   latestDraw.current = draw;
+  const previousPalette = useRef(palette);
+  useLayoutEffect(() => {
+    const previous = previousPalette.current;
+    previousPalette.current = palette;
+    const { detail, trackId } = live.current;
+    if (!detail || previous === palette) return;
+    // The alpha mask is independent of colour. Repaint it before draw() requests a new set
+    // of density tiles, preserving the current EQ and LRU order. Discard stale source revisions.
+    const oldPrefix = tileKeyPrefix(trackId, detail.digestHex, previous);
+    const newPrefix = tileKeyPrefix(trackId, detail.digestHex, palette);
+    const painted = new Map<string, Tile>();
+    for (const [key, tile] of tiles.current) {
+      if (key.startsWith(oldPrefix) && recolourTile(tile.canvas, detail, tile.ink, palette, tile.ink.key)) {
+        painted.set(newPrefix + key.slice(oldPrefix.length), tile);
+      }
+    }
+    tiles.current = painted;
+  }, [palette]);
   if (!densityQueue.current) densityQueue.current = new DensityTileQueue({
     onTile: (request, density) => {
       const L = live.current;
@@ -309,8 +327,8 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
       const context = c.getContext("2d");
       if (!context) throw new Error("density canvas unavailable");
       context.putImageData(new ImageData(renderDensityTileRGBA(L.detail, density, L.palette), density.width, density.height), 0, 0);
-      const tile: Tile = { canvas: c, bytes: tileBytes(density.width, density.height) };
-      if (L.eqDeck) tile.eq = { start: density.startSeconds, pps: density.pixelsPerSecond, key: EQ_FLAT_KEY };
+      const tile: Tile = { canvas: c, bytes: tileBytes(density.width, density.height),
+        ink: { start: density.startSeconds, pps: density.pixelsPerSecond, key: EQ_FLAT_KEY } };
       tiles.current.set(request.key, tile);
       // Only canvases are retained; the alpha response becomes collectible here.
     },
@@ -358,9 +376,9 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
       if (tile) {
         tiles.current.delete(key); tiles.current.set(key, tile);
         if (isVisible) {
-          if (tile.eq && eq !== null && tile.eq.key !== eq) {
+          if (eq !== null && tile.ink.key !== eq) {
             if (!eqDue) { if (!eqLane.current.playingSince) frameSoon(); }
-            else if (recolourTile(tile.canvas, data, tile.eq, selectedPalette, eq)) { tile.eq.key = eq; eqPainted = true; }
+            else if (recolourTile(tile.canvas, data, tile.ink, selectedPalette, eq)) { tile.ink.key = eq; eqPainted = true; }
           }
           const d = tileDest(i, tileSec, position, cx, pxView * dpr);
           if (d.w > 0) ctx.drawImage(tile.canvas, 0, 0, TILE_WIDTH_PX, tileH, d.x, 0, d.w, ctx.canvas.height);
