@@ -3,7 +3,10 @@
 // tests/sectionStrip.test.tsx (Part O owns this file).
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { paintParts, type OverviewPart } from '../src/components/ui/SpectralOverview';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { SpectralOverview, paintParts, type OverviewPart } from '../src/components/ui/SpectralOverview';
+import type { DetailWaveform } from '../src/lib/detailWaveform';
 import { SECTION_STRIP_UNSURE_ALPHA } from '../src/lib/deckScroll';
 import { renderToString } from 'react-dom/server';
 import type { StructureSection, TrackStructure } from '../src/lib/trackStructure';
@@ -103,7 +106,7 @@ describe('the deck overview with the switch on and off', () => {
     expect(header).toContain('const colour = colourPref === "frequency" ? "frequency" : "sections";');
     expect(header).toContain('const strip = Boolean(sectionsOn) && !blocksOn && colour === "frequency";');
     const spectral = readFileSync(new URL('../src/components/ui/SpectralOverview.tsx', import.meta.url), 'utf8');
-    // Built in the bitmap effect only (never in `draw`, which runs per frame while the deck plays).
+    // Built in the bitmap effect only (never in `draw`, which only copies the bitmap to the canvas).
     expect(spectral).toContain('}, [data, palette, draw, partsKey, unsure, theme, accent]);');
     expect(spectral.slice(spectral.indexOf('const draw = useCallback'), spectral.indexOf('useEffect(() => {'))).not.toContain('paintParts');
   });
@@ -158,5 +161,108 @@ describe('the parts painted on the overview bitmap', () => {
     const { context, ops } = fake();
     paintParts(context as never, plain, [{ start: 0.5, end: 0.5001, kind: 'main' }], 400, 26, colour as never, false);
     expect(ops.filter(op => op[0] === 'fillRect')).toEqual([]);
+  });
+});
+
+describe('the still overview (performance, 2026-12-17)', () => {
+  const bytes = () => new Uint8Array(64).fill(120);
+  const WAVE: DetailWaveform = { version: 2, sampleRate: 44100, hop: 512, win: 1024, frames: 64, duration: 1, digestHex: '', rms: bytes(), peak: bytes(), red: bytes(), green: bytes(), blue: bytes() };
+  test('it is drawn when its bitmap is built (first, on a resize, new parts or another palette), never for the playhead', async () => {
+    let draws = 0;
+    const box = { width: 400, height: 26 };
+    const canvas = () => ({ clearRect() {}, putImageData() {}, fillRect() {}, drawImage() { draws++; }, fillStyle: '', globalAlpha: 1, globalCompositeOperation: 'source-over' });
+    class Host extends EventTarget {
+      readonly nodeType = 1;
+      readonly namespaceURI = 'http://www.w3.org/1999/xhtml';
+      readonly style = { setProperty() {} };
+      textContent = ''; width = 0; height = 0;
+      constructor(readonly ownerDocument: EventTarget, readonly tagName: string) { super(); }
+      setAttribute() {} removeAttribute() {} appendChild() {} insertBefore() {} removeChild() {}
+      getBoundingClientRect() { return box; }
+      getContext() { return this.context ??= canvas(); }
+      private context?: ReturnType<typeof canvas>;
+    }
+    const observers = new Set<() => void>();
+    const document = Object.assign(new EventTarget(), { nodeType: 9, activeElement: null,
+      documentElement: { dataset: {} }, createElement(name: string) { return new Host(document, name.toUpperCase()); } });
+    const globals = {
+      document, window: Object.assign(new EventTarget(), { document, devicePixelRatio: 1, HTMLIFrameElement: class {} }), IS_REACT_ACT_ENVIRONMENT: true,
+      getComputedStyle: () => ({ getPropertyValue: () => '' }), // no colour read: none is cached for other tests
+      ImageData: class { constructor(readonly data: Uint8ClampedArray, readonly width: number, readonly height: number) {} },
+      ResizeObserver: class { constructor(private fn: () => void) {} observe() { observers.add(this.fn); } disconnect() { observers.delete(this.fn); } },
+    };
+    const saved = Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+    for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+    const root = createRoot(new Host(document, 'DIV') as unknown as Element);
+    const drawRef = { current: null as ((progress: number) => void) | null };
+    const parts: OverviewPart[] = [{ start: 0, end: 1, kind: 'main' }];
+    /** How many pictures one step draws on the visible canvas. */
+    const drawnBy = async (step: () => void) => { draws = 0; await act(async () => step()); return draws; };
+    const show = (progress: number, shown?: OverviewPart[]) => root.render(<SpectralOverview data={WAVE} progress={progress} drawRef={drawRef} parts={shown} />);
+    try {
+      expect(await drawnBy(() => show(0))).toBe(1);
+      // The deck's clock: its render four times a second, and whatever it calls per frame.
+      expect(await drawnBy(() => show(0.4))).toBe(0);
+      expect(await drawnBy(() => drawRef.current?.(0.5))).toBe(0);
+      box.width = 500;
+      expect(await drawnBy(() => observers.forEach(fn => fn()))).toBe(1);
+      expect(await drawnBy(() => observers.forEach(fn => fn()))).toBe(0); // the same size
+      expect(await drawnBy(() => show(0.4, parts))).toBe(2); // the parts' shape, then the picture
+      expect(await drawnBy(() => show(0.5, [...parts]))).toBe(0); // the same parts in a new array
+      expect(await drawnBy(() => show(0.5))).toBe(1);
+      expect(await drawnBy(() => setPref('waveformPalette', DEFAULT_PREFS.waveformPalette === 'theme' ? 'frequency' : 'theme'))).toBe(1);
+    } finally {
+      await act(async () => root.unmount());
+      setPref('waveformPalette', DEFAULT_PREFS.waveformPalette);
+      for (const [key, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+        else Reflect.deleteProperty(globalThis, key);
+      }
+    }
+    expect(observers.size).toBe(0);
+  });
+
+  /** Runs the deck's real playhead effect over a fake clock and element. */
+  function playhead(overview: object | null) {
+    const source = readFileSync(new URL('../src/components/MiniPlayer.tsx', import.meta.url), 'utf8');
+    const from = source.indexOf('  // Smooth playhead: while playing');
+    const to = source.indexOf('  function hasCurrentSource(', from);
+    expect(from).toBeGreaterThan(0);
+    expect(to).toBeGreaterThan(from);
+    const code = new Bun.Transpiler({ loader: 'tsx' }).transformSync(source.slice(from, to));
+    const writes: string[] = [];
+    const audio = { currentTime: 0, duration: 400 };
+    let frame = () => {};
+    const scope = {
+      playing: true, current: { id: 1 }, view: { overview }, hasCurrentSource: () => true,
+      mediaRef: { current: audio }, waveDrawRef: { current: null }, deckDrawRef: { current: null },
+      playheadRef: { current: { style: { set transform(value: string) { writes.push(value); } } } },
+      requestAnimationFrame: (fn: () => void) => { frame = fn; return 1; }, cancelAnimationFrame() {},
+      useEffect: (run: () => void) => run(),
+    };
+    new Function('scope', `const { ${Object.keys(scope).join(', ')} } = scope;\n${code}`)(scope);
+    return { writes, at: (seconds: number) => { audio.currentTime = seconds; frame(); } };
+  }
+
+  test('the playhead moves in steps of 0.05%, and writes nothing between them', () => {
+    const deck = playhead(null);
+    for (let i = 0; i <= 720; i++) deck.at(100 + i / 72); // 10 s at 72 frames a second: 2.5% of the track
+    expect(deck.writes).toHaveLength(51);
+    expect(deck.writes[0]).toBe('translateX(25%)');
+    expect(deck.writes[1]).toBe('translateX(25.05%)');
+    expect(deck.writes.at(-1)).toBe('translateX(27.5%)');
+  });
+
+  test('in the whole-tracks layout the steps are 0.02%', () => {
+    const deck = playhead({});
+    for (let i = 0; i <= 720; i++) deck.at(100 + i / 72);
+    expect(deck.writes).toHaveLength(126);
+    expect(deck.writes[1]).toBe('translateX(25.02%)');
+  });
+
+  test('a seek or a scrub is written in its own frame, both ways and to the ends', () => {
+    const deck = playhead(null);
+    for (const seconds of [100, 300, 299, 0, 400]) deck.at(seconds);
+    expect(deck.writes).toEqual(['translateX(25%)', 'translateX(75%)', 'translateX(74.75%)', 'translateX(0%)', 'translateX(100%)']);
   });
 });

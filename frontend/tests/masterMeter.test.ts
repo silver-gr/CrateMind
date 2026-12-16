@@ -1,6 +1,9 @@
-import { expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { DB_FLOOR } from "../src/lib/deckTelemetry";
+import { act, createElement, type ReactElement } from "react";
+import { createRoot } from "react-dom/client";
+import { DB_FLOOR, registerDeck } from "../src/lib/deckTelemetry";
+import { noteDeckPlaying, resetLastPlayingDeck } from "../src/lib/lastPlayingDeck";
 import { FALL_DB_PER_S, LIM_HOLD_MS, PEAK_HOLD_MS, SILENT_CHANNEL, limUntil, meterShare, peakDb, stepChannel } from "../src/lib/masterMeter";
 
 test("peaks map to dBFS and to the filled share of the meter", () => {
@@ -48,7 +51,8 @@ test("the master meter lives in the top bar alone, and draws without React state
   expect(loudness).toMatch(/if \(!MAXIMIZER_BUILT\) return main;[\s\S]{0,200}<MaximizerControls \/>/);
   const meter = readFileSync(new URL("../src/components/MasterMeter.tsx", import.meta.url), "utf8");
   expect(meter).not.toContain("useState");
-  expect(meter).toContain("requestAnimationFrame");
+  // Its frames come from the clock it shares with the deck VUs, which rests while nothing sounds.
+  expect(meter).toContain("const clock = meterClock((now, dt) => {");
 });
 
 test("the level is whole LEDs: any sound lights the first, and the held peak is one LED", async () => {
@@ -75,7 +79,7 @@ test("the level is whole LEDs: any sound lights the first, and the held peak is 
 
 test("the meter's LEDs show what reaches the limiter, the number the output; the LEDs have round ends", () => {
   const meter = readFileSync(new URL("../src/components/MasterMeter.tsx", import.meta.url), "utf8");
-  expect(meter).toContain("channels = levels.drive.map((amp, i) => stepChannel(channels[i], amp, now, now - last));");
+  expect(meter).toContain("channels = levels.drive.map((amp, i) => stepChannel(channels[i], amp, now, dt));");
   expect(meter).toContain("const held = Math.max(outs[0].holdDb, outs[1].holdDb);");
   expect(meter).toContain("rx='${Math.min(2, (step - 1) / 2)}'");
 });
@@ -110,4 +114,270 @@ test("the LED scale runs 3 dB past full scale, so the red shows how hard the lim
   expect(litLeds(ledShare(-1), 50)).toBe(45);
   expect(litLeds(ledShare(0), 50)).toBe(47);
   expect(litLeds(ledShare(3), 50)).toBe(50);
+});
+
+// A small in-memory host for React's commits (as tests/decksOnTop.test.ts), with sizes the meters read and a clock the test moves.
+class ElementHost extends EventTarget {
+  readonly nodeType = 1;
+  readonly namespaceURI = "http://www.w3.org/1999/xhtml";
+  readonly tagName: string;
+  readonly attributes = new Map<string, string>();
+  readonly children: (ElementHost | object)[] = [];
+  readonly style: Record<string, unknown> = { setProperty() {} };
+  parentElement: ElementHost | null = null;
+  textContent = "";
+  constructor(readonly ownerDocument: EventTarget, name = "div") { super(); this.tagName = name.toUpperCase(); }
+  get clientWidth() { return size.width; }
+  get clientHeight() { return size.height; }
+  setAttribute(name: string, value: string) { this.attributes.set(name, value); }
+  removeAttribute(name: string) { this.attributes.delete(name); }
+  toggleAttribute(name: string, on: boolean) { if (on) this.attributes.set(name, ""); else this.attributes.delete(name); }
+  appendChild(node: object) { this.children.push(node); if (node instanceof ElementHost) node.parentElement = this; }
+  insertBefore(node: object, before: object) { const i = this.children.indexOf(before); this.children.splice(i < 0 ? this.children.length : i, 0, node); }
+  removeChild(node: object) { this.children.splice(this.children.indexOf(node), 1); }
+}
+const size = { width: 200, height: 120 };
+
+interface Rig {
+  /** Lets time pass, with a frame every 10 ms; returns how many frames the page asked for and got. */
+  run(ms: number): number;
+  hide(hidden: boolean): void;
+  resize(next: Partial<typeof size>): void;
+  render(node: ReactElement): Promise<void>;
+  /** The elements in the order React made them. */
+  find(match: (el: ElementHost) => boolean): ElementHost[];
+  waiting(): { frames: number; timers: number };
+}
+
+async function withMeter(node: ReactElement, body: (rig: Rig) => Promise<void> | void) {
+  let now = 1000;
+  let ids = 0;
+  const frames = new Map<number, (now: number) => void>();
+  const timers = new Map<number, { fn: () => void; ms: number; due: number }>();
+  const observers = new Set<() => void>();
+  const document = Object.assign(new EventTarget(), {
+    nodeType: 9, activeElement: null, hidden: false,
+    createElement(name: string) { return new ElementHost(document, name); },
+    createElementNS(_ns: string, name: string) { return new ElementHost(document, name); },
+    createTextNode(value: string) { return { nodeType: 3, nodeValue: value }; },
+  });
+  const window = Object.assign(new EventTarget(), { document, HTMLIFrameElement: class {}, setTimeout, clearTimeout });
+  const globals = {
+    document, window, IS_REACT_ACT_ENVIRONMENT: true,
+    requestAnimationFrame: (fn: (now: number) => void) => { frames.set(++ids, fn); return ids; },
+    cancelAnimationFrame: (id: number) => { frames.delete(id); },
+    setInterval: (fn: () => void, ms: number) => { timers.set(++ids, { fn, ms, due: now + ms }); return ids; },
+    clearInterval: (id: number) => { timers.delete(id); },
+    ResizeObserver: class { constructor(private fn: () => void) {} observe() { observers.add(this.fn); } disconnect() { observers.delete(this.fn); } },
+  };
+  const saved = Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+  for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const clock = spyOn(performance, "now").mockImplementation(() => now);
+  const host = new ElementHost(document);
+  const root = createRoot(host as unknown as Element);
+  const rig: Rig = {
+    run(ms) {
+      let drawn = 0;
+      for (const end = now + ms; now < end;) {
+        now += 10;
+        for (const timer of [...timers.values()]) if (now >= timer.due) { timer.due = now + timer.ms; timer.fn(); }
+        if (document.hidden) continue; // a hidden page gets no frames
+        const due = [...frames.values()];
+        frames.clear();
+        for (const fn of due) { drawn++; fn(now); }
+      }
+      return drawn;
+    },
+    hide(hidden) { document.hidden = hidden; document.dispatchEvent(new Event("visibilitychange")); },
+    resize(next) { Object.assign(size, next); observers.forEach(fn => fn()); },
+    render: next => act(async () => { root.render(next); }),
+    find(match) {
+      const walk = (el: ElementHost): ElementHost[] => [...(match(el) ? [el] : []), ...el.children.flatMap(child => (child instanceof ElementHost ? walk(child) : []))];
+      return walk(host);
+    },
+    waiting: () => ({ frames: frames.size, timers: timers.size }),
+  };
+  let mounted = true;
+  try {
+    await rig.render(node);
+    await body(rig);
+    await act(async () => root.unmount());
+    mounted = false;
+    // Nothing is left behind: no frame, no timer, no observer, and the play state wakes nobody.
+    noteDeckPlaying("A", true);
+    noteDeckPlaying("A", false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(rig.waiting()).toEqual({ frames: 0, timers: 0 });
+    expect(observers.size).toBe(0);
+  } finally {
+    if (mounted) await act(async () => root.unmount());
+    clock.mockRestore();
+    Object.assign(size, { width: 200, height: 120 });
+    resetLastPlayingDeck();
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
+}
+
+describe("the meters rest while nothing sounds", () => {
+  /** The master meter over a bus whose levels the test sets. */
+  async function withMaster(body: (rig: Rig, bus: { amp: number; limiting: boolean; sunk: boolean }, bar: (outside: boolean) => ReactElement) => Promise<void> | void) {
+    const masterBus = await import("../src/lib/audio/masterBus");
+    const playback = await import("../src/lib/playbackAudio");
+    const { MasterMeterBar } = await import("../src/components/MasterMeter");
+    const bus = { amp: 0, limiting: false, sunk: false };
+    const spies = [
+      spyOn(playback, "existingPlaybackContext").mockReturnValue({} as never),
+      spyOn(masterBus, "openMasterMeter").mockReturnValue({
+        read: () => ({ left: bus.amp, right: bus.amp, limiting: bus.limiting, sunk: bus.sunk, drive: [bus.amp, bus.amp] as [number, number] }),
+        close() {},
+      }),
+    ];
+    const bar = (outside: boolean) => createElement(MasterMeterBar, { live: true, outside });
+    try { await withMeter(bar(false), rig => body(rig, bus, bar)); }
+    finally { for (const spy of spies) spy.mockRestore(); }
+  }
+  const clips = (rig: Rig) => rig.find(el => "clipPath" in el.style).map(el => el.style.clipPath);
+  const DARK = "inset(0 200px 0 0)";
+
+  /** Deck A's VU over a level the test sets. */
+  async function withVu(body: (rig: Rig, deck: { level: number }) => Promise<void> | void) {
+    const { VuMeter } = await import("../src/components/ui/VuMeter");
+    const deck = { level: 0 };
+    const off = registerDeck("A", () => ({ playing: false, bpm: 0, positionMs: 0, durationMs: 0, pads: [], level: deck.level, barPhase: -1, rate: 1, keylock: false, cueSet: false, rangePct: 8, loop: false }));
+    try { await withMeter(createElement(VuMeter, { deck: "A" }), rig => body(rig, deck)); }
+    finally { off(); }
+  }
+
+  test("silent: one frame after mounting, then only the 250 ms timer", async () => {
+    await withMaster(rig => {
+      expect(rig.run(2000)).toBe(1);
+      expect(rig.waiting()).toEqual({ frames: 0, timers: 1 });
+    });
+    await withVu(rig => {
+      expect(rig.run(2000)).toBe(1);
+      expect(rig.waiting()).toEqual({ frames: 0, timers: 1 });
+    });
+  });
+
+  test("a deck that plays wakes them at once and keeps every frame, also through a silent passage", async () => {
+    const played = (rig: Rig) => {
+      rig.run(500);
+      noteDeckPlaying("B", true);
+      expect(rig.waiting()).toEqual({ frames: 1, timers: 0 });
+      expect(rig.run(1000)).toBe(100);
+      noteDeckPlaying("B", false);
+      expect(rig.run(1000)).toBeLessThanOrEqual(1);
+    };
+    await withMaster(played);
+    await withVu(played);
+  });
+
+  test("a sound no deck reports wakes them within 250 ms; they rest again only when the level and the held peak are down", async () => {
+    await withMaster((rig, bus) => {
+      rig.run(1000);
+      bus.amp = 1;
+      rig.run(250);
+      expect(rig.waiting()).toEqual({ frames: 1, timers: 0 });
+      expect(clips(rig)[0]).toBe("inset(0 12px 0 0)"); // 0 dBFS: 47 of 50 LEDs
+      bus.amp = 0;
+      expect(rig.run(1000)).toBe(100); // the held peak is still lit
+      rig.run(4000);
+      expect(rig.waiting()).toEqual({ frames: 0, timers: 1 });
+      expect(clips(rig)).toEqual([DARK, "inset(0 100% 0 0)", DARK, "inset(0 100% 0 0)"]);
+    });
+    await withVu((rig, deck) => {
+      rig.run(1000);
+      deck.level = 1;
+      rig.run(250);
+      expect(rig.waiting()).toEqual({ frames: 1, timers: 0 });
+      expect(clips(rig)[0]).toBe("inset(0px 0 0 0)");
+      deck.level = 0;
+      expect(rig.run(1000)).toBe(100);
+      rig.run(4000);
+      expect(rig.waiting()).toEqual({ frames: 0, timers: 1 });
+      expect(clips(rig)).toEqual(["inset(120px 0 0 0)", "inset(100% 0 0 0)"]);
+    });
+  });
+
+  test("the «LIM» lamp goes off before the meter rests", async () => {
+    await withMaster((rig, bus) => {
+      const lit = () => rig.find(el => el.attributes.has("data-on")).length;
+      rig.run(500);
+      bus.limiting = true;
+      rig.run(250);
+      expect(lit()).toBe(1);
+      bus.limiting = false;
+      rig.run(LIM_HOLD_MS + 20);
+      expect(lit()).toBe(0);
+      expect(rig.waiting()).toEqual({ frames: 0, timers: 1 });
+    });
+  });
+
+  test("at rest the timer still dims the meter: «εκτός master» and the VST3 host", async () => {
+    await withMaster(async (rig, bus, bar) => {
+      const root = () => rig.find(el => el.attributes.get("class")?.startsWith("group ") ?? false)[0];
+      rig.run(500);
+      bus.sunk = true;
+      rig.run(250);
+      expect(root().style.opacity).toBe("0.4");
+      bus.sunk = false;
+      await rig.render(bar(true));
+      rig.run(250);
+      expect(root().style.opacity).toBe("0.4");
+      expect(root().attributes.has("data-outside")).toBe(true);
+      expect(rig.waiting()).toEqual({ frames: 0, timers: 1 });
+    });
+  });
+
+  test("a resize at rest cuts the LEDs again in the next frame, so a wider row shows none lit", async () => {
+    await withMaster(rig => {
+      rig.run(500);
+      rig.resize({ width: 400 });
+      expect(rig.run(10)).toBe(1);
+      expect(clips(rig)[0]).toBe("inset(0 400px 0 0)");
+      expect(rig.waiting()).toEqual({ frames: 0, timers: 1 });
+    });
+    await withVu(rig => {
+      rig.run(500);
+      rig.resize({ height: 200 });
+      expect(rig.run(10)).toBe(1);
+      expect(clips(rig)[0]).toBe("inset(200px 0 0 0)");
+    });
+  });
+
+  test("the first frame after the timer wakes the meter falls by that frame's time, not by the rest's", async () => {
+    await withMaster((rig, bus) => {
+      rig.run(3000);
+      bus.amp = 1;
+      while (rig.waiting().frames === 0) rig.run(10);
+      bus.amp = 0;
+      rig.run(10);
+      // 20 dB a second: 0.2 dB in this frame, so 46 of the 47 LEDs.
+      expect(clips(rig)[0]).toBe("inset(0 16px 0 0)");
+    });
+  });
+
+  test("a hidden page runs no timer; shown again, the meters look at once", async () => {
+    const hidden = (rig: Rig) => {
+      rig.run(500);
+      rig.hide(true);
+      expect(rig.waiting()).toEqual({ frames: 0, timers: 0 });
+      expect(rig.run(5000)).toBe(0);
+      rig.hide(false);
+      expect(rig.run(1000)).toBe(1);
+      expect(rig.waiting()).toEqual({ frames: 0, timers: 1 });
+    };
+    await withMaster(hidden);
+    await withVu(hidden);
+  });
+
+  test("the lit and the held LEDs are layers of their own, the unlit ones not", async () => {
+    const layers = (rig: Rig) => rig.find(el => "clipPath" in el.style).every(el => el.attributes.get("class")!.includes("will-change-transform"))
+      && rig.find(el => el.attributes.get("class")?.includes("opacity-[0.17]") ?? false).every(el => !el.attributes.get("class")!.includes("will-change"));
+    await withMaster(rig => { expect(clips(rig)).toHaveLength(4); expect(layers(rig)).toBe(true); });
+    await withVu(rig => { expect(clips(rig)).toHaveLength(2); expect(layers(rig)).toBe(true); });
+  });
 });

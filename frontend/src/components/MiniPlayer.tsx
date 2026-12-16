@@ -723,11 +723,16 @@ export default function MiniPlayer({
   useEffect(() => {
     if (!playing) return;
     let raf = 0;
+    // Each write costs the page a style and layer pass, so the small playhead moves in steps of 0.05% of its strip, or of
+    // 0.02% in the whole-tracks layout, where the strip is as wide as the window, and is written only when its step changes.
+    const perPercent = view.overview ? 50 : 20;
+    let shown = -1;
     const tick = () => {
       const a = mediaRef.current;
       if (a && hasCurrentSource(a) && a.duration > 0) {
         const p = Math.min(1, Math.max(0, a.currentTime / a.duration));
-        if (playheadRef.current) playheadRef.current.style.transform = `translateX(${p * 100}%)`;
+        const at = Math.round(p * 100 * perPercent);
+        if (playheadRef.current && at !== shown) playheadRef.current.style.transform = `translateX(${(shown = at) / perPercent}%)`;
         waveDrawRef.current?.(p);
       }
       deckDrawRef.current?.();
@@ -736,7 +741,7 @@ export default function MiniPlayer({
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, current?.id]);
+  }, [playing, current?.id, view.overview]);
 
   function hasCurrentSource(a: MediaLike): boolean {
     return current != null && loadedTrackIdRef.current === current.id

@@ -4,6 +4,7 @@ import { DB_FLOOR } from "@/lib/deckTelemetry";
 import { SILENT_CHANNEL, limUntil, stepChannel } from "@/lib/masterMeter";
 import { existingPlaybackContext } from "@/lib/playbackAudio";
 import { cn } from "@/lib/cn";
+import { meterClock } from "./ui/VuMeter";
 
 /* What the meter and «LIM» mean, written out in the «Ένταση ακρόασης» panel (the owner, 2026-12-11: a native tooltip over
    the top bar's button was too much for a hover; the button's own tooltip says what a click opens and what is on). */
@@ -30,8 +31,9 @@ interface MeterRefs {
 /**
  * The meter's loop: left and right sample peaks with a held peak, and «LIM» while the safety limiter is turning the
  * sound down. The LEDs show what reaches that limiter, so they pass −1 dBFS into the red while it works (the output
- * itself never passes its ceiling); the peak in words is the output's. One rAF loop writes straight to the elements (no React state). It only reads the bus: it never
- * builds one. `live` false closes the meter, so its analysers leave the bus.
+ * itself never passes its ceiling); the peak in words is the output's. One loop writes straight to the elements (no
+ * React state) and rests while all is dark (`meterClock`). It only reads the bus: it never builds one. `live` false
+ * closes the meter, so its analysers leave the bus.
  *
  * The level is shown in whole LEDs: the lit run and the held peak are clip-paths on the colour layer, cut on LED
  * boundaries, so no LED is ever half lit and a write happens only when the count changes.
@@ -45,26 +47,20 @@ function useMeterLoop(live: boolean, refs: MeterRefs) {
     const row = fills.current[0]?.parentElement ?? null;
     const measure = () => { count = row ? Math.round(row.clientWidth / Math.max(1, period.current)) : 0; };
     measure();
-    const resized = row && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
-    if (row) resized?.observe(row);
     let meter: BusMeter | null = null;
-    let raf = 0;
-    let last = performance.now();
     let limOff = 0;
     let channels = [SILENT_CHANNEL, SILENT_CHANNEL];
     // The output's own peaks, for the number: the LEDs show what reaches the limiter (`drive`), the text what leaves it.
     let outs = [SILENT_CHANNEL, SILENT_CHANNEL];
     const shown = { fill: ["", ""], hold: ["", ""], lim: false, dim: false, outside: false, peak: "" };
-    const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
+    const clock = meterClock((now, dt) => {
       if (!meter) {
         const ctx = existingPlaybackContext();
         meter = ctx ? openMasterMeter(ctx) : null;
       }
       const levels = meter?.read() ?? { left: 0, right: 0, limiting: false, sunk: false, drive: [0, 0] as [number, number] };
-      channels = levels.drive.map((amp, i) => stepChannel(channels[i], amp, now, now - last));
-      outs = [levels.left, levels.right].map((amp, i) => stepChannel(outs[i], amp, now, now - last));
-      last = now;
+      channels = levels.drive.map((amp, i) => stepChannel(channels[i], amp, now, dt));
+      outs = [levels.left, levels.right].map((amp, i) => stepChannel(outs[i], amp, now, dt));
       limOff = limUntil(limOff, levels.limiting, now);
       channels.forEach((channel, i) => {
         const step = period.current;
@@ -87,10 +83,13 @@ function useMeterLoop(live: boolean, refs: MeterRefs) {
         const text = held <= DB_FLOOR ? "κορυφή —" : `κορυφή ${held < -0.05 ? "−" : ""}${Math.abs(held).toFixed(1)} dB`;
         if (text !== shown.peak) peak.current.textContent = shown.peak = text;
       }
-    };
-    raf = requestAnimationFrame(tick);
+      return limOn || [...channels, ...outs].some(channel => channel.holdDb > DB_FLOOR);
+    });
+    // The clips are cut in px, so a new width cuts them again in the next frame, also at rest.
+    const resized = row && typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => { measure(); clock.wake(); }) : null;
+    if (row) resized?.observe(row);
     return () => {
-      cancelAnimationFrame(raf);
+      clock.stop();
       resized?.disconnect();
       meter?.close();
     };
@@ -171,8 +170,8 @@ export function MasterMeterBar({ live, row = 6, segment = 4, className, lamp = t
             style={{ height: row, width: whole, WebkitMaskImage: mask, maskImage: mask, WebkitMaskSize: `${segment}px ${row}px`, maskSize: `${segment}px ${row}px`, WebkitMaskRepeat: "repeat-x", maskRepeat: "repeat-x" }}>
             {/* Unlit: every LED in its own colour, dim. */}
             <div aria-hidden className="absolute inset-0 opacity-[0.17] light:opacity-[0.26]" style={{ background: LED_COLOURS }} />
-            <div ref={el => { refs.fills.current[i] = el; }} className="absolute inset-0" style={{ background: `${LED_SHEEN}, ${LED_COLOURS}`, clipPath: "inset(0 100% 0 0)" }} />
-            <div ref={el => { refs.holds.current[i] = el; }} aria-hidden className="absolute inset-0" style={{ background: `${LED_SHEEN}, ${LED_COLOURS}`, clipPath: "inset(0 100% 0 0)" }} />
+            <div ref={el => { refs.fills.current[i] = el; }} className="absolute inset-0 will-change-transform" style={{ background: `${LED_SHEEN}, ${LED_COLOURS}`, clipPath: "inset(0 100% 0 0)" }} />
+            <div ref={el => { refs.holds.current[i] = el; }} aria-hidden className="absolute inset-0 will-change-transform" style={{ background: `${LED_SHEEN}, ${LED_COLOURS}`, clipPath: "inset(0 100% 0 0)" }} />
           </div>
         ))}
         {scale && (

@@ -46,9 +46,14 @@ export function paintParts(context: PartsContext, plain: CanvasImageSource, part
   context.globalCompositeOperation = "source-over";
 }
 
-/** Cached spectral bitmap; pointer handling and playhead positioning belong to the host. `parts`: each part in its colour. */
-export function SpectralOverview({ data, progress = 0, className, drawRef, parts, unsure = false }: {
+/**
+ * Cached spectral bitmap; pointer handling and playhead positioning belong to the host. `parts`: each part in its colour.
+ * The picture is the same before and after the playhead, so it is drawn only when its bitmap is built (a new size, theme,
+ * palette or parts), never per frame.
+ */
+export function SpectralOverview({ data, className, parts, unsure = false }: {
   data: DetailWaveform;
+  /** Not used, as `drawRef`: TrackWaveform hands over what `AudioWaveform` needs to show progress. */
   progress?: number;
   className?: string;
   drawRef?: MutableRefObject<((progress: number) => void) | null>;
@@ -69,7 +74,7 @@ export function SpectralOverview({ data, progress = 0, className, drawRef, parts
   const partsKey = useMemo(() => (parts?.length ? parts.map(p => `${p.start}:${p.end}:${p.kind}`).join("|") : ""), [parts]);
   const partsRef = useRef(parts);
   partsRef.current = parts;
-  const draw = useCallback((_progress: number) => {
+  const draw = useCallback(() => {
     const target = canvas.current, cached = bitmap.current;
     if (!target || !cached) return;
     if (target.width !== cached.width) target.width = cached.width;
@@ -77,7 +82,6 @@ export function SpectralOverview({ data, progress = 0, className, drawRef, parts
     const context = target.getContext("2d");
     if (!context) return;
     context.clearRect(0, 0, target.width, target.height);
-    // Keep the entire spectral image readable before playback and after the playhead.
     context.drawImage(cached, 0, 0);
   }, []);
 
@@ -107,7 +111,7 @@ export function SpectralOverview({ data, progress = 0, className, drawRef, parts
       }
       bitmap.current = cached;
       previousWidth = width; previousHeight = height;
-      draw(0);
+      draw();
     }
     const observer = new ResizeObserver(build);
     observer.observe(element);
@@ -119,12 +123,6 @@ export function SpectralOverview({ data, progress = 0, className, drawRef, parts
       bitmap.current = null;
     };
   }, [data, palette, draw, partsKey, unsure, theme, accent]);
-
-  useEffect(() => {
-    if (drawRef) drawRef.current = draw;
-    return () => { if (drawRef?.current === draw) drawRef.current = null; };
-  }, [draw, drawRef]);
-  useEffect(() => { draw(progress); }, [draw, progress]);
 
   return <div ref={root} aria-hidden="true" className={cn("pointer-events-none relative h-full w-full overflow-hidden", className)}>
     <canvas ref={canvas} data-spectral-overview="true" className="absolute inset-0 h-full w-full" />
