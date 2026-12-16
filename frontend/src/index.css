@@ -1291,10 +1291,9 @@ body {
 }
 .cm-wordmark-version-tag { margin-top: calc(2.6px - 0.13em); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; opacity: 0.62; }
 @keyframes cm-wordmark-glint {
-  0%, 80% { background-position: 150% 0, 0 0; }
-  100% { background-position: -50% 0, 0 0; }
+  from { background-position: 150% 0, 0 0; }
+  to { background-position: -50% 0, 0 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cm-wordmark { animation: cm-wordmark-glint 9s ease-in-out infinite; }
-  :root[data-reduce-motion] .cm-wordmark { animation: none; }
+  :root:not([data-reduce-motion]) [data-glint] .cm-wordmark { animation: cm-wordmark-glint 1.8s ease-in-out; }
 }

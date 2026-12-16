@@ -476,6 +476,21 @@ function useSplitShortcut() {
   }, []);
 }
 
+/** The wordmark's glint (index.css `cm-wordmark-glint`, 1.8 s): started every 9 s by a timer, so nothing animates between
+ * two glints (an endless animation that stood still for 80% of its length cost WebKit a style pass every frame). */
+export function watchWordmarkGlint(word: HTMLElement | null): (() => void) | undefined {
+  if (!word) return undefined;
+  const end = () => { delete word.dataset.glint; };
+  const onEnd = (event: AnimationEvent) => { if (event.animationName === "cm-wordmark-glint") end(); };
+  const timer = setInterval(() => { if (!document.hidden) word.dataset.glint = ""; }, 9000);
+  word.addEventListener("animationend", onEnd);
+  return () => {
+    clearInterval(timer);
+    word.removeEventListener("animationend", onEnd);
+    end();
+  };
+}
+
 /**
  * The top bar, in every host: a layer drawn over the 40 px title strip, which stays bare, drag-only and hidden from assistive
  * tech. The layer ignores the pointer except on its buttons, so every empty stretch still drags the window and a double-click
@@ -523,6 +538,8 @@ export default function TopBar() {
   const wordmark = waiting !== null ? WAITING_TIERS.wordmark : WORDMARK_TIERS;
   const clock = useClock();
   const [reduceMotion] = usePref("reduceMotion");
+  const word = useRef<HTMLDivElement>(null);
+  useEffect(() => (reduceMotion ? undefined : watchWordmarkGlint(word.current)), [reduceMotion]);
   const centre = useRef<HTMLDivElement>(null);
   const rec = useRef<HTMLDivElement>(null);
   const clockEl = useRef<HTMLSpanElement>(null);
@@ -548,14 +565,14 @@ export default function TopBar() {
         {windows && !right.panelRight && <PagePanelBarToggle side="right" />}
         {/* The wordmark, after the panel buttons, which stand beside the Mac's traffic lights (the owner, 2026-12-04: the
             wordmark first, between the lights and the buttons, "does not look good"): the app's name in Geist on the brand's cyan-to-violet, with a glint that crosses it
-            now and then (index.css `.cm-wordmark`; still under reduced motion) and echoes (React Bits EchoText) that
+            now and then (`watchWordmarkGlint`; still under reduced motion) and echoes (React Bits EchoText) that
             fold into the word when the bar appears and trail out to the right, away from the buttons, as the pointer comes near, with no frame
             drawn while nothing moves. Decoration that drags the window: nothing in it takes the pointer. Large, it is
             36 px in the 40 px bar (`cm-wordmark-big`; 50 px and cut by the window's top edge until 2026-12-05, the
             owner's: "it should not touch the top title bar edge"), with about 7 px of bar above and under its letters.
             The tiers below were measured for the wider 50 px word and are kept: the smaller word only leaves more room. Each
             size is its own EchoText, since the echoes' reach is in pixels; the hidden one has no box and does nothing. */}
-        <div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center px-0.5", updateLeft ? "hidden" : wordmark.any)}>
+        <div aria-hidden data-top-bar-wordmark className={cn("pointer-events-none flex shrink-0 items-center px-0.5", updateLeft ? "hidden" : wordmark.any)} ref={word}>
           <span data-wordmark-size="large" className={cn("cm-wordmark-big inline-flex items-center gap-[8px]", wordmark.large)}>
             <EchoText text="CrateMind" pinned still={reduceMotion} mode="both" direction="right" echoes={6} offset={9} lag={0.24} fade={0.7} blur={4}
               cursorRadius={280} duration={900} clickBurst={false} echoColors={["var(--cm-cyan)", "var(--cm-violet)"]}

@@ -1,9 +1,51 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, jest, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { shortVersion, versionParts, WORDMARK_VERSION, WORDMARK_VERSION_OVERRIDE, WORDMARK_VERSION_PARTS } from "../src/lib/appInfo";
 
 const root = path.join(import.meta.dir, "..");
+
+describe("the wordmark's glint", () => {
+  test("is one 1.8 s animation, started every 9 s by a timer, never on a hidden page or after the bar is gone", async () => {
+    const { watchWordmarkGlint } = await import("../src/components/layout/TopBar");
+    const g = globalThis as Record<string, unknown>;
+    const had = Object.getOwnPropertyDescriptor(g, "document"), page = { hidden: false };
+    g.document = page;
+    jest.useFakeTimers();
+    try {
+      const word = Object.assign(new EventTarget(), { dataset: {} as Record<string, string> });
+      const ended = (animationName: string) => word.dispatchEvent(Object.assign(new Event("animationend"), { animationName }));
+      const stop = watchWordmarkGlint(word as unknown as HTMLElement)!;
+      jest.advanceTimersByTime(8999);
+      expect("glint" in word.dataset).toBe(false);
+      jest.advanceTimersByTime(1);
+      expect("glint" in word.dataset).toBe(true);
+      ended("another");
+      expect("glint" in word.dataset).toBe(true);
+      ended("cm-wordmark-glint");
+      expect("glint" in word.dataset).toBe(false);
+      page.hidden = true;
+      jest.advanceTimersByTime(9000);
+      expect("glint" in word.dataset).toBe(false);
+      page.hidden = false;
+      jest.advanceTimersByTime(9000);
+      expect("glint" in word.dataset).toBe(true);
+      stop();
+      expect("glint" in word.dataset).toBe(false);
+      jest.advanceTimersByTime(20000);
+      expect("glint" in word.dataset).toBe(false);
+    } finally {
+      jest.useRealTimers();
+      if (had) Object.defineProperty(g, "document", had); else delete g.document;
+    }
+    const css = readFileSync(path.join(root, "src/index.css"), "utf8");
+    // Finite, so nothing animates between glints; only while the mark is set, and none under either reduced motion.
+    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{\s*:root:not\(\[data-reduce-motion\]\) \[data-glint\] \.cm-wordmark \{ animation: cm-wordmark-glint 1\.8s ease-in-out; \}/);
+    expect(css.match(/animation: cm-wordmark-glint/g)).toHaveLength(1);
+    expect(readFileSync(path.join(root, "src/components/layout/TopBar.tsx"), "utf8"))
+      .toContain("useEffect(() => (reduceMotion ? undefined : watchWordmarkGlint(word.current)), [reduceMotion]);");
+  });
+});
 
 describe("the version beside the top bar's wordmark", () => {
   test("is the version cut to major.minor, with a pre-release tag kept", () => {

@@ -13,7 +13,12 @@
  * - `igniteOnShow`: one flare from the logo's centre when it first appears (upstream ignites only on a click, and the
  *   mark stands behind the page, where no click reaches it).
  * - `onUnsupported`: called when the canvas gets no WebGL2 context, so the caller can show a plain mark instead.
- * - Reduced motion also follows the app's own switch (`data-reduce-motion` on <html>), not only the system's.
+ * - `still`: the app's own «Μειωμένη κίνηση», beside the system's setting. Both are followed while the logo is on the page:
+ *   switched on, a tour or flare under way ends at once; the real pointer still lights it.
+ * - `plain` (2026-12-17): what stands in the canvas's place while nothing lights the logo. WebKit hands a WebGL canvas to
+ *   the compositor at every page update, drawn or not, so at rest the canvas is out of the layout (`display`), and a
+ *   pointer that moves elsewhere in the window wakes no frame. The unlit ink is cut closer to the shape (the shader's
+ *   `grey`, 155 and 55 for upstream's 70 and 45), so its lines keep the plain mark's width at the swap.
  * - Nothing in it is positioned (upstream: a relative box with an absolute canvas): a positioned box paints over its
  *   unpositioned siblings, and the page mark must stay under the page that shares its grid cell.
  * - `tourEvery` / `tourSeconds` (2026-12-09, the owner's: "every 20 seconds simulate the hover effect moving around the
@@ -22,7 +27,7 @@
  *   A timer, not a frame loop, waits between tours; none starts while the page is hidden, under reduced motion or while
  *   the real pointer is over the box, and the real pointer takes over from one under way.
  */
-import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
+import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 
 const FLOOR = 34;
 const MAX_RENDER_DIM = 2400;
@@ -59,6 +64,10 @@ export interface NeonLogoProps extends HTMLAttributes<HTMLDivElement> {
   tourEvery?: number;
   /** How long a tour lasts, from coming in to having left. */
   tourSeconds?: number;
+  /** The app's reduced-motion switch. */
+  still?: boolean;
+  /** Shown instead of the canvas while the logo is unlit. */
+  plain?: ReactNode;
   onUnsupported?: () => void;
   dpr?: number;
 }
@@ -126,7 +135,7 @@ void main() {
     m = max(m, lead * (1.0 - trail));
   }
   vec4 heat = texture(uPalette, vec2((f * 255.0 + 0.5) / 256.0, 0.5));
-  float grey = clamp((f * 255.0 - 70.0) / 45.0, 0.0, 1.0);
+  float grey = clamp((f * 255.0 - 155.0) / 55.0, 0.0, 1.0);
   vec3 rgb = mix(uBase, heat.rgb, m);
   float alpha = mix(grey * uRest, heat.a, m) * uOpacity;
   outColor = vec4(rgb * alpha, alpha);
@@ -421,6 +430,8 @@ const NeonLogo = ({
   igniteOnShow = false,
   tourEvery = 0,
   tourSeconds = 7,
+  still = false,
+  plain,
   onUnsupported,
   dpr,
   className = '',
@@ -428,6 +439,7 @@ const NeonLogo = ({
 }: NeonLogoProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const plainRef = useRef<HTMLDivElement>(null);
   const wakeRef = useRef<((next: Shape | null) => void) | null>(null);
   const releaseRef = useRef(0);
   const [generation, setGeneration] = useState(0);
@@ -455,6 +467,7 @@ const NeonLogo = ({
     igniteOnShow,
     tourEvery: Math.max(0, num(tourEvery, 0)),
     tourSeconds: clamp(num(tourSeconds, 7), 1, 60),
+    still,
     dpr
   };
   const unsupportedRef = useRef(onUnsupported);
@@ -539,9 +552,8 @@ const NeonLogo = ({
     probe.width = 1;
     probe.height = 1;
     const probeContext = probe.getContext('2d', { willReadFrequently: true });
-    const reduce =
-      (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false) ||
-      document.documentElement.hasAttribute('data-reduce-motion');
+    const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const reduced = () => settingsRef.current.still || (media?.matches ?? false);
     const state = {
       width: 1,
       height: 1,
@@ -572,6 +584,13 @@ const NeonLogo = ({
     let visible = true;
     let alive = true;
     let lost = false;
+
+    // The canvas while something lights the logo, the plain one otherwise. `display`, so neither box is positioned.
+    const show = (lit: boolean) => {
+      if (!plainRef.current) return;
+      canvas.style.display = lit ? '' : 'none';
+      plainRef.current.style.display = lit ? 'none' : '';
+    };
 
     const toRgb = (value: string, fallback: number[]): number[] => {
       if (!probeContext || !value) return fallback;
@@ -748,7 +767,7 @@ const NeonLogo = ({
       const hand = state.hand;
       const pointer = state.pointer;
       const hovering = s.interactive && pointer.inside;
-      const drifting = !hovering && s.idle === 'drift' && !reduce && Boolean(state.shape);
+      const drifting = !hovering && s.idle === 'drift' && !reduced() && Boolean(state.shape);
       let want = 0;
       if (hovering) {
         hand.tx = pointer.x;
@@ -798,6 +817,7 @@ const NeonLogo = ({
         state.flare.age += dt;
         if (state.flare.age >= FLARE_SECONDS) state.flare = null;
       }
+      show(Boolean(state.shape) && (want > 0 || hand.power > 0 || Boolean(state.flare)));
       render();
       const settling =
         state.growing ||
@@ -821,10 +841,10 @@ const NeonLogo = ({
       const first = !state.shown;
       state.shape = next;
       state.shown = true;
-      const animate = !reduce && (first ? settingsRef.current.intro : true);
+      const animate = !reduced() && (first ? settingsRef.current.intro : true);
       state.grow = animate ? 0 : 1;
       state.growing = animate;
-      if (first && !reduce && settingsRef.current.igniteOnShow) state.ignite = true;
+      if (first && !reduced() && settingsRef.current.igniteOnShow) state.ignite = true;
     };
 
     const locate = (event: PointerEvent) => {
@@ -836,15 +856,16 @@ const NeonLogo = ({
 
     const onPointerMove = (event: PointerEvent) => {
       const spot = locate(event);
+      const near = spot.inside || state.pointer.inside;
       state.pointer.x = spot.x;
       state.pointer.y = spot.y;
       state.pointer.inside = spot.inside;
-      wake();
+      if (near) wake();
     };
 
     const onPointerDown = (event: PointerEvent) => {
       const s = settingsRef.current;
-      if (!s.interactive || !s.igniteOnClick || event.button !== 0 || reduce) return;
+      if (!s.interactive || !s.igniteOnClick || event.button !== 0 || reduced()) return;
       const spot = locate(event);
       if (!spot.inside) return;
       state.flare = { x: spot.x, y: spot.y, age: 0 };
@@ -852,18 +873,34 @@ const NeonLogo = ({
     };
 
     const onPointerLeave = () => {
+      if (!state.pointer.inside) return;
       state.pointer.inside = false;
       wake();
     };
 
     const startTour = () => {
-      if (reduce || !visible || document.hidden || lost || state.pointer.inside || !state.shape || state.tour || state.growing) return;
+      if (reduced() || !visible || document.hidden || lost || state.pointer.inside || !state.shape || state.tour || state.growing) return;
       if (state.box[2] <= 0) return;
       state.tour = { age: 0 };
       wake();
     };
     const tourEvery = settingsRef.current.tourEvery;
-    const tourTimer = tourEvery > 0 && !reduce ? window.setInterval(startTour, tourEvery * 1000) : 0;
+    const tourTimer = tourEvery > 0 ? window.setInterval(startTour, tourEvery * 1000) : 0;
+
+    // Reduced motion switched on: what moves by itself ends here, not when it would have run out.
+    const calm = () => {
+      if (!reduced()) return;
+      const hand = state.hand;
+      if (state.tour) Object.assign(hand, { power: 0, placed: false, tx: hand.x, ty: hand.y });
+      state.tour = null;
+      state.flare = null;
+      state.ignite = false;
+      if (state.growing) {
+        state.grow = 1;
+        state.growing = false;
+      }
+      wake();
+    };
 
     const onVisibility = () => {
       last = 0;
@@ -875,6 +912,7 @@ const NeonLogo = ({
       lost = true;
       cancelAnimationFrame(raf);
       raf = 0;
+      show(false);
     };
 
     const onRestored = () => setGeneration(value => value + 1);
@@ -893,6 +931,7 @@ const NeonLogo = ({
     container.addEventListener('pointerdown', onPointerDown);
     document.documentElement.addEventListener('pointerleave', onPointerLeave);
     document.addEventListener('visibilitychange', onVisibility);
+    media?.addEventListener?.('change', calm);
     canvas.addEventListener('webglcontextlost', onLost);
     canvas.addEventListener('webglcontextrestored', onRestored);
     adopt(shapeRef.current);
@@ -900,6 +939,7 @@ const NeonLogo = ({
     wake();
     wakeRef.current = next => {
       adopt(next);
+      calm();
       if (!raf) render();
       wake();
     };
@@ -915,6 +955,7 @@ const NeonLogo = ({
       container.removeEventListener('pointerdown', onPointerDown);
       document.documentElement.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
+      media?.removeEventListener?.('change', calm);
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);
       if (!gl.isContextLost()) {
@@ -950,7 +991,8 @@ const NeonLogo = ({
       className={['h-full w-full overflow-hidden', className].filter(Boolean).join(' ')}
       {...rest}
     >
-      <canvas ref={canvasRef} className="block h-full w-full" aria-hidden="true" />
+      {plain && <div ref={plainRef} className="h-full w-full">{plain}</div>}
+      <canvas ref={canvasRef} className="block h-full w-full" style={plain ? { display: 'none' } : undefined} aria-hidden="true" />
     </div>
   );
 };

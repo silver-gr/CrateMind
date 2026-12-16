@@ -40,7 +40,7 @@ test("a timer waits between tours, never a frame loop, and nothing starts hidden
   const neon = read("../src/components/ui/NeonLogo.tsx");
   expect(neon).toContain("window.setInterval(startTour, tourEvery * 1000)");
   expect(neon).toContain("window.clearInterval(tourTimer);");
-  expect(neon).toContain("if (reduce || !visible || document.hidden || lost || state.pointer.inside || !state.shape || state.tour || state.growing) return;");
+  expect(neon).toContain("if (reduced() || !visible || document.hidden || lost || state.pointer.inside || !state.shape || state.tour || state.growing) return;");
   // The real pointer takes over from a tour under way.
   const hovering = neon.slice(neon.indexOf("if (hovering) {"), neon.indexOf("} else if (state.tour) {"));
   expect(hovering).toContain("state.tour = null;");

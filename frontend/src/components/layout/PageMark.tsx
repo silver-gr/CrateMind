@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useColorPalette } from "../../lib/colorPalette";
+import { usePref } from "../../lib/prefs";
 import { type Theme, useTheme } from "../../lib/theme";
 
 // The neon mark is WebGL2 and its own chunk: the plain mark shows until it is in, and where it cannot run.
@@ -43,8 +44,9 @@ const NEON: Record<Theme, { ink: string; rest: number; lit: number; colors: stri
  * Since later that day (the owner: "do something sexier … some react bits show-y stuff") it is a neon tube
  * (components/ui/NeonLogo.tsx, React Bits): the same faint ink at rest, lit in the brand's colours around the pointer
  * while it is over the mark's box, with one flare across it when the mark first appears, and every 20 seconds its own
- * pointer circles it for 7 seconds and moves away (2026-12-09). It draws a frame only while something moves. The plain mark, drawn from `/logo-mark.svg` as a mask (index.css `.cm-page-mark`), stands in until the
- * chunk loads and where WebGL2 is missing.
+ * pointer circles it for 7 seconds and moves away (2026-12-09). It draws a frame only while something moves. The plain
+ * mark, drawn from `/logo-mark.svg` as a mask (index.css `.cm-page-mark`), shows whenever the tube is unlit (2026-12-17: a
+ * resting WebGL canvas costs the compositor at every page update), until the chunk loads and where WebGL2 is missing.
  *
  * `decksTop` («Decks στην κορυφή»): the page's grid cell is the fourth row then, under the decks (AppShell).
  */
@@ -52,6 +54,7 @@ export function PageMark({ decksTop = false }: { decksTop?: boolean }) {
   const { pathname } = useLocation();
   const [theme] = useTheme();
   const palette = useColorPalette();
+  const [reduceMotion] = usePref("reduceMotion");
   // The WebGL texture is built from literal CSS colours. Resolve the same stops as the wordmark.
   const colors = useMemo(() => {
     if (palette === "quiet" || typeof document === "undefined") return NEON[theme].colors;
@@ -77,7 +80,7 @@ export function PageMark({ decksTop = false }: { decksTop?: boolean }) {
         {plain ? still : (
           <Suspense fallback={still}>
             <NeonLogo src="/logo-mark.svg" scale={MARK_SCALE} baseColor={neon.ink} colors={colors} opacity={neon.lit} restOpacity={neon.rest / neon.lit}
-              radius={MARK_GLOW} softness={MARK_SOFTNESS} idle="none" igniteOnClick={false} igniteOnShow tourEvery={MARK_TOUR_EVERY_S} tourSeconds={MARK_TOUR_S}
+              radius={MARK_GLOW} softness={MARK_SOFTNESS} idle="none" igniteOnClick={false} igniteOnShow intro={false} plain={still} still={reduceMotion} tourEvery={MARK_TOUR_EVERY_S} tourSeconds={MARK_TOUR_S}
               onUnsupported={() => setPlain(true)} />
           </Suspense>
         )}

@@ -37,7 +37,12 @@ test("the mark is a neon tube that rests faint, lights round the pointer and dra
   // Nothing in it is positioned: a positioned box would paint over the page that shares the mark's grid cell.
   expect(neon).not.toMatch(/className=[^\n]*\b(relative|absolute|fixed)\b/);
   expect(neon).toContain("float alpha = mix(grey * uRest, heat.a, m) * uOpacity;");
-  expect(neon).toContain("document.documentElement.hasAttribute('data-reduce-motion')");
+  // The unlit ink's edge, matched to the plain mark in WebKit: upstream's 70 / 45 drew every line 2 to 3 px wider.
+  expect(neon).toContain("float grey = clamp((f * 255.0 - 155.0) / 55.0, 0.0, 1.0);");
+  // The app's «Μειωμένη κίνηση» is handed down, so a change reaches the mark while it is on the page (neonRest.test.tsx).
+  expect(mark).toContain('const [reduceMotion] = usePref("reduceMotion");');
+  // At rest the plain mark stands in the canvas's place; it starts there too, so the mark never fades out to grow in.
+  expect(mark).toContain("intro={false} plain={still} still={reduceMotion}");
   // The loop runs on only while something settles, and never while the page is hidden.
   expect(neon).toContain("if (settling) raf = requestAnimationFrame(frame);");
   expect(neon).toContain("if (!alive || !visible || document.hidden || lost) return;");
