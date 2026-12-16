@@ -5,6 +5,11 @@ const env = { _expf: Math.exp, _logf: Math.log, _log10f: Math.log10, _powf: Math
 // The patched build reports both gain reductions in dB (≤ 0); loudness is short-term LUFS.
 const METERS = { lufsOut: "lufs_out", limiterDb: "limiter_gain_reduction", brickwallDb: "brickwall_limit" };
 const METER_FLOOR = -70;
+const REST = { lufsOut: METER_FLOOR, limiterDb: 0, brickwallDb: 0 };
+// The DSP costs the same on silence as on music, so it rests once its input has been silent this long. By then its output is
+// exactly 0 and its state has settled: what plays next is sample for sample what a DSP that never rested gives (2 s was not).
+const SILENCE = 1e-7;
+const REST_AFTER_S = 5;
 
 function copy(target, source) {
   if (!target) return;
@@ -22,6 +27,8 @@ class MasterMe extends AudioWorkletProcessor {
     // Faust's init() resets every parameter, so anything sent before it is applied afterwards.
     this.queue = [];
     this.blocks = 0;
+    this.quiet = 0;
+    this.restAfter = Math.ceil((REST_AFTER_S * sampleRate) / BLOCK);
     this.meterEvery = Math.max(1, Math.round(sampleRate / BLOCK / 30));
     this.meters = { lufsOut: METER_FLOOR, limiterDb: 0, brickwallDb: 0 };
     this.message = { meters: this.meters };
@@ -69,6 +76,7 @@ class MasterMe extends AudioWorkletProcessor {
     if (typeof message?.active === "boolean" && message.active !== this.active) {
       // Re-enabling must not bring back stale leveler gain or limiter state.
       if (message.active) this.dsp.instanceClear(0);
+      this.quiet = 0;
       this.active = message.active;
     }
   }
@@ -93,12 +101,21 @@ class MasterMe extends AudioWorkletProcessor {
     try {
       if (this.heap !== this.dsp.memory.buffer) this.views();
       const [inL, inR, outL, outR] = this.io;
+      let peak = 0;
       for (let i = 0; i < BLOCK; i++) {
         const l = left ? left[i] : 0;
         const r = right ? right[i] : 0;
         // A NaN would poison the DSP's feedback state for good.
         inL[i] = Number.isFinite(l) ? l : 0;
         inR[i] = Number.isFinite(r) ? r : 0;
+        peak = Math.max(peak, Math.abs(inL[i]), Math.abs(inR[i]));
+      }
+      this.quiet = peak > SILENCE ? 0 : this.quiet + 1;
+      if (this.quiet > this.restAfter) {
+        output[0].fill(0);
+        output[1]?.fill(0);
+        if (this.quiet === this.restAfter + 1) this.port.postMessage({ meters: REST });
+        return true; // never false: WebKit would drop the processor for good
       }
       this.dsp.compute(0, BLOCK, this.pointers, this.pointers + 8);
       output[0].set(outL);

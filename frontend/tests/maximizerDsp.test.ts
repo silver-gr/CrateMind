@@ -117,6 +117,67 @@ describe("master_me worklet", () => {
   }, 30_000);
 });
 
+describe("the DSP rests on silence", () => {
+  const silence = () => [new Float32Array(BLOCK), new Float32Array(BLOCK)];
+  async function engine() {
+    const { proc, messages } = processor();
+    proc.port.onmessage({ data: { wasm, params } });
+    proc.port.onmessage({ data: { set: { ...MUSIC_GENERAL, target: DEFAULT_PREFS.maximizerTargetDb, brickwall_ceiling: -1 } } });
+    await ready(messages);
+    const real = proc.dsp, count = { compute: 0 };
+    proc.dsp = { memory: real.memory, getParamValue: real.getParamValue, setParamValue: real.setParamValue, instanceClear: real.instanceClear,
+      compute: (...args: number[]) => { count.compute++; real.compute(...args); } };
+    return { proc, messages, count };
+  }
+  const block = (proc: any, input: Float32Array[]) => {
+    const out = [new Float32Array(BLOCK).fill(1), new Float32Array(BLOCK).fill(1)];
+    expect(proc.process([input], [out])).toBe(true);
+    return out;
+  };
+  const blocks = (seconds: number) => Math.round((seconds * RATE) / BLOCK);
+
+  test("after 5 s of silence it stops computing, gives zeros and sends one resting meter reading", async () => {
+    const { proc, messages, count } = await engine();
+    run(proc, 1);
+    for (let b = 0; b < blocks(4.9); b++) block(proc, silence());
+    expect(count.compute).toBe(blocks(1) + blocks(4.9));
+    for (let b = 0; b < blocks(0.2); b++) block(proc, silence());
+    const [computed, sent] = [count.compute, messages.length];
+    expect(messages.at(-1)).toEqual({ meters: { lufsOut: -70, limiterDb: 0, brickwallDb: 0 } });
+    for (let b = 0; b < blocks(3); b++) expect(block(proc, silence()).every(channel => channel.every(v => v === 0))).toBe(true);
+    expect([count.compute, messages.length]).toEqual([computed, sent]);
+    block(proc, loud(0));
+    expect(count.compute).toBe(computed + 1);
+  }, 30_000);
+
+  test("what plays after a rest is sample for sample what an engine that never rested gives", async () => {
+    const [rested, awake] = [await engine(), await engine()];
+    const both = (input: (b: number) => Float32Array[], seconds: number) => {
+      let different = 0;
+      for (let b = 0; b < blocks(seconds); b++) {
+        awake.proc.quiet = 0; // never lets this one rest
+        const [x, y] = [block(rested.proc, input(b)), block(awake.proc, input(b))];
+        for (let c = 0; c < 2; c++) for (let i = 0; i < BLOCK; i++) if (!Object.is(x[c][i] + 0, y[c][i] + 0)) different++;
+      }
+      return different;
+    };
+    expect(both(loud, 2)).toBe(0);
+    expect(both(silence, 8)).toBe(0);
+    expect(rested.count.compute).toBeLessThan(awake.count.compute);
+    expect(both(loud, 3)).toBe(0);
+  }, 60_000);
+
+  test("switching it off and on starts the count again", async () => {
+    const { proc, count } = await engine();
+    for (let b = 0; b < blocks(6); b++) block(proc, silence());
+    const computed = count.compute;
+    proc.port.onmessage({ data: { active: false } });
+    proc.port.onmessage({ data: { active: true } });
+    block(proc, silence());
+    expect(count.compute).toBe(computed + 1);
+  }, 30_000);
+});
+
 describe("maximizer prefs", () => {
   test("off by default, −9 LUFS target and a −1 dB ceiling", () => {
     expect(DEFAULT_PREFS.maximizer).toBe(false);

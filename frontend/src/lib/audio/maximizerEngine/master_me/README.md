@@ -18,4 +18,10 @@ With `@grame/faustwasm@0.20.1` installed in a scratch folder, copy the three DSP
 node node_modules/@grame/faustwasm/scripts/faust2wasm.js dsp/master_me.dsp out -no-template
 ```
 
-Copy `out/dsp-module.wasm` here as `master_me.wasm`, and rebuild `params.json` from `out/dsp-meta.json`. Then run `bun test tests/maximizerDsp.test.ts` in `frontend/`.
+Faust writes unoptimised wasm and WebKit does not make up for it, so optimise it with `binaryen@121.0.0` from npm (2026-12-17: the same output sample for sample at 44.1, 48 and 96 kHz, about half the CPU time in WebKit):
+
+```bash
+node node_modules/binaryen/bin/wasm-opt -O4 --enable-nontrapping-float-to-int out/dsp-module.wasm -o master_me.wasm
+```
+
+Use `-O4`, not `-O3`: `-O3` is a little faster in WebKit but slower than no optimisation in V8, the engine of the Windows app. Put the result here as `master_me.wasm`, and rebuild `params.json` from `out/dsp-meta.json`. Then run `bun test tests/maximizerDsp.test.ts` in `frontend/`.
