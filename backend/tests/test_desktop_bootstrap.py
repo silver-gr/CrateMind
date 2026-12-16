@@ -268,3 +268,31 @@ def test_oversize_preferences_do_not_block_the_desktop_page(tmp_path, with_good_
     assert response.status_code == 200 and f'class="{theme}"' in response.text
     assert [p.read_bytes() for p in copies.glob("oversize-*.json")] == [oversized]
     assert client.patch("/api/desktop/preferences", json={"cm:test": "kept"}).status_code == 200
+
+
+@pytest.mark.parametrize("failing_write", [1, 2])
+def test_a_full_disk_during_the_recovery_loses_no_settings(tmp_path, monkeypatch, failing_write):
+    from app.desktop_runtime import preferences
+
+    path = tmp_path / "preferences.json"
+    copies = tmp_path / "backups/preferences"
+    copies.mkdir(parents=True)
+    (copies / "preferences-2002.json").write_text('{"cratemind-theme": "light"}')
+    oversized = json.dumps({f"cm:cue-pads:v1:{i}": "0" * 32768 for i in range(16)}).encode()
+    path.write_bytes(oversized)
+    write, writes = preferences.atomic_bytes, []
+
+    def filling_up(target, data):
+        writes.append(target)
+        if len(writes) == failing_write:
+            raise OSError(28, "No space left on device")
+        write(target, data)
+
+    monkeypatch.setattr(preferences, "atomic_bytes", filling_up)
+    with pytest.raises(OSError):
+        preferences.recover_oversize_preferences(tmp_path)
+    assert path.read_bytes() == oversized
+    monkeypatch.setattr(preferences, "atomic_bytes", write)
+    preferences.recover_oversize_preferences(tmp_path)  # the next start, with room again
+    assert preferences.read_preferences(tmp_path) == {"cratemind-theme": "light"}
+    assert oversized in [p.read_bytes() for p in copies.glob("oversize-*.json")]

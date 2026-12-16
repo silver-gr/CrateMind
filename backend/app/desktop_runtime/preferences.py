@@ -90,8 +90,9 @@ def recover_oversize_preferences(root: Path) -> None:
             except (OSError, ValueError):
                 continue
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-        # A separate name keeps the original out of the regular preference-copy rotation.
-        path.rename(folder / f"oversize-{stamp}.json")
+        # A separate name keeps the original out of the regular preference-copy rotation. Copied, never moved: if the disk is
+        # full at either write, preferences.json is still there and the next start recovers it, instead of finding none.
+        atomic_bytes(folder / f"oversize-{stamp}.json", path.read_bytes())
         atomic_bytes(path, data)
         logging.getLogger(__name__).warning("Oversize preferences archived; loaded %s",
                                             "a backup copy" if data != b"{}" else "defaults")
