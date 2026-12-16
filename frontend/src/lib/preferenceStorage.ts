@@ -79,14 +79,33 @@ export class PreferenceStorage {
     return this.inFlight;
   }
   private async flushPending(): Promise<void> {
+    let warned = false;
     while (Object.keys(this.pending).length) {
       const patch = this.pending;
       this.pending = {};
       try {
+        const body = JSON.stringify(patch);
         const response = await this.fetcher("/api/desktop/preferences", {
           method: "PATCH", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(patch), keepalive: true,
+          body, keepalive: new TextEncoder().encode(body).byteLength <= 64 * 1024,
         });
+        if (response.status === 422) {
+          const detail = (await response.json().catch(() => null))?.detail;
+          const key = detail?.key;
+          if (detail?.code === "PREFERENCE_REFUSED" && typeof key === "string" && Object.prototype.hasOwnProperty.call(patch, key)) {
+            if (this.pending[key] === patch[key]) delete this.pending[key];
+            delete patch[key];
+            this.pending = { ...patch, ...this.pending };
+            this.fail("");
+            if (!warned) {
+              warned = true;
+              void import("sonner").then(({ toast }) => {
+                toast.error("Μία ή περισσότερες αλλαγές στις προτιμήσεις δεν αποθηκεύτηκαν.", { id: "preference-refused" });
+              }).catch(() => {});
+            }
+            continue;
+          }
+        }
         if (!response.ok) throw new Error("Αποτυχία αποθήκευσης προτιμήσεων.");
         this.fail("");
       } catch (error) {

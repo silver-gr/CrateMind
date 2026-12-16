@@ -2,7 +2,7 @@
 //! ring; Deck A, Deck B and Master each pass through their own VST3 slot, aligned by plugin delay
 //! compensation (PDC), and cpal plays the mix on the default output.
 //! Plugin load, editor and teardown run on the main thread through a `MainThread` dispatcher.
-use crate::native_actions::HostSlot;
+use crate::{applog, native_actions::HostSlot};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use rtrb::{Consumer, Producer, RingBuffer};
 use std::{
@@ -339,7 +339,10 @@ fn pin_bundle(bundle: &Path) -> bool {
     if held {
         pinned.insert(bundle.to_path_buf());
     } else {
-        eprintln!("CrateMind master host: plugin code not pinned: {}", bundle.display());
+        applog::note(&format!(
+            "CrateMind master host: plugin code not pinned: {}",
+            bundle.display()
+        ));
     }
     held
 }
@@ -521,7 +524,7 @@ fn keep_fitting<T: serde::Serialize>(items: &mut Vec<T>, budget: &mut usize) {
 /// Logs the library's (English) error and gives the user `message`.
 fn logged<E: std::fmt::Display>(message: &'static str) -> impl Fn(E) -> String + Copy {
     move |e| {
-        eprintln!("CrateMind master host: {message} ({e})");
+        applog::note(&format!("CrateMind master host: {message} ({e})"));
         message.to_string()
     }
 }
@@ -563,6 +566,12 @@ pub fn start(paths: &[Option<PathBuf>; 3], sample_rate: u32, origin: &str, liste
         let Some(path) = paths[slot.index()].clone() else { continue };
         let dir = state_dir.map(|dir| slot_state_dir(dir, slot));
         let reply = start_step(generation, main, deadline, move || stage_slot(generation, slot, &path, sample_rate, dir.as_deref()))?;
+        if let SlotReply::Failed { error } = &reply {
+            applog::note(&format!(
+                "CrateMind master host: {} plugin refused: {error}",
+                slot.key()
+            ));
+        }
         replies[slot.index()] = Some(reply);
     }
     if let Some(error) = all_failed(&replies) {
@@ -577,6 +586,7 @@ pub fn start(paths: &[Option<PathBuf>; 3], sample_rate: u32, origin: &str, liste
     let server = Server { generation, token: token.clone(), origin: origin.to_owned(), sample_rate, link, slots, ring, main: main.clone(), last_frame: None, max_gap: Duration::ZERO, session_gap: Duration::ZERO, late: 0, first_frame: None };
     thread::spawn(move || server.run(listener));
     let slots = HostSlot::ALL.into_iter().zip(replies).map(|(slot, reply)| (slot.key(), reply)).collect();
+    applog::note("CrateMind master host: started");
     Ok(Started { token, port, slots })
 }
 
@@ -599,7 +609,8 @@ fn all_failed(replies: &[Option<SlotReply>; 3]) -> Option<String> {
 fn start_step<T: Send + 'static>(generation: u64, main: &MainThread, deadline: Instant, f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
     let wait = deadline.saturating_duration_since(Instant::now()).min(STEP_TIMEOUT);
     let result = on_main(main, wait, f).and_then(|result| result);
-    if result.is_err() {
+    if let Err(error) = &result {
+        applog::note(&format!("CrateMind master host: start failed: {error}"));
         abandon(generation, main);
     }
     result
@@ -625,6 +636,7 @@ pub fn stop(main: &MainThread) -> Result<(), String> {
         take_session(None).map(teardown)
     })
     .map(|_| ())
+    .inspect_err(|error| applog::note(&format!("CrateMind master host: stop failed: {error}")))
 }
 
 /// Opens (or re-opens) a slot's plugin editor window. The crate titles every window «{name} - VST3»,
@@ -946,7 +958,10 @@ fn read_state(file: &Path, uid: &str) -> Option<Vec<u8>> {
 
 /// Keeps one copy of a rejected state file as `<uid>.state.rejected`, out of the next save's way.
 fn reject_state(file: &Path, reason: impl std::fmt::Display) {
-    eprintln!("CrateMind master host: plugin state rejected ({reason}): {}", file.display());
+    applog::note(&format!(
+        "CrateMind master host: plugin state rejected ({reason}): {}",
+        file.display()
+    ));
     let _ = std::fs::rename(file, file.with_extension("state.rejected"));
 }
 
@@ -954,7 +969,10 @@ fn reject_state(file: &Path, reason: impl std::fmt::Display) {
 fn save_state(plugin: &Plugin, file: &Path) {
     let result = plugin.save_state().map_err(|e| e.to_string()).and_then(|blob| write_state(file, &plugin.info().uid, &blob));
     if let Err(e) = result {
-        eprintln!("CrateMind master host: plugin state not saved ({e}): {}", file.display());
+        applog::note(&format!(
+            "CrateMind master host: plugin state not saved ({e}): {}",
+            file.display()
+        ));
     }
 }
 
@@ -1107,7 +1125,7 @@ fn wedged(now: u64, entered: u64) -> bool {
 fn teardown(session: Session) {
     session.link.stop.store(true, SeqCst);
     if wedged(session.link.base.stamp(Instant::now()), session.link.entered.load(SeqCst)) {
-        eprintln!("CrateMind master host: the audio callback is stuck in a plugin; its stream, windows and plugins are leaked");
+        applog::note("CrateMind master host: the audio callback is stuck in a plugin; its stream, windows and plugins are leaked");
         std::mem::forget(session);
         return;
     }
@@ -1120,6 +1138,7 @@ fn teardown(session: Session) {
         }
     }
     drop(plugins);
+    applog::note("CrateMind master host: stopped");
 }
 
 // Main thread: window events, plugin-initiated editor resizes, IDataExchange queues and restart

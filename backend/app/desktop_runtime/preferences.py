@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import tempfile
 import threading
@@ -13,10 +14,22 @@ _lock = threading.RLock()
 # Launch copies of preferences.json kept in <backups>/preferences/ (about 12 KB each). Not the bundles' 1 to 7:
 # a copy is taken at every launch that finds the file changed, so a few relaunches must not push out a good one.
 PREFERENCE_COPIES = 30
+MAX_PREFERENCES_BYTES = 512 * 1024
+PREFERENCES_TOO_LARGE = "Το αρχείο προτιμήσεων είναι πολύ μεγάλο."
+
+
+class PreferenceRefused(ValueError):
+    def __init__(self, key: str, message: str):
+        super().__init__(message)
+        self.key = key
+
+
+def _json_bytes(values: dict) -> bytes:
+    return json.dumps(values, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
 
 
 def atomic_json(path: Path, value: dict) -> None:
-    atomic_bytes(path, json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8"))
+    atomic_bytes(path, _json_bytes(value))
 
 
 def atomic_bytes(path: Path, data: bytes) -> None:
@@ -56,37 +69,71 @@ def keep_preferences_copy(root: Path, backups: Path, keep: int = PREFERENCE_COPI
     return newest
 
 
+def recover_oversize_preferences(root: Path) -> None:
+    """Under the desktop dataset lease, before the first settings or page read."""
+    path = root / "preferences.json"
+    with _lock:
+        if not path.is_file() or path.stat().st_size <= MAX_PREFERENCES_BYTES:
+            return
+        folder = root / "backups" / "preferences"
+        folder.mkdir(parents=True, exist_ok=True)
+        data = b"{}"
+        for copy in sorted(folder.glob("preferences-*.json"), reverse=True):
+            try:
+                if not copy.is_file() or copy.stat().st_size > MAX_PREFERENCES_BYTES:
+                    continue
+                candidate = copy.read_bytes()
+                values = validate_preferences(json.loads(candidate.decode("utf-8")))
+                if len(candidate) <= MAX_PREFERENCES_BYTES and all(value is not None for value in values.values()):
+                    data = candidate
+                    break
+            except (OSError, ValueError):
+                continue
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        # A separate name keeps the original out of the regular preference-copy rotation.
+        path.rename(folder / f"oversize-{stamp}.json")
+        atomic_bytes(path, data)
+        logging.getLogger(__name__).warning("Oversize preferences archived; loaded %s",
+                                            "a backup copy" if data != b"{}" else "defaults")
+
+
 def read_preferences(root: Path) -> dict[str, str]:
     path = root / "preferences.json"
     with _lock:
         if not path.exists():
             return {}
-        if path.stat().st_size > 512 * 1024:
-            raise ValueError("Το αρχείο προτιμήσεων είναι πολύ μεγάλο.")
+        if path.stat().st_size > MAX_PREFERENCES_BYTES:
+            raise ValueError(PREFERENCES_TOO_LARGE)
         values = json.loads(path.read_text(encoding="utf-8"))
         return validate_preferences(values)
 
 
 def validate_preferences(values: dict) -> dict[str, str]:
-    if not isinstance(values, dict) or len(values) > 128:
+    if not isinstance(values, dict):
         raise ValueError("Μη έγκυρες προτιμήσεις.")
+    if len(values) > 128:
+        raise PreferenceRefused(next(reversed(values)), "Το αρχείο προτιμήσεων έχει πάρα πολλές καταχωρίσεις.")
     for key, value in values.items():
         if not isinstance(key, str) or not key.startswith(("cratemind", "cm:")):
-            raise ValueError("Μη έγκυρο όνομα προτίμησης.")
+            raise PreferenceRefused(key, "Μη έγκυρο όνομα προτίμησης.")
         if value is not None and (not isinstance(value, str) or len(value) > 32768):
-            raise ValueError("Μη έγκυρη τιμή προτίμησης.")
+            raise PreferenceRefused(key, "Μη έγκυρη τιμή προτίμησης.")
     return values
 
 
 def patch_preferences(root: Path, patch: dict) -> dict[str, str]:
     validate_preferences(patch)
     with _lock:
-        values = read_preferences(root)
-        for key, value in patch.items():
-            if value is None:
-                values.pop(key, None)
-            else:
-                values[key] = value
+        previous = read_preferences(root)
+        values = {key: value for key, value in (previous | patch).items() if value is not None}
         validate_preferences(values)
-        atomic_json(root / "preferences.json", values)
+        data = _json_bytes(values)
+        if len(data) > MAX_PREFERENCES_BYTES:
+            # Attribute the refusal to the largest addition, so small changes can still fit.
+            key = max(patch, key=lambda key: len(_json_bytes({key: values[key]} if key in values else {}))
+                      - len(_json_bytes({key: previous[key]} if key in previous else {})), default=None)
+            if key is None:
+                raise ValueError(PREFERENCES_TOO_LARGE)
+            raise PreferenceRefused(key, PREFERENCES_TOO_LARGE)
+        atomic_bytes(root / "preferences.json", data)
         return values

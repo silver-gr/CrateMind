@@ -30,11 +30,13 @@ def run_helper(init: dict, args, protocol) -> int:
 
 def run_server(init: dict, protocol) -> int:
     from .config import configure_environment, resolve_desktop_paths
+    from .preferences import recover_oversize_preferences
     from ..services.dataset_access import DatasetLease
     from ..library_exchange.operations import initialize_empty, recover_exchange_intent
 
     paths = resolve_desktop_paths(init)
     with DatasetLease.acquire(paths.app_data, "desktop-service") as lease:
+        recover_oversize_preferences(paths.app_data)
         recover_exchange_intent(paths.app_data)
         # A requested backup restore is made here: under the lease, before anything opens a database.
         from ..services.restore import carry_out_pending

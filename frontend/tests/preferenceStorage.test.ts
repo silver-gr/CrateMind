@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
+import { toast } from "sonner";
 import { PreferenceStorage } from "../src/lib/preferenceStorage";
 
 function backend(initial: Record<string, string> = {}) {
@@ -83,6 +84,58 @@ test("failed writes remain queued and retry does not overwrite a newer edit", as
   await store.flush();
   expect(store.getError()).toBe("");
   expect(server.saved["cratemind-theme"]).toBe("dark");
+});
+
+test("refused preferences are dropped individually and the other changes still save", async () => {
+  const server = backend();
+  const key = "cm:cue-pads:v1:0";
+  const otherKey = "cm:cue-pads:v1:1";
+  const fetcher = (async (url, init) => {
+    if (init?.method === "PATCH") {
+      const patch = JSON.parse(init.body as string);
+      const refused = [key, otherKey].find(key => key in patch);
+      if (refused) return Response.json({ detail: { code: "PREFERENCE_REFUSED", key: refused } }, { status: 422 });
+    }
+    return server.fetcher(url, init);
+  }) as typeof fetch;
+  const notice = spyOn(toast, "error");
+  try {
+    const store = new PreferenceStorage({ desktop: () => true, fetcher });
+    await store.load();
+    store.setItem(key, "too large");
+    store.setItem(otherKey, "also too large");
+    store.setItem("cratemind-theme", "light");
+    await store.flush();
+    store.setItem("cm:panel-width", "380");
+    await store.flush();
+    expect(server.patches).toEqual([{ "cratemind-theme": "light" }, { "cm:panel-width": "380" }]);
+    expect(store.getError()).toBe("");
+    expect(notice).toHaveBeenCalledTimes(1);
+    expect(notice.mock.calls[0]?.[0]).toContain("δεν αποθηκεύτηκαν");
+  } finally { notice.mockRestore(); }
+});
+
+test("a large patch reaches the backend and a refusal preserves a newer edit to that key", async () => {
+  const server = backend();
+  const key = "cm:cue-pads:v1:0";
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const fetcher = (async (url, init) => {
+    if (init?.method === "PATCH" && (init.body as string).length > 32_768) {
+      await gate;
+      if (init.keepalive) throw new Error("body exceeds keepalive limit");
+      return Response.json({ detail: { code: "PREFERENCE_REFUSED", key } }, { status: 422 });
+    }
+    return server.fetcher(url, init);
+  }) as typeof fetch;
+  const store = new PreferenceStorage({ desktop: () => true, fetcher });
+  await store.load();
+  store.setItem(key, "α".repeat(32_769));
+  const writing = store.flush();
+  store.setItem(key, "{}");
+  release();
+  await writing;
+  expect(server.patches).toEqual([{ [key]: "{}" }]);
 });
 
 test("malformed or failed hydration cannot silently reset durable preferences", async () => {

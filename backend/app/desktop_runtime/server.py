@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from .auth import DesktopAuth
 from .config import patch_config, read_config, restart_needed, view
-from .preferences import read_preferences, patch_preferences
+from .preferences import PreferenceRefused, patch_preferences, read_preferences
 
 
 # Served by type, never by the system's guess: Windows' registry can map `.js` to text/plain, and the projectM
@@ -40,6 +40,8 @@ def create_desktop_app(init: dict, paths, protocol, lease, port: int):
     def update_preferences(patch: dict = Body(...)):
         try:
             return patch_preferences(paths.app_data, patch)
+        except PreferenceRefused as exc:
+            raise HTTPException(422, {"code": "PREFERENCE_REFUSED", "key": exc.key, "message": str(exc)}) from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 

@@ -1,4 +1,4 @@
-use crate::security::AllowedOrigin;
+use crate::{applog, security::AllowedOrigin};
 use midir::{Ignore, MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
 use serde::Deserialize;
 use std::{
@@ -128,7 +128,9 @@ fn output_names(out: &MidiOutput) -> Vec<String> { out.ports().iter().filter_map
 
 fn connect_output(device: Device, seen: &mut Vec<String>) -> Result<Option<MidiOutputConnection>, String> {
     let out = MidiOutput::new("CrateMind").map_err(|e| e.to_string())?;
-    if let Some(line) = ports_seen(seen, output_names(&out)) { eprintln!("CrateMind midi: output ports seen: {line}"); }
+    if let Some(line) = ports_seen(seen, output_names(&out)) {
+        applog::note(&format!("CrateMind midi: output ports seen: {line}"));
+    }
     let Some(port) = out.ports().into_iter().find(|p| out.port_name(p).is_ok_and(|n| device_of(&n) == Some(device))) else { return Ok(None) };
     let mut conn = out.connect(&port, "cratemind-out").map_err(|e| e.to_string())?;
     for m in hello(device) { conn.send(&m).map_err(|e| e.to_string())?; }
@@ -372,7 +374,10 @@ fn connect(tx: &mpsc::Sender<Msg>, out_seen: &mut Vec<String>) -> Result<Option<
         .connect(port, "cratemind-in", move |_, msg, tx| { if let Some(m) = forwardable(msg) { let _ = tx.send((device, m)); } }, tx.clone())
         .map_err(|e| e.to_string())?;
     // Output failure is non-fatal: the input keeps working.
-    let out = connect_output(device, out_seen).unwrap_or_else(|e| { eprintln!("CrateMind midi: output failed: {e}"); None });
+    let out = connect_output(device, out_seen).unwrap_or_else(|e| {
+        applog::note(&format!("CrateMind midi: output failed: {e}"));
+        None
+    });
     Ok(Some((conn, out, Port { name, device })))
 }
 
@@ -395,39 +400,59 @@ pub fn spawn(window: tauri::WebviewWindow, stop: Arc<AtomicBool>, allowed: Allow
     });
     std::thread::spawn(move || {
         let (window, allowed) = (status_window, status_allowed);
-        let lister = match input() { Ok(i) => i, Err(e) => { eprintln!("CrateMind midi: unavailable: {e}"); return; } };
+        let lister = match input() {
+            Ok(i) => i,
+            Err(e) => {
+                applog::note(&format!("CrateMind midi: unavailable: {e}"));
+                return;
+            }
+        };
         let mut active: Option<Active> = None;
         let mut was_loaded = false;
         let (cb_tx, cb_rx) = mpsc::sync_channel::<(u64, String)>(1);
         let cur_gen = Arc::new(AtomicU64::new(0));
         let (mut link, mut fb, mut tick) = (Link::default(), Feedback::default(), 0u32);
         let (mut last_ports_seen, mut out_seen) = (Vec::<String>::new(), Vec::<String>::new());
+        let mut last_connect_error: Option<String> = None;
         while !stop.load(Ordering::Acquire) {
             if let Some((_, Some(out), port)) = &mut active { if let Some(k) = keepalive(port.device, tick) { let _ = out.send(k); } }
             if tick % STATUS_EVERY == 0 {
                 if let Some((_, _, port)) = &active {
                     if !lister.ports().iter().any(|p| lister.port_name(p).is_ok_and(|n| n == port.name)) {
-                        eprintln!("CrateMind midi: disconnected {}", port.name);
+                        applog::note(&format!("CrateMind midi: disconnected {}", port.name));
                         active = None;
                     }
                 }
                 if active.is_none() {
                     // An unmatched port is never opened, so without this line a controller whose name the match misses is invisible.
                     let names = lister.ports().iter().filter_map(|p| lister.port_name(p).ok()).collect();
-                    if let Some(line) = ports_seen(&mut last_ports_seen, names) { eprintln!("CrateMind midi: ports seen: {line}"); }
+                    if let Some(line) = ports_seen(&mut last_ports_seen, names) {
+                        applog::note(&format!("CrateMind midi: ports seen: {line}"));
+                    }
                     match connect(&tx, &mut out_seen) {
-                        Ok(Some((conn, out, port))) => { eprintln!("CrateMind midi: connected {}", port.name); let device = port.device; active = Some((conn, out, port)); fb.clear(); link.restart();
-                            let msgs = fb.changed(messages_for(device, &Snapshot::default())); send_all(&mut active, &mut fb, &msgs);
+                        Ok(Some((conn, out, port))) => {
+                            last_connect_error = None;
+                            applog::note(&format!("CrateMind midi: connected {}", port.name));
+                            let device = port.device;
+                            active = Some((conn, out, port));
+                            fb.clear();
+                            link.restart();
+                            let msgs = fb.changed(messages_for(device, &Snapshot::default()));
+                            send_all(&mut active, &mut fb, &msgs);
                         }
-                        Ok(None) => {}
-                        Err(e) => eprintln!("CrateMind midi: connect failed: {e}"),
+                        Ok(None) => last_connect_error = None,
+                        Err(e) if last_connect_error.as_ref() != Some(&e) => {
+                            applog::note(&format!("CrateMind midi: connect failed: {e}"));
+                            last_connect_error = Some(e);
+                        }
+                        Err(_) => {}
                     }
                 } else if needs_output(&active) {
                     // The input came up without its output (after a hot-plug the output can be listed a scan later, or another
                     // app held it): retry every scan, so LEDs and screens start without a replug. Only the first error is logged (in connect).
                     let device = device_in(&active);
                     if let Ok(Some(out)) = connect_output(device, &mut out_seen) {
-                        eprintln!("CrateMind midi: output connected");
+                        applog::note("CrateMind midi: output connected");
                         if let Some((_, slot, _)) = &mut active { *slot = Some(out); }
                         // Nothing reached the controller so far, though the diff remembers the defaults: send them in full.
                         fb.clear(); link.restart();
@@ -440,7 +465,9 @@ pub fn spawn(window: tauri::WebviewWindow, stop: Arc<AtomicBool>, allowed: Allow
                 if is_loaded && !was_loaded {
                     if let Some((_, Some(out), port)) = &mut active {
                         let msgs = on_page_load(port.device);
-                        if !msgs.is_empty() && msgs.iter().all(|m| out.send(m).is_ok()) { eprintln!("CrateMind midi: requested control positions"); }
+                        if !msgs.is_empty() && msgs.iter().all(|m| out.send(m).is_ok()) {
+                            applog::note("CrateMind midi: requested control positions");
+                        }
                     }
                 }
                 was_loaded = is_loaded;

@@ -11,6 +11,8 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
+import pytest
+
 from app.library_exchange import operations as exchange
 from app.services.active_dataset import resolve_active_dataset
 
@@ -203,3 +205,66 @@ def test_nothing_a_restart_would_cut_lets_the_folders_change_or_an_import_go_ahe
         assert changed == [{"scan_skips": {}}] * len(cases) and asked == []
         assert client.patch("/api/desktop/config", json=folders).status_code == 200
         assert changed[-1] == folders and asked == ["restart_for_config"]
+
+
+@pytest.fixture
+def preferences_client(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app import app_factory
+    from app.desktop_runtime import server
+
+    monkeypatch.setattr(app_factory, "create_app", lambda *_args, **_kwargs: FastAPI())
+    paths = SimpleNamespace(app_data=tmp_path, frontend=tmp_path)
+    init = {"launch_id": "test", "session_secret": "s" * 43}
+    app = server.create_desktop_app(init, paths, None, None, 1)
+    with TestClient(app, base_url="http://127.0.0.1:1", cookies={"cratemind_test": init["session_secret"]},
+                    headers={"Origin": "http://127.0.0.1:1"}) as client:
+        yield client
+
+
+def test_preference_limits_refuse_only_the_reported_key_without_writing(tmp_path, preferences_client):
+    path = tmp_path / "preferences.json"
+    client = preferences_client
+    url = "/api/desktop/preferences"
+    key = "cm:cue-pads:v1:15"
+    # Fifteen full ASCII buckets and a small setting fit. One more bucket would exceed 512 KiB.
+    original = {f"cm:cue-pads:v1:{i}": "0" * 32768 for i in range(15)}
+    assert client.patch(url, json=original).status_code == 200
+    before = path.read_bytes()
+    for value in ("0" * 32769, "α" * 32768):
+        response = client.patch(url, json={key: value, "cratemind-theme": "light"})
+        assert response.status_code == 422
+        assert response.json()["detail"]["code"] == "PREFERENCE_REFUSED"
+        assert response.json()["detail"]["key"] == key
+        assert path.read_bytes() == before
+    assert client.patch(url, json={"cratemind-theme": "light"}).status_code == 200
+    assert client.get(url).json() == {**original, "cratemind-theme": "light"}
+
+
+@pytest.mark.parametrize("with_good_copy", [True, False])
+def test_oversize_preferences_do_not_block_the_desktop_page(tmp_path, with_good_copy, preferences_client):
+    from app.desktop_runtime import preferences
+
+    (tmp_path / "index.html").write_text('<html lang="el"><body>Δοκιμή</body></html>')
+    copies = tmp_path / "backups/preferences"
+    copies.mkdir(parents=True)
+    oversized = json.dumps({f"cm:cue-pads:v1:{i}": "0" * 32768 for i in range(16)}).encode()
+    (tmp_path / "preferences.json").write_bytes(oversized)
+    good = {"cratemind-theme": "light"} if with_good_copy else {}
+    if with_good_copy:
+        (copies / "preferences-2001.json").write_text('{"cratemind-theme": "dark"}')
+        (copies / "preferences-2002.json").write_text(json.dumps(good))
+    (copies / "preferences-2003.json").write_bytes(oversized)
+    (copies / "preferences-2004.json").write_text('{"cratemind-theme": null}')
+    preferences.recover_oversize_preferences(tmp_path)
+    client = preferences_client
+    assert client.get("/api/desktop/preferences").json() == good
+    response = client.get("/")
+    theme = good.get("cratemind-theme", "dark")
+    assert response.status_code == 200 and f'class="{theme}"' in response.text
+    assert [p.read_bytes() for p in copies.glob("oversize-*.json")] == [oversized]
+    assert client.patch("/api/desktop/preferences", json={"cm:test": "kept"}).status_code == 200
