@@ -6,6 +6,7 @@ their eligibility now follows these more permissive, guarded thresholds.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from .metadata_reader import looks_like_label_name
 
@@ -20,6 +21,8 @@ COMPONENT_MIN_TITLE = .67
 POLICY_VERSION = 'coverage_v2'
 
 
+# Memoised: this name rule reads nothing but its argument, and one list build asks for the same strings repeatedly.
+@lru_cache(maxsize=131072)
 def weak_artist(value: str | None) -> bool:
     value = (value or '').strip()
     key = re.sub(r'[\W_]+', ' ', value.casefold()).strip()

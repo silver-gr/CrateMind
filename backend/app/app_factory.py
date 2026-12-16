@@ -5,6 +5,8 @@ import os
 import sys
 import time
 from contextlib import ExitStack, asynccontextmanager
+from contextvars import copy_context
+from threading import Timer
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -36,6 +38,7 @@ async def lifespan(app: FastAPI):
     from .db import (LaunchBackupFailed, LaunchRefused, backup_on_launch, get_engine, init_db, launch_backup_decision,
                      launch_phase, migrate_fts_index)
     from .jobs.worker import recover_orphan_jobs
+    from .services import names_store, names_switch
     from .services.dataset_access import DatasetLease
     from sqlmodel import Session
 
@@ -102,11 +105,17 @@ async def lifespan(app: FastAPI):
               + f" fts_rebuild={launch_phase.get('fts_rebuild', 0.0):.2f}s", file=sys.stderr, flush=True)
         with Session(get_engine()) as session:
             recover_orphan_jobs(session)
-        from .services import names_store
-        names_store.request_run("launch")  # «Καθαρά ονόματα»: only while its switch is on; near free when nothing changed
-        # Registered last, so it runs first on exit (LIFO): an open set recording's file is finished before the
-        # runtime profile ends and before either lease is released. Within ~2.5 s (bootstrap gives the shutdown 6 s).
+            names_on = names_switch.is_on(session)
+        # Finish an open set recording before the runtime profile ends and before either lease is released.
+        # Within ~2.5 s (bootstrap gives the shutdown 6 s).
         stack.callback(_close_recording)
+        if names_on:
+            # Give the first Library reads time to finish. request_run rechecks the switch when the timer fires.
+            names_check = Timer(60, copy_context().run, (names_store.request_run, "launch"))
+            names_check.daemon = True
+            names_check.start()
+            stack.callback(names_check.join)
+            stack.callback(names_check.cancel)
         yield
 
 

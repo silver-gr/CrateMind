@@ -19,10 +19,12 @@ def _payload(session: Session, s: SavedSearch) -> dict:
 
 
 @router.get("")
-def list_searches(session: Session = Depends(get_session)):
-    rows = session.exec(
-        select(SavedSearch).order_by(SavedSearch.sort_order, SavedSearch.name)
-    ).all()
+def list_searches(session: Session = Depends(get_session), pinned: bool = False):
+    query = select(SavedSearch).order_by(SavedSearch.sort_order, SavedSearch.name)
+    if pinned:
+        rows = session.exec(query.where(SavedSearch.pinned.is_(True))).all()
+        return [s.model_dump(mode="json") for s in rows]
+    rows = session.exec(query).all()
     return [_payload(session, s) for s in rows]
 
 

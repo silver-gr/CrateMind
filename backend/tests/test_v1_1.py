@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.db import reindex_track
-from app.models import Track, TrackDJProfile, TrackPairNote
+from app.models import SavedSearch, Track, TrackDJProfile, TrackPairNote
 from app.services import recommender, search
 
 
@@ -42,6 +42,38 @@ def test_saved_search_crud_and_count(client):
 
     assert client.delete(f"/api/searches/{sid}").json()["deleted"] is True
     assert client.get("/api/searches").json() == []
+
+
+def test_pinned_crates_skip_counts_and_keep_list_order(client, monkeypatch):
+    from sqlmodel import Session
+
+    from app.db import get_engine
+
+    with Session(get_engine()) as session:
+        session.add_all([
+            SavedSearch(name="Zeta", query="peak", pinned=True),
+            SavedSearch(name="Beta", query="dark", pinned=True),
+            SavedSearch(name="Alpha", query="warm"),
+            SavedSearch(name="Omega", query="fast", pinned=True, sort_order=-1),
+            SavedSearch(name="Beta", query="melody", pinned=True),
+        ])
+        session.commit()
+
+    counted = []
+    monkeypatch.setattr(search, "count", lambda _session, query: counted.append(query) or len(counted))
+    default = client.get("/api/searches")
+    assert default.status_code == 200
+    assert [row["query"] for row in default.json()] == counted == ["fast", "warm", "dark", "melody", "peak"]
+    assert [row["count"] for row in default.json()] == [1, 2, 3, 4, 5]
+
+    counted.clear()
+    pinned = client.get("/api/searches", params={"pinned": "true"})
+    assert pinned.status_code == 200
+    assert counted == []
+    assert pinned.json() == [
+        {key: value for key, value in row.items() if key != "count"}
+        for row in default.json() if row["pinned"]
+    ]
 
 
 def test_track_count_endpoint(client):

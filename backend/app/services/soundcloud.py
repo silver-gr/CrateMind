@@ -7,6 +7,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import lru_cache
 from typing import Any, Mapping
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -93,6 +94,8 @@ def sanitize_raw_json(value: Any) -> Any:
     return value
 
 
+# Memoised: this name rule reads nothing but its argument, and one list build asks for the same strings repeatedly.
+@lru_cache(maxsize=131072)
 def normalize_match_text(value: str | None) -> str:
     """Normalize identity text without stripping remix or version tokens."""
     if not value:

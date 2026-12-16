@@ -7,15 +7,17 @@ import { Pin } from "../../lib/icons";
 import type { SavedSearch } from "../../lib/types";
 import { SmartChip } from "../ui/SmartChip";
 
+type PinnedCrate = Omit<SavedSearch, "count">;
+
 /** The pinned crates, by sort_order then name (the server's own order, kept stable). */
-export function pinnedCrates(list: readonly SavedSearch[]): SavedSearch[] {
+export function pinnedCrates(list: readonly PinnedCrate[]): PinnedCrate[] {
   return list.filter(crate => crate.pinned)
     .map((crate, index) => ({ crate, index }))
     .sort((a, b) => a.crate.sort_order - b.crate.sort_order || a.crate.name.localeCompare(b.crate.name) || a.index - b.index)
     .map(({ crate }) => crate);
 }
 
-export function PinnedCrateChipsView({ crates, query, onApply }: { crates: readonly SavedSearch[]; query: string; onApply: (q: string) => void }) {
+export function PinnedCrateChipsView({ crates, query, onApply }: { crates: readonly PinnedCrate[]; query: string; onApply: (q: string) => void }) {
   if (crates.length === 0) return null;
   return (
     <>
@@ -30,10 +32,10 @@ export function PinnedCrateChipsView({ crates, query, onApply }: { crates: reado
 }
 
 export function PinnedCrateChips({ query, onApply, revision }: { query: string; onApply: (q: string) => void; revision: number }) {
-  const [crates, setCrates] = useState<SavedSearch[]>([]);
+  const [crates, setCrates] = useState<PinnedCrate[]>([]);
   useEffect(() => {
     let live = true;
-    api.listSearches().then(list => { if (live) setCrates(pinnedCrates(list)); }, () => { if (live) setCrates([]); });
+    api.listPinnedSearches().then(list => { if (live) setCrates(pinnedCrates(list)); }, () => { if (live) setCrates([]); });
     return () => { live = false; };
   }, [revision]);
   return <PinnedCrateChipsView crates={crates} query={query} onApply={onApply} />;

@@ -1,8 +1,19 @@
 from app.services.identity_matching import CandidateIndex, normalized_item, score_candidate, text_key
+from app.services.identity_policy import weak_artist
 
 
 def item(id, service='local', title='Moon Garden', artist='Alpha & Beta', duration=360000, **kwargs):
     return normalized_item({'id': id, 'service': service, 'title': title, 'artist': artist, 'duration_ms': duration, 'kind': 'track', **kwargs})
+
+
+def test_weak_artist_reuses_bounded_results():
+    weak_artist.cache_clear()
+    for _ in range(2):
+        assert weak_artist("Unknown Artist") is True
+        assert weak_artist("Άλφα Records") is True
+        assert weak_artist("Άλφα") is False
+    hits, misses, maxsize, size = weak_artist.cache_info()
+    assert (hits, misses, maxsize, size) == (3, 3, 131072, 3)
 
 
 def test_parser_noise_and_semantic_versions():

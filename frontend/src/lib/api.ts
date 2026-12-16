@@ -343,6 +343,7 @@ export const api = {
 
   // saved searches / Memory Crates
   listSearches: () => req<SavedSearch[]>("/searches"),
+  listPinnedSearches: () => req<Omit<SavedSearch, "count">[]>("/searches?pinned=true"),
   createSearch: (name: string, query: string) =>
     req<SavedSearch>("/searches", { method: "POST", body: JSON.stringify({ name, query }) }),
   updateSearch: (id: number, patch: Partial<SavedSearch>) =>

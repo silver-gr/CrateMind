@@ -10,6 +10,7 @@ import { formatKey, toCamelot, shownKey } from "./camelot";
 import { QUALITY_RANK, qualityVerdict } from "./fileQuality";
 
 const NO_WALL_HZ = 30_000;
+const collator = new Intl.Collator("el");
 
 export type SortKey =
   | "title"
@@ -129,14 +130,16 @@ function cellValue(t: Track, key: SortKey): number | string | null {
 export function sortTracks(tracks: Track[], sort: SortState | null): Track[] {
   if (!sort) return tracks;
   const { key, dir } = sort;
-  const arr = [...tracks];
+  const arr = tracks.map(track => ({
+    track,
+    value: cellValue(track, key),
+    bpm: key === "key" ? effectiveBpm(track) : null,
+  }));
   arr.sort((a, b) => {
-    const va = cellValue(a, key);
-    const vb = cellValue(b, key);
+    const { value: va, bpm: bpmA } = a;
+    const { value: vb, bpm: bpmB } = b;
     // Key direction changes the group order; tempos within every group stay low → high.
     if (key === "key" && va === vb) {
-      const bpmA = effectiveBpm(a);
-      const bpmB = effectiveBpm(b);
       if (bpmA === null && bpmB === null) return 0;
       if (bpmA === null) return 1;
       if (bpmB === null) return -1;
@@ -150,8 +153,8 @@ export function sortTracks(tracks: Track[], sort: SortState | null): Track[] {
     const c =
       typeof va === "number" && typeof vb === "number"
         ? va - vb
-        : String(va).localeCompare(String(vb), "el");
+        : collator.compare(String(va), String(vb));
     return dir === "asc" ? c : -c;
   });
-  return arr;
+  return arr.map(({ track }) => track);
 }

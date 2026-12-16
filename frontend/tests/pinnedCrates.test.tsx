@@ -11,9 +11,19 @@ const crate = (id: number, name: string, query: string, pinned: boolean, sort_or
   ({ id, name, query, pinned, sort_order, count: 0 });
 
 test("only the pinned crates, by sort_order then name", () => {
-  const list = [crate(1, "Zeta", "a", true, 0), crate(2, "Alpha", "b", false, 0), crate(3, "Beta", "c", true, 0), crate(4, "Omega", "d", true, -1)];
-  expect(pinnedCrates(list).map(c => c.id)).toEqual([4, 3, 1]);
-  expect(list.map(c => c.id)).toEqual([1, 2, 3, 4]);
+  const list = [crate(1, "Zeta", "a", true, 0), crate(2, "Alpha", "b", false, 0), crate(3, "Beta", "c", true, 0),
+    crate(4, "Omega", "d", true, -1), crate(5, "Beta", "e", true, 0)];
+  expect(pinnedCrates(list).map(c => c.id)).toEqual([4, 3, 5, 1]);
+  expect(list.map(c => c.id)).toEqual([1, 2, 3, 4, 5]);
+});
+
+test("the chips alone request the pinned projection", () => {
+  const chips = read("../src/components/library/PinnedCrateChips.tsx");
+  const api = read("../src/lib/api.ts");
+  const crates = read("../src/components/library/LibraryCrates.tsx");
+  expect(chips).toContain("api.listPinnedSearches()");
+  expect(api).toContain('"/searches?pinned=true"');
+  expect(crates).toContain("api.listSearches()");
 });
 
 test("one chip per crate, the one whose query is the search is on, none for an empty list", () => {

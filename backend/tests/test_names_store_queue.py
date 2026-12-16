@@ -3,8 +3,10 @@ how a scan or an analysis stops it, and the call sites that ask for a run. Every
 from __future__ import annotations
 
 import time
+from unittest.mock import Mock, call
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlmodel import select
 
 from app.jobs import worker
@@ -201,8 +203,43 @@ def test_the_names_job_thread_runs_the_stores_job(db, monkeypatch):
     assert seen == [(7, "scan", False)]
 
 
-def test_launch_asks_for_a_run(requests, client):
-    assert requests == [("launch", False)]
+@pytest.fixture
+def launch_timer(monkeypatch):
+    from app import app_factory
+
+    timer = Mock()
+    monkeypatch.setattr(app_factory, "Timer", timer, raising=False)
+    return timer
+
+
+def test_launch_delays_the_names_request_and_joins_its_timer(db, requests, launch_timer):
+    from app.main import app
+
+    names_switch.set_on(db, True)
+    with TestClient(app):
+        assert requests == []
+        launch_timer.assert_called_once()
+        delay, callback, *args = launch_timer.call_args.args
+        assert delay == 60
+        launch_timer.return_value.start.assert_called_once()
+        callback(*(args[0] if args else ()))
+        assert requests == [("launch", False)]
+    assert launch_timer.return_value.method_calls == [call.start(), call.cancel(), call.join()]
+
+
+def test_shutdown_before_names_delay_cancels_the_pending_request(db, requests, launch_timer):
+    from app.main import app
+
+    names_switch.set_on(db, True)
+    with TestClient(app):
+        assert requests == []
+    assert launch_timer.return_value.method_calls == [call.start(), call.cancel(), call.join()]
+    assert requests == []
+
+
+def test_launch_with_names_off_does_not_schedule_a_request(requests, launch_timer, client):
+    launch_timer.assert_not_called()
+    assert requests == []
 
 
 def test_identity_routes_that_change_links_ask_for_a_run_and_saves_do_not(monkeypatch):

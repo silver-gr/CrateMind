@@ -1,5 +1,5 @@
 from app.models import SoundCloudTrack, Track
-from app.services.soundcloud import _review_eligible, score_match
+from app.services.soundcloud import _review_eligible, normalize_match_text, score_match
 
 
 def remote(title='Moon Garden', artist=None, uploader='Alpha', duration=300000):
@@ -7,6 +7,15 @@ def remote(title='Moon Garden', artist=None, uploader='Alpha', duration=300000):
     return SoundCloudTrack(soundcloud_track_id=1, title=title, uploader_username=uploader,
                            duration_ms=duration, raw_json='{}', fetched_at='fixture',
                            publisher_metadata_json=json.dumps({'artist': artist}) if artist else None)
+
+
+def test_normalized_match_text_reuses_bounded_results():
+    normalize_match_text.cache_clear()
+    for _ in range(2):
+        assert normalize_match_text("03 - Άλφα (Gamma Remix) [150 bpm].mp3") == "αλφα gamma remix"
+        assert normalize_match_text(None) == ""
+    hits, misses, maxsize, size = normalize_match_text.cache_info()
+    assert (hits, misses, maxsize, size) == (2, 2, 131072, 2)
 
 
 def test_matching_uploader_alone_cannot_automatically_supply_performer():
