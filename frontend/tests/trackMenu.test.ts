@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { MenuEntry } from "../src/lib/menus/entries";
-import { MENU_REASONS, selectionMenuEntries, trackLine, trackMenuEntries, type TrackMenuContext } from "../src/lib/menus/trackMenu";
+import type { MenuButton, MenuEntry } from "../src/lib/menus/entries";
+import { INFO_ITEM, MENU_REASONS, selectionMenuEntries, trackLine, trackMenuEntries, type TrackMenuContext } from "../src/lib/menus/trackMenu";
 import { STATUS_LOOK } from "../src/lib/roleLook";
 import { djBulkFields } from "../src/lib/bulkFields";
 import { STATUS_VALUES, type DJSet, type Track } from "../src/lib/types";
@@ -26,9 +26,11 @@ function context(over: Partial<TrackMenuContext> = {}, calls: Calls = []): Track
   };
 }
 
-const labels = (entries: MenuEntry[]) => entries.map(e => (e.type === "separator" ? "—" : e.label));
+const labels = (entries: MenuEntry[]): unknown[] => entries.map(e => (e.type === "separator" ? "—" : e.type === "row" ? e.buttons.map(b => b.label) : e.label));
+/** An entry by its name; a button of the first line counts as an item. */
 function find(entries: MenuEntry[], label: string): MenuEntry {
-  const hit = entries.find(e => e.type !== "separator" && e.label === label);
+  const hit = entries.flatMap((e): MenuEntry[] => (e.type === "row" ? e.buttons.map((b: MenuButton) => ({ type: "item", ...b })) : [e]))
+    .find(e => "label" in e && e.label === label);
   if (!hit) throw new Error(`no entry «${label}» in ${labels(entries).join(" | ")}`);
   return hit;
 }
@@ -41,11 +43,11 @@ const select = (entry: MenuEntry) => { if ("onSelect" in entry) entry.onSelect()
 const state = (entry: MenuEntry) => ({ disabled: "disabled" in entry ? !!entry.disabled : false, reason: "reason" in entry ? entry.reason : undefined });
 
 describe("track menu", () => {
-  test("every item in the stable order, grouped by separators", () => {
+  test("every item in the stable order, grouped by separators; play, the decks and ⓘ are buttons on the first line", () => {
     expect(labels(trackMenuEntries(track(), context()))).toEqual([
-      "Αναπαραγωγή", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B",
+      ["Αναπαραγωγή", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B", INFO_ITEM],
       "—", "Προσθήκη στο «Open»", "Προσθήκη σε set",
-      "—", "Επεξεργασία προφίλ", "Κατάσταση", "BPM", "Ανάλυση",
+      "—", "Κατάσταση", "BPM", "Ανάλυση",
       "—", "Προτάσεις από εδώ", "Tracks του καλλιτέχνη", "Εμφάνιση στον φάκελο", "Αντιγραφή",
     ]);
   });
@@ -56,6 +58,17 @@ describe("track menu", () => {
       analyze: undefined, flowFinder: undefined, openArtist: undefined, reveal: undefined,
     });
     expect(labels(trackMenuEntries(track(), bare))).toEqual(["Προσθήκη σε set", "—", "Αντιγραφή"]);
+  });
+
+  test("the first line: the deck buttons say «→ A» and «→ B»; ⓘ opens the track's card and shows only where a place has one", () => {
+    const calls: Calls = [];
+    const t = track();
+    const [row] = trackMenuEntries(t, context({}, calls));
+    if (row.type !== "row") throw new Error("no row");
+    expect(row.buttons.map(b => [b.face, b.deck])).toEqual([[undefined, undefined], ["→ A", "A"], ["→ B", "B"], [undefined, undefined]]);
+    row.buttons[3].onSelect();
+    expect(calls).toEqual([{ name: "edit", args: [t] }]);
+    expect(labels(trackMenuEntries(t, context({ edit: undefined })))[0]).toEqual(["Αναπαραγωγή", "Φόρτωση στο Deck A", "Φόρτωση στο Deck B"]);
   });
 
   test("a missing file disables play, deck loads and the folder; other items stay", () => {
@@ -218,7 +231,7 @@ describe("track menu", () => {
 
   test("no internal keys reach the labels", () => {
     const all = (entries: MenuEntry[]): string[] =>
-      entries.flatMap(e => (e.type === "separator" ? [] : e.type === "sub" ? [e.label, ...all(e.entries)] : [e.label]));
+      entries.flatMap(e => (e.type === "separator" ? [] : e.type === "row" ? e.buttons.map(b => b.label) : e.type === "sub" ? [e.label, ...all(e.entries)] : [e.label]));
     for (const label of all(trackMenuEntries(track(), context()))) {
       expect([label, (STATUS_VALUES as readonly string[]).includes(label) || label.includes("_")]).toEqual([label, false]);
     }

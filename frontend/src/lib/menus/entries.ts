@@ -1,5 +1,16 @@
 import type { AppIcon as LucideIcon } from "../icons";
 
+/** One button of a `row` entry: `label` is its name and tooltip, `face` what it shows in place of an icon («→ A»), `deck` its colour. */
+export interface MenuButton {
+  label: string;
+  onSelect(): void;
+  icon?: LucideIcon;
+  face?: string;
+  deck?: "A" | "B";
+  reason?: string;
+  disabled?: boolean;
+}
+
 /** One row of a context menu, as data: the builders stay pure and the same list can feed any menu surface. */
 export type MenuEntry =
   | { type: "item"; label: string; onSelect(): void; icon?: LucideIcon; reason?: string; shortcut?: string; disabled?: boolean; danger?: boolean }
@@ -7,6 +18,8 @@ export type MenuEntry =
   | { type: "radio"; label: string; checked: boolean; onSelect(): void; icon?: LucideIcon; shortcut?: string; disabled?: boolean }
   /** `fit`: a long list (the table's columns) shown whole, in compact rows, as tall as the window allows; other subs stop at 288 px. */
   | { type: "sub"; label: string; icon?: LucideIcon; reason?: string; disabled?: boolean; fit?: boolean; entries: MenuEntry[] }
+  /** Buttons side by side on one line. */
+  | { type: "row"; buttons: MenuButton[] }
   | { type: "label"; label: string }
   | { type: "separator" };
 

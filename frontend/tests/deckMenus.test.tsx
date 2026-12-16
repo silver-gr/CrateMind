@@ -10,7 +10,7 @@ import { heldDropVerdict, holdDropVerdict, releaseDropVerdict } from "../src/lib
 import { registerDeckTransport } from "../src/lib/mix/deckTransport";
 import { forgetStructures, peekTrackStructure } from "../src/lib/trackStructureStore";
 import { cuePadMenuEntries, PAD_REASONS, type CuePadMenuContext } from "../src/lib/menus/cuePadMenu";
-import { MENU_REASONS, type TrackMenuContext } from "../src/lib/menus/trackMenu";
+import { INFO_ITEM, MENU_REASONS, type TrackMenuContext } from "../src/lib/menus/trackMenu";
 import type { DJSet, Track, TrackCue } from "../src/lib/types";
 
 type Calls = { name: string; args: unknown[] }[];
@@ -50,7 +50,7 @@ describe("deck menu", () => {
     expect(labels(deckMenuEntries("A", track(), trackContext(), () => {}))).toEqual([
       "Deck A", "Αφαίρεση από το Deck", "Φόρτωση και στο Deck B",
       "—", "Προσθήκη σε set",
-      "—", "Επεξεργασία προφίλ", "Κατάσταση", "BPM",
+      "—", INFO_ITEM, "Κατάσταση", "BPM",
       "—", "Tracks του καλλιτέχνη", "Εμφάνιση στη συλλογή", "Εμφάνιση στον φάκελο", "Αντιγραφή",
     ]);
     expect(labels(deckMenuEntries("B", track(), trackContext(), () => {})).slice(0, 3)).toEqual(["Deck B", "Αφαίρεση από το Deck", "Φόρτωση και στο Deck A"]);
@@ -99,11 +99,11 @@ describe("deck menu", () => {
 
   test("no folder item without the desktop's native dialogs", () => {
     expect(labels(deckMenuEntries("A", track(), trackContext({ reveal: undefined }), () => {}))).not.toContain("Εμφάνιση στον φάκελο");
-    // «Εμφάνιση στη συλλογή» and «Επεξεργασία προφίλ» act on the deck's track (the owner, 2026-12-12).
+    // «Εμφάνιση στη συλλογή» and the ⓘ act on the deck's track (the owner, 2026-12-12).
     const calls: Calls = [];
     const entries = deckMenuEntries("A", track(), trackContext({}, calls), () => {});
     select(find(entries, "Εμφάνιση στη συλλογή"));
-    select(find(entries, "Επεξεργασία προφίλ"));
+    select(find(entries, INFO_ITEM));
     expect(calls.map(call => call.name)).toEqual(["showInLibrary", "edit"]);
   });
 });
@@ -120,7 +120,7 @@ describe("deck menu: loop and key lock", () => {
       "Deck A", "Αφαίρεση από το Deck", "Φόρτωση και στο Deck B",
       "—", "Loop", "Key lock",
       "—", "Προσθήκη σε set",
-      "—", "Επεξεργασία προφίλ", "Κατάσταση", "BPM",
+      "—", INFO_ITEM, "Κατάσταση", "BPM",
       "—", "Tracks του καλλιτέχνη", "Εμφάνιση στη συλλογή", "Εμφάνιση στον φάκελο", "Αντιγραφή",
     ]);
   });

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui";
 import { ActionContextMenu, MenuEntries, SELECT_GAP_MS, once } from "../src/components/ui/context-menu";
-import { Copy, Lock, Play, Trash2 } from "../src/lib/icons";
+import { Copy, Info, Lock, Play, Trash2 } from "../src/lib/icons";
 import type { MenuEntry } from "../src/lib/menus/entries";
 
 const noop = () => {};
@@ -116,11 +116,11 @@ describe("one click, one action", () => {
   test("the entry keeps itself as `this`, as a direct call gave it", () => {
     const source = Bun.file(new URL("../src/components/ui/context-menu.tsx", import.meta.url));
     return source.text().then(text => {
-      expect(text).not.toMatch(/select\((entry|radio)\.onSelect\)/);
-      expect(text.match(/select\(\(\) => (entry|radio)\.onSelect\(\)\)/g)).toHaveLength(3);
+      expect(text).not.toMatch(/select\((entry|radio|button)\.onSelect\)/);
+      expect(text.match(/select\(\(\) => (entry|radio|button)\.onSelect\(\)\)/g)).toHaveLength(4);
       expect(text).toContain("once(() => withDialogOpener(opener?.() ?? null, action))");
       // Every select of a rendered entry goes through the guard.
-      expect(text).not.toMatch(/onSelect=\{\(\) => (entry|radio)\.onSelect\(\)\}/);
+      expect(text).not.toMatch(/onSelect=\{\(\) => (entry|radio|button)\.onSelect\(\)\}/);
     });
   });
 });
@@ -140,5 +140,35 @@ describe("a check entry with an icon", () => {
     const plain = tagOf(html, "Χωρίς εικονίδιο");
     expect(plain).toContain("pl-8");
     expect(html.match(/data-menu-mark="end"/g)).toHaveLength(1);
+  });
+});
+
+describe("a row of buttons", () => {
+  const html = openMenu([
+    { type: "row", buttons: [
+      { icon: Play, label: "Αναπαραγωγή", onSelect: noop },
+      { face: "→ A", deck: "A", label: "Φόρτωση στο Deck A", disabled: true, reason: "παίζει", onSelect: noop },
+      { face: "→ B", deck: "B", label: "Φόρτωση στο Deck B", onSelect: noop },
+      { icon: Info, label: "Πληροφορίες και προφίλ του track", onSelect: noop },
+    ] },
+    { type: "item", label: "Ανάλυση", onSelect: noop },
+  ]);
+
+  test("every button is a menu item with its own name, and lights in its deck's colour", () => {
+    expect(html.match(/role="menuitem"/g)).toHaveLength(5);
+    expect(tagOf(html, 'aria-label="Αναπαραγωγή"')).toContain("data-[highlighted]:bg-cm-cyan");
+    expect(tagOf(html, ">→ A<")).toContain("data-[highlighted]:bg-cm-deck-a");
+    expect(tagOf(html, ">→ B<")).toContain("data-[highlighted]:bg-cm-deck-b");
+    expect(html).toContain('aria-label="Πληροφορίες και προφίλ του track"');
+  });
+
+  test("the tooltip names the button, and says why a disabled one cannot act", () => {
+    expect(html).toContain('data-tip="Φόρτωση στο Deck A: παίζει"');
+    expect(html).toContain('data-tip="Φόρτωση στο Deck B"');
+    expect(tagOf(html, ">→ A<")).toContain('aria-disabled="true"');
+  });
+
+  test("its icons do not inset the entries under it", () => {
+    expect(tagOf(html, "Ανάλυση")).not.toContain("pl-8");
   });
 });

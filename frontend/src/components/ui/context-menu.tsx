@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn"
 import { shownEntries, type MenuEntry, type MenuSource } from "@/lib/menus/entries"
 import { captureDialogOpener, withDialogOpener } from "@/lib/dialogFocus"
 import { leaveToNativeMenu } from "@/lib/nativeContextMenu"
+import { Tip } from "./tooltip"
 
 /* Same surface as Select, Popover and SetActions: surface-menu, rounded-xl, xs items, menu-item hover/focus states.
    A right-click menu only fades (no zoom), and not at all with reduced motion. */
@@ -24,6 +25,24 @@ const MARKED_CLASS = "pl-8 data-[state=checked]:not-data-[highlighted]:bg-transp
 const MARKED_END_CLASS = "pr-8 data-[state=checked]:not-data-[highlighted]:bg-transparent!"
 const ITEM_CLASS =
   "relative flex cursor-default select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-cm-muted outline-hidden menu-item data-[disabled]:pointer-events-none data-[disabled]:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:size-3.5"
+
+/* A button of a `row` entry, as the track card's: an outline at rest, its colour's fill with knocked-out ink while lit. */
+const BUTTON_CLASS =
+  "flex h-8 cursor-default select-none items-center justify-center rounded-md border border-cm-border text-xs font-medium text-cm-text outline-hidden data-[highlighted]:border-transparent data-[highlighted]:text-black/85 light:data-[highlighted]:text-white data-[disabled]:pointer-events-none data-[disabled]:opacity-40 [&_svg]:pointer-events-none [&_svg]:size-4"
+const BUTTON_FILL = {
+  A: "data-[highlighted]:bg-cm-deck-a",
+  B: "data-[highlighted]:bg-cm-deck-b",
+  none: "data-[highlighted]:bg-cm-cyan",
+} as const
+
+/** Left and Right step along a `row` entry; Up and Down are the menu's own and walk through its buttons. */
+function stepAlongRow(event: React.KeyboardEvent<HTMLElement>) {
+  const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0
+  if (!step) return
+  event.preventDefault()
+  const buttons = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not([data-disabled])')]
+  buttons[buttons.indexOf(event.target as HTMLElement) + step]?.focus()
+}
 
 function ContextMenu(props: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
   return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />
@@ -147,6 +166,8 @@ type OnSelect = { disabled?: boolean; onSelect?: (event: Event) => void }
 /** The styled parts a menu surface renders entries with: the right-click menu's below, the «…» button's in dropdown-menu.tsx. */
 export type MenuParts = {
   Item: React.ComponentType<Children & OnSelect & { danger?: boolean; inset?: boolean }>
+  /** An unstyled item: a `row` entry's button. */
+  Button: React.ComponentType<Children & OnSelect & { className?: string; textValue?: string; "aria-label"?: string; onFocus?: React.FocusEventHandler }>
   CheckboxItem: React.ComponentType<Children & OnSelect & { checked?: boolean; markEnd?: boolean }>
   RadioGroup: React.ComponentType<Children & { value?: string }>
   RadioItem: React.ComponentType<Children & OnSelect & { value: string; markEnd?: boolean }>
@@ -189,6 +210,25 @@ function renderEntries(entries: MenuEntry[], P: MenuParts, opener?: () => HTMLEl
         break
       case "label":
         out.push(<P.Label key={key} inset={inset}>{entry.label}</P.Label>)
+        break
+      case "row":
+        out.push(
+          <div key={key} className="flex gap-1" onKeyDown={stepAlongRow}>
+            {entry.buttons.map(button => (
+              // The bubble hangs on a wrapper: a disabled button gets no pointer, and it is the one that must say why.
+              <Tip key={button.label} text={button.disabled && button.reason ? `${button.label}: ${button.reason}` : button.label}>
+                <span className="min-w-0 flex-1">
+                  <P.Button className={cn(BUTTON_CLASS, BUTTON_FILL[button.deck ?? "none"])} aria-label={button.label} textValue={button.label}
+                    disabled={button.disabled} onSelect={() => select(() => button.onSelect())}
+                    // The menu focuses what the pointer crosses, and a focus opens the bubble with no delay.
+                    onFocus={event => event.stopPropagation()}>
+                    {button.icon ? <button.icon aria-hidden="true" /> : button.face}
+                  </P.Button>
+                </span>
+              </Tip>
+            ))}
+          </div>,
+        )
         break
       case "item": {
         const Icon = entry.icon
@@ -257,6 +297,7 @@ function renderEntries(entries: MenuEntry[], P: MenuParts, opener?: () => HTMLEl
 
 const CONTEXT_MENU_PARTS: MenuParts = {
   Item: ContextMenuItem,
+  Button: ContextMenuPrimitive.Item,
   CheckboxItem: ContextMenuCheckboxItem,
   RadioGroup: ContextMenuRadioGroup,
   RadioItem: ContextMenuRadioItem,

@@ -1,4 +1,4 @@
-import { Activity, CircleDot, Crosshair, ListCheck, Copy, Download, Disc3, DoubleTempo, FileAudio, Folder, FolderOpen, Gauge, HalfTempo, Layers, ListMusic, Music2, Repeat, RotateCcw, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
+import { Activity, CircleDot, Crosshair, ListCheck, Copy, Download, DoubleTempo, FileAudio, Folder, FolderOpen, Gauge, HalfTempo, Info, Layers, ListMusic, Music2, Repeat, RotateCcw, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
 import { editorStatus, statusLabel, statusValues } from "../labels";
 import { REMOVE_ITEM } from "../libraryRemoval";
 import { REKORDBOX_ITEM } from "../rekordboxExport";
@@ -10,7 +10,7 @@ import { orderSetTargets } from "../setTargets";
 import { effectiveBpm } from "../tempo";
 import type { DJSet, Track } from "../types";
 import { bulkFieldEntries, type BulkField, type BulkPatch } from "../bulkFields";
-import { SEPARATOR, tidy, type MaybeEntry, type MenuEntry } from "./entries";
+import { SEPARATOR, tidy, type MaybeEntry, type MenuButton, type MenuEntry } from "./entries";
 
 /**
  * The track menu (single track) and the selection menu, as pure builders. A place shows an item by passing its
@@ -82,6 +82,9 @@ export const MENU_REASONS = {
   noArtist: "χωρίς καλλιτέχνη",
 } as const;
 
+/** The ⓘ: opens the track's card, its facts and its profile. */
+export const INFO_ITEM = "Πληροφορίες και προφίλ του track";
+
 /** «Καλλιτέχνης – τίτλος», or just the title (file name) without an artist. */
 export function trackLine(track: Pick<Track, "artist" | "title" | "file_name">): string {
   const title = track.title || track.file_name;
@@ -133,18 +136,24 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
   const shown = editorStatus(track.personal_status, ctx.profile);
   const artist = track.artist?.trim() ?? "";
   const filename = track.absolute_path.split(/[\\/]/).pop() || track.file_name;
-  return tidy([
-    play && { type: "item", icon: Play, label: "Αναπαραγωγή", ...disabledBy(missing, mix), onSelect: () => play(track) },
-    ...(["A", "B"] as const).map((deck): MaybeEntry => load && {
-      type: "item", icon: Disc3, label: `Φόρτωση στο Deck ${deck}`,
+  const info = edit && { icon: Info, label: INFO_ITEM, onSelect: () => edit(track) };
+  // The track card's own buttons on one line (the owner, 2026-12-16): play, «→ A», «→ B», ⓘ.
+  const buttons: MenuButton[] = [
+    ...(play ? [{ icon: Play, label: "Αναπαραγωγή", ...disabledBy(missing, mix), onSelect: () => play(track) }] : []),
+    ...(load ? (["A", "B"] as const).map((deck): MenuButton => ({
+      face: `→ ${deck}`, deck, label: `Φόρτωση στο Deck ${deck}`,
       ...disabledBy(missing, mix, ctx.deckPlaying[deck] && MENU_REASONS.playing),
       onSelect: () => load(deck, track),
-    }),
+    })) : []),
+  ];
+  return tidy([
+    buttons.length > 0 && { type: "row", buttons: info ? [...buttons, info] : buttons },
     SEPARATOR,
     ownSetEntry([track], ctx),
     setsEntry([track], ctx),
     SEPARATOR,
-    edit && { type: "item", icon: SlidersHorizontal, label: "Επεξεργασία προφίλ", onSelect: () => edit(track) },
+    // A deck's menu has no such line: there the ⓘ is an entry of its own.
+    buttons.length === 0 && info && { type: "item", ...info },
     setStatus && {
       type: "sub", icon: CircleDot, label: "Κατάσταση",
       ...disabledBy(ctx.editingTrackId === track.id && MENU_REASONS.editing),

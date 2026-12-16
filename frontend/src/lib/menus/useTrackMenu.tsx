@@ -194,7 +194,7 @@ export function useTrackMenu(options: TrackMenuOptions): {
       entries(subject): MenuEntry[] {
         if (subject.kind === "selection") return selectionMenuEntries(subject.tracks, { ...context(), automix: tracks => openAutomix({ kind: "tracks", tracks }) });
         if (subject.kind === "deck") {
-          // A deck's track is never the Library's own row: it always gets the entry, and «Επεξεργασία προφίλ» opens
+          // A deck's track is never the Library's own row: it always gets the entry, and the ⓘ opens
           // the track in the Library's inspector where the place has no editor of its own.
           const ctx = context(true);
           const { options: o, navigate } = live.current;
