@@ -67,6 +67,10 @@ const TONE_TIME_CONSTANT = 0.015;
 // setTargetAtTime never arrives; a neutral filter is snapped exactly after ~7 time constants.
 const TONE_SNAP_S = 0.1;
 let context: AudioContext | undefined;
+/** The context was suspended on purpose (sleepPlaybackAudio): recover() leaves it alone until sound is wanted again. */
+let asleep = false;
+let requests = 0;
+let wakeLate = () => {};
 let workletLoading: Promise<void> | undefined;
 
 function loadWorklet(audioContext: AudioContext): Promise<void> {
@@ -117,7 +121,9 @@ export function playbackContext(): AudioContext | undefined {
     let hasRun = false;
     let attempts = 0;
     const recover = (trigger: "statechange" | "external") => {
-      if (created.state === "running") { hasRun = true; attempts = 0; return; }
+      // A context that came back by itself (the engine's own resume, the system) is no longer asleep.
+      if (created.state === "running") { hasRun = true; attempts = 0; if (trigger === "statechange") asleep = false; return; }
+      if (asleep) return;
       const next = nextResumeAttempt(created.state, hasRun, attempts, trigger);
       if (next === null) return;
       attempts = next;
@@ -125,6 +131,7 @@ export function playbackContext(): AudioContext | undefined {
     };
     created.addEventListener("statechange", () => recover("statechange"));
     const external = () => recover("external");
+    wakeLate = external;
     if (typeof window !== "undefined") {
       for (const type of ["focus", "pointerdown", "keydown"]) window.addEventListener(type, external, { capture: true, passive: true });
     }
@@ -134,8 +141,26 @@ export function playbackContext(): AudioContext | undefined {
   return context;
 }
 
-/** Invoke before awaiting anything in an actual play/toggle gesture. */
+/** True from sleepPlaybackAudio() until sound is wanted again; never for a context a lost device stopped. */
+export const playbackAsleep = () => asleep;
+/** How many times sound was asked for: lib/audio/audioSleep.ts starts its quiet time again when this moves. */
+export const soundRequests = () => requests;
+
+/**
+ * Suspends the running context on purpose; only lib/audio/audioSleep.ts decides when. unlockPlaybackAudio() ends it. The
+ * context reads "running" until the suspend lands, so a wake that came in between has nothing to resume yet: it is carried
+ * out when the suspend lands, by the statechange, and here in case that event was missed.
+ */
+export function sleepPlaybackAudio(): void {
+  if (!context || asleep || context.state !== "running") return;
+  asleep = true;
+  context.suspend().catch(() => { asleep = false; }).then(() => wakeLate());
+}
+
+/** Invoke before awaiting anything in an actual play/toggle gesture. Also wakes a context that sleeps. */
 export async function unlockPlaybackAudio(): Promise<void> {
+  requests++;
+  asleep = false;
   const audioContext = playbackContext();
   if (audioContext && (audioContext.state === "suspended" || (audioContext.state as string) === "interrupted")) await audioContext.resume();
 }
@@ -146,7 +171,8 @@ export function hasPlaybackGraph(audio: MediaLike): boolean {
 
 export function playbackProcessingStatus(audio: MediaLike) {
   const state = graphs.get(audio);
-  const active = Boolean(state?.connected && context?.state === "running");
+  // Asleep, the next play starts it by itself: to the user it is as active as before.
+  const active = Boolean(state?.connected && (context?.state === "running" || asleep));
   return { active, limiterReady: Boolean(active && state?.limiter?.ready && !state.limiterFailed && state.desired.limiterEnabled),
     limiterUnavailable: Boolean(state?.limiterFailed), limiterEngine: state?.limiter?.engine ?? null };
 }

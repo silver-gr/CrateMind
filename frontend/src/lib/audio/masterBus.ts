@@ -297,6 +297,47 @@ export async function withMasterDip(ctx: BaseAudioContext, fn: () => void | Prom
   }
 }
 
+/** The most an analyser holds: 0.68 s at 48 kHz, longer than the 0.5 s between two reads, so no echo falls between them. */
+const EAR_FRAMES = 32768;
+
+export interface MasterEar {
+  /** The loudest sample of `out` on either channel over the last EAR_FRAMES. */
+  peak(): number;
+  close(): void;
+}
+
+/**
+ * Listens to `out` for the engine's sleep (audioSleep.ts), so ringing effects are heard out; null while there is no bus (it
+ * never builds one). Two analysers behind a splitter (one would cancel opposite channels), connected onward to nothing.
+ */
+export function openMasterEar(ctx: BaseAudioContext): MasterEar | null {
+  const bus = buses.get(ctx);
+  if (!bus) return null;
+  const splitter = ctx.createChannelSplitter(2);
+  const analysers = [0, 1].map(channel => {
+    const node = ctx.createAnalyser();
+    node.fftSize = EAR_FRAMES;
+    splitter.connect(node, channel);
+    return node;
+  });
+  const buf = new Float32Array(EAR_FRAMES);
+  bus.output.connect(splitter);
+  return {
+    peak() {
+      let max = 0;
+      for (const node of analysers) {
+        node.getFloatTimeDomainData(buf);
+        for (const sample of buf) max = Math.max(max, Math.abs(sample));
+      }
+      return max;
+    },
+    close() {
+      try { bus.output.disconnect(splitter); } catch { /* already gone */ }
+      splitter.disconnect();
+    },
+  };
+}
+
 /** The FFT size of «Οπτικά»'s spectrum tap: 1,024 bins, about 21 Hz each at 44.1 kHz, enough to keep a kick apart from the bass. */
 export const SPECTRUM_FFT = 2048;
 

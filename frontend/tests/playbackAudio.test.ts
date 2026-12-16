@@ -557,6 +557,157 @@ test("an interrupted context is retried on focus, gestures, visibility and devic
   }
 });
 
+describe("asleep on purpose", () => {
+  /** The hard case: "running" until the suspend lands, and a resume() before that resolves at once and does nothing. */
+  class SleepyContext extends Context {
+    suspends = 0;
+    resumes = 0;
+    land: (() => void) | null = null;
+    suspend() {
+      this.suspends++;
+      return new Promise<void>(resolve => { this.land = () => { this.land = null; this.setState("suspended"); resolve(); }; });
+    }
+    override async resume() { this.resumes++; await super.resume(); }
+  }
+  const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+  let n = 0;
+  async function withWindow(fn: (h: { playback: typeof import("../src/lib/playbackAudio"); context: SleepyContext; events: () => void }) => Promise<void>) {
+    const win = new EventTarget();
+    const doc = Object.assign(new EventTarget(), { hidden: false, querySelector: () => null });
+    const devices = new EventTarget();
+    const saved = { window: globalThis.window, document: globalThis.document, navigator: globalThis.navigator, AudioContext: globalThis.AudioContext };
+    Object.assign(globalThis, { window: win, document: doc, AudioContext: SleepyContext });
+    Object.defineProperty(globalThis, "navigator", { value: { mediaDevices: devices }, configurable: true, writable: true });
+    try {
+      const playback = await import(`../src/lib/playbackAudio.ts?sleep-${n++}`);
+      await playback.unlockPlaybackAudio();
+      const context = playback.playbackContext() as unknown as SleepyContext;
+      expect(context.state).toBe("running");
+      context.resumes = 0;
+      await fn({ playback, context, events: () => {
+        for (const [target, type] of [[win, "focus"], [win, "pointerdown"], [win, "keydown"], [doc, "visibilitychange"], [devices, "devicechange"]] as const)
+          target.dispatchEvent(new Event(type));
+      } });
+    } finally {
+      Object.assign(globalThis, { window: saved.window, document: saved.document, AudioContext: saved.AudioContext });
+      Object.defineProperty(globalThis, "navigator", { value: saved.navigator, configurable: true, writable: true });
+    }
+  }
+
+  test("no recovery path wakes it: the statechange, focus, a press, a key, visibility or a new device", () => withWindow(async ({ playback, context, events }) => {
+    playback.sleepPlaybackAudio();
+    events(); // while the suspend is pending
+    context.land!();
+    await flush();
+    events();
+    expect([context.state, context.resumes, playback.playbackAsleep()]).toEqual(["suspended", 0, true]);
+    playback.sleepPlaybackAudio();
+    expect(context.suspends).toBe(1);
+  }));
+
+  test("wanting sound wakes it, and from then on a stop is a lost device again", () => withWindow(async ({ playback, context, events }) => {
+    playback.sleepPlaybackAudio();
+    context.land!();
+    await flush();
+    const before = playback.soundRequests();
+    await playback.unlockPlaybackAudio();
+    expect([context.state, playback.playbackAsleep(), playback.soundRequests()]).toEqual(["running", false, before + 1]);
+    context.resumeAllowed = false;
+    context.setState("interrupted");
+    expect(context.resumes).toBe(2);
+    events();
+    expect(context.resumes).toBe(7);
+  }));
+
+  test("a device lost while asleep is left alone, and recovered once sound is wanted", () => withWindow(async ({ playback, context, events }) => {
+    playback.sleepPlaybackAudio();
+    context.land!();
+    await flush();
+    context.resumeAllowed = false;
+    context.setState("interrupted");
+    events();
+    expect(context.resumes).toBe(0);
+    await playback.unlockPlaybackAudio(); // the device is still gone
+    expect(context.state).toBe("interrupted");
+    context.resumeAllowed = true;
+    events();
+    await flush();
+    expect(context.state).toBe("running");
+  }));
+
+  test.each([true, false])("a wake while the suspend is pending ends awake (statechange heard: %p)", heard => withWindow(async ({ playback, context }) => {
+    playback.sleepPlaybackAudio();
+    await playback.unlockPlaybackAudio();
+    if (!heard) context.listeners.delete("statechange");
+    context.land!();
+    await flush();
+    expect([context.state, playback.playbackAsleep()]).toEqual(["running", false]);
+  }));
+
+  test("a suspend racing a deck's play: the engine starts and the context ends running", () => withWindow(async ({ playback, context }) => {
+    const { StretchDeck } = await import("../src/lib/audio/stretchDeck");
+    const { Ctx, Node: EngineNode, settle } = await import("./stretchDeckFakes");
+    // The engine's own fake context, whose state is this one's.
+    const ctx = new Ctx();
+    Object.defineProperty(ctx, "state", { get: () => context.state });
+    ctx.resume = () => context.resume();
+    const tell = context.setState.bind(context);
+    context.setState = state => { tell(state); ctx.listeners.forEach(l => l()); };
+    const savedFetch = globalThis.fetch;
+    globalThis.fetch = (async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) })) as unknown as typeof fetch;
+    Object.defineProperty(globalThis, "location", { value: { href: "http://app.test/play" }, configurable: true, writable: true });
+    const node = new EngineNode();
+    const deck = new StretchDeck(ctx as unknown as AudioContext, (async () => node) as never);
+    try {
+      deck.src = "/api/tracks/1/audio";
+      deck.load();
+      await settle();
+      for (const landsFirst of [true, false]) {
+        playback.sleepPlaybackAudio();
+        if (landsFirst) context.land!();
+        const unlocked = playback.unlockPlaybackAudio(); // MiniPlayer's prepare(), then play()
+        const started = deck.play();
+        context.land?.();
+        await Promise.all([unlocked, started]);
+        await flush();
+        expect([context.state, playback.playbackAsleep(), deck.paused, node.last().active]).toEqual(["running", false, false, true]);
+        deck.pause();
+      }
+    } finally {
+      deck.dispose();
+      globalThis.fetch = savedFetch;
+    }
+  }));
+
+  test("a context that comes back by itself counts as awake", () => withWindow(async ({ playback, context }) => {
+    playback.sleepPlaybackAudio();
+    context.land!();
+    await flush();
+    await context.resume(); // StretchDeck.tryStart resumes the context itself
+    expect(playback.playbackAsleep()).toBe(false);
+  }));
+
+  test("a suspend that fails leaves it awake", () => withWindow(async ({ playback, context }) => {
+    context.suspend = () => Promise.reject(new Error("InvalidStateError"));
+    playback.sleepPlaybackAudio();
+    await flush();
+    expect([context.state, playback.playbackAsleep()]).toEqual(["running", false]);
+  }));
+
+  test("a deck's processing still reads as active while asleep, so «Πάτησε αναπαραγωγή…» does not show", () => withWindow(async ({ playback, context }) => {
+    const audio = Object.assign(new EventTarget(), { volume: 1, muted: false }) as HTMLAudioElement;
+    await playback.preparePlayback(audio);
+    expect(playback.playbackProcessingStatus(audio).active).toBe(true);
+    playback.sleepPlaybackAudio();
+    context.land!();
+    await flush();
+    expect(playback.playbackProcessingStatus(audio).active).toBe(true);
+    context.resumeAllowed = false;
+    await playback.unlockPlaybackAudio(); // a real stop says so
+    expect(playback.playbackProcessingStatus(audio).active).toBe(false);
+  }));
+});
+
 test("an engine's own output node feeds the unchanged filter chain without createMediaElementSource", async () => {
   const playback = await import("../src/lib/playbackAudio.ts?engine-output");
   globalThis.AudioContext = Context as unknown as typeof AudioContext;

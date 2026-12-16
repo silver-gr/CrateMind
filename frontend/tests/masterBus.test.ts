@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, jest, test } from "bun:test";
-import { addMasterTap, deckInput, masterInput, openMasterMeter, openMasterSpectrum, openMasterWave, removeMasterTap, setDeckSink, setMasterInsert, SPECTRUM_FFT, WAVE_FRAMES, withMasterDip } from "../src/lib/audio/masterBus";
+import { addMasterTap, deckInput, masterInput, openMasterEar, openMasterMeter, openMasterSpectrum, openMasterWave, removeMasterTap, setDeckSink, setMasterInsert, SPECTRUM_FFT, WAVE_FRAMES, withMasterDip } from "../src/lib/audio/masterBus";
 import { createBusListener, createWaveListener, setVisualsWave } from "../src/lib/visualsAudio";
 
 class Parameter {
@@ -568,4 +568,32 @@ test("the waveform listener: silence without a bus, the tap on the first read, m
     expect(fresh.context.splitters).toEqual([]);
     stand.close();
   } finally { setVisualsWave(null); }
+});
+
+test("the sleep policy's ear reads the louder channel of `out`, never builds a bus, and leaves `out` as it was", () => {
+  expect(openMasterEar(new Context() as unknown as BaseAudioContext)).toBeNull();
+  const { context, ctx, output } = bus();
+  const ear = openMasterEar(ctx)!;
+  const [splitter] = context.splitters;
+  expect(output.connections).toEqual([context.destination, splitter]);
+  expect(splitter.connections).toEqual(context.analysers);
+  expect(splitter.outputs).toEqual([0, 1]);
+  // Longer than the half second between two reads, at any usual rate up to 48 kHz.
+  expect(context.analysers.every(node => node.fftSize / 48000 > 0.5)).toBe(true);
+  expect(ear.peak()).toBe(0);
+  context.analysers[1].peak = 0.25;
+  expect(ear.peak()).toBe(0.25);
+  ear.close();
+  expect(output.connections).toEqual([context.destination]);
+});
+
+test("a dip cut by a sleep does not hang and still brings the bus back up", async () => {
+  const { context, ctx, output } = bus();
+  let ran = false;
+  const dip = withMasterDip(ctx, () => { ran = true; });
+  context.state = "suspended"; // the clock stands still from here
+  await dip;
+  expect(ran).toBe(true);
+  expect(output.gain.value).toBe(1);
+  expect(output.gain.events.at(-1)).toEqual(["ramp", 1, 2 + 0.015]);
 });

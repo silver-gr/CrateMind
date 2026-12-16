@@ -46,6 +46,7 @@ const IGNORE_PANEL_HEIGHT = (_px: number) => {};
 const DOCK_COLLAPSED_HEIGHT = 22;
 import { useMidiActions } from "../../lib/midiActions";
 import { useMaximizer } from "../../lib/useMaximizer";
+import { installAudioSleep } from "../../lib/audio/audioSleep";
 import { useMasterHostWatcher } from "../../lib/masterHost";
 import { useFxRack } from "../../lib/useFxRack";
 import { usePlayHistory } from "../../lib/usePlayHistory";
@@ -78,6 +79,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const decksTop = twoDeck && decksOnTop;
   useMidiActions();
   useMaximizer();
+  // The audio engine sleeps while nothing needs it (lib/audio/audioSleep.ts).
+  useEffect(() => installAudioSleep(), []);
   useMasterHostWatcher(twoDeck);
   useFxRack(twoDeck);
   usePlayHistory();
