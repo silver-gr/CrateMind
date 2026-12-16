@@ -267,7 +267,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
     count: rowCount,
     getScrollElement: () => parentRef.current,
     estimateSize: () => rowHeight,
-    overscan: 14,
+    overscan: 6,
     scrollPaddingStart: headerOffset,
     scrollMargin: headerOffset,
     rangeExtractor,

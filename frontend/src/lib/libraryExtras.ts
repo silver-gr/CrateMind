@@ -123,19 +123,26 @@ export function playedAt(iso: string | null | undefined): Date | null {
   return Number.isNaN(ms) ? null : new Date(ms);
 }
 
+const playedDayFormat = new Intl.DateTimeFormat("sv-SE");
+const playedDateOptions = { day: "numeric", month: "short", year: "numeric" } as const;
+const playedTimeOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const;
+const playedDateFormat = new Intl.DateTimeFormat("el-GR", playedDateOptions);
+const playedTimeFormat = new Intl.DateTimeFormat("el-GR", playedTimeOptions);
+
 /** The local calendar day of a play, «2026-12-05» (a set played after midnight belongs to the new day), or null. */
 export function playedDay(iso: string | null | undefined, timeZone?: string): string | null {
   const at = playedAt(iso);
-  return at ? at.toLocaleDateString("sv-SE", timeZone ? { timeZone } : undefined) : null;
+  if (!at) return null;
+  return timeZone ? at.toLocaleDateString("sv-SE", { timeZone }) : playedDayFormat.format(at);
 }
 
 /** The day and the time of a play, for a cell's tooltip («5 Δεκ 2026, 01:30»). */
 export function playedWhen(iso: string | null | undefined, timeZone?: string): string | undefined {
   const at = playedAt(iso);
   if (!at) return undefined;
-  const zone = timeZone ? { timeZone } : {};
-  const day = at.toLocaleDateString("el-GR", { day: "numeric", month: "short", year: "numeric", ...zone });
-  return `${day}, ${at.toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...zone })}`;
+  if (!timeZone) return `${playedDateFormat.format(at)}, ${playedTimeFormat.format(at)}`;
+  const day = at.toLocaleDateString("el-GR", { ...playedDateOptions, timeZone });
+  return `${day}, ${at.toLocaleTimeString("el-GR", { ...playedTimeOptions, timeZone })}`;
 }
 
 export const LIBRARY_SIDE_BY_SIDE_MIN = 896;

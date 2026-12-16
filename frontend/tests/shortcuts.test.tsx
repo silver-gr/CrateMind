@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ShortcutsDialogContent } from "../src/components/ShortcutsDialog";
 import { Dialog } from "../src/components/ui/dialog";
 import { isTypingTarget } from "../src/lib/keyboardGuard";
+import { stepVisible } from "../src/lib/libraryGrouping";
 import { libraryViews } from "../src/lib/libraryViews";
 import { PREP_KEYS, prepKeyAction, type PrepAction } from "../src/lib/prepQueue";
 import { shortcutSections, type ShortcutsContext } from "../src/lib/shortcuts";
@@ -233,29 +234,102 @@ test("the Library, split and focused control shortcuts still match their handler
   expect(sets).toContain('if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;');
 });
 
-test("the Library K handler leaves modified or cancelled key events and scroll position alone", () => {
-  const library = source("pages/Library.tsx").split("// J/K navigation")[1];
-  const code = new Bun.Transpiler({ loader: "ts" }).transformSync(
-    library.slice(library.indexOf("function onKey("), library.indexOf('window.addEventListener("keydown", onKey)')),
-  );
-  const selection: number[] = [];
+function libraryKeys(initialRows: number[], initialId: number) {
+  const library = source("pages/Library.tsx");
+  const keys = library.split("// J/K navigation")[1];
+  const code = new Bun.Transpiler({ loader: "ts" }).transformSync([
+    library.slice(library.indexOf("const select = useCallback(async (id:"), library.indexOf("  // Settings stays over")),
+    keys.slice(keys.indexOf("function onKey("), keys.indexOf('window.addEventListener("keydown", onKey)')),
+  ].join("\n"));
+  const reads: { id: number; reply: () => void; fail: () => void }[] = [];
   const scroll: number[] = [];
-  const handler = new Function("scope", `
-    const { isTypingTarget, select, scrollToIndex } = scope;
-    const inView = false, tagShown = false, grouped = null;
-    const view = [{ id: 21 }, { id: 42 }], selected = { track: view[1] };
+  const errors: string[] = [];
+  const handlers = new Function("scope", `
+    const { isTypingTarget, stepVisible, initialRows, initialId, reads, scroll, errors } = scope;
+    const inView = false, tagShown = false;
+    const rows = ids => ids.map(id => ({ id }));
+    let view = rows(initialRows), grouped = null, selected = { track: { id: initialId } }, loading = false;
+    const selectionRequest = { current: 0 }, selectionStep = { current: initialId };
+    const useCallback = fn => fn;
+    const setSelected = next => { selected = typeof next === "function" ? next(selected) : next; };
+    const setSelectionLoading = next => { loading = next; };
+    const toast = { error: message => errors.push(message) };
+    const api = { getTrack: id => new Promise((resolve, reject) => {
+      reads.push({ id, reply: () => resolve({ track: { id } }), fail: () => reject(new Error("unavailable")) });
+    }) };
+    const scrollToIndex = index => scroll.push(index);
     const tableRef = { current: { scrollToIndex } };
     ${code}
-    return onKey;
-  `)({ isTypingTarget, select: (id: number) => selection.push(id), scrollToIndex: (i: number) => scroll.push(i) });
+    return { onKey, select, selected: () => selected?.track.id, loading: () => loading,
+      show: (ids, order) => {
+        grouped = order ? { order: rows(order) } : null;
+        view = grouped ? grouped.order.filter(row => ids.includes(row.id)) : rows(ids);
+      } };
+  `)({ isTypingTarget, stepVisible, initialRows, initialId, reads, scroll, errors }) as {
+    onKey: (e: Partial<KeyboardEvent>) => void;
+    select: (id: number) => Promise<void>;
+    selected: () => number | undefined;
+    loading: () => boolean;
+    show: (ids: number[], order?: number[]) => void;
+  };
+  return { ...handlers, reads, scroll, errors, press: (key: string) => handlers.onKey({ key, target: null, repeat: true }) };
+}
+
+test("the Library K handler leaves modified or cancelled key events and scroll position alone", () => {
+  const { onKey, reads, scroll } = libraryKeys([21, 42], 42);
   for (const key of ["k", "κ"]) {
     for (const flag of ["metaKey", "ctrlKey", "altKey", "shiftKey", "isComposing", "defaultPrevented"]) {
-      handler({ key, code: "KeyK", target: null, [flag]: true });
-      expect(selection).toEqual([]);
+      onKey({ key, code: "KeyK", target: null, [flag]: true });
+      expect(reads).toEqual([]);
       expect(scroll).toEqual([]);
     }
   }
-  handler({ key: "k", code: "KeyK", target: null });
-  expect(selection).toEqual([21]);
+  onKey({ key: "k", code: "KeyK", target: null });
+  expect(reads.map(read => read.id)).toEqual([21]);
   expect(scroll).toEqual([0]);
+});
+
+test("held J and K use pending rows, stop at both ends, and only the latest read opens the editor", async () => {
+  const keys = libraryKeys([10, 20, 30, 40, 50], 20);
+  for (const key of "jjjjkkkkk") keys.press(key);
+  expect(keys.reads.map(read => read.id)).toEqual([30, 40, 50, 40, 30, 20, 10]);
+  expect(keys.scroll).toEqual([2, 3, 4, 3, 2, 1, 0]);
+  expect(keys.selected()).toBeUndefined();
+  keys.reads[0].reply();
+  keys.reads[1].fail();
+  await Promise.resolve();
+  expect(keys.selected()).toBeUndefined();
+  expect(keys.loading()).toBe(true);
+  expect(keys.errors).toEqual([]);
+  keys.reads.at(-1)!.reply();
+  await Promise.resolve();
+  expect(keys.selected()).toBe(10);
+  expect(keys.loading()).toBe(false);
+});
+
+test("a failed track load leaves an empty editor and J continues from the failed row", async () => {
+  const keys = libraryKeys([10, 20, 30, 40], 20);
+  keys.press("j");
+  keys.reads[0].fail();
+  await Promise.resolve();
+  expect(keys.selected()).toBeUndefined();
+  expect(keys.loading()).toBe(false);
+  expect(keys.errors).toHaveLength(1);
+  keys.press("j");
+  expect(keys.reads.map(read => read.id)).toEqual([30, 40]);
+});
+
+test("a click moves the cursor while loading, and J/K follow the new list order and folded rows", () => {
+  const keys = libraryKeys([10, 20, 30, 40, 50], 20);
+  keys.press("j");
+  void keys.select(50);
+  keys.show([50, 40, 30]);
+  keys.press("j");
+  keys.show([50, 30], [50, 40, 30]);
+  keys.press("j");
+  keys.show([70, 90]);
+  keys.press("k");
+  keys.press("j");
+  expect(keys.reads.map(read => read.id)).toEqual([30, 50, 40, 30, 70]);
+  expect(keys.scroll).toEqual([2, 1, 1, 0]);
 });

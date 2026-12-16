@@ -57,6 +57,11 @@ test("the virtual table counts its header and exposed groups and indexes even a 
   expect(render({ tracks: [] })).toContain('aria-rowcount="1"');
 });
 
+test.each([true, false])("the virtual table overscans six rows per side: compact=%s", compact => {
+  render({ compact });
+  expect(virtualizerSpy?.mock.calls[0]?.[0]).toMatchObject({ overscan: 6 });
+});
+
 test("a missing file leaves its reason, artist, and remix readable in a selected row", () => {
   const track = { ...fixture, title: "Κομμάτι (Δοκιμή Remix)", missing: true };
   const html = render({ compact: false, tracks: [track], selectedId: track.id, selectedIds: new Set([track.id]), loading: true });

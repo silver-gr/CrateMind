@@ -202,6 +202,7 @@ export default function Library() {
   const [selected, setSelected] = useState<SoundCloudTrackDetail | null>(null);
   const selectedIdRef = useRef<number | null>(null);
   selectedIdRef.current = selected?.track.id ?? null;
+  const selectionStep = useRef<number | null>(null);
   const [selectionLoading, setSelectionLoading] = useState(false);
   const [profileFooter, setProfileFooter] = useState<HTMLDivElement | null>(null);
   const selectionRequest = useRef(0);
@@ -677,6 +678,8 @@ export default function Library() {
 
   const select = useCallback(async (id: number) => {
     const request = ++selectionRequest.current;
+    // J/K keep stepping from the last requested row while its editor is empty, even if the read fails.
+    selectionStep.current = id;
     // Hide the previous editor while switching so edits cannot target the old track.
     setSelected((current) => current?.track.id === id ? current : null);
     setSelectionLoading(true);
@@ -965,10 +968,10 @@ export default function Library() {
       if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || isTypingTarget(e.target)) return;
       if (e.key !== "j" && e.key !== "k") return;
       if (inView || tagShown) return;
-      const selectedId = selected?.track.id;
+      const selectedId = selectionStep.current;
       const idx = view.findIndex((t) => t.id === selectedId);
       // The selected track sits in a collapsed group: step to the next/previous visible one.
-      if (idx < 0 && selectedId !== undefined && grouped?.order.some(t => t.id === selectedId)) {
+      if (idx < 0 && selectedId !== null && grouped?.order.some(t => t.id === selectedId)) {
         const visible = new Set(view.map(t => t.id));
         const target = stepVisible(grouped.order, visible, selectedId, e.key === "j" ? 1 : -1);
         if (target) {
@@ -985,7 +988,7 @@ export default function Library() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [view, grouped, selected, select, inView, tagShown]);
+  }, [view, grouped, select, inView, tagShown]);
 
   // Controller browse (lib/browseTarget.ts): the cursor selects + scrolls; Load hold adds to the active set.
   // In a view the table is hidden, so the list offers no rows: the knob and a Load hold do nothing there.

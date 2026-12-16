@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
   LIBRARY_SIDE_BY_SIDE_MIN, deckMatchTerms, hasSortToken, librarySideBySide, playedAt, playedDay, playedWhen, sessionPlayedIds, termsActive, toggleTerms,
@@ -148,6 +148,28 @@ describe("the «Παίχτηκε» column's date", () => {
     for (const none of [null, undefined, "", "not a date"]) {
       expect(playedDay(none)).toBeNull();
       expect(playedWhen(none)).toBeUndefined();
+    }
+  });
+
+  test("local play labels preserve their text without building formatters per row", () => {
+    const plays = ["2026-12-04T23:30:00", "2026-07-04T00:00:00+03:00", "2026-11-18T12:09:00Z"];
+    const labels = plays.map(iso => {
+      const at = playedAt(iso)!;
+      return [at.toLocaleDateString("sv-SE"),
+        `${at.toLocaleDateString("el-GR", { day: "numeric", month: "short", year: "numeric" })}, ${at.toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`];
+    });
+    const date = spyOn(Date.prototype, "toLocaleDateString");
+    const time = spyOn(Date.prototype, "toLocaleTimeString");
+    const formatter = spyOn(Intl, "DateTimeFormat");
+    try {
+      expect(plays.map(iso => [playedDay(iso), playedWhen(iso)])).toEqual(labels);
+      expect(date).not.toHaveBeenCalled();
+      expect(time).not.toHaveBeenCalled();
+      expect(formatter).not.toHaveBeenCalled();
+    } finally {
+      formatter.mockRestore();
+      time.mockRestore();
+      date.mockRestore();
     }
   });
 
