@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { usePref } from "./prefs";
-import { fetchPlaybackLoudness, type PlaybackLoudness } from "./playbackLoudness";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { getPref, usePref } from "./prefs";
+import { autoGainDb, fetchPlaybackLoudness, type PlaybackLoudness } from "./playbackLoudness";
 import type { MediaLike } from "./media";
-import { configurePlayback, hasPlaybackGraph, playbackProcessingStatus, preparePlayback, resetLimiter } from "./playbackAudio";
+import { configurePlayback, hasPlaybackGraph, playbackProcessingStatus, preparePlayback, resetLimiter, setPlaybackAutoGain } from "./playbackAudio";
 import { recordingActive } from "./recorder";
 import { MAXIMIZER_BUILT } from "./audio/maximizer";
 
 /** `media` is the active source from `audioRef`; it changes when a deck switches between element and engine. */
 export function usePlaybackProcessing(audioRef: RefObject<MediaLike | null>, trackId: number | null, twoDeck = false, media: MediaLike | null = null) {
   const [autoGain] = usePref("autoGain");
+  const [targetLufs] = usePref("autoGainTargetLufs");
   const [limiterEnabled] = usePref("audioLimiter");
   // The Maximizer sits on the master bus, so a single-deck element must be routed through the graph too.
   const [maximizerOn] = usePref("maximizer");
@@ -19,7 +20,10 @@ export function usePlaybackProcessing(audioRef: RefObject<MediaLike | null>, tra
   const [engine, setEngine] = useState({ active: false, limiterReady: false, limiterUnavailable: false });
   const revision = useRef(0);
   const result = measurement?.trackId === trackId ? measurement.result : null;
-  const gainDb = autoGain && result?.status === "ready" ? result.gain_db : 0;
+  const gainDb = autoGainDb(result, targetLufs, autoGain);
+  const resultRef = useRef(result);
+  useLayoutEffect(() => { resultRef.current = result; }, [result]);
+  const readGainDb = useCallback(() => autoGainDb(resultRef.current, getPref("autoGainTargetLufs"), getPref("autoGain")), []);
 
   useEffect(() => {
     setUnavailable(false);
@@ -39,6 +43,11 @@ export function usePlaybackProcessing(audioRef: RefObject<MediaLike | null>, tra
     return () => { current = false; clearTimeout(timeout); controller.abort(); };
   }, [autoGain, trackId]);
 
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio) setPlaybackAutoGain(audio, readGainDb());
+  }, [audioRef, gainDb, media, readGainDb]);
+
   const prepare = useCallback(() => {
     const audio = audioRef.current;
     // A set recording taps the master bus too. It is read here, not a dependency: REC must not re-route a playing deck
@@ -46,11 +55,11 @@ export function usePlaybackProcessing(audioRef: RefObject<MediaLike | null>, tra
     if (!audio || (!autoGain && !limiterEnabled && !maximizer && !recordingActive() && !twoDeck && !audio.output && !hasPlaybackGraph(audio))) return;
     const version = ++revision.current;
     // Store the desired config synchronously before gesture-scoped context resume.
-    void configurePlayback(audio, { gainDb, limiterEnabled });
+    void configurePlayback(audio, { gainDb: readGainDb(), limiterEnabled });
     void preparePlayback(audio).then(() => {
       if (version === revision.current) setEngine(playbackProcessingStatus(audio));
     });
-  }, [audioRef, autoGain, limiterEnabled, maximizer, twoDeck, gainDb, media]);
+  }, [audioRef, autoGain, limiterEnabled, maximizer, twoDeck, media, readGainDb]);
 
   useEffect(() => {
     prepare();
@@ -69,7 +78,7 @@ export function usePlaybackProcessing(audioRef: RefObject<MediaLike | null>, tra
     if (!audio) return;
     resetLimiter(audio);
     // A prior track's positive gain must not leak into a newly selected source.
-    void configurePlayback(audio, { gainDb, limiterEnabled, immediate: true });
+    void configurePlayback(audio, { gainDb: readGainDb(), limiterEnabled, immediate: true });
   }
 
   const parts: string[] = [];

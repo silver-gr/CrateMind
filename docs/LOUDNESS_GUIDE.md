@@ -9,7 +9,7 @@ with the numbers CrateMind actually uses, and when a Maximizer is worth it.
 
 | Tool | What it does | Does it change the sound? | Use it |
 |---|---|---|---|
-| **Auto Gain** | One volume setting per track, so all tracks play equally loud | No. Only louder or quieter | Always |
+| **Auto Gain** | Brings tracks to a similar loudness with one gain value per track | No. Only louder or quieter | Always |
 | **«Audio Limiter»** | Catches the rare peak that would overshoot | Not while it is idle, which is most of the time | Always, as a safety net |
 | **Maximizer («MAX»)** | Pushes peaks down moment to moment so the whole mix can be louder | Yes: less punch, denser sound | Only in the cases listed below |
 
@@ -44,19 +44,18 @@ window opens them, and shows the gain Auto Gain gave the current track.
 
 ## Auto Gain
 
-Auto Gain measures each track once (its LUFS and its highest peak) and applies **one gain value for the whole
-track**. The track is not processed in any other way: it is the same as you setting the trim knob once, correctly.
+Auto Gain uses the track's stored LUFS and true peak (dBTP). It applies **one gain value per track** before trim
+and EQ. Your files and their measurements stay as they are.
 
-What CrateMind does:
+Find «Στόχος Auto Gain» (Auto Gain target) under «Ένταση ακρόασης» (Listening level) in the top bar or in Settings › «Ήχος»
+(Audio). The same target applies to each deck, from **−18 to −9 LUFS** in 1 LUFS steps. With no saved choice, it starts at
+**−12 LUFS**. Changing it adjusts both decks smoothly, including during recording. The value is kept when you turn Auto Gain off.
+The Maximizer («MAX») has a separate setting for the master.
 
-- It aims at **−18 LUFS** for every track.
-- It never raises a track so far that its peak would pass **−1 dBFS**.
-- It never turns down a track that is already at or below −18 LUFS.
-- The change stays between −24 dB and +12 dB.
-- A reading that cannot be real is not trusted: a peak above +6 dBFS (a damaged spot in the file) is ignored, and a
-  track that measures louder than 0 LUFS gets no Auto Gain at all («Auto Gain: μη διαθέσιμο για αυτό το κομμάτι»).
+Gain stays between −24 dB and +12 dB. A higher target uses the available headroom up to **−1 dBTP** before trim and EQ.
+Additional boost above 0 dB requires a trusted peak measurement. A quiet track with high peaks may stay below the target.
 
-Examples:
+The table uses the previous version's target of −18 LUFS.
 
 | Track | Measured | Auto Gain | Result |
 |---|---|---|---|
@@ -64,13 +63,11 @@ Examples:
 | A modern downtempo track | −13 LUFS, peak −1.0 | −5 dB | −18 LUFS |
 | A quiet, peaky track (old rip, demo) | −22 LUFS, peak −0.3 | wants +4 dB, but its peak leaves no room: 0 dB | stays about 4 dB quieter than the rest |
 
-Two things follow from this:
+To try **−12 LUFS**, keep Auto Gain on and «MAX» off. A track measured at −7.3 LUFS with a −0.5 dBTP peak gets
+**−4.7 dB** of gain at −12 LUFS and **−10.7 dB** at −18 LUFS. It plays 6 dB louder.
 
-- **Everything gets quieter when you switch Auto Gain on.** That is intended. Most masters are far louder than
-  −18 LUFS, so they are turned down. Turn your speakers or amplifier up instead. The space this leaves is the
-  headroom that lets two tracks play over each other in a transition, with an EQ boost, without clipping.
-- **A quiet track with high peaks cannot be raised by gain alone.** That is the third row. Its peaks are already
-  at the top, so any more gain would clip. This is the one situation where a tool that tames peaks is needed.
+Each deck can play up to 6 dB louder with the new default. When both decks play, there is less headroom for peaks that
+coincide and for EQ boosts. Watch how often «LIM» lights up next to the master meter.
 
 ## «Audio Limiter»
 
@@ -83,8 +80,7 @@ ahead, so it can turn the level down smoothly just before the peak arrives.
   has become.
 
 It protects each deck. When two decks play together, their sum can still be higher than either: two kicks that land
-together add up to 6 dB. With Auto Gain on, about one blend in twelve would pass the top slightly; with Auto Gain off,
-every blend would, by about 8 dB. For that there is a second, **always-on safety limiter on the master**, after both decks
+together can add up to 6 dB. For that there is a second, **always-on safety limiter on the master**, after both decks
 and before the speakers and the recording. It has the same −1 dB ceiling, no switch, and does nothing until the sum
 reaches it. While «MAX» is on, «MAX» does that job instead.
 
@@ -107,9 +103,8 @@ What you hear when it works:
 Three things to know:
 
 - **It treats both decks at once.** It cannot fix one track and leave the other alone.
-- **Louder always sounds better at first.** With Auto Gain on and the default settings, switching «MAX» on makes
-  the output about 9 dB louder, and the ear reads that as "fuller". Compare fairly: turn your speakers down by the same amount, then
-  listen to the kick.
+- **Compare at the same listening level.** «MAX» can raise the output depending on the level reaching the master and the
+  Maximizer's «Στόχος έντασης» (Loudness target). Adjust your speaker volume to match by ear, then listen to the kick.
 - **It is in every download since 1.0.** Before 1.0 it was only in personal builds.
 
 ## Why a mastered track does not need it
@@ -153,8 +148,8 @@ For case 1, where one track needs help and the other does not, these are better 
 - **«MAX» is recorded; VST3 plugins are not.** «REC» records the master after the built-in Maximizer. While the
   VST3 plugin slots are running, recording is refused, because the finished sound then exists only inside the
   plugin host.
-- A clean recording at Auto Gain levels will look quiet in an editor, around −18 LUFS. That is fine: there is no
-  quality loss in a 24-bit WAV, and it can be raised later by plain gain.
+- The Auto Gain target applies to each deck. The loudness of the whole recording also depends on the tracks, faders
+  and transitions. A 24-bit WAV with headroom can be made louder later with plain gain.
 
 ## Settings by situation
 

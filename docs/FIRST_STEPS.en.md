@@ -108,7 +108,7 @@ In «Αρχεία», click «Sets» in the vertical bar to open the set column b
 - **Sync** brings the deck to the other deck's tempo and keeps the beats together for as long as it stays lit.
 - **Keyboard:** Space for play / pause, ← → to move, 1 to 8 for the cues, I, O, C for a new cue at the playing position.
 - «CUE GAIN» and «CUE MIX» **do not change the sound yet**: there is no headphone output. What you hear is the master.
-- The deck settings (start point, crossfader curve, pitch range, controller) are in Settings › «Decks». Auto Gain, which brings tracks to a similar loudness, is in Settings › «Ήχος» (Audio) and is on from the start.
+- The deck settings (start point, crossfader curve, pitch range, controller) are in Settings › «Decks». Auto Gain brings tracks to a similar loudness and is on from the start. Choose «Στόχος Auto Gain» (Auto Gain target) under «Ένταση ακρόασης» (Listening level) in the top bar or in Settings › «Ήχος» (Audio). The default target is −12 LUFS.
 
 **Controller:** the **Numark Mixtrack Platinum FX** and the **Pioneer DJ DDJ-FLX4** are supported. Connect it over USB, with no setup: in a wide enough window the top bar shows which one is connected, and the two decks open by themselves. One at a time: if you connect both, the Mixtrack is the one used. The four buttons above the pads choose the pad group (on the DDJ-FLX4 by its own names, in brackets):
 

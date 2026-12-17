@@ -18,6 +18,7 @@ import { SEE_THROUGH_DEFAULTS, normalizeSeeThrough, type SeeThroughLevels } from
 import type { IntroLeadEntry } from "./transitions/introLead";
 import type { MixExit } from "./mixPoint";
 import { deckViewLayoutOf, type DeckViewLayout } from "./deckView";
+import { AUTO_GAIN_TARGET_DEFAULT, normalizeAutoGainTarget } from "./playbackLoudness";
 
 export type LibraryProfile = "dj" | "therapy";
 /** One deck's saved effect: preset id, amount 0..1, and BEATS indexes by preset id (non-default entries only). */
@@ -49,6 +50,7 @@ export interface Prefs {
   defaultQueue: "untagged" | "testing" | "";
   keyFormat: "camelot" | "musical" | "both";
   autoGain: boolean;
+  autoGainTargetLufs: number; // per-track loudness target, in whole LUFS
   audioLimiter: boolean;
   maximizer: boolean; // built-in Maximizer on the master bus (master_me)
   maximizerTargetDb: number; // its loudness target, LUFS, -18..-6
@@ -165,6 +167,7 @@ export const DEFAULT_PREFS: Prefs = {
   defaultQueue: "untagged",
   keyFormat: "camelot",
   autoGain: true,
+  autoGainTargetLufs: AUTO_GAIN_TARGET_DEFAULT,
   audioLimiter: false,
   maximizer: false,
   maximizerTargetDb: -9,
@@ -325,6 +328,7 @@ export function subscribePrefs(fn: (prefs: Prefs) => void): () => void {
 export function applyRemotePrefs(values: Partial<Prefs>): void {
   const current = read();
   if ("librarySplitPart" in values && values.librarySplitPart !== "tag") values = { ...values, librarySplitPart: "set" };
+  if ("autoGainTargetLufs" in values) values = { ...values, autoGainTargetLufs: normalizeAutoGainTarget(values.autoGainTargetLufs) };
   if (Object.entries(values).every(([key, value]) => Object.is(current[key as keyof Prefs], value))) return;
   const next = { ...current, ...values };
   cache = next;
@@ -342,6 +346,7 @@ function read(): Prefs {
     const olderInstall = !stored?.libraryProfile && hasOlderInstallKeys(key => preferenceStorage.getItem(key));
     cache = {
       ...DEFAULT_PREFS, ...stored, ...resolveProfilePrefs(stored, olderInstall),
+      autoGainTargetLufs: normalizeAutoGainTarget(stored?.autoGainTargetLufs),
       libraryFacetPanel: normalizeFacetPanel(stored?.libraryFacetPanel),
       libraryToolbarTab: normalizeToolbarTab(stored?.libraryToolbarTab),
       // «AAC 128 kbps» is gone (2026-12-10): a stored 128 kbps choice reads as «AAC 256 kbps»; the next save writes it.
@@ -410,6 +415,7 @@ export function getPref<K extends keyof Prefs>(key: K): Prefs[K] {
 
 export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): void {
   if (!preferenceStorage.isLoaded()) return; // built on the defaults, it would save them over the stored settings
+  if (key === "autoGainTargetLufs") value = normalizeAutoGainTarget(value) as Prefs[K];
   const next = { ...read(), [key]: value };
   cache = next;
   if (writer) writer(key, value);

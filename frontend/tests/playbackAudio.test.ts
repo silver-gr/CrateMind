@@ -1,11 +1,14 @@
 import { afterAll, describe, expect, jest, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { LOW_KILL_Q_DB } from "../src/lib/mixer";
 // Bun tests the DSP/graph directly; Vite supplies this emitted module URL in-app.
 mock.module("../src/lib/audio/peak-limiter.worklet.js?worker&url", () => ({ default: "/test/peak-limiter.worklet.js" }));
 const {
   configurePlayback, deckGraphLevel, disposePlayback, hasPlaybackGraph, preparePlayback,
-  resetLimiter, setPlaybackVolume, setPlaybackTone, unlockPlaybackAudio, playbackProcessingStatus,
+  playbackContext, playbackProcessingStatus, resetLimiter, setPlaybackTone, setPlaybackVolume,
+  sleepPlaybackAudio, soundRequests, unlockPlaybackAudio,
 } = await import("../src/lib/playbackAudio");
 
 import { PeakLimiterDSP } from "../src/lib/audio/peak-limiter-core.js";
@@ -99,7 +102,8 @@ class Parameter {
   mode = "initial";
   cancelAndHoldAtTime() {}
   setValueAtTime(value: number, time = 0) { if (time > 0) this.events.push(["snap", value, time]); else { this.value = value; this.mode = "immediate"; } }
-  linearRampToValueAtTime(value: number) { this.value = value; this.mode = "ramp"; }
+  rampAt = 0;
+  linearRampToValueAtTime(value: number, time: number) { this.value = value; this.mode = "ramp"; this.rampAt = time; }
   cancelScheduledValues() { this.events = []; }
   setTargetAtTime(value: number, _time: number, constant: number) { this.events.push(["target", value, constant]); }
   events: unknown[][] = [];
@@ -141,6 +145,7 @@ class Context {
   }) };
   constructor() { contexts.push(this); }
   async resume() { if (this.resumeAllowed) this.setState("running"); }
+  async suspend() { this.setState("suspended"); }
   setState(state: string) { this.state = state; this.listeners.get("statechange")?.(); }
   addEventListener(type: string, listener: () => void) { this.listeners.set(type, listener); }
   createBiquadFilter() { const node = new Biquad(); this.filters.push(node); return node; }
@@ -972,4 +977,97 @@ describe("deck FX insert", () => {
     expect(await none.playback.configurePlayback(none.audio, { gainDb: 0, limiterEnabled: true })).toBe(false);
     expect(none.playback.playbackLatency(none.audio)).toBe(0);
   });
+});
+
+test("changing the Auto Gain target retunes the loaded track without waking, rerouting or refetching", async () => {
+  const { usePlaybackProcessing } = await import("../src/lib/usePlaybackProcessing");
+  const { applyRemotePrefs, getPrefs } = await import("../src/lib/prefs");
+  const contextType = Context as unknown as typeof AudioContext;
+  const document = Object.assign(new EventTarget(), { nodeType: 9, activeElement: null });
+  const window = Object.assign(new EventTarget(), { document, HTMLIFrameElement: class {} });
+  const globals = { document, window, IS_REACT_ACT_ENVIRONMENT: true, AudioContext: contextType, AudioWorkletNode: undefined };
+  const saved = Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+  for (const [key, value] of Object.entries(globals)) {
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  }
+
+  const container = Object.assign(new EventTarget(), {
+    nodeType: 1, tagName: "DIV", namespaceURI: "http://www.w3.org/1999/xhtml", ownerDocument: document,
+  });
+  const root = createRoot(container as unknown as Element);
+  const oldPrefs = getPrefs();
+  applyRemotePrefs({ autoGain: true, autoGainTargetLufs: -18, audioLimiter: true, maximizer: false });
+  const originalFetch = globalThis.fetch;
+  const loudTrack = { status: "ready", gain_db: -10.7, target_lufs: -18, integrated_lufs: -7.3, true_peak_dbfs: -0.5 };
+  const late = Promise.withResolvers<Response>();
+  const fetchCalls: AbortSignal[] = [];
+  globalThis.fetch = (async (_url, init) => {
+    fetchCalls.push(init?.signal as AbortSignal);
+    if (fetchCalls.length === 2) return late.promise;
+    return Response.json(loudTrack);
+  }) as typeof fetch;
+
+  const audio = Object.assign(new EventTarget(), { volume: 1, muted: false }) as HTMLAudioElement;
+  const { elementMedia } = await import("../src/lib/media");
+  const audioRef = { current: elementMedia(audio) };
+  let processing!: ReturnType<typeof usePlaybackProcessing>;
+  function Probe({ id }: { id: number }) {
+    processing = usePlaybackProcessing(audioRef, id, true, audioRef.current);
+    return null;
+  }
+  const draw = (id: number) => act(async () => root.render(createElement(Probe, { id })));
+
+  const context = playbackContext() as unknown as Context;
+  const gainIndex = context.gains.length;
+  try {
+    await draw(17);
+    const gain = context.gains[gainIndex];
+    const limiter = context.scripts.at(-1)!;
+    await act(async () => limiter.render(new Float32Array(1024)));
+    expect(processing.status).toContain("Auto Gain: -10.7 dB");
+    expect(processing.status).toContain("Limiter ενεργό");
+
+    const disconnects = gain.disconnects;
+    sleepPlaybackAudio();
+    const requests = soundRequests();
+    await act(async () => applyRemotePrefs({ autoGainTargetLufs: -12 }));
+    expect(fetchCalls).toHaveLength(1);
+    expect(gain.gain.value).toBeCloseTo(10 ** (-4.7 / 20));
+    expect(gain.gain.rampAt).toBe(context.currentTime + 0.1);
+    expect(gain.disconnects).toBe(disconnects);
+    expect(context.scripts.at(-1)).toBe(limiter);
+    expect(context.state).toBe("suspended");
+    expect(soundRequests()).toBe(requests);
+    expect(processing.status).toContain("Auto Gain: -4.7 dB");
+    expect(processing.status).toContain("Limiter ενεργό");
+
+    await act(async () => {
+      applyRemotePrefs({ autoGainTargetLufs: -18 });
+      processing.resetSource();
+      expect(gain.gain.value).toBeCloseTo(10 ** (-10.7 / 20));
+      expect(gain.gain.mode).toBe("immediate");
+    });
+    await draw(18);
+    expect(gain.gain.value).toBe(1);
+    expect(processing.status).toContain("μέτρηση έντασης");
+    await act(async () => applyRemotePrefs({ autoGain: false }));
+    expect(fetchCalls[1].aborted).toBe(true);
+    await act(async () => late.resolve(Response.json(loudTrack)));
+    expect(gain.gain.value).toBe(1);
+    expect(processing.status).not.toContain("Auto Gain");
+    expect(processing.status).toContain("Limiter ενεργό");
+  } finally {
+    try {
+      await act(async () => root.unmount());
+      disposePlayback(audio);
+      await unlockPlaybackAudio();
+      applyRemotePrefs(oldPrefs);
+    } finally {
+      globalThis.fetch = originalFetch;
+      for (const [key, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+        else Reflect.deleteProperty(globalThis, key);
+      }
+    }
+  }
 });

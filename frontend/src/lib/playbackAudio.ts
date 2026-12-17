@@ -405,6 +405,14 @@ export async function configurePlayback(audio: MediaLike, processing: PlaybackPr
   }
 }
 
+/** Update a deck's validated Auto Gain without changing its routing or limiter. */
+export function setPlaybackAutoGain(audio: MediaLike, gainDb: number): void {
+  const state = stateFor(audio);
+  if (gainDb === state.desired.gainDb) return;
+  state.desired = { ...state.desired, gainDb, immediate: false };
+  if (state.connected) setGain(state);
+}
+
 /** Mixer trim (dB) for a deck's source; stored before the graph exists and ramped in once it does. */
 export function setPlaybackTrim(audio: MediaLike, trimDb: number): void {
   const state = stateFor(audio);
