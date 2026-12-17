@@ -59,12 +59,10 @@ for (const wide of [true, false]) {
       applyRemotePrefs({ autoGain: true, autoGainTargetLufs: -13 });
       const render = () => renderToStaticMarkup(<PlaybackOptions wide={wide} />);
       const thumb = (html: string) => html.match(/<span[^>]*aria-label="Στόχος Auto Gain"[^>]*>/)?.[0] ?? "";
-      const sliderRoot = (html: string) => html.match(/<span[^>]*data-slot="slider"[^>]*>/)?.[0] ?? "";
       const enabled = render();
       expect(enabled).toContain(">Στόχος Auto Gain</span>");
       expect(enabled).toContain(">-13 LUFS</span>");
-      expect(sliderRoot(enabled)).toContain('role="group"');
-      expect(sliderRoot(enabled)).toContain('aria-disabled="false"');
+      expect(thumb(enabled)).not.toContain('aria-disabled="true"');
       // Radix attaches aria-valuenow once the thumb joins the collection at mount.
       for (const attr of ['role="slider"', 'aria-valuemin="-18"', 'aria-valuemax="-9"', 'aria-valuetext="-13 LUFS"', 'tabindex="0"']) {
         expect(thumb(enabled)).toContain(attr);
@@ -72,7 +70,7 @@ for (const wide of [true, false]) {
 
       applyRemotePrefs({ autoGain: false });
       const disabled = render();
-      expect(sliderRoot(disabled)).toContain('aria-disabled="true"');
+      expect(thumb(disabled)).toContain('aria-disabled="true"');
       expect(thumb(disabled)).toContain("data-disabled");
       expect(thumb(disabled)).not.toContain("tabindex");
       expect(thumb(disabled)).toContain('aria-valuetext="-13 LUFS"');

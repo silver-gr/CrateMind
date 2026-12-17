@@ -27,8 +27,7 @@ function AutoGainTarget({ disabled }: { disabled: boolean }) {
       </div>
       {/* Radix commits keyboard updates before onValueChange. Only keep uncommitted changes as a preview. */}
       <Slider className="mt-0.5 min-h-6" min={AUTO_GAIN_TARGET_MIN} max={AUTO_GAIN_TARGET_MAX} step={1}
-        value={[value]} disabled={disabled} role="group" aria-disabled={disabled}
-        aria-label={AUTO_GAIN_TARGET_LABEL} aria-valuetext={text}
+        value={[value]} disabled={disabled} aria-label={AUTO_GAIN_TARGET_LABEL} aria-valuetext={text}
         onValueChange={([next]) => setPreview(next === getPref("autoGainTargetLufs") ? undefined : next)}
         onValueCommit={([next]) => { setTarget(next); setPreview(undefined); }}
         onPointerCancel={() => setPreview(undefined)} onLostPointerCapture={() => setPreview(undefined)} />
