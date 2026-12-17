@@ -48,8 +48,8 @@ describe("seeThroughVars", () => {
 test("the stylesheet reads every variable, and Settings shows a slider for each", () => {
   const css = read("../src/index.css");
   expect(css).toContain("--cm-glass: oklch(0.245 0.008 274 / var(--cm-see-through-cards));");
-  expect(css).toContain("--cm-glass-strong: oklch(0.275 0.009 274 / calc(var(--cm-see-through-cards) + 0.02));");
-  expect(css).toContain("--cm-well: oklch(0.165 0.006 274 / calc(var(--cm-see-through-cards) - 0.05));");
+  expect(css).toContain("--cm-glass-strong: oklch(0.275 0.009 274 / var(--cm-see-through-cards));");
+  expect(css).toContain("--cm-well: oklch(0.165 0.006 274 / var(--cm-see-through-cards));");
   expect(css).toContain(':root[data-see-through-tuning] [data-slot="dialog-overlay"] { background: transparent;');
   const deck = read("../src/styles/deck.css");
   expect(deck).toContain("--cm-wave-bg-translucent: oklch(0.14 0.006 274 / var(--cm-wave-clear, 0.45));");
@@ -59,6 +59,16 @@ test("the stylesheet reads every variable, and Settings shows a slider for each"
   const card = read("../src/components/SeeThroughSettings.tsx");
   for (const key of Object.keys(SEE_THROUGH_DEFAULTS)) expect(card).toContain(`key: "${key}"`);
   expect(card).toContain("onPointerDown={holdSeeThroughTuning}");
+});
+
+test("custom floating pickers share the menu surface", () => {
+  const search = read("../src/components/SearchSuggestions.tsx");
+  expect(search).toMatch(/<PopoverPrimitive\.Content[\s\S]*?"[^"\n]*\bsurface-menu cm-menu-panel\b/);
+  const flow = read("../src/components/FlowFinderPanel.tsx");
+  expect(flow).toMatch(/<ul className="[^"]*\bsurface-menu cm-menu-panel\b/);
+  expect(flow).toMatch(/<div className="[^"]*\bsurface-menu cm-menu-panel\b[^"]*">\s*Κανένα κομμάτι\./);
+  const visuals = read("../src/components/visuals/VisualsMode.tsx");
+  expect(visuals).toMatch(/<MilkdropPresetList className="[^"]*\bsurface-menu cm-menu-panel\b/);
 });
 
 test("outside the Mac see-through the card holds only the clear lanes' slider, which acts in every host", () => {

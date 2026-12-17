@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { api } from "../../lib/api";
 import { cn } from "../../lib/cn";
-import { ChevronDown, ChevronRight, Crosshair, ListNumbers, Play, Repeat, SettingsIcon, Shuffle, SkipBack, SkipForward, Star, X } from "../../lib/icons";
+import { ChevronDown, ChevronRight, Crosshair, ListNumbers, Pause, Play, SettingsIcon, Shuffle, SkipBack, SkipForward, Star, X } from "../../lib/icons";
 import {
   ancestorsOf, indexPresetList, nextPresetFocus, presetFocusRemoved, presetRowKey, presetRows,
   presetSearchWords, printablePresetKey, samePresetCatalog, type PresetRow,
@@ -27,6 +27,45 @@ export const TONE = {
   chartreuse: "border-cm-chartreuse/50 bg-cm-chartreuse/12 text-cm-chartreuse hover:bg-cm-chartreuse/20 hover:text-cm-chartreuse dark:border-cm-chartreuse/50",
 } as const;
 
+export function MilkdropPresetOrderButton() {
+  const [order, setOrder] = usePref("visualsMilkdropOrder");
+  return (
+    <button type="button" aria-label={`Σειρά presets: ${MILKDROP_ORDER_LABEL[order]}`} title={MILKDROP_ORDER_LABEL[order]}
+      className={cn(ICON_BUTTON, order === "random" ? TONE.violet : TONE.chartreuse)}
+      onClick={() => setOrder(order === "random" ? "folder" : "random")}>
+      {order === "random" ? <Shuffle aria-hidden /> : <ListNumbers aria-hidden />}
+    </button>
+  );
+}
+
+type PresetPlayback = { canStep: boolean; onStep(dir: 1 | -1): void };
+
+export function MilkdropPresetPlaybackButtons({ canStep, onStep }: PresetPlayback) {
+  const [auto, setAuto] = usePref("visualsMilkdropAuto");
+  return (
+    <>
+      <button type="button" className={ICON_BUTTON} disabled={!canStep} title="Προηγούμενο preset" aria-label="Προηγούμενο preset"
+        onClick={() => onStep(-1)}><SkipBack aria-hidden /></button>
+      <button type="button" className={cn(ICON_BUTTON, auto && TONE.cyan)} aria-label="Αυτόματη αλλαγή" aria-pressed={auto}
+        title={auto ? "Παύση αυτόματης αλλαγής" : "Έναρξη αυτόματης αλλαγής"} onClick={() => setAuto(!auto)}>
+        {auto ? <Pause aria-hidden /> : <Play aria-hidden />}
+      </button>
+      <button type="button" className={ICON_BUTTON} disabled={!canStep} title="Επόμενο preset" aria-label="Επόμενο preset"
+        onClick={() => onStep(1)}><SkipForward aria-hidden /></button>
+    </>
+  );
+}
+
+export function MilkdropFavouritesOnlyButton({ eligible }: { eligible: boolean }) {
+  const [favouritesOnly, setFavouritesOnly] = usePref("visualsMilkdropFavouritesOnly");
+  return (
+    <button type="button" className={cn(ICON_BUTTON, favouritesOnly && TONE.amber)} title="Μόνο αγαπημένα" aria-label="Μόνο αγαπημένα"
+      aria-pressed={favouritesOnly} disabled={!favouritesOnly && !eligible} onClick={() => setFavouritesOnly(!favouritesOnly)}>
+      <Star aria-hidden className={favouritesOnly ? "fill-current" : undefined} />
+    </button>
+  );
+}
+
 const ROW_HEIGHT = 28;
 const INITIAL_RECT = { width: 400, height: ROW_HEIGHT * 12 };
 const EMPTY: MilkdropCatalog = { names: [], categories: new Map() };
@@ -47,7 +86,7 @@ type ListProps = {
   onSettings(): void;
   onClose?: () => void;
   backButton?: ReactNode;
-  popup?: { where: string; canStep: boolean; onStep(dir: 1 | -1): void };
+  popup?: PresetPlayback & { where: string };
   className?: string;
   focusSearchOnOpen?: boolean;
   clearSearchRef?: RefObject<(() => boolean) | null>;
@@ -78,9 +117,7 @@ export function MilkdropPresetListView({ read, favourites, current, starting, on
   backButton, popup, className, focusSearchOnOpen, clearSearchRef }: ListProps & { read: CatalogRead; favourites: ReadonlySet<string> }) {
   const [query, setQuery] = useState(() => popup ? popupQuery : "");
   const [groups, setGroups] = useState(openGroups);
-  const [favouritesOnly, setFavouritesOnly] = usePref("visualsMilkdropFavouritesOnly");
-  const [order, setOrder] = usePref("visualsMilkdropOrder");
-  const [auto, setAuto] = usePref("visualsMilkdropAuto");
+  const [favouritesOnly] = usePref("visualsMilkdropFavouritesOnly");
   const [failed, setFailed] = useState(false);
   const filterActive = favouritesOnly || presetSearchWords(query).length > 0;
   const filter = useMemo(() => ({ query, favouritesOnly }), [query, favouritesOnly]);
@@ -289,25 +326,11 @@ export function MilkdropPresetListView({ read, favourites, current, starting, on
         <div className="flex items-center gap-1.5">
           <SearchField ref={search} size="sm" wrapperClassName="flex-1" aria-label="Αναζήτηση presets" placeholder="Αναζήτηση presets"
             value={query} onChange={event => changeQuery(event.target.value)} />
-          <button type="button" className={cn(ICON_BUTTON, favouritesOnly && TONE.amber)} title="Μόνο αγαπημένα" aria-label="Μόνο αγαπημένα"
-            aria-pressed={favouritesOnly} disabled={!favouritesOnly && !eligibleFavourites} onClick={() => setFavouritesOnly(!favouritesOnly)}>
-            <Star aria-hidden className={favouritesOnly ? "fill-current" : undefined} />
-          </button>
+          <MilkdropFavouritesOnlyButton eligible={eligibleFavourites > 0} />
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" aria-label={`Σειρά presets: ${MILKDROP_ORDER_LABEL[order]}`} title={MILKDROP_ORDER_LABEL[order]}
-            className={cn(ICON_BUTTON, order === "random" ? TONE.violet : TONE.chartreuse)}
-            onClick={() => setOrder(order === "random" ? "folder" : "random")}>
-            {order === "random" ? <Shuffle aria-hidden /> : <ListNumbers aria-hidden />}
-          </button>
-          {popup && <>
-            <button type="button" className={ICON_BUTTON} disabled={!popup.canStep} title="Προηγούμενο preset" aria-label="Προηγούμενο preset"
-              onClick={() => popup.onStep(-1)}><SkipBack aria-hidden /></button>
-            <button type="button" className={ICON_BUTTON} disabled={!popup.canStep} title="Επόμενο preset" aria-label="Επόμενο preset"
-              onClick={() => popup.onStep(1)}><SkipForward aria-hidden /></button>
-            <button type="button" className={cn(ICON_BUTTON, auto && TONE.cyan)} title="Αυτόματη αλλαγή" aria-label="Αυτόματη αλλαγή"
-              aria-pressed={auto} onClick={() => setAuto(!auto)}><Repeat aria-hidden /></button>
-          </>}
+          <MilkdropPresetOrderButton />
+          {popup && <MilkdropPresetPlaybackButtons canStep={popup.canStep} onStep={popup.onStep} />}
           <p role="status" className="ml-auto text-2xs tabular-nums text-cm-muted">{read.state === "ready" ? `${count(matched)} ${matched === 1 ? "preset" : "presets"}` : ""}</p>
         </div>
         {failed && <p role="alert" className="text-xs text-cm-muted">Δεν αποθηκεύτηκε το αγαπημένο.</p>}

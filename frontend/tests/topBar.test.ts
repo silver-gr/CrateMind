@@ -181,10 +181,10 @@ describe("the bar over the title strip", () => {
     // Short icon buttons that take the pointer back; the background's popover hangs under the bar from the button's right edge.
     const controls = read("../src/components/layout/AppearanceControls.tsx");
     expect(controls).toMatch(/export const barIcon = "pointer-events-auto flex size-\[28px\] /);
-    // 90% filled under the see-through, as the volume panel (the owner, 2026-12-12).
+    // Both popovers inherit the Cards and fields fill. The picker scrolls within the available popover height.
     expect(controls).toContain('<PopoverContent ref={content} side="bottom" align="end" sideOffset={2} collisionPadding={8}');
     expect(controls).toContain('className={cn("cm-dense max-w-[calc(100vw-1rem)]", page === "presets"');
-    expect(controls).toContain(': "w-72")}');
+    expect(controls).toContain(': "cm-no-scrollbar max-h-(--radix-popover-content-available-height) w-72 overflow-y-auto overscroll-contain")}');
     expect(controls).toContain('className={cn("cm-dense max-w-[calc(100vw-1rem)] p-3", MAXIMIZER_BUILT');
     // The background button wears a palette (a photo until 2026-12-11); search opens the palette, settings the window.
     expect(controls).toContain("<BarIcon ref={glyph.icon} icon={Palette} />");

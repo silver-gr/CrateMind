@@ -1,9 +1,18 @@
-import { expect, test } from "bun:test";
+import { expect, mock, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import type { ComponentProps } from "react";
+import { act, Children, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { MilkdropPresetListView } from "../src/components/visuals/MilkdropPresetList";
-import { getPref, setPref } from "../src/lib/prefs";
+import { BackgroundMilkdropControls } from "../src/components/layout/AppearanceControls";
+import {
+  MilkdropFavouritesOnlyButton, MilkdropPresetListView, MilkdropPresetOrderButton, MilkdropPresetPlaybackButtons,
+} from "../src/components/visuals/MilkdropPresetList";
+import { api } from "../src/lib/api";
+import { applyRemotePrefs, getPref, getPrefs, setPref } from "../src/lib/prefs";
+import {
+  announceMilkdropFolder, confirmedMilkdropFavourites, milkdropFavourites, onMilkdropPick, onMilkdropStep, setMilkdropFavourites,
+  setMilkdropListed, setMilkdropRemote, stepMilkdropTarget, useMilkdropFavourites, useMilkdropTarget,
+} from "../src/lib/projectm";
 
 type Props = ComponentProps<typeof MilkdropPresetListView>;
 const noop = () => {};
@@ -77,4 +86,216 @@ test("the title-bar page follows the window button, remembers its page, and uses
   expect(source.lastIndexOf("data-background-presets")).toBeGreaterThan(source.indexOf("openVisualsWindowOrNotify();"));
   for (const snippet of ["backgroundPage = next", "useMilkdropTarget()", 'pickMilkdrop(name) === "none"', "onStep: stepMilkdropTarget",
     "Στο ξεχωριστό παράθυρο", "Στο φόντο", "Πίσω στην επιλογή φόντου", "440px", "560px"]) expect(source).toContain(snippet);
+  expect(source).toMatch(/data-background-presets[\s\S]*?<\/Button>\s*\{open && <BackgroundMilkdropControls \/>\}/);
+});
+
+type ButtonProps = Pick<ComponentProps<"button">, "aria-label" | "aria-pressed" | "children" | "className" | "disabled" | "title">
+  & { onClick?(): void };
+type ProbeProps = ButtonProps & Partial<ComponentProps<typeof MilkdropPresetPlaybackButtons> & ComponentProps<typeof MilkdropFavouritesOnlyButton>>;
+
+function elements(node: ReactNode): ReactElement<ProbeProps>[] {
+  return Children.toArray(node).flatMap(child => isValidElement<ProbeProps>(child)
+    ? [child, ...elements(child.props.children)] : []);
+}
+
+/** Mount the popup's state and read the native buttons before the surrounding menu and list DOM. */
+async function withPresetButtons(run: (controls: {
+  showList(): Promise<void>;
+  showQuickRow(): Promise<void>;
+  buttons(): ReactElement<ButtonProps>[];
+  button(label: string): ReactElement<ButtonProps>;
+  click(label: string): Promise<void>;
+}) => Promise<void>) {
+  const document = Object.assign(new EventTarget(), { nodeType: 9, activeElement: null });
+  const window = Object.assign(new EventTarget(), { document, HTMLIFrameElement: class {} });
+  const globals = { document, window, IS_REACT_ACT_ENVIRONMENT: true };
+  const saved = Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+  for (const [key, value] of Object.entries(globals)) {
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  }
+  const container = Object.assign(new EventTarget(), {
+    nodeType: 1, tagName: "DIV", namespaceURI: "http://www.w3.org/1999/xhtml", ownerDocument: document,
+  });
+  const root = createRoot(container as unknown as Element);
+  let buttons: ReactElement<ButtonProps>[] = [];
+
+  function Capture({ tree }: { tree: ReactNode }) {
+    const controls = elements(tree);
+    const playback = controls.find(node => node.type === MilkdropPresetPlaybackButtons);
+    const filter = controls.find(node => node.type === MilkdropFavouritesOnlyButton);
+    if (!playback || !filter) throw new Error("Missing MilkDrop preset controls");
+    const orderButton = MilkdropPresetOrderButton();
+    const playbackButtons = MilkdropPresetPlaybackButtons(playback.props as ComponentProps<typeof MilkdropPresetPlaybackButtons>);
+    const filterButton = MilkdropFavouritesOnlyButton(filter.props as ComponentProps<typeof MilkdropFavouritesOnlyButton>);
+    buttons = controls.flatMap(node => {
+      if (node.type === MilkdropPresetOrderButton) return elements(orderButton);
+      if (node === playback) return elements(playbackButtons);
+      if (node === filter) return elements(filterButton);
+      return [];
+    }).filter(node => node.type === "button");
+    return null;
+  }
+
+  function QuickProbe() {
+    const row = BackgroundMilkdropControls();
+    expect(row.props).toHaveProperty("data-background-milkdrop-controls");
+    return <Capture tree={row} />;
+  }
+
+  function ListProbe() {
+    const target = useMilkdropTarget();
+    return <Capture tree={MilkdropPresetListView({
+      read: { state: "ready", catalog: flat }, favourites: useMilkdropFavourites(), current: null,
+      onPick: noop, onSettings: noop,
+      popup: { where: "Στο φόντο", canStep: target.kind !== "none", onStep: stepMilkdropTarget },
+    })} />;
+  }
+
+  function button(label: string) {
+    const match = buttons.find(node => node.props["aria-label"] === label);
+    if (!match) throw new Error(`Missing preset button: ${label}`);
+    return match;
+  }
+
+  const previousPrefs = {
+    visualsMilkdropOrder: getPref("visualsMilkdropOrder"),
+    visualsMilkdropAuto: getPref("visualsMilkdropAuto"),
+    visualsMilkdropFavouritesOnly: getPref("visualsMilkdropFavouritesOnly"),
+  };
+  const previousFavourites = [...milkdropFavourites()];
+  const previousConfirmed = confirmedMilkdropFavourites();
+  try {
+    applyRemotePrefs({ visualsMilkdropOrder: "random", visualsMilkdropAuto: true, visualsMilkdropFavouritesOnly: false });
+    await run({
+      showList: async () => { await act(async () => root.render(<ListProbe />)); },
+      showQuickRow: async () => { await act(async () => root.render(<QuickProbe />)); },
+      buttons: () => buttons,
+      button,
+      click: async label => {
+        const { disabled, onClick } = button(label).props;
+        expect(disabled).not.toBe(true);
+        expect(onClick).toBeFunction();
+        await act(async () => onClick?.());
+      },
+    });
+  } finally {
+    try { await act(async () => root.unmount()); }
+    finally {
+      applyRemotePrefs(previousPrefs);
+      if (confirmedMilkdropFavourites() !== previousConfirmed) setMilkdropFavourites(previousConfirmed ?? []);
+      setMilkdropFavourites(previousFavourites, "optimistic");
+      setMilkdropListed(null);
+      for (const [key, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+        else Reflect.deleteProperty(globalThis, key);
+      }
+    }
+  }
+}
+
+const random = "Σειρά presets: Τυχαία σειρά";
+const folder = "Σειρά presets: Σειρά φακέλου";
+const previous = "Προηγούμενο preset";
+const next = "Επόμενο preset";
+const auto = "Αυτόματη αλλαγή";
+const favouritesOnly = "Μόνο αγαπημένα";
+
+test("the five quick buttons route manual steps and share order, auto rotation and the amber filter with the list", async () => {
+  const step = mock();
+  const offPick = onMilkdropPick(noop);
+  const offStep = onMilkdropStep(step);
+  const overview = spyOn(api, "milkdrop").mockRejectedValue(new Error("Unexpected overview request"));
+  const catalog = spyOn(api, "milkdropPresets").mockResolvedValue(flat);
+  try {
+    await withPresetButtons(async ({ showQuickRow, showList, buttons, button, click }) => {
+      await act(async () => {
+        setMilkdropListed(flat.names);
+        setMilkdropFavourites([flat.names[0]], "optimistic");
+      });
+      await showQuickRow();
+      expect(buttons().map(node => node.props["aria-label"])).toEqual([random, previous, auto, next, favouritesOnly]);
+      expect(button(auto).props).toMatchObject({ title: "Παύση αυτόματης αλλαγής", "aria-pressed": true });
+      expect(renderToString(button(auto))).toContain("tabler-icon-player-pause");
+
+      await click(random);
+      const beforeAuto = getPrefs();
+      await click(auto);
+      expect(getPrefs()).toEqual({ ...beforeAuto, visualsMilkdropAuto: false });
+      await click(favouritesOnly);
+      expect(step).not.toHaveBeenCalled();
+      expect(button(auto).props).toMatchObject({ title: "Έναρξη αυτόματης αλλαγής", "aria-pressed": false });
+      expect(renderToString(button(auto))).toContain("tabler-icon-player-play");
+      const filter = renderToString(button(favouritesOnly));
+      expect(filter).toContain("text-cm-amber");
+      expect(filter).toMatch(/<svg[^>]*class="[^"]*tabler-icon-star[^"]*fill-current/);
+
+      await click(previous);
+      await click(next);
+      expect(step.mock.calls).toEqual([[-1, undefined], [1, undefined]]);
+
+      await showList();
+      expect(button(folder)).toBeDefined();
+      expect(button(auto).props["aria-pressed"]).toBe(false);
+      expect(button(favouritesOnly).props["aria-pressed"]).toBe(true);
+      await click(folder);
+      await click(auto);
+      await click(favouritesOnly);
+
+      await showQuickRow();
+      expect(button(random)).toBeDefined();
+      expect(button(auto).props["aria-pressed"]).toBe(true);
+      expect(button(favouritesOnly).props["aria-pressed"]).toBe(false);
+      expect(overview).not.toHaveBeenCalled();
+      expect(catalog).not.toHaveBeenCalled();
+    });
+  } finally {
+    offStep();
+    offPick();
+    overview.mockRestore();
+    catalog.mockRestore();
+  }
+});
+
+test("the quick row disables steps without a target and can clear an empty favourites filter", async () => {
+  const step = mock();
+  const staleOverview = {
+    folder: "fixture", count: flat.names.length, textures: 0, favourites: ["Gone.milk"], eligible_favourite_count: 0, job: null,
+  };
+  const overview = spyOn(api, "milkdrop").mockResolvedValue(staleOverview);
+  const catalog = spyOn(api, "milkdropPresets").mockResolvedValue(flat);
+  try {
+    await withPresetButtons(async ({ showQuickRow, button, click }) => {
+      await act(async () => {
+        setMilkdropListed(null);
+        setMilkdropFavourites([], "optimistic");
+      });
+      await showQuickRow();
+      for (const label of [previous, next, favouritesOnly]) expect(button(label).props.disabled).toBe(true);
+      expect(overview).toHaveBeenCalledTimes(1);
+      await act(async () => setMilkdropRemote({ preset: flat.names[0], pick: noop, step }));
+      await click(next);
+      expect(step.mock.calls).toEqual([[1]]);
+      expect(button(favouritesOnly).props.disabled).toBe(true);
+
+      await act(async () => setPref("visualsMilkdropFavouritesOnly", true));
+      expect(button(favouritesOnly).props).toMatchObject({ "aria-pressed": true, disabled: false });
+      await click(favouritesOnly);
+      expect(button(favouritesOnly).props).toMatchObject({ "aria-pressed": false, disabled: true });
+
+      overview.mockResolvedValue({ ...staleOverview, eligible_favourite_count: 1 });
+      await act(async () => announceMilkdropFolder());
+      expect(button(favouritesOnly).props.disabled).toBe(false);
+      expect(overview).toHaveBeenCalledTimes(2);
+
+      const newNames = ["Other.milk"];
+      overview.mockResolvedValue({ ...staleOverview, favourites: newNames });
+      await act(async () => setMilkdropFavourites(newNames, "remote"));
+      expect(button(favouritesOnly).props.disabled).toBe(true);
+      expect(catalog).not.toHaveBeenCalled();
+    });
+  } finally {
+    setMilkdropRemote(null);
+    overview.mockRestore();
+    catalog.mockRestore();
+  }
 });

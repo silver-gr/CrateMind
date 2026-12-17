@@ -493,6 +493,7 @@ export interface MilkdropOverview {
   /** Images in the folder's `textures/`. */
   textures: number;
   favourites: string[];
+  eligible_favourite_count?: number;
   job: MilkdropJob | null;
 }
 

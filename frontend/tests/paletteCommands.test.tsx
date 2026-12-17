@@ -469,6 +469,16 @@ describe("recent commands", () => {
 });
 
 describe("rows and wiring", () => {
+  test("the palette compacts its result rows and group headings without fixing their height", () => {
+    const palette = read("../src/components/CommandPalette.tsx");
+    const classes = palette.match(/<CommandDialog\b[^>]*\bclassName="([^"]+)"/)?.[1].split(/\s+/);
+    expect(classes).toContain("[&_[cmdk-list]_[cmdk-item]]:min-h-8");
+    expect(classes).toContain("[&_[cmdk-list]_[cmdk-item]]:py-1.5");
+    expect(classes).toContain("[&_[cmdk-list]_[cmdk-group-heading]]:py-1");
+    expect(classes).toContain("[&_[cmdk-list]_[cmdk-group]]:pb-0.5");
+    expect(classes?.some(token => token.startsWith("[&_[cmdk-list]_[cmdk-item]]:h-"))).toBe(false);
+  });
+
   test("a command row shows its name and what it will do; a refused one is disabled with its reason", () => {
     const html = renderToString(
       <Command>

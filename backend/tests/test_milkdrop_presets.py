@@ -149,6 +149,33 @@ def test_favourites_toggle_survive_a_missing_file_and_are_written_atomically(dat
     assert mp.set_favourite("kept.milk", True) == ["kept.milk"]
 
 
+def test_describe_counts_eligible_favourites_from_a_single_preset_scan(data, monkeypatch):
+    root = data / "milkdrop"
+    _write(root, "kept.milk")
+    _write(root, "unstarred.milk")
+    (root / "folder.milk").mkdir()
+    for name in ("folder.milk", "gone.milk", "kept.milk"):
+        mp.set_favourite(name, True)
+
+    scandir = os.scandir
+    preset_scans = 0
+
+    def count_preset_scans(path):
+        nonlocal preset_scans
+        if path in (root, str(root)):
+            preset_scans += 1
+        return scandir(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "scandir", count_preset_scans)
+        overview = mp.describe()
+
+    assert preset_scans == 1
+    assert overview["count"] == 2
+    assert overview["favourites"] == ["folder.milk", "gone.milk", "kept.milk"]
+    assert overview["eligible_favourite_count"] == 1
+
+
 def test_two_overlapping_favourite_writes_are_both_kept(data, monkeypatch):
     from app.desktop_runtime import preferences
     real = preferences.atomic_json
@@ -734,7 +761,8 @@ def test_texture_routes_list_and_read(client, tmp_path):
 
 def test_routes_describe_list_read_and_favourite(client, tmp_path):
     root = tmp_path / "milkdrop"  # the web runner's data folder is its database's folder
-    assert client.get("/api/milkdrop").json() == {"folder": str(root), "count": 0, "textures": 0, "favourites": [], "job": None}
+    assert client.get("/api/milkdrop").json() == {"folder": str(root), "count": 0, "textures": 0,
+                                                  "favourites": [], "eligible_favourite_count": 0, "job": None}
     assert client.get("/api/milkdrop/presets").json() == {"names": [], "categories": {}}
     _write(root, "b.milk", b"bee")
     _write(root, "A.milk", b"ay")
@@ -750,7 +778,7 @@ def test_routes_describe_list_read_and_favourite(client, tmp_path):
     assert (bad.status_code, bad.json()["detail"]) == (422, mp.BAD_NAME)
     assert client.post("/api/milkdrop/favourites", json={"name": "b.milk", "favourite": "yes"}).status_code == 422
     assert client.get("/api/milkdrop").json() == {"folder": str(root), "count": 2, "textures": 0,
-                                                  "favourites": ["b.milk"],
+                                                  "favourites": ["b.milk"], "eligible_favourite_count": 1,
                                                   "job": None}
 
 

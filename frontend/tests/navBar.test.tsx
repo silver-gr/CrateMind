@@ -1,11 +1,20 @@
 // The folded sidebar's bar of icons with captions: where it stands, when an auto-hiding one comes, and what it draws.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { ContextMenu as RadixContextMenu, DropdownMenu as RadixDropdownMenu, Popover as RadixPopover, Select as RadixSelect } from "radix-ui";
+import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import NavBar, { NavBarEntries, type NavBarGroup } from "../src/components/layout/NavBar";
+import {
+  ContextMenu, ContextMenuContent, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger,
+} from "../src/components/ui/context-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuEntries, DropdownMenuTrigger } from "../src/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "../src/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "../src/components/ui/select";
 import { Search } from "../src/lib/icons";
 import { NAV_BAR_BOTTOM_LIFT, NAV_BAR_WIDTH, NAV_EDGE_ZONE, NAV_NONE, navPlacement, nearEdge } from "../src/lib/navBar";
+import { SEE_THROUGH_DEFAULTS, seeThroughVars } from "../src/lib/seeThroughLevels";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
@@ -135,6 +144,87 @@ describe("what the bar draws", () => {
   });
 });
 
+describe("floating menu panels", () => {
+  test("marks content and submenus, leaving their triggers unmarked", () => {
+    // Render portals in place for SSR, keeping the real Radix content and roles.
+    const inline = ({ children }: { children?: ReactNode }) => <>{children}</>;
+    const DropdownSub = RadixDropdownMenu.Sub;
+    const spies = [
+      spyOn(RadixContextMenu, "Portal").mockImplementation(inline),
+      spyOn(RadixDropdownMenu, "Portal").mockImplementation(inline),
+      spyOn(RadixDropdownMenu, "Sub").mockImplementation(props => <DropdownSub {...props} defaultOpen />),
+      spyOn(RadixPopover, "Portal").mockImplementation(inline),
+      spyOn(RadixSelect, "Portal").mockImplementation(inline),
+    ];
+    try {
+      const panels = [
+        ["menu", 2, <ContextMenu open>
+          <ContextMenuTrigger>Επιλογές</ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuSub open>
+              <ContextMenuSubTrigger>Αντιγραφή</ContextMenuSubTrigger>
+              <ContextMenuSubContent>Τίτλος</ContextMenuSubContent>
+            </ContextMenuSub>
+          </ContextMenuContent>
+        </ContextMenu>],
+        ["menu", 2, <DropdownMenu open>
+          <DropdownMenuTrigger>Επιλογές</DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuEntries entries={[{
+              type: "sub", label: "Αντιγραφή", entries: [{ type: "item", label: "Τίτλος", onSelect: () => {} }],
+            }]} />
+          </DropdownMenuContent>
+        </DropdownMenu>],
+        ["listbox", 1, <Select open>
+          <SelectTrigger>Επιλογές</SelectTrigger>
+          <SelectContent><SelectItem value="title">Τίτλος</SelectItem></SelectContent>
+        </Select>],
+        ["dialog", 1, <Popover open>
+          <PopoverTrigger>Επιλογές</PopoverTrigger>
+          <PopoverContent className="cm-dense">Τίτλος</PopoverContent>
+        </Popover>],
+      ] as const;
+      for (const [role, count, view] of panels) {
+        const html = renderToString(view);
+        const marked = html.match(/<[^<>]+\bcm-menu-panel\b[^<>]*>/g) ?? [];
+        expect(marked).toHaveLength(count);
+        for (const panel of marked) {
+          expect(panel).toContain(`role="${role}"`);
+          expect(panel).toContain('data-state="open"');
+          expect(panel).toContain("surface-menu");
+        }
+      }
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+  });
+
+  const css = read("../src/index.css");
+  const selector = ":root[data-see-through] .cm-menu-panel";
+  test("uses the theme's raised surface, exact slider transparency and increasing blur", () => {
+    const rule = css.slice(css.indexOf(`${selector} {`)).split("\n}")[0];
+    expect(rule).toContain("background: oklch(from var(--cm-panel-2) l c h / var(--cm-see-through-cards));");
+    expect(css).toContain("--cm-panel-2: oklch(0.275 0.009 274);");
+    expect(css).toContain("--cm-panel-2: oklch(1 0 0);");
+    expect(rule).toContain("--cm-menu-blur: clamp(0px, calc((0.85 - var(--cm-see-through-cards)) * 40px), 28px);");
+    expect(rule).toContain("\n  -webkit-backdrop-filter: blur(var(--cm-menu-blur));\n  backdrop-filter: blur(var(--cm-menu-blur));");
+    for (const [cards, opacity, blur] of [[0, "1", 0], [15, "0.85", 0], [40, "0.6", 10], [65, "0.35", 20], [85, "0.15", 28], [100, "0", 28]] as const) {
+      const kept = seeThroughVars({ ...SEE_THROUGH_DEFAULTS, cards })["--cm-see-through-cards"];
+      expect(kept).toBe(opacity);
+      expect(Math.min(28, Math.max(0, (0.85 - Number(kept)) * 40))).toBeCloseTo(blur);
+    }
+    expect(css.indexOf(`${selector} {`)).toBeGreaterThan(css.indexOf(":root[data-see-through] .cm-dense {"));
+    expect(css).not.toContain("--cm-overlay-menu");
+    expect(read("../src/components/FxRackPicker.tsx")).toContain('className="cm-fx-picker w-80 overflow-hidden p-0"');
+  });
+
+  test("limits the new fill to see-through and paints it solid under reduced transparency", () => {
+    const selectors = Array.from(css.matchAll(/^\s*([^\n{}]*\.cm-menu-panel[^\n{}]*) \{/gm), match => match[1]);
+    expect(selectors).toEqual([selector, selector]);
+    expect(css).toContain(`@media (prefers-reduced-transparency: reduce) {\n  ${selector} {\n    background: var(--cm-panel-2);\n    -webkit-backdrop-filter: none;\n    backdrop-filter: none;`);
+  });
+});
+
 describe("see-through (the Mac app, wherever the nav bar stands)", () => {
   const bar = read("../src/components/layout/NavBar.tsx");
   const hook = read("../src/lib/seeThrough.ts");
@@ -260,23 +350,27 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(vivid).not.toContain("quiet");
     expect(vivid).not.toContain("quiet-drift");
   });
-  test("fills in steps: fields, heads, floating layers and page headers the most solid, panel cards thinner, the dock clear", () => {
-    // The cards' share is a setting since 2026-12-13 (tests/seeThroughLevels.test.ts: 0.6 by default, so 0.62 and 0.55 as before).
-    expect(css).toMatch(/:root\[data-see-through\] \{\n  \/\*[^*]*\*\/\n  --cm-glass: oklch\([^)]*\/ var\(--cm-see-through-cards\)\);\n  --cm-glass-strong: oklch\([^)]*\/ calc\(var\(--cm-see-through-cards\) \+ 0\.02\)\);\n  --cm-well: oklch\([^)]*\/ calc\(var\(--cm-see-through-cards\) - 0\.05\)\);\n  --cm-overlay: oklch\([^)]*\/ 0\.64\);/);
+  test("fills in steps: cards and fields follow their setting, floating layers keep their usual fills, and the dock stays clear", () => {
+    // Both themes apply the cards and fields setting to each of their three fills.
+    const fillRules = [...css.matchAll(/^(:root\[data-see-through\][^\n{]*) \{([^}]*--cm-glass:[^}]+)\}/gm)];
+    expect(fillRules.map(([, selector]) => selector)).toEqual([
+      ":root[data-see-through]", ':root[data-see-through]:is([data-theme="light"], .light)',
+    ]);
+    for (const [, , rule] of fillRules) {
+      for (const token of ["glass", "glass-strong", "well"]) {
+        expect(rule).toMatch(new RegExp(`--cm-${token}: oklch\\([^)]* / var\\(--cm-see-through-cards\\)\\);`));
+      }
+      expect(rule).toMatch(/--cm-overlay: oklch\([^)]*\/ 0\.64\);/);
+    }
     // Tooltips keep their 90% fill even while the other floating layers become more transparent.
     expect(css).toContain("--cm-tip-overlay: var(--cm-overlay);");
     expect(css).toMatch(/\[data-theme="light"\],[\s\S]*?--cm-tip-overlay: oklch\(0\.145 [^)]*\);/);
     expect(css).toMatch(/\.cm-tip \{[^}]*background-color: oklch\(from var\(--cm-tip-overlay\) l c h \/ 0\.9\);/);
     expect(css).not.toMatch(/:root\[data-see-through\][^{]* \.cm-tip\b/);
     expect(css).toContain(':root[data-see-through]:is([data-theme="light"], .light) {');
-    // Floating layers: a fifth less fill than the fields, blurred 5 px; the right-click menu gives up its opaque layer.
+    // The shared floating layer blur is 5 px.
     expect(css).toContain(":root[data-see-through] .surface-menu { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }");
     expect(css).toContain(":root[data-see-through] :is(.cm-settings-panel, .cm-toast) { background: var(--cm-overlay); }");
-    expect(css).toContain(":root[data-see-through] .cm-context-menu { background: var(--cm-overlay-menu); }");
-    // The decks' effect list, a popover over the lanes, takes the menus' fill too.
-    expect(css).toContain(":root[data-see-through] .cm-fx-picker { background: var(--cm-overlay-menu); }");
-    expect(read("../src/components/FxRackPicker.tsx")).toContain('className="cm-fx-picker w-80 overflow-hidden p-0"');
-    expect(css).toContain("--cm-overlay-menu: oklch(0.275 0.009 274 / 0.8);");
     // The top deck panel's top edge and top right corner carry the side panels' frame hairline.
     expect(read("../src/components/DeckViewSlot.tsx")).toContain('data-deck-screen-top className="pointer-events-none absolute inset-x-0 top-0 z-20 h-4 rounded-t-2xl border-x border-t border-cm-border-hi"');
     // The lanes' rails are slim straight bars (with their glow, on trial); no bracket runs round the screen's left corners.

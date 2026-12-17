@@ -610,7 +610,10 @@ export default function CommandPalette() {
       // A fixed height (the user's, or about 70% of the window) with a fixed top: filtering never moves or resizes the box.
       // transition-none: the content's duration-240 would otherwise animate every height step of a drag.
       // 768 px (the owner, 2026-12-12): at the shared 576 px a track's key hints broke into two lines.
-      className="flex flex-col transition-none sm:max-w-3xl"
+      // Match the Library suggestions' 32 px rows while letting rows with a detail or wrapped label grow.
+      className="cm-menu-panel flex flex-col transition-none sm:max-w-3xl
+        [&_[cmdk-list]_[cmdk-item]]:min-h-8 [&_[cmdk-list]_[cmdk-item]]:py-1.5
+        [&_[cmdk-list]_[cmdk-group-heading]]:py-1 [&_[cmdk-list]_[cmdk-group]]:pb-0.5"
       style={size.frame && size.height !== null ? { top: size.frame.top, height: size.height } : undefined}
       commandProps={{ value: highlighted, onValueChange: setHighlighted, filter: paletteFilter }}
       onEscapeKeyDown={onEscape}

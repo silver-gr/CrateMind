@@ -11,7 +11,7 @@ import { Tip } from "./tooltip"
 /* Same surface as Select, Popover and SetActions: surface-menu, rounded-xl, xs items, menu-item hover/focus states.
    A right-click menu only fades (no zoom), and not at all with reduced motion. */
 const CONTENT_CLASS =
-  "z-50 min-w-52 max-w-80 overflow-x-hidden overflow-y-auto rounded-xl border surface-menu p-1.5 text-popover-foreground outline-hidden data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-100 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-75 motion-reduce:animate-none"
+  "cm-menu-panel z-50 min-w-52 max-w-80 overflow-x-hidden overflow-y-auto rounded-xl border surface-menu p-1.5 text-popover-foreground outline-hidden data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-100 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-75 motion-reduce:animate-none"
 /* The right-click menu's panel is opaque: the shared surface-menu is 90% (dark) or 96% (light) opaque and relies on its
    backdrop blur, so wherever the blur does not render, row text behind the menu reads through it. The same overlay colour
    is laid over the page background, so it looks the same but nothing shows through. Other menus keep surface-menu as is. */

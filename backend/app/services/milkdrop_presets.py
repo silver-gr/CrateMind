@@ -771,6 +771,14 @@ def forget() -> None:
 
 def describe(settings=None) -> dict:
     folder = checked_root(settings)
-    return {"folder": str(folder), "count": len(names(settings)), "textures": len(textures(settings)),
-            "favourites": favourites(settings),
-            "job": status()}
+    preset_names = names(settings)
+    texture_count = len(textures(settings))
+    saved_favourites = favourites(settings)
+    return {
+        "folder": str(folder),
+        "count": len(preset_names),
+        "textures": texture_count,
+        "favourites": saved_favourites,
+        "eligible_favourite_count": len(set(saved_favourites).intersection(preset_names)),
+        "job": status(),
+    }

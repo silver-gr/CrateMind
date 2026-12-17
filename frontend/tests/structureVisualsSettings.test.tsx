@@ -94,11 +94,13 @@ describe("the lanes' popover", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
-  test("the waveform popover uses the 90% see-through surface", () => {
+  test("the waveform popover follows the shared menu transparency over its dense fallback", () => {
     expect(read("src/components/WaveViewMenu.tsx")).toMatch(/<PopoverContent[^>]*className="cm-dense /);
+    expect(read("src/components/ui/popover.tsx")).toMatch(/data-slot="popover-content"[\s\S]*?className=\{cn\(\s*"cm-menu-panel /);
     const css = read("src/index.css");
     expect(css.match(/--cm-overlay-dense: oklch\([^)]*\/ 0\.9\);/g)).toHaveLength(2);
     expect(css).toContain(":root[data-see-through] .cm-dense { background: var(--cm-overlay-dense);");
+    expect(css.indexOf(":root[data-see-through] .cm-menu-panel {")).toBeGreaterThan(css.indexOf(":root[data-see-through] .cm-dense {"));
   });
 });
 

@@ -715,17 +715,15 @@ html, body, #root { height: 100%; }
 :root[data-see-through] .cm-background[data-vivid] { --cm-see-through-keep: var(--cm-see-through-keep-vivid, 0.3); }
 :root[data-see-through] .cm-background[data-airy] { --cm-see-through-top: var(--cm-see-through-top-airy, 0.6); }
 /* Fills in steps, the owner's (2026-12-03): fields, selects, tab tracks, heads, the query bar and every card, the side
-   panels' included (the well, the strong glass, the glass), stay the most solid, at about 60%, and so do the page headers;
-   the floating layers (menus and right-click menus, select lists, popovers, dialogs, the Settings window, toasts, the
-   floating nav bar: --cm-overlay) 64%; the dock's own fill goes. Floating layers blur what is under them
-   by 5 px (the toasts' 4 px is their own class) and page headers by 3 px, so the page under them still reads as a page. */
+   panels' included (the well, the strong glass, the glass), take the cards' setting. Floating layers use the 64%
+   overlay by default and blur by 5 px (the toasts' 4 px is their own class). Open menus use the cards' setting below.
+   Page headers blur by 3 px and the dock's own fill goes. */
 :root[data-see-through] {
-  /* The cards' share (0.6 by default, «Κάρτες και πεδία»): the strong glass 0.02 above it, the well 0.05 below. */
+  /* The cards and fields share the same opacity (0.6 by default, «Κάρτες και πεδία»). */
   --cm-glass: oklch(0.245 0.008 274 / var(--cm-see-through-cards));
-  --cm-glass-strong: oklch(0.275 0.009 274 / calc(var(--cm-see-through-cards) + 0.02));
-  --cm-well: oklch(0.165 0.006 274 / calc(var(--cm-see-through-cards) - 0.05));
+  --cm-glass-strong: oklch(0.275 0.009 274 / var(--cm-see-through-cards));
+  --cm-well: oklch(0.165 0.006 274 / var(--cm-see-through-cards));
   --cm-overlay: oklch(0.275 0.009 274 / 0.64);
-  --cm-overlay-menu: oklch(0.275 0.009 274 / 0.8);
   --cm-overlay-solid: oklch(0.275 0.009 274 / 0.82);
   --cm-overlay-dense: oklch(0.275 0.009 274 / 0.9);
   /* The lanes' screen paints its own ground, so the background is cut out under it (lib/seeThroughShapes.ts, the
@@ -736,27 +734,34 @@ html, body, #root { height: 100%; }
 :root[data-see-through]:is([data-theme="light"], .light) {
   --cm-wave-bg: oklch(1 0 0 / var(--cm-see-through-lanes));
   --cm-glass: oklch(0.992 0.002 274 / var(--cm-see-through-cards));
-  --cm-glass-strong: oklch(1 0 0 / calc(var(--cm-see-through-cards) + 0.02));
-  --cm-well: oklch(0.945 0.005 274 / calc(var(--cm-see-through-cards) - 0.05));
+  --cm-glass-strong: oklch(1 0 0 / var(--cm-see-through-cards));
+  --cm-well: oklch(0.945 0.005 274 / var(--cm-see-through-cards));
   --cm-overlay: oklch(1 0 0 / 0.64);
-  --cm-overlay-menu: oklch(1 0 0 / 0.8);
   --cm-overlay-solid: oklch(1 0 0 / 0.82);
   --cm-overlay-dense: oklch(1 0 0 / 0.9);
 }
 :root[data-see-through] .surface-menu { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 :root[data-see-through] :is(.cm-settings-panel, .cm-toast) { background: var(--cm-overlay); }
-/* The most solid floating layers (82%): a toast that waits for an answer (the deck-restore question), which is read, not
+/* Floating layers with extra fill (82%): a toast that waits for an answer (the deck-restore question), which is read, not
    glanced at, and the auto-hiding nav bar, which slides in over the lanes and the page's own text. */
 :root[data-see-through] .cm-toast-ask { background: var(--cm-overlay-solid); }
-/* The densest (90%, the owner, 2026-12-04): layers that hold controls or lists over a busy page and are worked in, not
-   glanced at: the bulk editor's «Τιμές» popover (it opens over the dock) and the Library's «Ετικέτες» and Flow Finder
-   drawers (over the table). Outside Tailwind's layers, so it outranks the popover's and the glass's own fill. */
+/* Dense fills (90%, the owner, 2026-12-04) for layers over a busy page, including the Library's «Ετικέτες» and
+   Flow Finder drawers. Outside Tailwind's layers so they outrank the glass utility. */
 :root[data-see-through] .cm-dense { background: var(--cm-overlay-dense); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
-/* Right-click menus a step more solid than the other floating layers (the owner, 2026-12-04: 50% read too thin for a list of commands). */
-:root[data-see-through] .cm-context-menu { background: var(--cm-overlay-menu); }
-/* The decks' effect list takes the menus' fill (the owner, 2026-12-04): it opens over the scrolling lanes, whose colours
-   showed through its names at the other popovers' 64%. */
-:root[data-see-through] .cm-fx-picker { background: var(--cm-overlay-menu); }
+/* Open menu panels follow «Κάρτες και πεδία» and blur what lies underneath as transparency increases. */
+:root[data-see-through] .cm-menu-panel {
+  --cm-menu-blur: clamp(0px, calc((0.85 - var(--cm-see-through-cards)) * 40px), 28px);
+  background: oklch(from var(--cm-panel-2) l c h / var(--cm-see-through-cards));
+  -webkit-backdrop-filter: blur(var(--cm-menu-blur));
+  backdrop-filter: blur(var(--cm-menu-blur));
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-see-through] .cm-menu-panel {
+    background: var(--cm-panel-2);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
 :root[data-see-through] .cm-nav-panel { background: var(--cm-overlay); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 :root[data-see-through] .cm-nav-panel[data-auto-hide] { background: var(--cm-overlay-solid); }
 :root[data-see-through] .cm-page-header {

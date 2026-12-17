@@ -52,7 +52,7 @@ export function SuggestionsAnchor({ suggest, label, grouped = false, above, chil
           onEscapeKeyDown={stay}
           onMouseDown={stay}
           className={cn(
-            "z-50 max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) max-w-xl min-w-72 overflow-y-auto overscroll-contain rounded-xl border surface-menu p-1.5 outline-hidden",
+            "z-50 max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) max-w-xl min-w-72 overflow-y-auto overscroll-contain rounded-xl border surface-menu cm-menu-panel p-1.5 outline-hidden",
             FADE_IN,
           )}
         >

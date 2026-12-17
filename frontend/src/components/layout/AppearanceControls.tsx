@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { api } from "../../lib/api";
 import { AppWindow, ChevronDown, ChevronLeft, ChevronRight, ListTree, Palette, Search, SettingsIcon, Spiral, Volume2 } from "../../lib/icons";
 import { openVisuals, VISUALS_WINDOW_LABEL, visualsShortcutText } from "../../lib/visuals";
 import { openVisualsWindowOrNotify } from "../../lib/visualsWindow";
@@ -11,7 +12,10 @@ import { TipWithKey } from "../ui/KeyboardHint";
 import { BarIcon, useIconPlay } from "./BarIcons";
 import { usePlayer } from "../../lib/player";
 import { usePref } from "../../lib/prefs";
-import { pickMilkdrop, stepMilkdropTarget, useMilkdropTarget } from "../../lib/projectm";
+import {
+  eligibleFavourites, onMilkdropFolder, pickMilkdrop, readMilkdropFavourites, stepMilkdropTarget,
+  useMilkdropFavourites, useMilkdropListed, useMilkdropTarget, type MilkdropOverview,
+} from "../../lib/projectm";
 import { MAXIMIZER_BUILT } from "../../lib/audio/maximizer";
 import { cn } from "../../lib/cn";
 import { PlaybackOptions } from "../PlaybackOptions";
@@ -22,7 +26,9 @@ import { GlossaryLink } from "../GlossaryLink";
 import BackgroundPicker from "../backgrounds/BackgroundPicker";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Tip } from "../ui/tooltip";
-import { ICON_BUTTON, MilkdropPresetList } from "../visuals/MilkdropPresetList";
+import {
+  ICON_BUTTON, MilkdropFavouritesOnlyButton, MilkdropPresetList, MilkdropPresetOrderButton, MilkdropPresetPlaybackButtons,
+} from "../visuals/MilkdropPresetList";
 
 /** What is on, for the button's name, its tooltip and its cyan dot. */
 function useProcessing() {
@@ -130,6 +136,50 @@ export const barIcon = "pointer-events-auto flex size-[28px] shrink-0 items-cent
 
 let backgroundPage: "background" | "presets" = "background";
 
+export function BackgroundMilkdropControls() {
+  const target = useMilkdropTarget();
+  const listed = useMilkdropListed();
+  const favourites = useMilkdropFavourites();
+  const [overview, setOverview] = useState<Partial<Pick<MilkdropOverview, "favourites" | "eligible_favourite_count">>>({});
+  const overviewMatches = overview.favourites !== undefined && overview.favourites.length === favourites.size
+    && overview.favourites.every(name => favourites.has(name));
+
+  useEffect(() => {
+    // The local renderer already has the list. The overview covers remote and inactive playback.
+    if (listed !== null) return;
+    let active = true;
+    const offFolder = onMilkdropFolder(() => {
+      active = false;
+      setOverview({});
+    });
+    if (!overviewMatches) {
+      void readMilkdropFavourites(async () => {
+        const { favourites, eligible_favourite_count } = await api.milkdrop();
+        if (!active) throw new DOMException("", "AbortError");
+        setOverview({ favourites, eligible_favourite_count });
+        return favourites;
+      });
+    }
+    return () => {
+      active = false;
+      offFolder();
+    };
+  }, [listed, favourites, overview, overviewMatches]);
+
+  const eligible = useMemo(() => listed !== null
+    ? favourites.size > 0 && eligibleFavourites(listed, favourites).length > 0
+    : overviewMatches && (overview.eligible_favourite_count ?? 0) > 0,
+  [listed, favourites, overview, overviewMatches]);
+
+  return (
+    <div data-background-milkdrop-controls role="group" aria-label="Χειριστήρια MilkDrop" className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      <MilkdropPresetOrderButton />
+      <MilkdropPresetPlaybackButtons canStep={target.kind !== "none"} onStep={stepMilkdropTarget} />
+      <MilkdropFavouritesOnlyButton eligible={eligible} />
+    </div>
+  );
+}
+
 function BackgroundPresets({ onBack, onSettings }: { onBack(): void; onSettings(): void }) {
   const target = useMilkdropTarget();
   const [starting, setStarting] = usePref("visualsMilkdropPreset");
@@ -164,7 +214,7 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
   }
   useLayoutEffect(() => {
     if (!nextFocus.current) return;
-    content.current?.querySelector<HTMLButtonElement>(nextFocus.current)?.focus({ preventScroll: true });
+    content.current?.querySelector<HTMLButtonElement>(nextFocus.current)?.focus({ preventScroll: page === "presets" });
     nextFocus.current = null;
   }, [page]);
   return (
@@ -179,7 +229,8 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
       </Tip>
       <PopoverContent ref={content} side="bottom" align="end" sideOffset={2} collisionPadding={8}
         className={cn("cm-dense max-w-[calc(100vw-1rem)]", page === "presets"
-          ? "flex max-h-[min(560px,calc(100vh-140px))] w-[440px] flex-col overflow-y-auto" : "w-72")}>
+          ? "flex max-h-[min(560px,calc(100vh-140px))] w-[440px] flex-col overflow-y-auto"
+          : "cm-no-scrollbar max-h-(--radix-popover-content-available-height) w-72 overflow-y-auto overscroll-contain")}>
         {page === "presets" ? (open && <BackgroundPresets onBack={() => changePage("background")}
           onSettings={() => { setOpen(false); openSettings("milkdrop"); }} />) : (
           <>
@@ -202,6 +253,7 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
               Presets MilkDrop
               <ChevronRight aria-hidden className="ml-auto" />
             </Button>
+            {open && <BackgroundMilkdropControls />}
             {/* The theme, as the popup's last row under a hairline that keeps the popup's own margins (the owner, 2026-12-12). */}
             <div data-popup-theme className="mt-3 flex items-center justify-between border-t border-cm-border pt-2 pl-1">
               <span className="text-ui text-cm-muted">Θέμα</span>

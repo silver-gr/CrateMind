@@ -398,7 +398,7 @@ function TrackPicker({
         />
       </div>
       {open && res.length > 0 && (
-        <ul className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border surface-menu p-1">
+        <ul className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border surface-menu cm-menu-panel p-1">
           {res.map((t) => {
             const code = formatKey(shownKey(t), null, keyFormat);
             const bpm = effectiveBpm(t);
@@ -429,7 +429,7 @@ function TrackPicker({
         </ul>
       )}
       {open && !searching && res.length === 0 && q.trim() && (
-        <div className="absolute z-50 mt-1 w-full rounded-xl border surface-menu px-3 py-2 text-2xs text-cm-faint">
+        <div className="absolute z-50 mt-1 w-full rounded-xl border surface-menu cm-menu-panel px-3 py-2 text-2xs text-cm-faint">
           Κανένα κομμάτι.
         </div>
       )}

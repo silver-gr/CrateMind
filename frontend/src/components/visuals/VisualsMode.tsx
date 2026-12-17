@@ -560,7 +560,7 @@ export function VisualsScreen({ host, root, controlNotice, status }: {
       onMilkdropFavouritesOnly={setFavouritesOnly} onMilkdropSettings={host.settings}
       presetList={scene === "milkdrop" ? {
         toggle: () => togglePresetList("button"), triggerRef: listTrigger,
-        panel: listOpen && <MilkdropPresetList className="pointer-events-auto max-h-full w-full min-w-0 max-w-[440px] overflow-y-auto rounded-xl border border-cm-border surface-menu p-3"
+        panel: listOpen && <MilkdropPresetList className="pointer-events-auto max-h-full w-full min-w-0 max-w-[440px] overflow-y-auto rounded-xl border border-cm-border surface-menu cm-menu-panel p-3"
           current={milkdropView.preset} onPick={pickMilkdropHere} onSettings={host.settings} onFavouriteSaved={host.favouritesSaved}
           focusSearchOnOpen={listOpenedBy === "key"} clearSearchRef={clearPresetSearch} onClose={closePresetList} />,
       } : undefined}>
