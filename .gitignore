@@ -47,7 +47,8 @@ desktop/CrateMind.app/
 .tldr/
 .gstack/
 .serena/
-.claude/
+.claude/*
+!.claude/rules/
 .agents/
 .codex/
 .ccb/*
