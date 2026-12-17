@@ -6,6 +6,58 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ---
 
+## [1.1.0] - 2026-12-17 — CrateMind 1.1: whole tracks on the decks, transitions shaped by hand, a fourth opinion on the key, and your own colours
+
+The decks can now show both tracks whole, with their parts, and stand at the top of the window. While a set mix or Automix plays, the next transition is drawn in front of you and you can move it. «Επεξεργασία μετάβασης» is rebuilt around the two waveforms, and its volume, bass and filter lines can be shaped by hand. KeyNet joins the key analysis, the interface takes the colours you choose, and the app does far less work while nothing plays. It also fixes a fault in 1.0.0 that could replace your saved settings with the defaults at launch when a Mixtrack was plugged in.
+
+> **Updating**
+>
+> - **The app offers 1.1.0 by itself:** on Windows from 0.10.0 on, on the Mac from 1.0.0-rc.2 on. From an older Mac version, download the DMG once.
+> - **The desktop app backs up your collection first**, then adds what this version stores: KeyNet's key, hand-shaped transition lines and your answers about drops. Your audio files stay untouched. Update the receiving device first when you move a collection between two computers: 1.0.0 cannot import a bundle made by 1.1.0.
+> - **Run «Ανάλυση · μόνο νέα» once.** It reads every analysed track again for KeyNet and for the song structure, so it takes a while: on a collection of about 4,400 tracks the key part alone took 45 minutes on an Apple Silicon Mac. Your own keys, BPM, cues and ratings do not change.
+> - **Some shown keys will change** after that run, about one in twelve on the same collection. A key you picked by hand, or the one in the file's tag, still comes first.
+> - **Not yet tried:** this version by hand on Windows, where CI installs it, starts it and updates it once; the Pioneer DJ DDJ-FLX4 on the hardware; a first run on a fresh Mac account; hand-shaped transitions and the first beat after a long pause, by ear; drops that learn from real answers.
+
+### Added
+
+- **Whole tracks on the decks.** With two decks, «Ολόκληρα tracks» shows each track across the full width with its parts above or below it («Groove 16»: the part and its length in bars). Click a phrase to take the deck there. Each deck gets a display beside its pads with the title, the time left in large type, BPM, key and the current phrase. Choose it with the new «Προβολή decks» buttons in the title bar or in «Ρυθμίσεις» › «Εμφάνιση» › «Κυματομορφές στην κορυφή». The scrolling view stays the default.
+- **Decks at the top.** «Decks στην κορυφή» moves the deck panel, the mix line and the decks under the title bar, with the list below them. Off by default.
+- **See and move the next transition while the mix plays.** During a set mix or Automix, a strip in the deck panel draws both tracks' parts on one time line and boxes the bars they play together. Drag `]` or `[` to another part, or use the arrow keys. A set mix saves the change to the set; Automix keeps it for this play. «Μίξη τώρα» starts the transition at once.
+- **Transitions shaped by hand.** In «Επεξεργασία μετάβασης» press on the volume, bass or filter line to add a point, drag it for its level and time, and double-click to remove it. Two points on one line make a hard cut. Right-click a line for «Εισαγωγή σχήματος»: a triangle, a ramp up, a ramp down or a square, one bar long.
+- **KeyNet, a fourth key analysis.** It votes beside CrateMind's own key and the keys of djay and Traktor. On a public test set it never saw, the shown key was right 79.6% of the time without a DJ app's key (75.2% before) and 81.1% with djay and Traktor (79.0% before). It runs on your computer, like the rest of the analysis.
+- **Your own colours.** «Χρωματική παλέτα» in «Ρυθμίσεις» › «Εμφάνιση» offers «Χαλκός», «Δάσος» and «Κοβάλτιο» beside Quiet Void, and «Προσωπική» for two colours of your own. Deck and waveform colours follow; the djay frequency colours stay as they are.
+- **Transparency sliders (Mac).** «Διαφάνεια» in «Ρυθμίσεις» › «Εμφάνιση» sets how much of the desktop shows through each part of the window, as you drag.
+- **Drops that learn from you.** Turn on «Drops που μαθαίνουν από εσένα» in «Ρυθμίσεις» › «Decks» › «Cues και βαθμολογία», then right-click a deck and answer «Είναι drop;». The answer renames that part at once. Every 25 answers CrateMind learns again, shows how the new rule did against the current one, and changes nothing until you press «Χρήση». Off by default.
+- **Updates from the title bar.** When a new version is found, the title bar says «vX διαθέσιμη · αναβάθμιση;» and one click downloads and installs it. Automatic checks and automatic downloads now have a switch each.
+
+### Changed
+
+- **«Επεξεργασία μετάβασης» is rebuilt.** It is taller, with the two waveforms across its whole width in their decks' colours, fading as the transition fades them. Each lane shows the track's parts, the overview has brackets you can drag, the transition types stand in named groups with a description, and you can zoom out to both tracks end to end. Undo and redo work with `⌘Z` and `⇧⌘Z` (`Ctrl+Z` and `Ctrl+Y` on Windows).
+- **Everything about a set is in the set column.** Click the set's name to search all your sets, start a new one or delete several. «Crates» and «Ανάλυση» open as drawers under it. The «Crates & sets» tab on the left and the «Set» tab on the right are gone.
+- **The row between two tracks says what matches.** Green with a tick: tempo or key go together. Amber with «!»: a risk. Red with «!»: no match. It compares the keys the rows show, analysed ones included, in Camelot. The note fills the row, and the marks stand at its right end.
+- **The track card is shorter.** A small cover beside the title, the rating always in view, and the optional fields and file details behind one «Λεπτομέρειες» row.
+- **Artists and drawers in «Αρχεία».** `⌘` click (`Ctrl` on Windows) shows several artists together. «Πλήρης σελίδα» of the artists and the history opens over the set column instead of leaving the list. «Προτάσεις», «Κατάσταση» and the other drawers slide in from the left and dim the page behind them. `⌘B` or `Ctrl+B` now shows and hides the left panel.
+- **Play, → A, → B and ⓘ are one line of buttons** at the top of a track's right-click menu.
+- **Lighter at rest and while playing.** With the Maximizer on and nothing playing, the app went from about 65% of one processor core to 11% on an Apple Silicon Mac. The sound engine also sleeps after 30 seconds of silence and wakes when you need it, so memory no longer grows while the app sits paused.
+- **Faster lists.** «Αρχεία» does about half the work per scroll step, sorts at once on thousands of tracks, and no longer competes with the names check for its first load.
+- **More drops recognised.** The structure analysis also finds a strong bass entrance that follows no long pause.
+- **The guides are easy to find.** «Ρυθμίσεις» › «Γενικά» opens with «Βοήθεια»: what's new, first steps, the glossary and the guide's switch.
+- **Stopping a recording asks beside the timer**, in the title bar, instead of in a bubble under it.
+- **«ProjectM» moves only while music plays**, by default. This reaches new installs; a choice you saved stays.
+
+### Fixed
+
+- **Your settings are no longer lost at launch.** With a Mixtrack plugged in, 1.0.0 could read the settings before they had loaded, ask for your profile again and save the defaults over them. The app now waits, and keeps the 30 newest copies of the settings file in `backups/preferences`.
+- **A large settings file no longer keeps the app from opening.** Past 512 KB, which takes thousands of tracks with saved pads, the file was written and then refused at the next launch. It is checked before it is written, and a file that is already too large is set aside for the newest good copy.
+- **A fast zoom in «Επεξεργασία μετάβασης» no longer crashes the page.**
+- **A set mix no longer stops** when a saved transition start has already passed. That pair uses its exit cue, its structure or the track's end instead.
+- **Switching views beside «Αξιολόγηση» is quick again.** Each switch rebuilt a hidden list of every folder.
+- **J and K keep their place** when you press them quickly or hold them; they used to jump back to the first track.
+- **«Μειωμένη κίνηση» stops the logo's light at once**, without a restart.
+- **Controller messages reach `cratemind.log`**, so a controller problem can be looked up afterwards.
+
+---
+
 ## [1.0.0] - 2026-12-13 — CrateMind 1.0: a new home in «Αρχεία», playlist import, mid-track mixing, visuals on a second screen, and the fixes from a design audit
 
 The first stable CrateMind. It opens in «Αρχεία». Keep the track list in sight while you rate music or build a set, import a playlist from another DJ app, or turn on Automix from the track already playing. The decks show changes within a groove and suggest the next break and drop as you play. «Οπτικά» can fill a second screen while you mix on the first. A design audit before the release found a note that could be lost and pages that showed a failed read as an empty collection; both are fixed, along with keyboard, focus and contrast problems. What changed since 0.10.0 before this release is in the candidates below (rc.0 to rc.4).

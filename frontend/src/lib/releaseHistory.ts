@@ -1,7 +1,7 @@
 import {
   Activity, AudioWaveform, BarChart3, Blend, ClipboardCheck, Clusters, Crosshair, DoubleTempo, Download, Gauge,
   Heart, HistoryIcon, KeyRound, Layers, LayoutGrid, Link2, ListMusic, Monitor, Palette, RefreshCw, Restore,
-  ShieldCheck, SkipForward, SlidersHorizontal, Spiral, SplitView, Star, Sun, Tags, TextSpellcheck, Upload,
+  ShieldCheck, SkipForward, SlidersHorizontal, Spiral, Spline, SplitView, Star, Sun, Tags, TextSpellcheck, Upload,
   type AppIcon,
 } from "./icons";
 
@@ -20,6 +20,50 @@ export interface ReleaseHistoryEntry {
 
 /** Greek highlights for the dated versions in CHANGELOG.md, newest first. */
 export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
+  {
+    version: "1.1.0",
+    date: "2026-12-17",
+    title: "Ολόκληρα κομμάτια στα decks, μεταβάσεις με το χέρι και τα δικά σου χρώματα",
+    summary: "Τα decks δείχνουν και τα δύο κομμάτια ολόκληρα, με τα μέρη τους, και η επόμενη μετάβαση μετακινείται όσο παίζει η μίξη. Η εφαρμογή ξεκουράζεται όταν δεν παίζει τίποτα, και οι ρυθμίσεις σου δεν χάνονται πια στην εκκίνηση με συνδεδεμένο Mixtrack.",
+    changes: [
+      {
+        icon: Layers,
+        tone: "text-cm-cyan",
+        title: "Ολόκληρα κομμάτια στα decks",
+        body: "Με δύο decks, πάτησε «Ολόκληρα tracks στην κορυφή» στην πάνω μπάρα. Κάθε κομμάτι φαίνεται από την αρχή ως το τέλος, με τα μέρη του. Πάτησε μια φράση για να πάει εκεί το deck. Με το «Decks στην κορυφή» όλα ανεβαίνουν πάνω από τη λίστα.",
+      },
+      {
+        icon: Blend,
+        tone: "text-cm-magenta",
+        title: "Η επόμενη μετάβαση μπροστά σου",
+        body: "Όσο παίζει μια μίξη set ή το Automix, μια λωρίδα δείχνει πού φεύγει το ένα κομμάτι και πού μπαίνει το άλλο. Σύρε το ] ή το [ σε άλλο μέρος, ή πάτησε «Μίξη τώρα».",
+      },
+      {
+        icon: Spline,
+        tone: "text-cm-blue",
+        title: "Μεταβάσεις με το χέρι",
+        body: "Στην «Επεξεργασία μετάβασης» πάτησε πάνω στη γραμμή της έντασης, του μπάσου ή του φίλτρου για να βάλεις σημείο και σύρε το. Με δεξί κλικ, το «Εισαγωγή σχήματος» βάζει έτοιμο σχήμα ενός bar. Με ⌘Z ή Ctrl+Z αναιρείς.",
+      },
+      {
+        icon: KeyRound,
+        tone: "text-cm-amber",
+        title: "KeyNet: τέταρτη γνώμη για το key",
+        body: "Τρέξε μία φορά «Ανάλυση · μόνο νέα». Το KeyNet ψηφίζει δίπλα στο CrateMind, στο djay και στο Traktor, και κάποια keys θα αλλάξουν. Το key που διάλεξες με το χέρι μένει πρώτο.",
+      },
+      {
+        icon: Palette,
+        tone: "text-cm-violet",
+        title: "Τα δικά σου χρώματα",
+        body: "Στις «Ρυθμίσεις» › «Εμφάνιση» › «Χρωματική παλέτα» διάλεξε «Χαλκός», «Δάσος» ή «Κοβάλτιο», ή βάλε δύο δικά σου χρώματα στο «Προσωπική». Τα decks και οι κυματομορφές τα ακολουθούν.",
+      },
+      {
+        icon: ShieldCheck,
+        tone: "text-cm-chartreuse",
+        title: "Οι ρυθμίσεις σου μένουν",
+        body: "Με συνδεδεμένο Mixtrack, η 1.0.0 μπορούσε να γράψει τις αρχικές ρυθμίσεις πάνω στις δικές σου στην εκκίνηση. Διορθώθηκε, και η εφαρμογή κρατά τα 30 πιο πρόσφατα αντίγραφα των ρυθμίσεων.",
+      },
+    ],
+  },
   {
     version: "1.0.0",
     date: "2026-12-13",
