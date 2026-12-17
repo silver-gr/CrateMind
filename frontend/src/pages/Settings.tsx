@@ -136,7 +136,19 @@ const BACKUP_KEEP_DAYS = ["1", "2", "3", "4", "5", "6", "7"];
 const LANDING_FLASH_MS = 1400;
 /** How long after the last keystroke the Settings search scrolls to what it found. */
 const SEARCH_LAND_MS = 250;
-const ABOUT_ACTION_CLASS = "gap-1 text-xs has-[>svg]:px-1";
+
+/** One of the guides in «Γενικά» › «Βοήθεια»: its name, what it holds, and the whole cell opens it. */
+function HelpCell({ icon: Icon, title, text, onClick }: { icon: typeof Info; title: string; text: string; onClick: () => void }) {
+  return (
+    <button type="button" data-setting-row onClick={onClick}
+      className="group flex min-w-0 cursor-pointer flex-col gap-1 px-4 py-3.5 text-left hover:bg-cm-contrast/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cm-cyan">
+      <span className="flex items-center gap-2 text-ui leading-5 font-medium text-cm-text">
+        <Icon aria-hidden className="size-4 shrink-0 text-cm-cyan" />{title}
+      </span>
+      <span className="text-xs leading-relaxed text-pretty text-cm-muted">{text}</span>
+    </button>
+  );
+}
 
 function JobStatusRow({ job, latest = false }: { job: Job; latest?: boolean }) {
   const percent = jobPercentText(job);
@@ -478,6 +490,21 @@ export default function Settings() {
       case "general":
         return (
           <>
+            <SettingsCard title="Βοήθεια">
+              {/* py-0!: the card pads any child that is not a row; these cells pad themselves, so their hover fills the cell. */}
+              <div className="grid grid-cols-1 divide-y divide-cm-border py-0! sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                <HelpCell icon={Lightbulb} title={WHATS_NEW_TITLE} text="Τα νέα της έκδοσης σε βήματα, με «Δείξε μου» για το καθένα." onClick={openWhatsNew} />
+                <HelpCell icon={Signpost} title="Πρώτα βήματα" text="Από τον πρώτο φάκελο ως το πρώτο set και την εγγραφή." onClick={openFirstSteps} />
+                <HelpCell icon={BookOpen} title="Λεξικό όρων" text="LUFS, limiter, Sync, Camelot και άλλοι όροι με απλά λόγια." onClick={() => openGlossary()} />
+              </div>
+              <SettingToggle
+                label={HINTS_LABEL}
+                help={HINTS_HELP}
+                checked={tour?.hints ?? false}
+                onCheckedChange={next => updateTourState(s => ({ ...s, hints: next }))}
+                disabled={!tour}
+              />
+            </SettingsCard>
             <SettingsCard title="Ροή εργασίας">
               <SettingRow
                 label="Προφίλ χρήσης"
@@ -1015,33 +1042,16 @@ export default function Settings() {
             <OscOutSettings />
             <UpdateSettings />
             <SettingsCard title="Σχετικά">
-              <div className="px-4">
-                <div className="flex flex-wrap gap-1">
-                  <Button data-setting-row variant="outline" size="sm" className={ABOUT_ACTION_CLASS} onClick={openAbout}>
+              <SettingRow label={APP_VERSION ? `Έκδοση ${APP_VERSION}` : "CrateMind"} help="Συντελεστές, άδεια, σύνδεσμοι και τι άλλαξε σε κάθε έκδοση.">
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button variant="outline" size="sm" onClick={openAbout}>
                     <Info aria-hidden className="size-3.5" />Σχετικά με το CrateMind
                   </Button>
-                  <Button data-setting-row variant="outline" size="sm" className={ABOUT_ACTION_CLASS} onClick={() => openReleaseHistory()}>
+                  <Button variant="outline" size="sm" onClick={() => openReleaseHistory()}>
                     <HistoryIcon aria-hidden className="size-3.5" />{CHANGELOG_TITLE}
                   </Button>
-                  <Button data-setting-row variant="outline" size="sm" className={ABOUT_ACTION_CLASS} onClick={openWhatsNew} title="Τα νέα της έκδοσης σε βήματα, με «Δείξε μου» για το καθένα.">
-                    <Lightbulb aria-hidden className="size-3.5" />{WHATS_NEW_TITLE}
-                  </Button>
-                  <Button data-setting-row variant="outline" size="sm" className={ABOUT_ACTION_CLASS} onClick={openFirstSteps} title="Ο οδηγός της εφαρμογής: από τον πρώτο φάκελο ως το πρώτο set, την εγγραφή και τα αντίγραφα ασφαλείας.">
-                    <Signpost aria-hidden className="size-3.5" />Πρώτα βήματα
-                  </Button>
-                  <Button data-setting-row variant="outline" size="sm" className={ABOUT_ACTION_CLASS} onClick={() => openGlossary()} title="Οι όροι της εφαρμογής με απλά λόγια: dB, LUFS, limiter, EQ, Sync, Camelot και άλλοι.">
-                    <BookOpen aria-hidden className="size-3.5" />Λεξικό όρων
-                  </Button>
                 </div>
-                <p className="mt-2 text-xs leading-relaxed text-pretty text-cm-muted">{`${APP_VERSION ? `Έκδοση ${APP_VERSION}. ` : ""}Συντελεστές, άδεια και σύνδεσμοι.`}</p>
-              </div>
-              <SettingToggle
-                label={HINTS_LABEL}
-                help={HINTS_HELP}
-                checked={tour?.hints ?? false}
-                onCheckedChange={next => updateTourState(s => ({ ...s, hints: next }))}
-                disabled={!tour}
-              />
+              </SettingRow>
               {isDesktopRuntime() && (
                 <SettingRow label="Αρχείο καταγραφής" help={LOGS_HELP}>
                   <Button variant="outline" size="sm" onClick={() => { openLogsFolder().catch(error => toast.error((error as Error).message)); }}>

@@ -79,7 +79,7 @@ There is no Linux version.
 5. **Load two tracks.** With «→ A» and «→ B» in the «Track» column the tracks go to the two decks. Press play, Sync, and mix with the crossfader.
 6. **Build a set.** In «Sets» make a set, add tracks and press «Πρότεινε επόμενο track» (Suggest next track): every suggestion says why it fits.
 
-All of this step by step, together with the controller, recording and backups: [«Πρώτα βήματα» (First steps)](docs/FIRST_STEPS.en.md). The same guide also opens inside the app, in its own window: from ⌘K, from Settings › «Σύστημα», or, on the Mac, from the «Βοήθεια» (Help) menu.
+All of this step by step, together with the controller, recording and backups: [«Πρώτα βήματα» (First steps)](docs/FIRST_STEPS.en.md). The same guide also opens inside the app, in its own window: from ⌘K, from Settings › «Γενικά» (General), or, on the Mac, from the «Βοήθεια» (Help) menu.
 
 ## What it does, in brief
 

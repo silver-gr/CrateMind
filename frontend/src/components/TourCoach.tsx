@@ -430,7 +430,7 @@ export default function TourCoach() {
     const a = live.current.ambient;
     if (!a) return;
     updateTourState(s => mute ? { ...markSeen(s, [a.id]), hints: false } : markSeen(s, [a.id]));
-    if (mute) toast.info("Οι συμβουλές έκλεισαν. Ανοίγουν ξανά από Ρυθμίσεις › «Σύστημα» › «Σχετικά».");
+    if (mute) toast.info("Οι συμβουλές έκλεισαν. Ανοίγουν ξανά από Ρυθμίσεις › «Γενικά» › «Βοήθεια».");
     hideAmbient();
   };
 
@@ -438,7 +438,7 @@ export default function TourCoach() {
     updateTourState(s => ({ ...s, card: "done" }));
     setCardOn(false);
     if (open) openWhatsNew();
-    else toast.info(`Το «Τι νέο στην ${TOUR_ID}» βρίσκεται στην παλέτα (⌘K ή Ctrl+K) και στις Ρυθμίσεις › «Σύστημα» › «Σχετικά».`);
+    else toast.info(`Το «Τι νέο στην ${TOUR_ID}» βρίσκεται στην παλέτα (⌘K ή Ctrl+K) και στις Ρυθμίσεις › «Γενικά» › «Βοήθεια».`);
   };
 
   const docked: CSSProperties = { left: 16, bottom: windowOpen ? 16 : "calc(var(--cm-player-height, 64px) + 16px)" };

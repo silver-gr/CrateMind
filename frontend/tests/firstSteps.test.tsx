@@ -227,7 +227,7 @@ describe("where it opens from", () => {
 
   test("the palette, Settings › «Σύστημα», the first-run step and the macOS menu «Βοήθεια»", () => {
     expect(src("components/CommandPalette.tsx")).toContain("openFirstSteps()");
-    expect(src("pages/Settings.tsx")).toMatch(/<Button[^>]*onClick=\{openFirstSteps\}[^>]*>[\s\S]{0,100}Πρώτα βήματα/);
+    expect(src("pages/Settings.tsx")).toMatch(/<HelpCell [^\n]*title="Πρώτα βήματα"[^\n]*onClick=\{openFirstSteps\}/);
     expect(src("components/FirstRun.tsx")).toContain("onClick={openFirstSteps}");
     const lib = read("native/src-tauri/src/lib.rs");
     expect(lib).toContain(`const FIRST_STEPS_JS: &str = "window.dispatchEvent(new Event('cm:first-steps'))";`);

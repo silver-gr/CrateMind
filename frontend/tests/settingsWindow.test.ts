@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { Glob } from "bun";
-import { resolveSettingsTarget } from "../src/lib/settingsSections";
+import { matchSettingsSections, resolveSettingsTarget, SETTINGS_SECTIONS } from "../src/lib/settingsSections";
 import { NAMES_SETTINGS_HREF } from "../src/lib/names";
 import { SCAN_SECTION_HREF } from "../src/lib/namesSettings";
 import {
@@ -211,23 +211,31 @@ describe("Settings scroll boundaries", () => {
 });
 
 
-describe("System's About actions", () => {
-  test("five independently findable icon buttons wrap in order, then version help and the independent tips switch", () => {
-    const settings = read("../src/pages/Settings.tsx");
-    const card = settings.slice(settings.indexOf('<SettingsCard title="Σχετικά">'), settings.indexOf("<TestToolsSettings />"));
-    const actions = [...card.matchAll(/<Button data-setting-row[^>]*onClick=\{([^\n]+?)\}[^\n]*>[\s\S]*?<\/Button>/g)];
-    expect(actions.length).toBe(5);
-    expect(actions.map(action => action[1])).toEqual(['openAbout', '() => openReleaseHistory()', 'openWhatsNew', 'openFirstSteps', '() => openGlossary()']);
-    for (const [index, label] of ['Σχετικά με το CrateMind', '{CHANGELOG_TITLE}', '{WHATS_NEW_TITLE}', 'Πρώτα βήματα', 'Λεξικό όρων'].entries()) {
-      expect(actions[index][0]).toContain(label);
-      expect(actions[index][0]).toContain('variant="outline"');
-      expect(actions[index][0]).toContain('aria-hidden className="size-3.5"');
+describe("Help and About", () => {
+  const settings = read("../src/pages/Settings.tsx");
+  const cardOf = (title: string) => {
+    const from = settings.indexOf(`<SettingsCard title="${title}">`);
+    return settings.slice(from, settings.indexOf("</SettingsCard>", from));
+  };
+
+  test("the guides open «Γενικά», each a findable cell, with the tips' switch under them (2026-12-17)", () => {
+    expect(settings).toMatch(/case "general":\s+return \(\s+<>\s+<SettingsCard title="Βοήθεια">/);
+    const card = cardOf("Βοήθεια");
+    const cells = [...card.matchAll(/<HelpCell [^\n]*title=(\{WHATS_NEW_TITLE\}|"[^"]+")[^\n]*onClick=\{(.+?)\} \/>/g)];
+    expect(cells.map(cell => [cell[1], cell[2]])).toEqual([
+      ["{WHATS_NEW_TITLE}", "openWhatsNew"], ['"Πρώτα βήματα"', "openFirstSteps"], ['"Λεξικό όρων"', "() => openGlossary()"],
+    ]);
+    expect(card.indexOf("label={HINTS_LABEL}")).toBeGreaterThan(card.indexOf("openGlossary()"));
+    expect(settings).toMatch(/function HelpCell[\s\S]{0,300}<button type="button" data-setting-row onClick=\{onClick\}/);
+    for (const query of ["λεξικό", "πρώτα βήματα", "τι νέο", "διαδραστικός οδηγός"]) {
+      expect(matchSettingsSections(SETTINGS_SECTIONS, query).map(section => section.id)).toEqual(["general"]);
     }
-    expect(card).toContain('className="flex flex-wrap gap-1"');
-    const help = card.indexOf('Συντελεστές, άδεια και σύνδεσμοι.');
-    expect(help).toBeGreaterThan(card.indexOf('onClick={() => openGlossary()}'));
-    expect(card.indexOf('label={HINTS_LABEL}')).toBeGreaterThan(help);
-    expect(card).toContain('APP_VERSION');
-    expect(card).not.toContain('<Link');
+  });
+
+  test("«Σχετικά» keeps two regular buttons on the version's row", () => {
+    const card = cardOf("Σχετικά");
+    expect([...card.matchAll(/<Button variant="outline" size="sm" onClick=\{(.+?)\}>\n/g)].map(button => button[1]).slice(0, 2)).toEqual(["openAbout", "() => openReleaseHistory()"]);
+    expect(card).toContain("APP_VERSION");
+    for (const gone of ["openWhatsNew", "openFirstSteps", "openGlossary", "HINTS_LABEL", "<Link"]) expect(card).not.toContain(gone);
   });
 });

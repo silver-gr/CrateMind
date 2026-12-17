@@ -76,10 +76,12 @@ describe('settings sections', () => {
     expect(ids('ιστορικο εκδοσεων')).toEqual(['system']);
   });
 
-  test('System keeps its help entries and both the old and new tour search words', () => {
-    for (const query of ['σχετικά', 'ιστορικό εκδόσεων', 'τι νέο', 'πρώτα βήματα', 'λεξικό όρων', 'συμβουλές', 'ξενάγηση', 'διαδραστικός οδηγός νέων χαρακτηριστικών']) {
-      expect(ids(query), query).toContain('system');
+  test('the guides are found in «Γενικά», the version and its history in System', () => {
+    for (const query of ['τι νέο', 'πρώτα βήματα', 'λεξικό όρων', 'βοήθεια', 'συμβουλές', 'ξενάγηση', 'διαδραστικός οδηγός νέων χαρακτηριστικών']) {
+      expect(ids(query), query).toContain('general');
+      expect(ids(query), query).not.toContain('system');
     }
+    for (const query of ['σχετικά', 'ιστορικό εκδόσεων']) expect(ids(query), query).toContain('system');
   });
 
   test('every word must match', () => {

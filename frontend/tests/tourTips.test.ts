@@ -282,8 +282,8 @@ describe("Settings", () => {
     }
   });
 
-  test("«Σχετικά» opens the window and holds the tips' switch", () => {
-    expect(settings).toMatch(/<Button[^>]*onClick=\{openWhatsNew\}[^>]*>[\s\S]{0,100}\{WHATS_NEW_TITLE\}/);
+  test("«Βοήθεια» opens the window and holds the tips' switch", () => {
+    expect(settings).toMatch(/<HelpCell [^\n]*title=\{WHATS_NEW_TITLE\}[^\n]*onClick=\{openWhatsNew\}/);
     expect(settings).toMatch(/<SettingToggle\s+label=\{HINTS_LABEL\}[\s\S]{0,200}updateTourState\(/);
     expect(settings).toMatch(/onClick=\{openWhatsNew\}[\s\S]{0,400}onClick=\{openFirstSteps\}/);
     expect(settings.includes('setPref("whatsNew"')).toBe(false);
