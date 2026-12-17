@@ -45,10 +45,14 @@ test("the archive labels candidates and stable releases and keeps the tour and G
   const html = render();
   const candidate = articleFor(html, "1.0.0-rc.4");
   expect(candidate).toContain('Υποψήφια έκδοση <span class="font-mono">1.0.0-rc.4</span>');
-  expect(candidate).toContain(WHATS_NEW_TITLE);
+  expect(candidate).toContain("Τι νέο στην 1.0");
   expect(candidate).toContain(`href="${REPOSITORY}/releases" target="_blank"`);
   const stable = articleFor(html, "1.0.0");
   expect(stable).toContain('Έκδοση <span class="font-mono">1.0.0</span>');
-  expect(stable).toContain(WHATS_NEW_TITLE);
+  expect(stable).toContain("Τι νέο στην 1.0");
+  expect(stable).not.toContain("Τι νέο στην 1.1");
+  // Each release opens its own tour's list (2026-12-17).
+  expect(articleFor(html, "1.1.0")).toContain(WHATS_NEW_TITLE);
+  expect(WHATS_NEW_TITLE).toBe("Τι νέο στην 1.1");
   expect(articleFor(html, "0.10.0")).toContain('Έκδοση <span class="font-mono">0.10.0</span>');
 });

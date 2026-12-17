@@ -283,9 +283,9 @@ describe("Settings", () => {
   });
 
   test("«Βοήθεια» opens the window and holds the tips' switch", () => {
-    expect(settings).toMatch(/<HelpCell [^\n]*title=\{WHATS_NEW_TITLE\}[^\n]*onClick=\{openWhatsNew\}/);
+    expect(settings).toMatch(/<HelpCell [^\n]*title=\{whatsNewTitle\(tour\?\.tour \?\? TOUR_ID\)\}[^\n]*onClick=\{\(\) => openWhatsNew\(\)\}/);
     expect(settings).toMatch(/<SettingToggle\s+label=\{HINTS_LABEL\}[\s\S]{0,200}updateTourState\(/);
-    expect(settings).toMatch(/onClick=\{openWhatsNew\}[\s\S]{0,400}onClick=\{openFirstSteps\}/);
+    expect(settings).toMatch(/onClick=\{\(\) => openWhatsNew\(\)\}[\s\S]{0,400}onClick=\{openFirstSteps\}/);
     expect(settings.includes('setPref("whatsNew"')).toBe(false);
   });
 });

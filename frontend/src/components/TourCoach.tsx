@@ -1,5 +1,5 @@
 /**
- * «Τι νέο στην 1.0»: the one component that shows the tour. Mounted once in AppShell; it owns the ambient tips (one at a
+ * «Τι νέο»: the one component that shows the tour in progress (its tips: lib/tourTips.ts tipsOf(state.tour)). Mounted once in AppShell; it owns the ambient tips (one at a
  * time, paced by lib/tour.ts), the walk that «Δείξε μου» starts, and the entry card after the update. The bubble and the
  * card are portalled to <body>; nothing here is a dialog, a menu or a listbox, so hasOpenSurface() stays false and the
  * decks' keys, J/K and the controller act as before. Timers run only while needed (TICK_MS while the card waits or a tip
@@ -27,11 +27,11 @@ import { openSettings, toggleSettings } from "../lib/settingsWindow";
 import {
   blocked, candidate, CARD_DELAY_MS, endedRun, isTextEntry, LAUNCH_QUIET_MS, LINGER_MS, listTips, markSeen, newRun,
   onTourWalkRequest, onWhatsNewRequest, openWhatsNew, readTourState, relevant, SEEN_AFTER_MS, shownRun, startTourWalk,
-  stepPacing, TICK_MS, TOUR_ID, tourHref, updateTourState, useTourState, walkIds,
+  stepPacing, TICK_MS, TOUR_ID, tourHref, updateTourState, useTourState, walkIds, whatsNewTitle,
   type TourBlockers, type TourFacts, type TourRun, type TourTarget, type TourTip,
 } from "../lib/tour";
 import { findAnchor, placeBubble, visiblePart, type Box } from "../lib/tourDom";
-import { TOUR_TIPS } from "../lib/tourTips";
+import { anyTip, tipsOf, tourOfTip } from "../lib/tourTips";
 import { visualsOpen } from "../lib/visuals";
 
 const FAST_MS = 500;
@@ -68,7 +68,7 @@ const union = (boxes: (Box | null)[]): Box | null => {
   };
 };
 
-const tipById = (id: string | undefined): TourTip | undefined => TOUR_TIPS.find(tip => tip.id === id);
+const tipById = (id: string | undefined): TourTip | undefined => anyTip(id);
 const sameTarget = (a: TourTarget | undefined, b: TourTarget | undefined) => JSON.stringify(a) === JSON.stringify(b);
 
 function typingNow(): boolean {
@@ -153,6 +153,7 @@ export default function TourCoach() {
       prefs: {
         phraseMeter: prefs.phraseMeter, mixPointHelper: prefs.mixPointHelper, preTrigger: prefs.preTrigger,
         deckNextUp: prefs.deckNextUp, purePlay: prefs.purePlay, filterFxA: prefs.filterFxA, filterFxB: prefs.filterFxB,
+        learnedDrops: prefs.learnedDrops,
       },
       has: selector => findAnchor(selector) !== null,
     };
@@ -287,7 +288,7 @@ export default function TourCoach() {
   const startWalk = useCallback((id: string) => {
     if (blockersSetup() || !readTourState(getPref("whatsNew"))) return;
     const { profile: prof, desktop: host } = live.current;
-    const ids = walkIds(listTips(TOUR_TIPS, prof, host), id);
+    const ids = walkIds(listTips(tipsOf(tourOfTip(id)), prof, host), id);
     if (!ids.length) return;
     hideAmbient();
     setCardOn(false);
@@ -338,7 +339,7 @@ export default function TourCoach() {
     if (!stored.hints) return;
     const isBlocked = blocked(b);
     const quiet = now - run.current.startedAt < LAUNCH_QUIET_MS;
-    const tip = isBlocked || quiet ? null : candidate(TOUR_TIPS, stored, run.current, facts(), now);
+    const tip = isBlocked || quiet ? null : candidate(tipsOf(stored.tour), stored, run.current, facts(), now);
     const step = stepPacing(run.current, tip, isBlocked, now);
     run.current = step.run;
     if (!step.show || !tip) return;
@@ -366,13 +367,16 @@ export default function TourCoach() {
   const endRef = useRef(endWalk);
   endRef.current = endWalk;
   useEffect(() => onTourWalkRequest(id => startRef.current(id)), []);
-  useEffect(() => onWhatsNewRequest(() => {
+  // Opening the tour in progress answers its card; another tour's window (from «Ιστορικό εκδόσεων») leaves it waiting.
+  useEffect(() => onWhatsNewRequest(tour => {
     endRef.current();
     setCardOn(false);
-    updateTourState(s => s.card === "pending" ? { ...s, card: "done" } : s);
+    updateTourState(s => s.card === "pending" && (tour === null || tour === s.tour) ? { ...s, card: "done" } : s);
   }), []);
 
-  const unseenAmbient = !!state && listTips(TOUR_TIPS, profile, desktop).some(tip => tip.ambient && !state.seen.includes(tip.id));
+  /** The tour in progress (its card, its toast); the newest before the state exists. */
+  const tour = state?.tour ?? TOUR_ID;
+  const unseenAmbient = !!state && listTips(tipsOf(state?.tour), profile, desktop).some(tip => tip.ambient && !state.seen.includes(tip.id));
   const fast = !!ambient || !!walk;
   const slow = !fast && !!state && (state.card === "pending" || (state.hints && unseenAmbient));
   useEffect(() => {
@@ -438,7 +442,7 @@ export default function TourCoach() {
     updateTourState(s => ({ ...s, card: "done" }));
     setCardOn(false);
     if (open) openWhatsNew();
-    else toast.info(`Το «Τι νέο στην ${TOUR_ID}» βρίσκεται στην παλέτα (⌘K ή Ctrl+K) και στις Ρυθμίσεις › «Γενικά» › «Βοήθεια».`);
+    else toast.info(`Το «${whatsNewTitle(tour)}» βρίσκεται στην παλέτα (⌘K ή Ctrl+K) και στις Ρυθμίσεις › «Γενικά» › «Βοήθεια».`);
   };
 
   const docked: CSSProperties = { left: 16, bottom: windowOpen ? 16 : "calc(var(--cm-player-height, 64px) + 16px)" };
@@ -453,7 +457,7 @@ export default function TourCoach() {
       const action = tip.action && !sameTarget(tip.action.target, tip.show)
         ? { label: tip.action.label, onClick: () => runTarget(tip.action!.target) } : undefined;
       bubble = (
-        <TourBubble ref={bubbleRef} key={`walk-${tip.id}`} mode="walk" title={tip.title} body={tip.body}
+        <TourBubble ref={bubbleRef} key={`walk-${tip.id}`} mode="walk" tour={tourOfTip(tip.id) ?? tour} title={tip.title} body={tip.body}
           step={{ index: walk.index, count: walk.ids.length }} action={action} style={placed}
           onNext={() => (last ? endWalk() : enter(walk.ids, walk.index + 1))} onClose={endWalk} />
       );
@@ -464,20 +468,20 @@ export default function TourCoach() {
       const action = tip.action
         ? { label: tip.action.label, onClick: () => { runTarget(tip.action!.target); ambientDone(false); } } : undefined;
       bubble = (
-        <TourBubble ref={bubbleRef} key={`tip-${tip.id}`} mode="ambient" title={tip.title} body={tip.body} action={action}
+        <TourBubble ref={bubbleRef} key={`tip-${tip.id}`} mode="ambient" tour={tourOfTip(tip.id) ?? tour} title={tip.title} body={tip.body} action={action}
           style={placed} onOk={() => ambientDone(false)} onMute={() => ambientDone(true)} onClose={() => ambientDone(false)} />
       );
     }
   } else if (!walk && cardOn && state?.card === "pending") {
-    bubble = <TourCard onOpen={() => cardDone(true)} onLater={() => cardDone(false)} style={docked} />;
+    bubble = <TourCard tour={tour} onOpen={() => cardDone(true)} onLater={() => cardDone(false)} style={docked} />;
   }
 
   // The card's appearance is announced too; the ambient tips and walk steps set their own line when they appear.
   const cardShown = !walk && !ambient && cardOn && state?.card === "pending";
   useEffect(() => {
-    if (cardShown) setAnnounce(`Το CrateMind ενημερώθηκε στην ${TOUR_ID}. Πολλά νέα, τα περισσότερα κλειστά μέχρι να τα ανοίξεις.`);
+    if (cardShown) setAnnounce(`Το CrateMind ενημερώθηκε στην ${tour}. Πολλά νέα, τα περισσότερα κλειστά μέχρι να τα ανοίξεις.`);
     else if (!live.current.walk && !live.current.ambient) setAnnounce("");
-  }, [cardShown]);
+  }, [cardShown, tour]);
 
   // The dark layer stays for as long as a message shows (the owner, 2026-12-11: it lifted at any press or key, "closes
   // very easily"): only closing the message, or finishing the guide, takes it away. It still takes no pointer.

@@ -13,7 +13,8 @@ import {
   HINTS_HELP,
   HINTS_LABEL,
   TOUR_GROUPS,
-  WHATS_NEW_TITLE,
+  TOUR_ID,
+  whatsNewTitle,
   listTips,
   onWhatsNewRequest,
   startTourWalk,
@@ -21,10 +22,12 @@ import {
   useTourState,
   type TourTip,
 } from "../lib/tour";
-import { TOUR_TIPS } from "../lib/tourTips";
+import { tipsOf } from "../lib/tourTips";
 import { Check, Lightbulb } from "../lib/icons";
 
 export interface WhatsNewBodyProps {
+  /** The window's title: «Τι νέο στην …» of the tour it lists. */
+  title: string;
   tips: readonly TourTip[];
   groups: typeof TOUR_GROUPS;
   seen: readonly string[];
@@ -37,7 +40,7 @@ export interface WhatsNewBodyProps {
 
 /** The window's body: a fixed head with the count, the groups on the left from `sm` up, the tips in one scrolling
  *  region (a row per tip, «Δείξε μου» only where the tip has a place to show), and the switch in a fixed foot. */
-export function WhatsNewBody({ tips, groups, seen, hints, onHints, onShow, hintsDisabled = false }: WhatsNewBodyProps) {
+export function WhatsNewBody({ title, tips, groups, seen, hints, onHints, onShow, hintsDisabled = false }: WhatsNewBodyProps) {
   const shown = groups
     .map(group => ({ ...group, tips: tips.filter(tip => tip.group === group.id) }))
     .filter(group => group.tips.length > 0);
@@ -51,7 +54,7 @@ export function WhatsNewBody({ tips, groups, seen, hints, onHints, onShow, hints
           <Lightbulb className="size-5" />
         </span>
         <div className="min-w-0 pt-0.5">
-          <DialogPrimitive.Title className="title-display text-xl leading-7 text-balance text-cm-text">{WHATS_NEW_TITLE}</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="title-display text-xl leading-7 text-balance text-cm-text">{title}</DialogPrimitive.Title>
           <p data-whats-new-count className="text-xs text-cm-muted">{seenCount} από {tips.length} · Με τη σειρά, όποτε θες.</p>
         </div>
       </header>
@@ -62,7 +65,7 @@ export function WhatsNewBody({ tips, groups, seen, hints, onHints, onShow, hints
           data-whats-new-body
           tabIndex={0}
           role="region"
-          aria-label={WHATS_NEW_TITLE}
+          aria-label={title}
           className="scroll-fade-y relative min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-6 py-5 outline-none"
         >
           {shown.map(group => (
@@ -121,18 +124,22 @@ export function WhatsNewBody({ tips, groups, seen, hints, onHints, onShow, hints
 }
 
 /**
- * «Τι νέο στην 1.0»: the tips of lib/tourTips.ts as steps in groups, each with «Δείξε μου», which closes the window and
+ * «Τι νέο»: one tour's tips (lib/tourTips.ts tipsOf) as steps in groups, each with «Δείξε μου», which closes the window and
  * starts the walk at that step (components/TourCoach.tsx). Mounted once in AppShell and opened only through
- * `openWhatsNew` (the command palette, Settings › «Γενικά» › «Βοήθεια», the entry card), so opening and closing it
+ * `openWhatsNew` (the command palette, Settings › «Γενικά» › «Βοήθεια», the entry card, a release in «Ιστορικό
+ * εκδόσεων», which names its own tour; the others open the tour in progress), so opening and closing it
  * navigates nowhere; a link into the app closes it. It writes only `hints`, through updateTourState.
  */
 export default function WhatsNewDialog() {
   const [open, setOpen] = useState(false);
+  /** The tour the window lists: the asked one, else the tour in progress. */
+  const [asked, setAsked] = useState<string | null>(null);
   useEffect(() => { noteWindowOpen("whatsnew", open); return () => noteWindowOpen("whatsnew", false); }, [open]);
-  useEffect(() => onWhatsNewRequest(() => setOpen(true)), []);
+  useEffect(() => onWhatsNewRequest(tour => { setAsked(tour); setOpen(true); }), []);
   const contentRef = useRef<HTMLDivElement>(null);
   const [profile] = usePref("libraryProfile");
   const state = useTourState();
+  const shownTour = asked ?? state?.tour ?? TOUR_ID;
 
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -163,7 +170,8 @@ export default function WhatsNewDialog() {
         className="flex h-[min(85dvh,820px)] flex-col gap-0 overflow-clip p-0 sm:max-w-3xl"
       >
         <WhatsNewBody
-          tips={listTips(TOUR_TIPS, profile, isDesktopRuntime())}
+          title={whatsNewTitle(shownTour)}
+          tips={listTips(tipsOf(shownTour), profile, isDesktopRuntime())}
           groups={TOUR_GROUPS}
           seen={state?.seen ?? []}
           hints={state?.hints ?? false}

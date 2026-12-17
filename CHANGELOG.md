@@ -16,6 +16,7 @@ The decks can now show both tracks whole, with their parts, and stand at the top
 > - **The desktop app backs up your collection first**, then adds what this version stores: KeyNet's key, hand-shaped transition lines and your answers about drops. Your audio files stay untouched. Update the receiving device first when you move a collection between two computers: 1.0.0 cannot import a bundle made by 1.1.0.
 > - **Run «Ανάλυση · μόνο νέα» once.** It reads every analysed track again for KeyNet and for the song structure, so it takes a while: on a collection of about 4,400 tracks the key part alone took 45 minutes on an Apple Silicon Mac. Your own keys, BPM, cues and ratings do not change.
 > - **Some shown keys will change** after that run, about one in twelve on the same collection. A key you picked by hand, or the one in the file's tag, still comes first.
+> - **No test version came first.** Most of what is new was checked on a test copy of the app, not yet in everyday use with real music, and going back to 1.0 is not supported. Fixes will come as 1.1.1.
 > - **Not yet tried:** this version by hand on Windows, where CI installs it, starts it and updates it once; the Pioneer DJ DDJ-FLX4 on the hardware; a first run on a fresh Mac account; hand-shaped transitions and the first beat after a long pause, by ear; drops that learn from real answers.
 
 ### Added
@@ -28,6 +29,7 @@ The decks can now show both tracks whole, with their parts, and stand at the top
 - **Your own colours.** «Χρωματική παλέτα» in «Ρυθμίσεις» › «Εμφάνιση» offers «Χαλκός», «Δάσος» and «Κοβάλτιο» beside Quiet Void, and «Προσωπική» for two colours of your own. Deck and waveform colours follow; the djay frequency colours stay as they are.
 - **Transparency sliders (Mac).** «Διαφάνεια» in «Ρυθμίσεις» › «Εμφάνιση» sets how much of the desktop shows through each part of the window, as you drag.
 - **Drops that learn from you.** Turn on «Drops που μαθαίνουν από εσένα» in «Ρυθμίσεις» › «Decks» › «Cues και βαθμολογία», then right-click a deck and answer «Είναι drop;». The answer renames that part at once. Every 25 answers CrateMind learns again, shows how the new rule did against the current one, and changes nothing until you press «Χρήση». Off by default.
+- **«Τι νέο στην 1.1».** As with 1.0, a card after the update offers this version's new features in steps, each with «Δείξε μου», and short tips appear where they apply. It comes only once the 1.0 card has been answered: an install still waiting on that card sees 1.0 first and 1.1 at the next launch. The 1.0 list stays one click away in «Ιστορικό εκδόσεων».
 - **Updates from the title bar.** When a new version is found, the title bar says «vX διαθέσιμη · αναβάθμιση;» and one click downloads and installs it. Automatic checks and automatic downloads now have a switch each.
 
 ### Changed

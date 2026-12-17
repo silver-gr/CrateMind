@@ -27,7 +27,7 @@ import { ExportFolderSettings } from "../components/ExportFolderSettings";
 import { APP_VERSION, CHANGELOG_TITLE, openAbout, openReleaseHistory } from "../lib/appInfo";
 import { openGlossary } from "../lib/glossary";
 import { openFirstSteps } from "../lib/firstSteps";
-import { HINTS_HELP, HINTS_LABEL, openWhatsNew, updateTourState, useTourState, WHATS_NEW_TITLE } from "../lib/tour";
+import { HINTS_HELP, HINTS_LABEL, openWhatsNew, TOUR_ID, updateTourState, useTourState, whatsNewTitle } from "../lib/tour";
 import { api } from "../lib/api";
 import type { Job } from "../lib/types";
 import { pollJob, type JobConnection } from "../lib/jobPolling";
@@ -493,7 +493,7 @@ export default function Settings() {
             <SettingsCard title="Βοήθεια">
               {/* py-0!: the card pads any child that is not a row; these cells pad themselves, so their hover fills the cell. */}
               <div className="grid grid-cols-1 divide-y divide-cm-border py-0! sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                <HelpCell icon={Lightbulb} title={WHATS_NEW_TITLE} text="Τα νέα της έκδοσης σε βήματα, με «Δείξε μου» για το καθένα." onClick={openWhatsNew} />
+                <HelpCell icon={Lightbulb} title={whatsNewTitle(tour?.tour ?? TOUR_ID)} text="Τα νέα της έκδοσης σε βήματα, με «Δείξε μου» για το καθένα." onClick={() => openWhatsNew()} />
                 <HelpCell icon={Signpost} title="Πρώτα βήματα" text="Από τον πρώτο φάκελο ως το πρώτο set και την εγγραφή." onClick={openFirstSteps} />
                 <HelpCell icon={BookOpen} title="Λεξικό όρων" text="LUFS, limiter, Sync, Camelot και άλλοι όροι με απλά λόγια." onClick={() => openGlossary()} />
               </div>

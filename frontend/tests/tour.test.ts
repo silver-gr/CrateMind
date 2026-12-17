@@ -4,7 +4,7 @@ import {
   blocked, candidate, COOLDOWN_MS, endedRun, FRESH_TOUR_STATE, initialTourState, initTour, isTextEntry, LAUNCH_QUIET_MS,
   listTips, markSeen, newRun, onTourWalkRequest, onWhatsNewRequest, openWhatsNew, readTourState, relevant, REST_MS,
   RUN_CAP, SAME_SCREEN_MS, screenOf, shownRun, startTourWalk, stepPacing, TOUR_ID, tourHref, updateTourState, walkIds,
-  WHATS_NEW_TITLE, type TourBlockers, type TourFacts, type TourState, type TourTip,
+  TOUR_ORDER, WHATS_NEW_TITLE, whatsNewTitle, type TourBlockers, type TourFacts, type TourState, type TourTip,
 } from "../src/lib/tour";
 import { placeBubble } from "../src/lib/tourDom";
 
@@ -47,23 +47,39 @@ describe("state", () => {
       .toEqual({ tour: "1.0", hints: false, card: "pending", seen: ["a", "b"] });
   });
 
-  test("initialTourState: the four cases", () => {
-    expect(initialTourState(state({ seen: ["x"] }), true)).toBeNull();
+  test("initialTourState: the tours come in order, the next one only once the last one's card was answered (2026-12-17)", () => {
+    expect(TOUR_ORDER).toEqual(["1.0", "1.1"]);
+    expect(TOUR_ID).toBe("1.1");
+    // On the newest tour: nothing to do.
+    expect(initialTourState(state({ tour: "1.1", seen: ["x"] }), true)).toBeNull();
+    expect(initialTourState(state({ tour: "1.1", card: "pending" }), true)).toBeNull();
+    // 1.0's card answered: 1.1's card is offered, with the switch and the tips seen kept.
+    expect(initialTourState(state({ tour: "1.0", hints: false, card: "done", seen: ["x"] }), true))
+      .toEqual({ tour: "1.1", hints: false, card: "pending", seen: ["x"] });
+    // 1.0's card still waiting: 1.0 goes on, 1.1 waits for the next launch after it.
+    expect(initialTourState(state({ tour: "1.0", card: "pending" }), true)).toBeNull();
+    // A tour this build does not know starts over at the first one; an updated install with none does too.
     expect(initialTourState(state({ tour: "0.9", hints: false, seen: ["x"] }), true))
-      .toEqual({ tour: TOUR_ID, hints: false, card: "pending", seen: [] });
-    expect(initialTourState(null, true)).toEqual({ tour: TOUR_ID, hints: true, card: "pending", seen: [] });
+      .toEqual({ tour: "1.0", hints: false, card: "pending", seen: ["x"] });
+    expect(initialTourState(null, true)).toEqual({ tour: "1.0", hints: true, card: "pending", seen: [] });
     expect(initialTourState(null, false)).toBeNull();
     expect(FRESH_TOUR_STATE).toEqual({ tour: TOUR_ID, hints: false, card: "done", seen: [] });
-    expect(WHATS_NEW_TITLE).toBe("Τι νέο στην 1.0");
+    expect(WHATS_NEW_TITLE).toBe("Τι νέο στην 1.1");
+    expect(whatsNewTitle("1.0")).toBe("Τι νέο στην 1.0");
   });
 
-  test("initTour stores nothing on a fresh install and offers the card to an updated one", () => {
+  test("initTour stores nothing on a fresh install, offers 1.0 to an updated one, and 1.1 at the launch after its card", () => {
     setPref("profileChosen", false);
     initTour();
     expect(getPref("whatsNew")).toBeNull();
     setPref("profileChosen", true);
     initTour();
-    expect(getPref("whatsNew")).toEqual({ tour: TOUR_ID, hints: true, card: "pending", seen: [] });
+    expect(getPref("whatsNew")).toEqual({ tour: "1.0", hints: true, card: "pending", seen: [] });
+    initTour();
+    expect(getPref("whatsNew")?.tour).toBe("1.0");
+    updateTourState(s => ({ ...markSeen(s, ["analysis"]), card: "done" }));
+    initTour();
+    expect(getPref("whatsNew")).toEqual({ tour: "1.1", hints: true, card: "pending", seen: ["analysis"] });
     initTour();
     expect(getPref("whatsNew")?.card).toBe("pending");
   });
@@ -219,10 +235,14 @@ describe("walk and addresses", () => {
       const walks: string[] = [];
       let opened = 0;
       const offWalk = onTourWalkRequest(id => walks.push(id));
-      const offOpen = onWhatsNewRequest(() => { opened += 1; });
+      const asked: (string | null)[] = [];
+      const offOpen = onWhatsNewRequest(tour => { opened += 1; asked.push(tour); });
       startTourWalk("lib-a");
       openWhatsNew();
+      openWhatsNew("1.0"); // a release in «Ιστορικό εκδόσεων» names its tour; the others open the tour in progress
       offWalk(); offOpen();
+      expect(asked).toEqual([null, "1.0"]);
+      opened -= 1;
       startTourWalk("lib-b");
       openWhatsNew();
       expect(walks).toEqual(["lib-a"]);

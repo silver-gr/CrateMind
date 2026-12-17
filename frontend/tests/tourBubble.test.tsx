@@ -2,14 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { dimPath, holeRound, TourBubble, TourCard, TourSpotlight } from "../src/components/TourBubble";
+import { TOUR_ID } from "../src/lib/tour";
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 const noop = () => {};
 
 describe("TourBubble and TourCard", () => {
   test("an ambient tip: its caption, «Εντάξει» and «Όχι άλλες συμβουλές»; a note, never a dialog", () => {
-    const html = renderToStaticMarkup(<TourBubble mode="ambient" title="Τίτλος" body="Κείμενο." onOk={noop} onMute={noop} onClose={noop} />);
-    expect(html).toContain("Νέο στην 1.0");
+    const html = renderToStaticMarkup(<TourBubble mode="ambient" tour="1.1" title="Τίτλος" body="Κείμενο." onOk={noop} onMute={noop} onClose={noop} />);
+    expect(html).toContain("Νέο στην 1.1");
     expect(html).toContain("Εντάξει");
     expect(html).toContain("Όχι άλλες συμβουλές");
     expect(html).toContain("data-tour-bubble");
@@ -20,11 +21,11 @@ describe("TourBubble and TourCard", () => {
   });
 
   test("a walk step: «Βήμα 2 από 9» and «Επόμενο»; the last one «Τέλος»; an action stands first", () => {
-    const middle = renderToStaticMarkup(<TourBubble mode="walk" title="Τ" body="Κ." step={{ index: 1, count: 9 }} onNext={noop} onClose={noop} />);
+    const middle = renderToStaticMarkup(<TourBubble mode="walk" tour="1.1" title="Τ" body="Κ." step={{ index: 1, count: 9 }} onNext={noop} onClose={noop} />);
     expect(middle).toContain("Βήμα 2 από 9");
     expect(middle).toContain("Επόμενο");
     expect(middle).not.toContain("Εντάξει");
-    const last = renderToStaticMarkup(<TourBubble mode="walk" title="Τ" body="Κ." step={{ index: 8, count: 9 }} onNext={noop} onClose={noop}
+    const last = renderToStaticMarkup(<TourBubble mode="walk" tour="1.1" title="Τ" body="Κ." step={{ index: 8, count: 9 }} onNext={noop} onClose={noop}
       action={{ label: "Στις Ρυθμίσεις", onClick: noop }} />);
     expect(last).toContain("Τέλος");
     expect(last).not.toContain("Επόμενο");
@@ -32,8 +33,10 @@ describe("TourBubble and TourCard", () => {
   });
 
   test("the card: both buttons, no switch", () => {
-    const html = renderToStaticMarkup(<TourCard onOpen={noop} onLater={noop} />);
+    const html = renderToStaticMarkup(<TourCard tour="1.0" onOpen={noop} onLater={noop} />);
+    // The card names the tour it offers: 1.0's for an install still on it, 1.1's after (2026-12-17).
     expect(html).toContain("Το CrateMind ενημερώθηκε στην 1.0");
+    expect(renderToStaticMarkup(<TourCard tour="1.1" onOpen={noop} onLater={noop} />)).toContain("Το CrateMind ενημερώθηκε στην 1.1");
     expect(html).toContain("Δες τι νέο");
     expect(html).toContain("Αργότερα");
     expect(html).toContain('data-mode="card"');
@@ -77,7 +80,9 @@ describe("the coach's wiring (source)", () => {
   });
 
   test("the QA fixture presets the tour", () => {
-    expect(readFileSync(new URL("../../scripts/desktop/create_qa_fixture.py", import.meta.url), "utf8")).toContain('"whatsNew"');
+    // On the newest tour with its card answered, or the native QA and the Windows proof would meet the next tour's card.
+    expect(readFileSync(new URL("../../scripts/desktop/create_qa_fixture.py", import.meta.url), "utf8"))
+      .toContain(`"whatsNew": {"tour": "${TOUR_ID}", "hints": False, "card": "done", "seen": []}`);
   });
 
   test("AppShell mounts the window and the coach once each, after «Οπτικά»", () => {

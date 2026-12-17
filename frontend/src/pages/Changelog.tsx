@@ -7,7 +7,10 @@ import { ReadingContents } from "../components/ReadingContents";
 import { CHANGELOG_TITLE, openReleaseHistory, REPOSITORY } from "../lib/appInfo";
 import { ArrowUpRight, Waypoints } from "../lib/icons";
 import { RELEASE_HISTORY } from "../lib/releaseHistory";
-import { openWhatsNew, WHATS_NEW_TITLE } from "../lib/tour";
+import { openWhatsNew, whatsNewTitle } from "../lib/tour";
+
+/** The releases with a tour of «Τι νέο», and which one. */
+const RELEASE_TOUR: Readonly<Record<string, string>> = { "1.0.0-rc.4": "1.0", "1.0.0-rc.5": "1.0", "1.0.0": "1.0", "1.1.0": "1.1" };
 import { useReadingContents } from "../lib/useReadingContents";
 
 const archiveDate = new Intl.DateTimeFormat("el-GR", { dateStyle: "short", timeZone: "UTC" });
@@ -53,10 +56,10 @@ function Release({ release }: { release: (typeof RELEASE_HISTORY)[number] }) {
       )}
 
       <footer className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-        {["1.0.0-rc.4", "1.0.0-rc.5", "1.0.0"].includes(release.version) && (
-          <Button type="button" variant="outline" size="sm" onClick={openWhatsNew}>
+        {RELEASE_TOUR[release.version] && (
+          <Button type="button" variant="outline" size="sm" onClick={() => openWhatsNew(RELEASE_TOUR[release.version])}>
             <Waypoints aria-hidden="true" />
-            {WHATS_NEW_TITLE}
+            {whatsNewTitle(RELEASE_TOUR[release.version])}
           </Button>
         )}
         <a href={`${REPOSITORY}/releases`} target="_blank" rel="noopener noreferrer"

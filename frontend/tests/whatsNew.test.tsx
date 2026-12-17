@@ -18,7 +18,7 @@ const TIPS: TourTip[] = [
 function render(props: Partial<WhatsNewBodyProps> = {}): string {
   return renderToStaticMarkup(
     <DialogPrimitive.Root open>
-      <WhatsNewBody tips={TIPS} groups={TOUR_GROUPS} seen={["two"]} hints onHints={() => {}} onShow={() => {}} {...props} />
+      <WhatsNewBody title={WHATS_NEW_TITLE} tips={TIPS} groups={TOUR_GROUPS} seen={["two"]} hints onHints={() => {}} onShow={() => {}} {...props} />
     </DialogPrimitive.Root>,
   );
 }
@@ -94,9 +94,10 @@ describe("the window and its openers", () => {
 
   test("the palette has a row that opens it, and finds it by its words", () => {
     const palette = src("components/CommandPalette.tsx");
-    expect(palette).toMatch(/<CommandItem value=\{WHATS_NEW_TITLE\}[^\n]*onSelect=\{\(\) => \{ setOpen\(false\); openWhatsNew\(\); \}\}>/);
+    // The row is named after the newest tour and opens it by name.
+    expect(palette).toMatch(/<CommandItem value=\{WHATS_NEW_TITLE\}[^\n]*onSelect=\{\(\) => \{ setOpen\(false\); openWhatsNew\(TOUR_ID\); \}\}>/);
     expect(palette).toContain('[WHATS_NEW_TITLE, "νέα", "ξενάγηση"]');
-    expect(palette.indexOf("openWhatsNew(); }}")).toBeGreaterThan(palette.indexOf("openFirstSteps(); }}"));
+    expect(palette.indexOf("openWhatsNew(TOUR_ID); }}")).toBeGreaterThan(palette.indexOf("openFirstSteps(); }}"));
   });
 
   test("a click on the tour's bubble never closes the Settings window", () => {

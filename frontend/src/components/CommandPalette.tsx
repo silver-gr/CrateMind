@@ -14,7 +14,7 @@ import { PREP_DEFAULT_QUERY, PREP_PATH } from "../lib/prepQueue";
 import { openPrep } from "../lib/prepWindow";
 import { openFirstSteps } from "../lib/firstSteps";
 import { openShortcuts } from "../lib/shortcutsWindow";
-import { openWhatsNew, WHATS_NEW_TITLE } from "../lib/tour";
+import { openWhatsNew, TOUR_ID, WHATS_NEW_TITLE } from "../lib/tour";
 import { quickPresets } from "../lib/profileCopy";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { TOP_BAR_HEIGHT } from "../lib/deckView";
@@ -659,7 +659,7 @@ export default function CommandPalette() {
                 <Signpost className="h-4 w-4" />
                 <span>Πρώτα βήματα</span>
               </CommandItem>
-              <CommandItem value={WHATS_NEW_TITLE} keywords={["νέα", "ενημέρωση", "ξενάγηση", "συμβουλές", "tour", "whats new"]} onSelect={() => { setOpen(false); openWhatsNew(); }}>
+              <CommandItem value={WHATS_NEW_TITLE} keywords={["νέα", "ενημέρωση", "ξενάγηση", "συμβουλές", "tour", "whats new"]} onSelect={() => { setOpen(false); openWhatsNew(TOUR_ID); }}>
                 <Lightbulb className="h-4 w-4" />
                 <span>{WHATS_NEW_TITLE}</span>
               </CommandItem>

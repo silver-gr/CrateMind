@@ -1,5 +1,5 @@
 /**
- * The bubble of «Τι νέο στην 1.0» (an ambient tip or a step of the walk) and the entry card after the update. Presentational:
+ * The bubble of «Τι νέο» (an ambient tip or a step of the walk) and the entry card after the update. Presentational:
  * props only, no stores (components/TourCoach.tsx places and drives them). A note, never a dialog: no Radix part, no
  * open-state attribute, never the focus when it appears, so the decks' keys, J/K and the controller act as before.
  */
@@ -8,13 +8,13 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { FADE_IN } from "@/lib/fadeIn";
 import { X } from "@/lib/icons";
-import { TOUR_ID } from "@/lib/tour";
 import type { Box } from "@/lib/tourDom";
 
 export interface TourBubbleProps {
   title: string; body: string;
   mode: "ambient" | "walk";
   step?: { index: number; count: number };        // walk: 0-based index
+  tour: string;                                     // the tip's tour: an ambient tip's caption «Νέο στην …»
   action?: { label: string; onClick: () => void };
   onOk?: () => void;      // ambient «Εντάξει»
   onMute?: () => void;    // ambient «Όχι άλλες συμβουλές»
@@ -23,7 +23,7 @@ export interface TourBubbleProps {
   style?: CSSProperties; className?: string;
 }
 
-export interface TourCardProps { onOpen(): void; onLater(): void; style?: CSSProperties; className?: string }
+export interface TourCardProps { tour: string; onOpen(): void; onLater(): void; style?: CSSProperties; className?: string }
 
 const ROOT = "cm-tour-pop fixed z-[55] w-80 max-w-[calc(100vw-2rem)] rounded-xl border surface-menu cm-dense p-3 text-cm-text shadow-lg";
 
@@ -87,8 +87,8 @@ function Head({ caption, onClose }: { caption: string; onClose: () => void }) {
 }
 
 export const TourBubble = forwardRef<HTMLDivElement, TourBubbleProps>(function TourBubble(props, ref) {
-  const { title, body, mode, step, action, onOk, onMute, onNext, onClose, style, className } = props;
-  const caption = mode === "walk" && step ? `Βήμα ${step.index + 1} από ${step.count}` : `Νέο στην ${TOUR_ID}`;
+  const { title, body, mode, step, tour, action, onOk, onMute, onNext, onClose, style, className } = props;
+  const caption = mode === "walk" && step ? `Βήμα ${step.index + 1} από ${step.count}` : `Νέο στην ${tour}`;
   const last = !!step && step.index + 1 >= step.count;
   return (
     <div ref={ref} data-tour-bubble data-mode={mode} role="note" aria-label="Συμβουλή για τα νέα" onKeyDown={escapeCloses(onClose)}
@@ -113,12 +113,12 @@ export const TourBubble = forwardRef<HTMLDivElement, TourBubbleProps>(function T
 });
 
 /** The entry card after the update: once, docked, non-modal. */
-export const TourCard = forwardRef<HTMLDivElement, TourCardProps>(function TourCard({ onOpen, onLater, style, className }, ref) {
+export const TourCard = forwardRef<HTMLDivElement, TourCardProps>(function TourCard({ tour, onOpen, onLater, style, className }, ref) {
   return (
     <div ref={ref} data-tour-bubble data-mode="card" role="note" aria-label="Ενημέρωση" onKeyDown={escapeCloses(onLater)}
       className={cn(ROOT, FADE_IN, className)} style={{ pointerEvents: "auto", ...style }}>
-      <Head caption={`Νέο στην ${TOUR_ID}`} onClose={onLater} />
-      <p className="text-ui leading-5 font-semibold text-cm-text">{`Το CrateMind ενημερώθηκε στην ${TOUR_ID}`}</p>
+      <Head caption={`Νέο στην ${tour}`} onClose={onLater} />
+      <p className="text-ui leading-5 font-semibold text-cm-text">{`Το CrateMind ενημερώθηκε στην ${tour}`}</p>
       <p className="mt-1 text-ui leading-relaxed text-pretty text-cm-muted">
         Πολλά νέα, τα περισσότερα κλειστά μέχρι να τα ανοίξεις. Δες τα με τη σειρά, όποτε θες.
       </p>

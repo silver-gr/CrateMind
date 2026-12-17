@@ -60,7 +60,7 @@ async function bootstrap() {
       return;
     }
     moveOldDefaultBackground(preferenceStorage); // before the preferences are first read
-    initTour(); // «Τι νέο στην 1.0»: an updated install is offered the tour; a fresh one stores nothing before the profile question
+    initTour(); // «Τι νέο»: an updated install is offered the next tour once the last one's card was answered; a fresh one stores nothing before the profile question
     applyTheme(getTheme());
     followSystemTheme();
     // In-app «Μειωμένη κίνηση» before the first render, so CSS and layout effects already see it (AppShell keeps it in sync).

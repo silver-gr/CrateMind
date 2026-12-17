@@ -1,17 +1,19 @@
 # Release checklist
 
-The gate used for 0.10.0, written down, plus the release-candidate step. A push or a tag needs the owner's OK every time.
+The gate used for 0.10.0, written down, plus the optional release-candidate step. A push or a tag needs the owner's OK every time.
+
+**A release candidate is optional** (the owner, 2026-12-17). The default is a final release (section 2) after the local gates and green CI. Suggest a candidate only when a release brings many features that could break things and the owner has not tried them enough himself; nobody else uses the app today, so even then it is his call. Without a candidate, the release notes name what is untried, and fixes follow as a patch release (1.1.1 after 1.1.0).
 
 ## 0. Before
 
-- Nothing new goes in after the release candidate: fixes only.
+- When there is a release candidate: nothing new goes in after it, fixes only.
 - Read the owner's to-validate list (below) and say which items are still untried; the changelog names them.
 - When dating a version in `CHANGELOG.md`, add its Greek in-app highlights to `frontend/src/lib/releaseHistory.ts` with the same version and date. The frontend test compares both histories in release order.
 - The weekly vulnerability scan (`Dependency vulnerabilities`) is green, or each finding in its summary is explained. The exceptions are in `native/src-tauri/osv-scanner.toml`, each with its reason and a review date: either the crate is not built into the app, or (the eight `zip` 8.6.0 advisories, which come with velopack 1.2.161 in the Windows app until a velopack on zip 9 ships) the functions the advisory names are never called. The `zip` entries end on 2027-03-01, sooner than the others.
 - The Developer ID certificate expires on 2027-12-07: renew it before that date, or tags stop building.
 - The updater secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` exist in the repository (since 2026-12-08): a `v*` tag fails in «Signing secrets present» without them, since it would publish a release no Mac app can install. The private key itself stays with the owner; losing it means no installed Mac app can update again (`docs/TAURI_DESKTOP_OPERATIONS.md` › «macOS updater»).
 
-## 1. Release candidate (`X.Y.Z-rc.N`)
+## 1. Release candidate (`X.Y.Z-rc.N`), only when one is chosen
 
 1. `python3 scripts/version.py set 1.0.0-rc.1` (the Python files get `1.0.0rc1`, the rest `1.0.0-rc.1`).
 2. `CHANGELOG.md`: a `## [1.0.0-rc.1] - YYYY-MM-DD — headline` entry (the tag check and the release notes read it).
@@ -59,7 +61,7 @@ python3 scripts/version.py check v1.0.0      # the tag about to be made
 
 CI runs all of these again, but the local run is the one that can still change the commit.
 
-## 4. What to try before the final tag
+## 4. What to try before the final tag (with a candidate), or soon after it (without one)
 
 On the files strangers download, not on a local build:
 

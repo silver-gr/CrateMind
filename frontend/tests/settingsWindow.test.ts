@@ -221,9 +221,9 @@ describe("Help and About", () => {
   test("the guides open «Γενικά», each a findable cell, with the tips' switch under them (2026-12-17)", () => {
     expect(settings).toMatch(/case "general":\s+return \(\s+<>\s+<SettingsCard title="Βοήθεια">/);
     const card = cardOf("Βοήθεια");
-    const cells = [...card.matchAll(/<HelpCell [^\n]*title=(\{WHATS_NEW_TITLE\}|"[^"]+")[^\n]*onClick=\{(.+?)\} \/>/g)];
+    const cells = [...card.matchAll(/<HelpCell [^\n]*title=(\{whatsNewTitle\(tour\?\.tour \?\? TOUR_ID\)\}|"[^"]+")[^\n]*onClick=\{(.+?)\} \/>/g)];
     expect(cells.map(cell => [cell[1], cell[2]])).toEqual([
-      ["{WHATS_NEW_TITLE}", "openWhatsNew"], ['"Πρώτα βήματα"', "openFirstSteps"], ['"Λεξικό όρων"', "() => openGlossary()"],
+      ["{whatsNewTitle(tour?.tour ?? TOUR_ID)}", "() => openWhatsNew()"], ['"Πρώτα βήματα"', "openFirstSteps"], ['"Λεξικό όρων"', "() => openGlossary()"],
     ]);
     expect(card.indexOf("label={HINTS_LABEL}")).toBeGreaterThan(card.indexOf("openGlossary()"));
     expect(settings).toMatch(/function HelpCell[\s\S]{0,300}<button type="button" data-setting-row onClick=\{onClick\}/);

@@ -1,10 +1,13 @@
 /**
+ * The tips of «Τι νέο»: TOUR_TIPS for 1.0 and TOUR_TIPS_1_1, one list per tour (TOUR_LISTS, by lib/tour.ts TOUR_ORDER).
+ * Tip ids are unique across the lists, so a seen list and a walk can hold either tour's.
+ *
  * «Τι νέο στην 1.0»: the 28 tips, in registry order (the ambient priority and the window's order). Pure data: the
  * coach (components/TourCoach.tsx) shows them ambiently and walks them, the window (components/WhatsNewDialog.tsx)
  * lists them. Every anchor's `text` occurs in its `file` and every label a body quotes exists in the source
  * (tests/tourTips.test.ts), so a renamed control fails the test before a tip points at nothing.
  */
-import type { TourAnchor, TourTarget, TourTip } from "./tour";
+import { TOUR_ID, type TourAnchor, type TourTarget, type TourTip } from "./tour";
 
 const SET_MENU: TourAnchor = { selector: '[data-tour="set-menu"]', file: "components/SetActions.tsx", text: 'data-tour="set-menu"' };
 const FACTS_ROW: TourAnchor = { selector: "[data-deck-facts-row], [data-deck-spine]", file: "components/DeckViewSlot.tsx", text: "data-deck-facts-row" };
@@ -268,3 +271,110 @@ export const TOUR_TIPS: readonly TourTip[] = [
     show: { kind: "settings", target: "now-playing" },
   },
 ];
+
+/**
+ * «Τι νέο στην 1.1» (the owner, 2026-12-17: "follow same format, as v.1.0 guide, offering only after v1.0 is done"): the 10
+ * tips of 1.1, in the same groups and rules as 1.0's; tests/tourTips11.test.ts checks them as tests/tourTips.test.ts does.
+ */
+export const TOUR_TIPS_1_1: readonly TourTip[] = [
+  // ── «Μετά την ενημέρωση» ─────────────────────────────────────────────
+  {
+    id: "rerun-analysis", group: "start",
+    title: "Μία ανάλυση για την 1.1",
+    body: "Το «Ανάλυση · μόνο νέα» διαβάζει ξανά κάθε κομμάτι μία φορά, για το KeyNet και για τη δομή, και σε μεγάλη συλλογή θέλει ώρα. Κάποια keys θα αλλάξουν, αλλά όσα διάλεξες με το χέρι μένουν όπως είναι.",
+    ambient: true, where: { path: "/library" },
+    anchor: { selector: '[data-tour="analysis-waiting"]', file: "components/layout/TopBar.tsx", text: 'data-tour="analysis-waiting"' },
+    show: { kind: "settings", target: "bpm-key" },
+  },
+  {
+    id: "palettes", group: "start",
+    title: "Τα δικά σου χρώματα",
+    body: "Στη «Χρωματική παλέτα» διάλεξε «Χαλκός», «Δάσος» ή «Κοβάλτιο», ή φτιάξε δύο δικά σου χρώματα στην «Προσωπική». Στο Mac, η «Διαφάνεια» ορίζει πόσο φαίνεται η επιφάνεια εργασίας πίσω από το παράθυρο.",
+    ambient: false,
+    show: { kind: "settings", target: "appearance", rows: ["Χρωματική παλέτα"] },
+  },
+  {
+    id: "update-chip", group: "start", desktop: true,
+    title: "Ενημέρωση από την πάνω μπάρα",
+    body: "Όταν βγει νέα έκδοση, η πάνω μπάρα το γράφει, και με ένα κλικ τη λαμβάνεις και την εγκαθιστάς. Ο αυτόματος έλεγχος και η «Αυτόματη λήψη ενημερώσεων» έχουν πλέον ξεχωριστό διακόπτη.",
+    ambient: false,
+    show: { kind: "settings", target: "updates" },
+  },
+
+  // ── «Αρχεία» ─────────────────────────────────────────────────────────
+  {
+    id: "artists-multi", group: "library",
+    title: "Πολλοί καλλιτέχνες μαζί",
+    body: "Στους «Καλλιτέχνες» αριστερά, ⌘ κλικ (Ctrl στα Windows) προσθέτει έναν καλλιτέχνη δίπλα σε όσους φαίνονται ήδη. Η «Πλήρης σελίδα» ανοίγει πάνω από τη στήλη του set, χωρίς να φύγεις από τη λίστα.",
+    ambient: true, where: { path: "/library" },
+    anchor: { selector: '[aria-label="Καλλιτέχνες"]', file: "components/library/LibraryArtists.tsx", text: 'aria-label="Καλλιτέχνες"' },
+    show: { kind: "go", path: "/library", panel: "artists" },
+  },
+
+  // ── «Sets» ───────────────────────────────────────────────────────────
+  {
+    id: "set-picker", group: "sets",
+    title: "Όλα τα sets μαζί",
+    body: "Πάτησε το όνομα του set για να ψάξεις σε όλα σου τα sets, να φτιάξεις νέο ή να διαγράψεις πολλά μαζί. Τα «Crates» και η «Ανάλυση set» ανοίγουν σαν συρτάρια κάτω από αυτό.",
+    ambient: true, where: { path: "/library" },
+    anchor: { selector: "[data-set-picker-trigger]", file: "components/library/SetPicker.tsx", text: "data-set-picker-trigger" },
+    show: { kind: "go", path: "/library" },
+  },
+  {
+    id: "pair-verdicts", group: "sets",
+    title: "Τι ταιριάζει σε κάθε ζεύγος",
+    body: "Ανάμεσα σε δύο κομμάτια, πράσινο με ✓ σημαίνει ότι το tempo ή το key ταιριάζει, πορτοκαλί με θαυμαστικό ρίσκο, κόκκινο ότι δεν ταιριάζει. Όσα δεν χωράνε σβήνουν στην άκρη, και τα βέλη δείχνουν τα υπόλοιπα.",
+    ambient: true, where: { path: "/library" },
+    anchor: { selector: "[data-pair-pills]", file: "components/PairPills.tsx", text: "data-pair-pills" },
+    show: { kind: "go", path: "/library" },
+  },
+  {
+    id: "shaped-curves", group: "sets",
+    title: "Μεταβάσεις με το χέρι",
+    body: "Πάτησε μια μετάβαση και, στην «Επεξεργασία μετάβασης», πάτησε πάνω στη γραμμή της έντασης, του μπάσου ή του φίλτρου για να βάλεις σημείο. Με δεξί κλικ, το «Εισαγωγή σχήματος» βάζει έτοιμο σχήμα ενός bar, και το ⌘Z ή Ctrl+Z αναιρεί.",
+    ambient: true, where: { path: "/library" },
+    anchor: { selector: "[data-transition-pill]", file: "components/transitions/TransitionPill.tsx", text: "data-transition-pill" },
+    show: { kind: "go", path: "/library" },
+  },
+
+  // ── «Decks» ──────────────────────────────────────────────────────────
+  {
+    id: "whole-tracks", group: "decks",
+    title: "Ολόκληρα κομμάτια στα decks",
+    body: "Το «Ολόκληρα tracks στην κορυφή» στην πάνω μπάρα δείχνει κάθε κομμάτι από την αρχή ως το τέλος, με τα μέρη του, και ένα κλικ σε φράση πάει το deck εκεί. Το «Decks στην κορυφή» ανεβάζει τα decks πάνω από τη λίστα.",
+    ambient: true, area: "decks",
+    anchor: { selector: '[aria-label="Προβολή decks"]', file: "components/layout/DeckViewToggles.tsx", text: 'aria-label="Προβολή decks"' },
+    when: f => f.loaded.A && f.loaded.B,
+    show: { kind: "stay" },
+  },
+  {
+    id: "mix-strip", group: "decks",
+    title: "Η επόμενη μετάβαση μπροστά σου",
+    body: "Όσο παίζει μια μίξη set ή το Automix, μια λωρίδα στα decks δείχνει πού φεύγει το ένα κομμάτι και πού μπαίνει το άλλο. Σύρε την αγκύλη σε άλλο μέρος ή πάτησε «Μίξη τώρα».",
+    ambient: false,
+  },
+  {
+    id: "learned-drops", group: "decks",
+    title: "Drops που μαθαίνουν από εσένα",
+    body: "Άνοιξέ τα στις Ρυθμίσεις και απάντησε στο «Είναι drop;» με δεξί κλικ σε ένα deck: η απάντηση αλλάζει αμέσως το όνομα του μέρους. Κάθε 25 απαντήσεις προτείνεται νέος κανόνας, που μπαίνει μόνο αν πατήσεις «Χρήση».",
+    ambient: true, area: "decks",
+    anchor: FACTS_ROW,
+    when: f => f.loaded.A && f.loaded.B && !f.prefs.learnedDrops,
+    ...toSettings("deck-cues", "Drops που μαθαίνουν από εσένα"),
+  },
+];
+
+/** Each tour's tips, by its id (lib/tour.ts TOUR_ORDER). */
+export const TOUR_LISTS: Readonly<Record<string, readonly TourTip[]>> = { "1.0": TOUR_TIPS, "1.1": TOUR_TIPS_1_1 };
+
+/** A tour's tips; an unknown tour is the newest. */
+export const tipsOf = (tour: string | null | undefined): readonly TourTip[] => TOUR_LISTS[tour ?? TOUR_ID] ?? TOUR_LISTS[TOUR_ID];
+
+/** The tour a tip belongs to, or null. */
+export function tourOfTip(id: string): string | null {
+  return Object.keys(TOUR_LISTS).find(tour => TOUR_LISTS[tour].some(tip => tip.id === id)) ?? null;
+}
+
+/** A tip of any tour, by its id. */
+export const anyTip = (id: string | undefined): TourTip | undefined =>
+  id === undefined ? undefined : Object.values(TOUR_LISTS).flatMap(tips => tips).find(tip => tip.id === id);

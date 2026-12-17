@@ -1,5 +1,6 @@
 /**
- * «Τι νέο στην 1.0»: the tour's state, its pacing rules and its events. Pure apart from the preference it reads and writes
+ * «Τι νέο»: the tours' state, their pacing rules and their events. One tour per version that has one (TOUR_ORDER): an
+ * install takes them in order, the next one offered at a launch once the card of the one before it was answered. Pure apart from the preference it reads and writes
  * and the two window events, so it loads under `bun test` (it imports nothing that imports the player).
  *
  * The tips themselves are `TOUR_TIPS` (lib/tourTips.ts); components/TourCoach.tsx shows them ambiently, one at a time, and
@@ -10,10 +11,14 @@ import { getPref, setPref, usePref, type LibraryPanelTab, type LibraryProfile, t
 import type { LibraryViewId } from "./libraryViews";
 import type { PaneDrawerId } from "./librarySplit";
 
-export const TOUR_ID = "1.0";
-export const WHATS_NEW_TITLE = `Τι νέο στην ${TOUR_ID}`;
+/** The tours, oldest first; each has its tips in lib/tourTips.ts (TOUR_LISTS). */
+export const TOUR_ORDER = ["1.0", "1.1"] as const;
+/** The newest tour: a new install starts on it, with its tips off. */
+export const TOUR_ID: string = TOUR_ORDER[TOUR_ORDER.length - 1];
+export const whatsNewTitle = (tour: string): string => `Τι νέο στην ${tour}`;
+export const WHATS_NEW_TITLE = whatsNewTitle(TOUR_ID);
 export const HINTS_LABEL = "Διαδραστικός οδηγός νέων χαρακτηριστικών";
-export const HINTS_HELP = "Μικρές συμβουλές για τα νέα της 1.0, μία κάθε φορά, εκεί που σε αφορούν. Καθεμία εμφανίζεται μία μόνο φορά.";
+export const HINTS_HELP = "Μικρές συμβουλές για τα νέα κάθε έκδοσης, μία κάθε φορά, εκεί που σε αφορούν. Καθεμία εμφανίζεται μία μόνο φορά.";
 
 export type TourGroupId = "start" | "library" | "sets" | "gig" | "decks" | "after";
 export const TOUR_GROUPS: readonly { id: TourGroupId; label: string }[] = [
@@ -38,7 +43,7 @@ export interface TourFacts {
   profile: LibraryProfile; desktop: boolean; twoDeck: boolean;
   loaded: Record<"A" | "B", boolean>; playing: Record<"A" | "B", boolean>;
   recorded: boolean;                  // a set recording ended during this app run
-  prefs: Pick<Prefs, "phraseMeter" | "mixPointHelper" | "preTrigger" | "deckNextUp" | "purePlay" | "filterFxA" | "filterFxB">;
+  prefs: Pick<Prefs, "phraseMeter" | "mixPointHelper" | "preTrigger" | "deckNextUp" | "purePlay" | "filterFxA" | "filterFxB" | "learnedDrops">;
   has(selector: string): boolean;     // a visible element matches (lib/tourDom.ts findAnchor)
 }
 
@@ -74,11 +79,16 @@ export function readTourState(raw: unknown): TourState | null {
 /** A new install's state: ProfileChooser stores it when the profile is chosen; nothing is stored before that. */
 export const FRESH_TOUR_STATE: TourState = { tour: TOUR_ID, hints: false, card: "done", seen: [] };
 
-/** What main.tsx must store at launch, or null for "leave it". */
+/**
+ * What main.tsx must store at launch, or null for "leave it". An updated install starts on the first tour; one whose card
+ * was answered moves on to the next tour, with its switch and the tips it has seen; one whose card still waits stays
+ * (the owner, 2026-12-17: the 1.1 tour is offered only after the 1.0 one). A tour this build does not know starts over.
+ */
 export function initialTourState(stored: TourState | null, existingInstall: boolean): TourState | null {
-  if (stored?.tour === TOUR_ID) return null;
-  if (stored) return { tour: TOUR_ID, hints: stored.hints, card: "pending", seen: [] };
-  return existingInstall ? { tour: TOUR_ID, hints: true, card: "pending", seen: [] } : null;
+  if (!stored) return existingInstall ? { tour: TOUR_ORDER[0], hints: true, card: "pending", seen: [] } : null;
+  const at = (TOUR_ORDER as readonly string[]).indexOf(stored.tour);
+  if (at === TOUR_ORDER.length - 1 || (at >= 0 && stored.card === "pending")) return null;
+  return { tour: TOUR_ORDER[at + 1], hints: stored.hints, card: "pending", seen: stored.seen };
 }
 
 /** At launch, before the first render: an updated install is offered the tour; a fresh one stores nothing yet. */
@@ -153,13 +163,17 @@ export function tourHref(target: Extract<TourTarget, { kind: "go" }>, pathname: 
 const WHATS_NEW_EVENT = "cm:whats-new";
 const WALK_EVENT = "cm:tour-walk";
 
-/** Open the window «Τι νέο στην 1.0» (components/WhatsNewDialog.tsx). */
-export function openWhatsNew(): void {
-  window.dispatchEvent(new Event(WHATS_NEW_EVENT));
+/** Open the window «Τι νέο» (components/WhatsNewDialog.tsx) on this tour; without one, on the tour in progress. */
+export function openWhatsNew(tour?: string): void {
+  window.dispatchEvent(new CustomEvent(WHATS_NEW_EVENT, { detail: { tour: tour ?? null } }));
 }
 
-export function onWhatsNewRequest(listener: () => void): () => void {
-  const handle = () => listener();
+/** The listener gets the asked tour, or null for the tour in progress. */
+export function onWhatsNewRequest(listener: (tour: string | null) => void): () => void {
+  const handle = (event: Event) => {
+    const tour = ((event as CustomEvent).detail as { tour?: unknown } | null)?.tour;
+    listener(typeof tour === "string" && tour ? tour : null);
+  };
   window.addEventListener(WHATS_NEW_EVENT, handle);
   return () => window.removeEventListener(WHATS_NEW_EVENT, handle);
 }
