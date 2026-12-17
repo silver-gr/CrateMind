@@ -83,7 +83,7 @@ export const MENU_REASONS = {
 } as const;
 
 /** The ⓘ: opens the track's card, its facts and its profile. */
-export const INFO_ITEM = "Πληροφορίες και προφίλ του track";
+export const INFO_ITEM = "Πληροφορίες & προφίλ";
 
 /** «Καλλιτέχνης – τίτλος», or just the title (file name) without an artist. */
 export function trackLine(track: Pick<Track, "artist" | "title" | "file_name">): string {

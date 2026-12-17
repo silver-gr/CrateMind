@@ -212,7 +212,7 @@ export function phraseEntry(p: PhraseControls): MenuEntry {
 
 /**
  * The menu of a deck with a track loaded: eject, the same track on the other deck, then (two decks only) «Loop»,
- * «Key lock» and «Τονικότητα», then the track menu's «Προσθήκη σε set» · «Πληροφορίες και προφίλ του track» · «Κατάσταση» · «BPM» and
+ * «Key lock» and «Τονικότητα», then the track menu's «Προσθήκη σε set» · «Πληροφορίες & προφίλ» · «Κατάσταση» · «BPM» and
  * «Tracks του καλλιτέχνη» · «Εμφάνιση στη συλλογή» · «Εμφάνιση στον φάκελο» · «Αντιγραφή» (the owner, 2026-12-12: the
  * editor and the Library entry). Play, loads onto either deck, the place's own set, the analysis and «Προτάσεις» stay out.
  */

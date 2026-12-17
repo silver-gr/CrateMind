@@ -149,7 +149,7 @@ describe("a row of buttons", () => {
       { icon: Play, label: "Αναπαραγωγή", onSelect: noop },
       { face: "→ A", deck: "A", label: "Φόρτωση στο Deck A", disabled: true, reason: "παίζει", onSelect: noop },
       { face: "→ B", deck: "B", label: "Φόρτωση στο Deck B", onSelect: noop },
-      { icon: Info, label: "Πληροφορίες και προφίλ του track", onSelect: noop },
+      { icon: Info, label: "Πληροφορίες & προφίλ", onSelect: noop },
     ] },
     { type: "item", label: "Ανάλυση", onSelect: noop },
   ]);
@@ -159,7 +159,7 @@ describe("a row of buttons", () => {
     expect(tagOf(html, 'aria-label="Αναπαραγωγή"')).toContain("data-[highlighted]:bg-cm-cyan");
     expect(tagOf(html, ">→ A<")).toContain("data-[highlighted]:bg-cm-deck-a");
     expect(tagOf(html, ">→ B<")).toContain("data-[highlighted]:bg-cm-deck-b");
-    expect(html).toContain('aria-label="Πληροφορίες και προφίλ του track"');
+    expect(html).toContain('aria-label="Πληροφορίες &amp; προφίλ"');
   });
 
   test("the tooltip names the button, and says why a disabled one cannot act", () => {
