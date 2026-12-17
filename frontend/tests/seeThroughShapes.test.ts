@@ -293,9 +293,11 @@ test("the solid places keep the solid share and every part strength comes out as
   expect(watcher).toContain('attributeFilter: ["data-screen-solid", "data-deck-view-mix"]');
 });
 
-test("the full table's rows fade above the dock only in the Mac see-through, where WebKit keeps the header's blur (2026-12-14)", () => {
+test("the full table's rows fade above the dock only in the Mac see-through, whose header is then opaque (2026-12-17)", () => {
   const css = read("../src/index.css");
   expect(css).toContain(':root[data-see-through] [data-table-fade][data-at-bottom="false"] {');
+  // The mask stops the header's blur, so the rows would read through its glass: it lies over the page's own colour instead.
+  expect(css).toMatch(/:root\[data-see-through\] \[data-table-fade\] > \[data-table-head\] \{\n  background: linear-gradient\(var\(--cm-glass-strong\) 0 0\), var\(--cm-bg\);/);
   expect(read("../src/lib/scrollFades.ts")).toContain('const SELECTOR = ".scroll-fade, .scroll-fade-y, .scroll-fade-b, [data-table-fade]";');
   // The compact table already fades (scroll-fade-y); the full one carries no mask class of its own (Chromium's header blur).
   const table = read("../src/components/TrackTable.tsx");

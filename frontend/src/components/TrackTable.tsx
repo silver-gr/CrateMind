@@ -439,7 +439,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                       onClick={() => onSort(c.sortKey!)}
                       title={c.label}
                       aria-label={c.label}
-                      className={cn("flex min-w-0 cursor-pointer items-center gap-1 truncate transition-colors hover:text-cm-text", NARROW_COLUMNS.has(c.id) && "gap-0.5")}
+                      className={cn("flex min-w-0 cursor-pointer items-center gap-1 truncate transition-colors hover:text-cm-text", NARROW_COLUMNS.has(c.id) && "gap-0.5", c.id === "track" && "shrink-0")}
                     >
                       {headLabel(c.id, c.label)}
                       {active &&
