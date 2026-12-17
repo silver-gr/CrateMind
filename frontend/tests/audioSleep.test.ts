@@ -5,7 +5,7 @@ import { masterInput } from "../src/lib/audio/masterBus";
 import { engage, getFxRack, release, selectPreset, setAvailable } from "../src/lib/fxRack";
 import { noteDeckPlaying, resetLastPlayingDeck } from "../src/lib/lastPlayingDeck";
 import { registerDeckTransport, setTransportOwner, type DeckTransport } from "../src/lib/mix/deckTransport";
-import { dispatchMix, startMixSession } from "../src/lib/mix/mixSession";
+import { dispatchMix, getMixSession, startMixSession } from "../src/lib/mix/mixSession";
 import { noteWindowOpen } from "../src/lib/openWindows";
 import * as shared from "../src/lib/playbackAudio";
 import { setPref } from "../src/lib/prefs";
@@ -102,6 +102,13 @@ afterAll(() => {
 });
 
 describe("what is read", () => {
+  // These read the mix session and the decks' owners, which another file can leave behind: the files run in the file
+  // system's order, which differs between machines (2026-12-17: CI failed here, this Mac passed). Start from neither.
+  beforeEach(() => {
+    if (getMixSession().status !== "idle") { dispatchMix({ type: "stop", reason: "test" }); dispatchMix({ type: "stopped" }); }
+    setTransportOwner("A", null);
+    setTransportOwner("B", null);
+  });
   const transport = (patch: Record<string, unknown>) =>
     registerDeckTransport("B", () => ({ trackId: 1, ready: true, playing: false, media: { ended: false, seeking: false, error: null }, ...patch }) as unknown as DeckTransport);
   const on = (held = false) => KEYS.filter(key => readNeeds(held)[key]);

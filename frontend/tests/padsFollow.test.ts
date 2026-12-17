@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { StretchDeck } from "../src/lib/audio/stretchDeck";
 import { beatPosition, shiftByBeats, snapToBar, timeAfterBars, type BeatGrid } from "../src/lib/beatGrid";
 import { saveCuePadSlots } from "../src/lib/cuePads";
-import { registerDeckTransport } from "../src/lib/mix/deckTransport";
+import { registerDeckTransport, setTransportOwner } from "../src/lib/mix/deckTransport";
+import { dispatchMix, getMixSession } from "../src/lib/mix/mixSession";
 import { cuePadsFollowOf, ghostsFor } from "../src/lib/partCues";
 import { DEFAULT_PREFS, getPref, resetPrefs, setPref } from "../src/lib/prefs";
 import { createPreTriggerStore } from "../src/lib/preTriggerStore";
@@ -202,6 +203,13 @@ describe("moving suggestions on prepped pads", () => {
 });
 
 describe("queuePad's press-time destination", () => {
+  // These read the mix session and the decks' owners, which another file can leave behind: the files run in the file
+  // system's order, which differs between machines (2026-12-17: CI failed here, this Mac passed). Start from neither.
+  beforeEach(() => {
+    if (getMixSession().status !== "idle") { dispatchMix({ type: "stop", reason: "test" }); dispatchMix({ type: "stopped" }); }
+    setTransportOwner("A", null);
+    setTransportOwner("B", null);
+  });
   afterEach(resetPrefs);
 
   test("the queued ghost uses the engine's position at landing time and keeps that target", () => {

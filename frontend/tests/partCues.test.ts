@@ -1,10 +1,11 @@
 // «Τι προτείνουν τα pads» › «Μέρη του track» (djay Pro 6's Magic Cue Points): which parts win the empty pads, in what order,
 // what a saved cue blocks, «Σημεία μίξης» left exactly as before, and a queued pad press in each mode.
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import { saveCuePadSlots } from "../src/lib/cuePads";
-import { registerDeckTransport } from "../src/lib/mix/deckTransport";
+import { registerDeckTransport, setTransportOwner } from "../src/lib/mix/deckTransport";
+import { dispatchMix, getMixSession } from "../src/lib/mix/mixSession";
 import { cuePartCountOf, cueSuggestModeOf, ghostsFor, partCueSuggestions } from "../src/lib/partCues";
 import { phraseBlocks } from "../src/lib/phraseBlocks";
 import { resetPrefs, setPref } from "../src/lib/prefs";
@@ -140,6 +141,13 @@ describe("the two modes", () => {
 });
 
 describe("a queued pad press (Shift + pad) in each mode", () => {
+  // These read the mix session and the decks' owners, which another file can leave behind: the files run in the file
+  // system's order, which differs between machines (2026-12-17: CI failed here, this Mac passed). Start from neither.
+  beforeEach(() => {
+    if (getMixSession().status !== "idle") { dispatchMix({ type: "stop", reason: "test" }); dispatchMix({ type: "stopped" }); }
+    setTransportOwner("A", null);
+    setTransportOwner("B", null);
+  });
   afterEach(async () => { resetPrefs(); await teardown(); });
   // Intro, main from bar 16, break from 48, main from 64, closing from 96 (the pre-trigger tests' track).
   const plain = (startBar: number, bars: number, bass: boolean): StructureSection => ({ start_s: startBar * BAR, beats: bars * 4, bass, level: bass ? 0.8 : 0.3 });
