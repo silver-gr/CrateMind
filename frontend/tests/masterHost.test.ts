@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import type { MaximizerMeters } from "../src/lib/audio/maximizer";
 // Vite supplies this emitted module URL in-app (masterHost imports playbackAudio).
 mock.module("../src/lib/audio/peak-limiter.worklet.js?worker&url", () => ({ default: "/test/peak-limiter.worklet.js" }));
 mock.module("../src/lib/audio/master-tap.worklet.js?worker&url", () => ({ default: "/test/master-tap.worklet.js" }));
@@ -345,14 +346,13 @@ describe("VST3 slots host", () => {
       this.connections = this.connections.filter(other => other !== node);
     }
   }
-  class Ctx {
-    state = "running";
+  class Ctx extends EventTarget {
+    state: AudioContextState = "running";
     currentTime = 1;
     sampleRate = 48000;
     destination = new Node();
     audioWorklet = { addModule: async (_url: string) => {} };
     createGain() { return new Node(); }
-    addEventListener() {}
   }
   let taps: FakeTap[] = [];
   class FakeTap extends Node {
@@ -578,43 +578,115 @@ describe("VST3 slots host", () => {
     ]);
   });
 
-  test("the Maximizer leaves the bus inside the switch and comes back only after release()", async () => {
+  test("the Maximizer only publishes meters while inserted on a running context", async () => {
     const node = new Node();
     const active: boolean[] = [];
     let ready!: () => void;
+    let emitMeters!: (meters: MaximizerMeters) => void;
     const engine = {
       node, ready: new Promise<void>(resolve => { ready = resolve; }),
-      set() {}, setActive: (on: boolean) => { active.push(on); }, onMeters() {}, onError() {},
+      set() {}, setActive: (on: boolean) => { active.push(on); }, onError() {},
+      onMeters(callback: (meters: MaximizerMeters) => void) { emitMeters = callback; },
     };
-    spies.push(
-      spyOn(maximizerEngine, "loadMaximizer").mockImplementation(async () => new ArrayBuffer(8)),
-      spyOn(maximizerEngine, "createMaximizer").mockImplementation(() => { queueMicrotask(ready); return engine as never; }),
-    );
+    const createEngine = spyOn(maximizerEngine, "createMaximizer")
+      .mockImplementation(() => { queueMicrotask(ready); return engine as never; });
+    spies.push(spyOn(maximizerEngine, "loadMaximizer").mockImplementation(async () => new ArrayBuffer(8)), createEngine);
     const { input } = bus();
     const out = output();
     const settle = () => new Promise(resolve => setTimeout(resolve, 40));
-    setPref("maximizer", true);
-    maximizer.syncMaximizer();
-    await settle();
-    expect(input.connections).toEqual([node]); // inserted
-    await host.startMasterHost(paths);
+    const playing = { lufsOut: -9.1, limiterDb: -4, brickwallDb: -2 };
+    const rest = { lufsOut: -70, limiterDb: 0, brickwallDb: 0 };
+    const late = { lufsOut: -14, limiterDb: -2, brickwallDb: -1 };
+    const fresh = { lufsOut: -10.2, limiterDb: -3, brickwallDb: 0 };
+    const readings: (MaximizerMeters | null)[] = [];
+    const unsubscribe = maximizer.subscribeMaximizerMeters(next => readings.push(next));
+    const expectLatePacketIgnored = () => {
+      const count = readings.length;
+      emitMeters({ ...late });
+      expect(readings).toHaveLength(count);
+    };
+    try {
+      expect(readings).toEqual([null]);
+      setPref("maximizer", true);
+      maximizer.syncMaximizer();
+      await settle();
+      expect(input.connections).toEqual([node]);
+      emitMeters(playing);
+
+      const popupReadings: (MaximizerMeters | null)[] = [];
+      const closePopup = maximizer.subscribeMaximizerMeters(next => popupReadings.push(next));
+      try {
+        expect(popupReadings).toEqual([playing]);
+        emitMeters(rest);
+        expect(readings).toEqual([null, playing, rest]);
+      } finally {
+        closePopup();
+      }
+
+      await host.startMasterHost(paths);
+      expect(input.connections).toEqual([out]);
+      expect(active.at(-1)).toBe(false);
+      expect(readings).toEqual([null, playing, rest, null]);
+      expectLatePacketIgnored();
+      maximizer.syncMaximizer(); // a statechange or a pref write while the slots run
+
+      const [tap] = taps;
+      const postMessage = tap.port.postMessage;
+      let connectionsAtRelease: unknown[] | undefined;
+      spies.push(spyOn(tap.port, "postMessage").mockImplementationOnce(message => {
+        connectionsAtRelease = [...input.connections];
+        emitMeters({ ...late });
+        postMessage(message);
+      }));
+      const stopping = host.stopMasterHost();
+      expect(host.masterHostActive()).toBe(true); // still draining, although the status already says off
+      expect(input.connections).toEqual([out]);
+      expectLatePacketIgnored();
+      await stopping;
+      expect(host.masterHostActive()).toBe(false);
+      expect(connectionsAtRelease).toEqual([out]);
+      expect(readings).toEqual([null, playing, rest, null]);
+      await settle();
+      expect(input.connections).toEqual([node]);
+      expect(active.at(-1)).toBe(true); // re-activated: its DSP starts clean
+      expect(out.gain.value).toBe(1);
+      emitMeters(playing);
+      expect(readings.at(-1)).toEqual(playing);
+
+      ctx.state = "suspended";
+      expectLatePacketIgnored(); // a queued meter may arrive before the statechange event
+      ctx.dispatchEvent(new Event("statechange"));
+      expect(readings.at(-1)).toBeNull();
+      expectLatePacketIgnored();
+      ctx.state = "running";
+      ctx.dispatchEvent(new Event("statechange"));
+      expect(readings.at(-1)).toBeNull();
+      emitMeters(fresh);
+      expect(readings.at(-1)).toEqual(fresh);
+
+      setPref("maximizer", false);
+      maximizer.syncMaximizer();
+      await settle();
+      expect(input.connections).toEqual([out]);
+      expect(readings.at(-1)).toBeNull();
+      expectLatePacketIgnored();
+
+      setPref("maximizer", true);
+      maximizer.syncMaximizer();
+      await settle();
+      expect(input.connections).toEqual([node]);
+      emitMeters(playing);
+      expect(popupReadings).toEqual([playing, rest]);
+      expect(createEngine).toHaveBeenCalledTimes(1);
+    } finally {
+      ctx.state = "running";
+      setPref("maximizer", false);
+      maximizer.syncMaximizer();
+      await settle();
+      unsubscribe();
+    }
     expect(input.connections).toEqual([out]);
-    expect(active.at(-1)).toBe(false);
-    maximizer.syncMaximizer(); // a statechange or a pref write while the slots run
-    await settle();
-    expect(input.connections).toEqual([out]);
-    const stopping = host.stopMasterHost();
-    await new Promise(resolve => setTimeout(resolve, 20)); // in the drain, before release()
-    expect(input.connections).toEqual([out]);
-    await stopping;
-    await settle();
-    expect(input.connections).toEqual([node]);
-    expect(active.at(-1)).toBe(true); // re-activated: its DSP starts clean
-    expect([out.gain.value]).toEqual([1]);
-    setPref("maximizer", false);
-    maximizer.syncMaximizer();
-    await settle();
-    expect(input.connections).toEqual([out]);
+    expect(readings).toEqual([null, playing, rest, null, playing, null, fresh, null, playing, null]);
   });
 });
 

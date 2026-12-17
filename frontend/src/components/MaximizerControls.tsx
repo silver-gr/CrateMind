@@ -1,9 +1,9 @@
-import { useId } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { toast } from "sonner";
 import { usePref } from "../lib/prefs";
 import { unlockPlaybackAudio } from "../lib/playbackAudio";
 import { useMasterHostState } from "../lib/masterHost";
-import { CEILING_RANGE, TARGET_RANGE, useMaximizerMeters } from "../lib/useMaximizer";
+import { CEILING_RANGE, TARGET_RANGE, subscribeMaximizerMeters } from "../lib/useMaximizer";
 import type { MaximizerMeters } from "../lib/audio/maximizer";
 import { Slider } from "./ui/slider";
 import { Switch } from "./ui/switch";
@@ -17,30 +17,58 @@ const GR_SPAN_DB = 12;
 /** Limiter plus brickwall gain reduction, in dB (≥ 0). */
 const reductionDb = (meters: MaximizerMeters | null) => meters ? Math.max(0, -(meters.limiterDb + meters.brickwallDb)) : 0;
 
-/** Thin gain-reduction bar, growing from the right. A leaf: only it re-renders with the ~30 Hz meters. */
+/** Thin gain-reduction bar, growing from the right. Meter packets update the fill without React commits. */
 export function MaximizerReductionBar({ className = "" }: { className?: string }) {
-  const scale = Math.min(1, reductionDb(useMaximizerMeters()) / GR_SPAN_DB);
+  const fill = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = fill.current;
+    if (!el) return;
+    let shown: string | undefined;
+    el.style.transition = "none";
+    const unsubscribe = subscribeMaximizerMeters(meters => {
+      const scale = Math.min(1, reductionDb(meters) / GR_SPAN_DB);
+      const transform = `scaleX(${scale.toFixed(3)})`;
+      if (transform !== shown) el.style.transform = shown = transform;
+    });
+    // Apply the seeded transform before restoring the transition for subsequent packets.
+    void el.offsetWidth;
+    el.style.transition = "";
+    return unsubscribe;
+  }, []);
   return (
     <span aria-hidden className={`relative block h-1 overflow-hidden rounded-full bg-cm-track ${className}`}>
-      <span className="absolute inset-0 origin-right bg-cm-amber transition-transform duration-150 ease-out motion-reduce:transition-none"
-        style={{ transform: `scaleX(${scale.toFixed(3)})` }} />
+      <span ref={fill} className="absolute inset-0 origin-right bg-cm-amber transition-transform duration-150 ease-out motion-reduce:transition-none"
+        style={{ transform: "scaleX(0.000)" }} />
     </span>
   );
 }
 
-function MeterReadout() {
-  const meters = useMaximizerMeters();
-  const loudness = meters && meters.lufsOut > -69.9 ? `${meters.lufsOut.toFixed(1)} LUFS` : "—";
+export function MeterReadout() {
+  const reduction = useRef<HTMLSpanElement>(null);
+  const loudness = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const reductionEl = reduction.current;
+    const loudnessEl = loudness.current;
+    if (!reductionEl || !loudnessEl) return;
+    let shownReduction: string | undefined;
+    let shownLoudness: string | undefined;
+    return subscribeMaximizerMeters(meters => {
+      const nextReduction = meters ? `${reductionDb(meters).toFixed(1)} dB` : "—";
+      const nextLoudness = meters && meters.lufsOut > -69.9 ? `${meters.lufsOut.toFixed(1)} LUFS` : "—";
+      if (nextReduction !== shownReduction) reductionEl.textContent = shownReduction = nextReduction;
+      if (nextLoudness !== shownLoudness) loudnessEl.textContent = shownLoudness = nextLoudness;
+    });
+  }, []);
   return (
     <div className="space-y-1.5 text-2xs text-cm-muted">
       <div className="flex items-baseline justify-between gap-2">
         <span>Μείωση στάθμης</span>
-        <span className="font-mono tabular-nums text-cm-text">{meters ? `${reductionDb(meters).toFixed(1)} dB` : "—"}</span>
+        <span ref={reduction} className="font-mono tabular-nums text-cm-text" />
       </div>
       <MaximizerReductionBar />
       <div className="flex items-baseline justify-between gap-2">
         <span>Ένταση εξόδου</span>
-        <span className="font-mono tabular-nums text-cm-text">{loudness}</span>
+        <span ref={loudness} className="font-mono tabular-nums text-cm-text" />
       </div>
     </div>
   );

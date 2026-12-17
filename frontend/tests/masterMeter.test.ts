@@ -1,7 +1,9 @@
-import { describe, expect, spyOn, test } from "bun:test";
+import { describe, expect, mock, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { act, createElement, type ReactElement } from "react";
+import { act, createElement, Profiler, StrictMode, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import type { Maximizer, MaximizerMeters } from "../src/lib/audio/maximizer";
 import { DB_FLOOR, registerDeck } from "../src/lib/deckTelemetry";
 import { noteDeckPlaying, resetLastPlayingDeck } from "../src/lib/lastPlayingDeck";
 import { FALL_DB_PER_S, LIM_HOLD_MS, PEAK_HOLD_MS, SILENT_CHANNEL, limUntil, meterShare, peakDb, stepChannel } from "../src/lib/masterMeter";
@@ -220,6 +222,169 @@ async function withMeter(node: ReactElement, body: (rig: Rig) => Promise<void> |
     }
   }
 }
+
+/** Count actual assignments, including writes of the same visible value. */
+function watchWrites<T extends object, K extends keyof T>(target: T, key: K) {
+  const descriptor = Object.getOwnPropertyDescriptor(target, key)!;
+  let value = target[key];
+  const write = mock((next: T[K]) => { value = next; });
+  Object.defineProperty(target, key, { configurable: true, enumerable: descriptor.enumerable, get: () => value, set: write });
+  return { write, restore: () => Object.defineProperty(target, key, { ...descriptor, value }) };
+}
+
+const MAX_DOM_TEST = "MAX packets update both meter bars and readouts without React commits";
+const MAX_DOM_DONE = "MAX DOM regression completed";
+test(MAX_DOM_TEST, async () => {
+  // The Maximizer keeps its engine and failed state for the life of the process.
+  if (process.env.CRATEMIND_MAX_DOM_CHILD !== "1") {
+    const child = Bun.spawnSync([process.execPath, "test", "./tests/masterMeter.test.ts", "--test-name-pattern", MAX_DOM_TEST], {
+      cwd: import.meta.dir + "/..",
+      env: { ...process.env, CRATEMIND_MAX_DOM_CHILD: "1" },
+      stdout: "pipe", stderr: "pipe", timeout: 8000,
+    });
+    const output = child.stdout.toString();
+    if (child.exitCode !== 0 || !output.split(/\r?\n/).includes(MAX_DOM_DONE)) {
+      throw new Error(`MAX DOM child exited ${child.exitCode}\n${output}${child.stderr.toString()}`);
+    }
+    return;
+  }
+
+  const controls = await import("../src/components/MaximizerControls");
+  const { MaximizerReductionBar } = controls;
+  const { syncMaximizer } = await import("../src/lib/useMaximizer");
+  const virtual = await import("virtual:maximizer-engine");
+  const playback = await import("../src/lib/playbackAudio");
+  const bus = await import("../src/lib/audio/masterBus");
+  const prefs = await import("../src/lib/prefs");
+  const { preferenceStorage } = await import("../src/lib/preferenceStorage");
+  const { toast } = await import("sonner");
+  const ctx = Object.assign(new EventTarget(), { state: "running" }) as AudioContext;
+  let emit!: (packet: MaximizerMeters) => void;
+  let fail!: () => void;
+  const engine: Maximizer = {
+    node: {} as AudioWorkletNode, ready: Promise.resolve(), set() {}, setActive() {},
+    onMeters(callback) { emit = callback; },
+    onError(callback) { fail = callback; },
+  };
+  const inserted = Promise.withResolvers<void>();
+  const insert = spyOn(bus, "setMasterInsert").mockImplementation((_ctx, node) => {
+    if (node === engine.node) inserted.resolve();
+  });
+  const errorToast = spyOn(toast, "error").mockReturnValue(0);
+  const spies = [
+    insert, errorToast,
+    spyOn(playback, "playbackContext").mockReturnValue(ctx),
+    spyOn(bus, "withMasterDip").mockImplementation(async (_ctx, atSilence) => { await atSilence(); }),
+    spyOn(virtual, "loadMaximizer").mockResolvedValue(new ArrayBuffer(8)),
+    spyOn(virtual, "createMaximizer").mockReturnValue(engine),
+    spyOn(preferenceStorage, "getItem").mockReturnValue(null),
+    spyOn(preferenceStorage, "setItem").mockImplementation(() => {}),
+  ];
+
+  let commits = 0;
+  const onRender = () => { commits++; };
+  const view = (showBar: boolean, showReadout: boolean, className = "") => createElement(StrictMode, null,
+    createElement(Profiler, { id: "MAX", onRender },
+      showBar ? createElement(MaximizerReductionBar, { className }) : null,
+      showReadout ? createElement(controls.MeterReadout) : null));
+  const preseed = { lufsOut: -9.1, limiterDb: -4, brickwallDb: -2 };
+  const rest = { lufsOut: -70, limiterDb: 0, brickwallDb: 0 };
+  const threshold = { lufsOut: -69.9, limiterDb: -4, brickwallDb: -2 };
+  const capped = { lufsOut: -9.1, limiterDb: -12, brickwallDb: -1 };
+  const send = (packet: MaximizerMeters) => act(() => { emit(packet); });
+
+  try {
+    prefs.setPref("maximizer", true);
+    syncMaximizer();
+    await inserted.promise;
+    expect(renderToString(createElement(MaximizerReductionBar))).toContain('style="transform:scaleX(0.000)"');
+    emit(preseed);
+    await withMeter(view(true, false), async rig => {
+      const bars = () => rig.find(el => "transform" in el.style);
+      const readouts = () => rig.find(el => el.attributes.get("class")?.includes("tabular-nums") ?? false);
+      const display = () => [...bars().map(el => el.style.transform), ...readouts().map(el => el.textContent)];
+      const expected = (transform: string, gain: string, loudness: string) => [transform, transform, gain, loudness];
+
+      expect(commits).toBe(1);
+      expect(display()).toEqual(["scaleX(0.500)"]);
+      await rig.render(view(true, false, "w-full"));
+      expect(commits).toBe(2);
+      expect(display()).toEqual(["scaleX(0.500)"]);
+      // Check the standalone bar first, so React subscriptions fail at the commit counter.
+      await send({ ...preseed });
+      expect(commits).toBe(2);
+
+      await rig.render(view(true, true, "w-full"));
+      expect(display()).toEqual(expected("scaleX(0.500)", "6.0 dB", "-9.1 LUFS"));
+      const watches = [
+        ...bars().map(el => watchWrites(el.style, "transform")),
+        ...readouts().map(el => watchWrites(el, "textContent")),
+      ];
+      const counts = () => watches.map(({ write }) => write.mock.calls.length);
+      try {
+        const mounted = commits;
+        for (let i = 0; i < 96; i++) {
+          const jitter = i / 25_000;
+          await send({ ...preseed, lufsOut: -9.1 - jitter, limiterDb: -4 - jitter });
+          expect(display()).toEqual(expected("scaleX(0.500)", "6.0 dB", "-9.1 LUFS"));
+        }
+        expect(counts()).toEqual([0, 0, 0, 0]);
+        expect(commits).toBe(mounted);
+
+        for (let i = 0; i < 96; i++) {
+          const gain = 1.5 + i % 10;
+          const lufs = -20 - i / 10;
+          await send({ lufsOut: lufs, limiterDb: 0.5 - gain, brickwallDb: -0.5 });
+          expect(display()).toEqual(expected(`scaleX(${(gain / 12).toFixed(3)})`, `${gain.toFixed(1)} dB`, `${lufs.toFixed(1)} LUFS`));
+        }
+        expect(counts()).toEqual([96, 96, 96, 96]);
+        expect(commits).toBe(mounted);
+
+        await send(rest);
+        expect(display()).toEqual(expected("scaleX(0.000)", "0.0 dB", "—"));
+        const resting = counts();
+        await send(threshold);
+        expect(display()).toEqual(expected("scaleX(0.500)", "6.0 dB", "—"));
+        expect(counts()).toEqual(resting.map((count, i) => i === 3 ? count : count + 1));
+        await send(capped);
+        expect(display()).toEqual(expected("scaleX(1.000)", "13.0 dB", "-9.1 LUFS"));
+        const limited = counts();
+        await send({ ...capped, lufsOut: -8.1 });
+        expect(display()).toEqual(expected("scaleX(1.000)", "13.0 dB", "-8.1 LUFS"));
+        expect(counts()).toEqual(limited.map((count, i) => i === 3 ? count + 1 : count));
+        expect(commits).toBe(mounted);
+
+        await rig.render(view(false, true));
+        const onlyReadout = counts();
+        await send(rest);
+        expect(display()).toEqual(["scaleX(0.000)", "0.0 dB", "—"]);
+        expect(counts()).toEqual(onlyReadout.map((count, i) => i === 0 ? count : count + 1));
+        await rig.render(view(false, false));
+        const unmounted = counts();
+        await send(preseed);
+        expect(counts()).toEqual(unmounted);
+      } finally {
+        for (const watch of watches) watch.restore();
+      }
+
+      await rig.render(view(true, true));
+      expect(display()).toEqual(expected("scaleX(0.500)", "6.0 dB", "-9.1 LUFS"));
+      const remounted = commits;
+      await act(fail);
+      expect(insert).toHaveBeenLastCalledWith(ctx, null);
+      expect(prefs.getPref("maximizer")).toBe(false);
+      expect(display()).toEqual(expected("scaleX(0.000)", "—", "—"));
+      await send(capped);
+      expect(display()).toEqual(expected("scaleX(0.000)", "—", "—"));
+      await act(fail);
+      expect(errorToast.mock.calls).toEqual([["Το Maximizer δεν είναι διαθέσιμο."]]);
+      expect(commits).toBe(remounted);
+    });
+  } finally {
+    for (const spy of spies) spy.mockRestore();
+  }
+  console.log(MAX_DOM_DONE);
+}, 10_000);
 
 describe("the meters rest while nothing sounds", () => {
   /** The master meter over a bus whose levels the test sets. */

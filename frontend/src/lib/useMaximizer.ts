@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
 import { DEFAULT_PREFS, getPref, setPref, usePref } from "./prefs";
 import { playbackContext } from "./playbackAudio";
@@ -21,20 +21,22 @@ const levels = () => ({
   ceilingDb: clamp(getPref("maximizerCeilingDb"), CEILING_RANGE, DEFAULT_PREFS.maximizerCeilingDb),
 });
 
-// ~30 Hz meter store; null while the Maximizer is not processing. Only leaf meter elements subscribe.
+// The ~30 Hz meter stream updates leaf elements directly. React commits for the persistent MAX bar
+// compete with navigation on the main thread. The snapshot is null while the Maximizer is not processing.
 let meters: MaximizerMeters | null = null;
-const listeners = new Set<() => void>();
+const listeners = new Set<(next: MaximizerMeters | null) => void>();
 function publish(next: MaximizerMeters | null) {
   if (next === meters) return;
   meters = next;
-  listeners.forEach(listener => listener());
+  listeners.forEach(listener => listener(next));
 }
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-};
-const getMeters = () => meters;
-export const useMaximizerMeters = () => useSyncExternalStore(subscribe, getMeters, getMeters);
+
+export function subscribeMaximizerMeters(listener: (next: MaximizerMeters | null) => void): () => void {
+  const subscription = (next: MaximizerMeters | null) => listener(next);
+  listeners.add(subscription);
+  subscription(meters);
+  return () => { listeners.delete(subscription); };
+}
 
 // One engine per session, never disposed: toggling only bypasses it and takes it off the bus.
 let engine: Maximizer | null = null;
@@ -81,7 +83,9 @@ async function create(ctx: AudioContext) {
   // init() stalls the render thread for tens of ms: it happens while the bus is silent.
   await withMasterDip(ctx, async () => {
     const created = engine = createMaximizer(ctx, wasm);
-    created.onMeters(next => { if (inserted && engine === created) publish(next); });
+    created.onMeters(next => {
+      if (inserted && engine === created && ctx.state === "running") publish(next);
+    });
     created.onError(() => fail(ctx));
     created.ready.then(() => {
       engineReady = true;
