@@ -326,6 +326,23 @@ describe("abort and cancellation", () => {
     expect(r.reason).toBe("rate-changed");
   });
 
+  test("a one-step flicker of a controller pitch fader on the outgoing deck is not a tempo change", () => {
+    // The 14-bit centre sits between two values one step apart; at an 8% range that is about 1e-5 of rate.
+    const r = arm(mixPlan());
+    A().playbackRate = 1 + (2 / 16383) * 0.08;
+    at(15);
+    expect(r.reason).toBeNull();
+    expect(r.state).not.toBe("aborted");
+  });
+
+  test("one MSB step of the pitch fader at an 8% range still aborts", async () => {
+    const r = arm(mixPlan());
+    A().playbackRate = 1 + (2 * 128 / 16383) * 0.08;
+    at(15);
+    expect(await r.done).toBe("aborted");
+    expect(r.reason).toBe("rate-changed");
+  });
+
   test("dispose twice is safe and cancels timers, listeners, the pending start, automation and the loop", async () => {
     const r = arm(mixPlan());
     clock = 12;

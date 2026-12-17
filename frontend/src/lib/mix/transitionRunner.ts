@@ -61,7 +61,10 @@ const ELEMENT_EARLY = 0.3;
 const TICK_MS = 250;
 const RAMP_TICK_MS = 50;
 const MIN_TICK_MS = 5;
-const RATE_EPS = 1e-6;
+// The arm check's own tolerance. At 1e-6 the controller's pitch fader resting at centre, flickering one 14-bit step
+// (about 1e-5 of rate at an 8% range), aborted and re-armed an armed transition every quarter second for a minute
+// (the owner's set of 2026-12-17). A real fader move is 6e-4 or more and still aborts.
+const RATE_EPS = 1e-4;
 const SEEK_EPS = 0.001;
 
 const OWNER = "mix";
