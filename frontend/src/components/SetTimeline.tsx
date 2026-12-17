@@ -527,7 +527,7 @@ export default function SetTimeline({
                 )}
                 {writtenKey(row.track) && writtenKey(next.track) && (
                   <SmartChip tone="violet" className="px-2 py-0.5">
-                    {writtenKey(row.track)} → {writtenKey(next.track)}
+                    {formatKey(writtenKey(row.track))} → {formatKey(writtenKey(next.track))}
                   </SmartChip>
                 )}
                 {pairWarns.map(w => (

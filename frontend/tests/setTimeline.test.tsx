@@ -294,3 +294,14 @@ test("the row's end controls show only under the pointer or the focus, over the 
     expect(actions).toContain(part);
   }
 });
+
+test("the pair row's key chip writes the files' tags as the rows' own badges do, in Camelot (2026-12-17)", () => {
+  const noop = () => {};
+  const html = (from: string, to: string) => renderToString(
+    <SetTimeline rows={[from, to].map((key_text, i) => ({ ...rows[i], track: { ...rows[i].track, id: 7 + i, key_text } }))}
+      pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop} onBridge={noop} />,
+  ).replaceAll("<!-- -->", "");
+  expect(html("G#", "Dm")).toContain("4B → 7A");
+  expect(html("D", "D#m")).toContain("10B → 2A");
+  expect(html("6m", "3d")).toContain("1A → 10B"); // Open Key
+});
