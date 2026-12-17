@@ -351,9 +351,9 @@ FOLLOWUP_ROUTES = [{
      "backend/tests/test_recordings.py::test_retry_is_idempotent_and_a_gap_or_bad_length_is_refused"),
     ("/api/recordings/{rid}/stop", "backend/tests/test_recordings.py::test_round_trip_writes_a_valid_wav_in_the_export_folder"),
 )] + [{
-    # «Πακέτο για YouTube» (services/set_video.py): lists the recordings of the export folder, reads their chapters
-    # from play_events and their waveform, and makes an MP4 of one as a NEW file beside it (never an overwrite; the
-    # recording itself is only read). Never audio sources, tags, the catalog's rows or djay files.
+    # «Πακέτο για YouTube»: reads chapters from play_events and decodes recordings from the export folder,
+    # with envelopes cached beside the catalog in its cache directory. Artwork is kept in the app's local
+    # set-video-art folder. Renders create new files in the guarded export folder and only read the recordings.
     "method": method,
     "path": path,
     "profiles": ["web", "desktop-core"],
@@ -364,13 +364,16 @@ FOLLOWUP_ROUTES = [{
     ("GET", "/api/recordings/files", "backend/tests/test_set_video.py::test_a_recording_keeps_its_start_beside_it_and_is_listed"),
     ("GET", "/api/recordings/files/{name}/tracklist",
      "backend/tests/test_set_video.py::test_tracklist_from_the_plays_heard_inside_the_recording"),
-    ("GET", "/api/recordings/files/{name}/waveform",
-     "backend/tests/test_set_video.py::test_the_routes_make_the_waveform_and_a_video_and_stop_it"),
+    ("GET", "/api/recordings/files/{name}/envelope",
+     "backend/tests/test_set_video.py::test_envelope_reads_without_writing_to_export_folder"),
     ("POST", "/api/recordings/files/{name}/video",
-     "backend/tests/test_set_video.py::test_the_routes_make_the_waveform_and_a_video_and_stop_it"),
-    ("GET", "/api/recordings/video", "backend/tests/test_set_video.py::test_the_routes_make_the_waveform_and_a_video_and_stop_it"),
-    ("DELETE", "/api/recordings/video",
-     "backend/tests/test_set_video.py::test_the_routes_make_the_waveform_and_a_video_and_stop_it"),
+     "backend/tests/test_set_video.py::test_the_route_stops_a_running_render"),
+    ("GET", "/api/recordings/video", "backend/tests/test_set_video.py::test_the_route_stops_a_running_render"),
+    ("DELETE", "/api/recordings/video", "backend/tests/test_set_video.py::test_the_route_stops_a_running_render"),
+    ("GET", "/api/recordings/art", "backend/tests/test_set_video_art.py::test_art_routes_and_guards"),
+    ("POST", "/api/recordings/art", "backend/tests/test_set_video_art.py::test_art_routes_and_guards"),
+    ("GET", "/api/recordings/art/{id}", "backend/tests/test_set_video_art.py::test_art_routes_and_guards"),
+    ("DELETE", "/api/recordings/art/{id}", "backend/tests/test_set_video_art.py::test_art_routes_and_guards"),
 )] + [{
     # «Αναφορά ηχογράφησης» (services/recording_review.py): lists the recordings of the export folder, measures one
     # read-only with ffmpeg and keeps the measurement as a JSON file in CrateMind's own cache folder; the report reads

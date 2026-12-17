@@ -520,6 +520,17 @@ describe("rows and wiring", () => {
     expect(palette).toContain("setSearch(before)");
   });
 
+  test("«Πακέτο για YouTube…» is a «Πλοήγηση» row that opens the window on the newest recording, found by its words", () => {
+    const palette = read("../src/components/CommandPalette.tsx");
+    expect(palette).toContain('const SET_VIDEO_TITLE = "Πακέτο για YouTube…";');
+    expect(palette).toContain('const SET_VIDEO_KEYWORDS = ["youtube", "βίντεο", "εγγραφή", "κεφάλαια", "λίστα με χρόνους", "εξώφυλλο"];');
+    expect(palette).toContain("<CommandItem value={SET_VIDEO_TITLE} keywords={SET_VIDEO_KEYWORDS} onSelect={() => { setOpen(false); openSetVideo(); }}>");
+    const navigation = palette.slice(palette.indexOf('<CommandGroup heading="Πλοήγηση">'), palette.indexOf('<CommandGroup heading="Συλλογή">'));
+    expect(navigation).toContain("openSetVideo()");
+    // Its words count as a page's, so «youtube» never goes to a track first.
+    expect(palette).toMatch(/const EXTRA_PAGE_NAMES = \[[\s\S]*?\[SET_VIDEO_TITLE, \.\.\.SET_VIDEO_KEYWORDS\],[\s\S]*?\];/);
+  });
+
   test("Enter on a track opens it in the Library, which reads ?track= and drops it", () => {
     const library = read("../src/pages/Library.tsx");
     expect(library).toContain('const trackParam = params.get("track");');

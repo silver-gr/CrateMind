@@ -19,6 +19,9 @@ import type { IntroLeadEntry } from "./transitions/introLead";
 import type { MixExit } from "./mixPoint";
 import { deckViewLayoutOf, type DeckViewLayout } from "./deckView";
 import { AUTO_GAIN_TARGET_DEFAULT, normalizeAutoGainTarget } from "./playbackLoudness";
+import {
+  SET_VIDEO_DEFAULTS, normalizeSetVideoPrefs, normalizeSetVideoValues, type BoxPlace, type CoverStyle, type MotionEvery,
+} from "./setVideoCovers";
 
 export type LibraryProfile = "dj" | "therapy";
 /** One deck's saved effect: preset id, amount 0..1, and BEATS indexes by preset id (non-default entries only). */
@@ -156,6 +159,14 @@ export interface Prefs {
   oscPort: number; // its UDP port, 1024..65535
   analyzeOnLoad: boolean; // «Ανάλυση στη φόρτωση»: a track never analysed is analysed when it is loaded on a deck (lib/useAnalyzeOnLoad.ts)
   whatsNew: WhatsNewPrefs | null; // «Τι νέο»: the tour in progress and its state (lib/tour.ts TOUR_ORDER); null = never initialised (read it through lib/tour.ts readTourState)
+  // «Πακέτο για YouTube» (components/SetVideoDialog.tsx, lib/setVideoCovers.ts normalises them on read): the last choices
+  setVideoStyle: CoverStyle; // «Στυλ εξωφύλλου»
+  setVideoDjName: string; // «Όνομα DJ», as typed, at most 60 characters
+  setVideoGround: string; // «Φόντο»: "style" or the id (16 hex) of one of «Τα αρχεία μου»
+  setVideoLogo: string; // «Λογότυπο» of «Δικά μου γραφικά»: "cratemind", "none" or an image's id
+  setVideoBox: string; // «Κινούμενο κουτί»: "none" or an id
+  setVideoBoxPlace: BoxPlace; // its «Θέση»
+  setVideoMotionEvery: MotionEvery; // «Κίνηση φόντου»: after the first minute a background loop runs every 300 s or 120 s
 }
 
 /** One set's «Ρολόι βραδιάς» plan: "HH:MM" start, optional "HH:MM" slot end, the overlap of each mix in seconds. */
@@ -271,6 +282,7 @@ export const DEFAULT_PREFS: Prefs = {
   oscPort: 9000,
   analyzeOnLoad: false,
   whatsNew: null,
+  ...SET_VIDEO_DEFAULTS,
 };
 
 /**
@@ -329,6 +341,7 @@ export function applyRemotePrefs(values: Partial<Prefs>): void {
   const current = read();
   if ("librarySplitPart" in values && values.librarySplitPart !== "tag") values = { ...values, librarySplitPart: "set" };
   if ("autoGainTargetLufs" in values) values = { ...values, autoGainTargetLufs: normalizeAutoGainTarget(values.autoGainTargetLufs) };
+  values = { ...values, ...normalizeSetVideoValues(values) };
   if (Object.entries(values).every(([key, value]) => Object.is(current[key as keyof Prefs], value))) return;
   const next = { ...current, ...values };
   cache = next;
@@ -360,6 +373,7 @@ function read(): Prefs {
       learnedDrops: stored?.learnedDrops === true,
       seeThrough: normalizeSeeThrough(stored?.seeThrough),
       librarySplitPart: stored?.librarySplitPart === "tag" ? "tag" : "set",
+      ...normalizeSetVideoPrefs(stored),
     };
   } catch {
     cache = { ...DEFAULT_PREFS };

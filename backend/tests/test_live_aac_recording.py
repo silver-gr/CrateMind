@@ -454,7 +454,7 @@ def test_the_youtube_package_and_the_review_read_recorder_made_files(tmp_path, m
     still = tmp_path / "still.png"
     subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=64x36", "-frames:v", "1", str(still)],
                    check=True)
-    command = set_video.video_command(FFMPEG, still, first, tmp_path / "video.mp4", ["-c:v", "mpeg4"], _seconds(first))
+    command = set_video.mux_command(FFMPEG, tmp_path / "timeline.txt", first, tmp_path / "video.mp4", True)
     assert "-c:a" in command and command[command.index("-c:a") + 1] == "copy"
     video = tmp_path / "video.mp4"
     made = subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=64x36:r=2", "-i", str(first),

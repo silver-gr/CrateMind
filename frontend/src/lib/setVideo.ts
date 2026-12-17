@@ -1,7 +1,8 @@
-// «Πακέτο για YouTube»: a set recording's tracklist as YouTube chapters and an MP4 of the recording with one still picture
-// (backend services/set_video.py). The window is components/SetVideoDialog.tsx, mounted once in AppShell and opened
-// only through `openSetVideo` (the recording's toast and «Ιστορικό»). Nothing here is uploaded anywhere.
-import type { RecordingVideoStatus } from "./types";
+// «Πακέτο για YouTube»: a set recording's tracklist as YouTube chapters and an MP4 of the recording over a cover the page
+// draws (lib/setVideoCovers.ts; backend services/set_video.py). The window is components/SetVideoDialog.tsx, mounted
+// once in AppShell and opened only through `openSetVideo` (the recording's toast, «Ιστορικό» and ⌘K). Nothing here is
+// uploaded anywhere.
+import type { RecordingFile, RecordingVideoStatus } from "./types";
 
 const SET_VIDEO_EVENT = "cm:set-video";
 
@@ -80,122 +81,91 @@ export function lengthText(seconds: number | null): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 }
 
-/** «9 Δεκεμβρίου 2026», the day a recording started (local), or "" without one. */
-export function dayText(iso: string | null): string {
+/** «17.12.2026», the cover's date: the day a recording started (local), or "" without one. */
+export function coverDate(iso: string | null): string {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("el-GR", { day: "numeric", month: "long", year: "numeric" }).format(date);
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${two(date.getDate())}.${two(date.getMonth() + 1)}.${date.getFullYear()}`;
 }
 
-/** A recording in the picker: its day and time, its length and its audio. */
-export function recordingLabel(file: { file: string; seconds: number | null; started_at: string | null; audio: "aac" | "wav" }): string {
+// The name the recorder gives (backend recorder.RECORDING_NAME); any other name is one he gave the file.
+const RECORDER_NAME = /^CrateMind-recording-[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}(-[0-9]+)?\.(wav|m4a)$/;
+
+/** True for a recording he renamed (or copied under another name). */
+export function isRenamedRecording(file: string): boolean {
+  return !RECORDER_NAME.test(file);
+}
+
+/** A recording in the picker: a renamed file's own name first (always), its day and time when known, its length and
+ *  its audio. A recorder's name is not repeated when the day and time say the same. */
+export function recordingLabel(file: Pick<RecordingFile, "file" | "seconds" | "started_at" | "audio">): string {
   const date = file.started_at ? new Date(file.started_at) : null;
   const when = date && !Number.isNaN(date.getTime())
     ? new Intl.DateTimeFormat("el-GR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(date)
-    : file.file;
-  return [when, lengthText(file.seconds), file.audio === "aac" ? "AAC" : "WAV"].filter(Boolean).join(" · ");
+    : null;
+  const renamed = isRenamedRecording(file.file);
+  return [renamed ? file.file : null, when ?? (renamed ? null : file.file), lengthText(file.seconds), file.audio === "aac" ? "AAC" : "WAV"]
+    .filter(Boolean).join(" · ");
 }
 
-/** The line under «Δημιουργία βίντεο»: what happens to the sound. */
+/** The recordings the filter above the picker leaves (by file name, any case), the chosen one always kept. */
+export function filterRecordings(files: RecordingFile[], filter: string, chosen: string | null): RecordingFile[] {
+  const words = filter.trim().toLocaleLowerCase("el").split(/\s+/).filter(Boolean);
+  if (!words.length) return files;
+  return files.filter(entry => entry.file === chosen || words.every(word => entry.file.toLocaleLowerCase("el").includes(word)));
+}
+
+/** The line under «Δημιουργία βίντεο»: what happens to the sound. An M4A is copied only when it holds AAC. */
 export function audioNote(audio: "aac" | "wav"): string {
   return audio === "aac"
-    ? "Ο ήχος μπαίνει στο βίντεο όπως είναι, χωρίς νέα κωδικοποίηση."
+    ? "Αν ο ήχος της εγγραφής είναι AAC, μπαίνει στο βίντεο όπως είναι, χωρίς νέα κωδικοποίηση· αλλιώς γίνεται AAC 320 kbps. Το αρχείο σου μένει όπως είναι."
     : "Η εγγραφή είναι WAV, που δεν χωρά σε MP4: ο ήχος γίνεται AAC 320 kbps στο βίντεο. Το WAV μένει όπως είναι.";
 }
 
-/** What the video's progress line says. */
+const SHIFT_LIMIT_S = 3600;
+const SHIFT_TEXT = /^[+\-\u2212]?\d+(?:[.,]\d+)?$/;
+
+/** The «Μετατόπιση (δευτ.)» field as seconds: empty is 0, a comma is a decimal point, a minus may be typed as «−»;
+ *  null when it is not a number of seconds within an hour either way. */
+export function parseShift(text: string): number | null {
+  const value = text.trim();
+  if (!value) return 0;
+  if (!SHIFT_TEXT.test(value)) return null;
+  const seconds = Number(value.replace("\u2212", "-").replace(",", "."));
+  return Number.isFinite(seconds) && Math.abs(seconds) <= SHIFT_LIMIT_S ? seconds : null;
+}
+
+/** Why the typed shift is not used, in Greek, or null. */
+export function shiftProblem(text: string): string | null {
+  return parseShift(text) === null ? "Γράψε δευτερόλεπτα, από −3600 έως 3600 (π.χ. −12 ή 4,5)." : null;
+}
+
+/** «0,8 GB» or «640 MB», the size a video is expected to reach. */
+export function sizeText(bytes: number): string {
+  const number = (value: number, digits: number) => new Intl.NumberFormat("el-GR", { maximumFractionDigits: digits }).format(value);
+  return bytes >= 1e9 ? `${number(bytes / 1e9, 1)} GB` : `${number(Math.max(1, Math.round(bytes / 1e6)), 0)} MB`;
+}
+
+/** What the video's progress line says: the loop's pieces first (an animated video), then the video itself. */
 export function videoStatusText(status: RecordingVideoStatus): string {
   switch (status.state) {
     case "idle": return "";
-    case "running": return status.share === null ? "Φτιάχνεται το βίντεο…" : `Φτιάχνεται το βίντεο… ${Math.floor(status.share * 100)}%`;
+    case "running": {
+      const words = status.phase === "pieces" ? "Φτιάχνονται τα κομμάτια της κίνησης…" : "Φτιάχνεται το βίντεο…";
+      return status.share === null ? words : `${words} ${Math.floor(status.share * 100)}%`;
+    }
     case "done": return `Έτοιμο: ${status.output}`;
     case "stopped": return "Το βίντεο σταμάτησε· δεν κρατήθηκε τίποτα.";
     case "failed": return status.message ?? "Το βίντεο δεν φτιάχτηκε.";
   }
 }
 
-/** The still picture's size: the video's own, so nothing is scaled. */
-export const STILL_W = 2560;
-export const STILL_H = 1440;
-
-export interface StillText {
-  title: string;
-  /** Day and length under the title. */
-  subtitle: string;
-}
-
-/**
- * The still picture: the app's dark ground with its cyan and violet light, the title and its line, and the recording's
- * waveform (white on transparent from the backend) tinted cyan to violet. Drawn with the app's own fonts, so Greek
- * reads right (the bundled ffmpeg has no text filter). Returns a PNG.
- */
-export async function drawStill(text: StillText, waveform: Blob | null): Promise<Blob> {
-  const canvas = document.createElement("canvas");
-  canvas.width = STILL_W;
-  canvas.height = STILL_H;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("canvas");
-  await Promise.all([
-    document.fonts?.load("600 120px 'Literata Variable'").catch(() => []),
-    document.fonts?.load("500 56px 'IBM Plex Sans Variable'").catch(() => []),
-  ]);
-
-  ctx.fillStyle = "#0b0d12";
-  ctx.fillRect(0, 0, STILL_W, STILL_H);
-  for (const [x, y, r, colour] of [[520, 260, 1100, "rgba(94,231,255,0.16)"], [2100, 1180, 1200, "rgba(167,139,250,0.18)"]] as const) {
-    const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
-    glow.addColorStop(0, colour);
-    glow.addColorStop(1, "rgba(11,13,18,0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, STILL_W, STILL_H);
-  }
-  const brand = ctx.createLinearGradient(160, 0, 2400, 0);
-  brand.addColorStop(0, "#5ee7ff");
-  brand.addColorStop(1, "#a78bfa");
-
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = brand;
-  ctx.font = "800 64px 'IBM Plex Sans Variable', system-ui, sans-serif";
-  ctx.fillText("CrateMind", 160, 200);
-
-  ctx.fillStyle = "#f3f5f8";
-  ctx.font = "600 128px 'Literata Variable', Georgia, serif";
-  fitText(ctx, text.title, 160, 520, STILL_W - 320);
-  ctx.fillStyle = "rgba(243,245,248,0.66)";
-  ctx.font = "500 60px 'IBM Plex Sans Variable', system-ui, sans-serif";
-  fitText(ctx, text.subtitle, 160, 630, STILL_W - 320);
-
-  if (waveform) {
-    const bitmap = await createImageBitmap(waveform);
-    const wave = document.createElement("canvas");
-    wave.width = STILL_W - 320;
-    wave.height = 480;
-    const w = wave.getContext("2d");
-    if (w) {
-      w.drawImage(bitmap, 0, 0, wave.width, wave.height);
-      w.globalCompositeOperation = "source-in";
-      const tint = w.createLinearGradient(0, 0, wave.width, 0);
-      tint.addColorStop(0, "#5ee7ff");
-      tint.addColorStop(1, "#a78bfa");
-      w.fillStyle = tint;
-      w.fillRect(0, 0, wave.width, wave.height);
-      ctx.drawImage(wave, 160, 820);
-    }
-    bitmap.close();
-  }
-
-  return await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error("png"))), "image/png"));
-}
-
-/** One line at `x, y`, its font shrunk until it fits `width` (a long title is never cut). */
-function fitText(ctx: CanvasRenderingContext2D, value: string, x: number, y: number, width: number) {
-  const match = /(\d+)px/.exec(ctx.font);
-  let size = match ? Number(match[1]) : 64;
-  while (size > 24 && ctx.measureText(value).width > width) {
-    size -= 4;
-    ctx.font = ctx.font.replace(/\d+px/, `${size}px`);
-  }
-  ctx.fillText(value, x, y);
-}
+/** The cover's type (lib/setVideoCovers.ts draws it on a canvas): the app's bundled faces, so Greek reads right. */
+export const COVER_FONT = {
+  wordmark: "'Geist Variable', 'IBM Plex Sans Variable', sans-serif",
+  title: "'Literata Variable', Georgia, serif",
+  sans: "'IBM Plex Sans Variable', system-ui, sans-serif",
+  mono: "'JetBrains Mono Variable', ui-monospace, monospace",
+} as const;

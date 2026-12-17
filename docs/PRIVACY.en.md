@@ -23,7 +23,7 @@ The requests have no content and do not say which version you have: GitHub sees 
 
 Nothing else leaves: no audio, no file paths, no ratings or history.
 
-A recording's «Πακέτο για YouTube» (YouTube package: the tracklist with times and the MP4 video) is made on your computer, in the export folder, and is not uploaded anywhere: you upload it to YouTube yourself, if you want to.
+A recording's «Πακέτο για YouTube» (YouTube package: the tracklist with times and the MP4 video) is made on your computer, in the export folder, and is not uploaded anywhere: you upload it to YouTube yourself, if you want to. Your own graphics for the video (pictures and moving files) stay in the app's data folder on this computer and are removed with «Αφαίρεση» (Remove).
 
 **Now playing for streams: nothing leaves.** The switch in «Ρυθμίσεις» › «Σύστημα» › «Now playing για streams» (Now playing for streams; off by default) writes the artist, title, BPM, key, deck and start time of the track being heard into two files in the export folder (`now-playing.txt`, `now-playing.json`). The app sends them nowhere; they are read by whatever program on your computer you point at them (OBS, for example), and what that program does with them is up to it.
 

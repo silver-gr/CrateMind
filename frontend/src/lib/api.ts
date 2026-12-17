@@ -72,10 +72,14 @@ import type {
   PlayHistoryEntry,
   PlayRecord,
   Profile,
+  RecordingEnvelope,
   RecordingFile,
   RecordingTracklist,
   RecordingVideoStatus,
   RecordingStatus,
+  SetVideoArtItem,
+  SetVideoArtList,
+  SetVideoRender,
   Recommendation,
   SavedSearch,
   SearchMembership,
@@ -180,6 +184,17 @@ async function reqBuffer(path: string, opts: { etag?: string | null; signal?: Ab
   if (res.status === 304) return { status: 304 };
   if (!res.ok) throw apiError(res.status, translateApiError(res.status, res.statusText));
   return { status: 200, data: await res.arrayBuffer(), etag: res.headers.get("ETag") };
+}
+
+/** Binary GET as a Blob; a refusal reads as req's Greek message. */
+async function reqBlob(path: string, signal?: AbortSignal): Promise<Blob> {
+  const res = await send(path, { signal });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { const body = await res.json(); if (typeof body.detail === "string") detail = body.detail; } catch { /* ignore */ }
+    throw apiError(res.status, translateApiError(res.status, detail));
+  }
+  return res.blob();
 }
 
 export const api = {
@@ -611,23 +626,44 @@ export const api = {
   /** No timeout: a 90-minute set takes about a minute. */
   // «Πακέτο για YouTube» (lib/setVideo.ts): a finished recording, by its file name in the export folder
   recordingFiles: () => req<RecordingFile[]>("/recordings/files"),
-  recordingTracklist: (file: string) => req<RecordingTracklist>(`/recordings/files/${encodeURIComponent(file)}/tracklist`),
-  /** The whole recording's waveform, white on a transparent ground (the still picture tints it). */
-  recordingWaveform: async (file: string): Promise<Blob> => {
-    const res = await send(`/recordings/files/${encodeURIComponent(file)}/waveform`, {});
-    if (!res.ok) {
-      let detail = res.statusText;
-      try { const body = await res.json(); if (typeof body.detail === "string") detail = body.detail; } catch { /* ignore */ }
-      throw apiError(res.status, translateApiError(res.status, detail));
+  /** `shift`: the «Μετατόπιση» in seconds, added to every chapter's time (minus after silence was cut from the head); never stored. */
+  recordingTracklist: (file: string, shift = 0, signal?: AbortSignal) =>
+    req<RecordingTracklist>(`/recordings/files/${encodeURIComponent(file)}/tracklist${shift ? `?shift=${encodeURIComponent(String(shift))}` : ""}`,
+      { signal }),
+  /** The recording's loudness for the cover's strip (decoded once, then cached by the backend). */
+  recordingEnvelope: (file: string, signal?: AbortSignal) =>
+    req<RecordingEnvelope>(`/recordings/files/${encodeURIComponent(file)}/envelope`, { signal }),
+  /** One flattened still as a raw PNG, or the layers over his loops as multipart (back, front, ground, box, box_rect, every). */
+  recordingVideoStart: (file: string, render: SetVideoRender) => {
+    const path = `/recordings/files/${encodeURIComponent(file)}/video`;
+    if ("image" in render) {
+      return req<RecordingVideoStatus>(path,
+        { method: "POST", body: render.image, headers: { "Content-Type": render.image.type || "application/octet-stream" } });
     }
-    return res.blob();
+    const form = new FormData();
+    form.append("back", render.back, "back.png");
+    form.append("front", render.front, "front.png");
+    if (render.ground) form.append("ground", render.ground);
+    if (render.ground && render.every) form.append("every", String(render.every));
+    if (render.box && render.boxRect) {
+      const { x, y, w, h } = render.boxRect;
+      form.append("box", render.box);
+      form.append("box_rect", [x, y, w, h].map(value => String(Math.round(value))).join(","));
+    }
+    return req<RecordingVideoStatus>(path, { method: "POST", body: form });
   },
-  /** `image`: the still picture (PNG or JPEG); none for the waveform on black that ffmpeg makes alone. */
-  recordingVideoStart: (file: string, image: Blob | null) =>
-    req<RecordingVideoStatus>(`/recordings/files/${encodeURIComponent(file)}/video`,
-      { method: "POST", ...(image ? { body: image, headers: { "Content-Type": "application/octet-stream" } } : {}) }),
   recordingVideoStatus: () => req<RecordingVideoStatus>("/recordings/video"),
   recordingVideoStop: () => req<RecordingVideoStatus>("/recordings/video", { method: "DELETE" }),
+  // «Τα αρχεία μου» of the YouTube window: his pictures and loops, kept in the app's data folder on this computer
+  setVideoArt: (signal?: AbortSignal) => req<SetVideoArtList>("/recordings/art", { signal }),
+  /** One file, streamed raw; the same bytes again answer with the item already kept. */
+  setVideoArtAdd: (file: File) =>
+    req<SetVideoArtItem>(`/recordings/art?name=${encodeURIComponent(file.name)}`,
+      { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } }),
+  /** `thumb`: a 320 px JPEG; `picture`: the image itself, or a loop's first frame. */
+  setVideoArtImage: (id: string, part: "thumb" | "picture", signal?: AbortSignal) =>
+    reqBlob(`/recordings/art/${encodeURIComponent(id)}?part=${part}`, signal),
+  setVideoArtRemove: (id: string) => req<unknown>(`/recordings/art/${encodeURIComponent(id)}`, { method: "DELETE" }),
   // «Αναφορά ηχογράφησης» (backend services/recording_review.py): a recording is named by its file name, never a path.
   recordingReviews: () => req<{ recordings: RecordingReviewFile[] }>("/recordings/reviews"),
   recordingReview: (file: string) => req<RecordingReview>(`/recordings/reviews/${encodeURIComponent(file)}`),

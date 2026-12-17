@@ -695,7 +695,9 @@ export interface RecordingStatus {
   notes: { text: string; level: "info" | "warning" }[];
 }
 
-/** A finished set recording in the export folder (`approximate`: its start time was not kept, an older recording). */
+/** A finished set recording in the export folder, under its own name or one he gave it (`approximate`: its start time
+ *  was not kept; `start_source`: where the start came from, null until known; `seconds` may be null until the selected
+ *  recording's tracklist is read). */
 export interface RecordingFile {
   file: string;
   seconds: number | null;
@@ -703,7 +705,50 @@ export interface RecordingFile {
   approximate: boolean;
   audio: "aac" | "wav";
   bytes: number;
+  start_source?: "sidecar" | "cut" | "matched" | "birth" | "name" | "written" | null;
 }
+
+/** A recording's loudness for the cover's strip: 1,400 buckets of RMS and peak, 0..1 (`GET …/envelope`). */
+export interface RecordingEnvelope {
+  seconds: number | null;
+  rms: number[];
+  peak: number[];
+}
+
+/** One of «Τα αρχεία μου»: his picture or loop, kept in the app's data folder on this computer (`GET /recordings/art`). */
+export interface SetVideoArtItem {
+  id: string;
+  kind: "image" | "loop";
+  /** The file's name when it was added (a tooltip, never a path). */
+  label: string;
+  width: number;
+  height: number;
+  alpha: boolean;
+  seconds: number | null;
+  fps: number | null;
+  frames: number | null;
+  bytes: number;
+  sha256: string;
+  added_at: string;
+}
+
+export interface SetVideoArtList {
+  items: SetVideoArtItem[];
+  bytes: number;
+  limit: number;
+}
+
+/** What the page sends to make the video: one flattened still, or the layers the backend stacks over his loops. */
+export type SetVideoRender =
+  | { image: Blob }
+  | {
+      back: Blob;
+      front: Blob;
+      ground: string | null;
+      box: string | null;
+      boxRect: { x: number; y: number; w: number; h: number } | null;
+      every: 300 | 120 | null;
+    };
 
 /** A recording's YouTube chapters (backend services/set_video.py). */
 export interface RecordingTracklist {
@@ -717,7 +762,8 @@ export interface RecordingTracklist {
   notes: string[];
 }
 
-/** The set video being made, or the last one (`share` 0..1 while it runs, null when the length is unknown). */
+/** The set video being made, or the last one (`share` 0..1 of the current `phase` while it runs, null when the length
+ *  is unknown; `phase`: the loop's pieces first, then the video; `expected_bytes`: the file's size once known). */
 export type RecordingVideoStatus =
   | { state: "idle" }
   | {
@@ -730,6 +776,8 @@ export type RecordingVideoStatus =
       share: number | null;
       copy_audio: boolean;
       message: string | null;
+      phase?: "pieces" | "video";
+      expected_bytes?: number | null;
     };
 
 /** One deck in a deck-rescue snapshot, in the mixer store's own units (lib/mixer.ts). */

@@ -110,8 +110,9 @@ import {
   Music2,
   Repeat,
   SkipForward,
-  Waypoints, Keyboard
+  Waypoints, Keyboard, Movie
 } from "../lib/icons";
+import { openSetVideo } from "../lib/setVideo";
 
 export const NAV = [
   { to: "/dashboard", label: "Πίνακας", icon: LayoutDashboard, keywords: ["dashboard", "αρχική"] },
@@ -232,6 +233,10 @@ const commandIcon = (command: PaletteCommand) =>
 
 const CHANGELOG_KEYWORDS = ["changelog", "what's new", "whats new", "version", "release notes", "έκδοση", "εκδόσεις", "τι νέο"];
 
+/** «Πακέτο για YouTube…»: the window on any recording of the export folder, also after its toast is gone. */
+const SET_VIDEO_TITLE = "Πακέτο για YouTube…";
+const SET_VIDEO_KEYWORDS = ["youtube", "βίντεο", "εγγραφή", "κεφάλαια", "λίστα με χρόνους", "εξώφυλλο"];
+
 /** The names of the palette's rows that are pages but not in NAV (see `namesAPage`). */
 const EXTRA_PAGE_NAMES = [
   ["Σχετικά με το CrateMind"],
@@ -240,6 +245,7 @@ const EXTRA_PAGE_NAMES = [
   [WHATS_NEW_TITLE, "νέα", "ξενάγηση"],
   [CHANGELOG_TITLE, ...CHANGELOG_KEYWORDS],
   ["Λεξικό όρων"],
+  [SET_VIDEO_TITLE, ...SET_VIDEO_KEYWORDS],
   ["Σάρωση για νέα μουσική", "scan"],
   ["Επιλογή φόντου", "φόντο"],
   ["Οπτικά σε όλο το παράθυρο", "οπτικά", "visuals"],
@@ -673,6 +679,10 @@ export default function CommandPalette() {
               <CommandItem value="Λεξικό όρων" keywords={["βοήθεια", "όροι", "εξηγήσεις", "LUFS", "limiter", "Sync", "Camelot"]} onSelect={() => { setOpen(false); openGlossary(); }}>
                 <BookOpen className="h-4 w-4" />
                 <span>Λεξικό όρων</span>
+              </CommandItem>
+              <CommandItem value={SET_VIDEO_TITLE} keywords={SET_VIDEO_KEYWORDS} onSelect={() => { setOpen(false); openSetVideo(); }}>
+                <Movie className="h-4 w-4" />
+                <span>{SET_VIDEO_TITLE}</span>
               </CommandItem>
             </CommandGroup>
             <CommandSeparator />
