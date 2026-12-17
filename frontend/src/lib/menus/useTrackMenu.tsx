@@ -27,10 +27,11 @@ import { selectionMenuEntries, trackLine, trackMenuEntries, type TrackMenuContex
 
 /**
  * A loaded track, a track known only by id (recommendations, duplicates: loaded on open), or a Library selection.
- * `placeItems` go last, after a separator; `inOwnSet` (a set row) leaves out «Προσθήκη στο «…»». A deck: its own menu.
+ * `placeItems` go last, after a separator; `inOwnSet` (a set row) leaves out «Προσθήκη στο «…»», and `setMixFrom` (a set
+ * row) adds «Μίξη set από εδώ» after «Αυτόματη μίξη από εδώ…». A deck: its own menu.
  */
 export type TrackMenuSubject =
-  | { kind: "track"; track: Track; inOwnSet?: boolean; placeItems?: MaybeEntry[] }
+  | { kind: "track"; track: Track; inOwnSet?: boolean; placeItems?: MaybeEntry[]; setMixFrom?: TrackMenuContext["setMixFrom"] }
   | { kind: "ref"; id: number; placeItems?: MaybeEntry[] }
   | { kind: "selection"; tracks: Track[] }
   | { kind: "deck"; deck: DeckId; track: Track; eject(): void; controls?: DeckControls | null };
@@ -203,7 +204,8 @@ export function useTrackMenu(options: TrackMenuOptions): {
         const loaded = subject.kind === "ref" && lazy?.id === subject.id ? lazy : null;
         const track = subject.kind === "track" ? subject.track : loaded?.track;
         if (!track) return [{ type: "label", label: loaded?.failed ? "Δεν φορτώθηκε το κομμάτι" : "Φόρτωση…" }];
-        return trackMenuEntries(track, { ...context(subject.kind === "track" && subject.inOwnSet), automixFrom: t => openAutomix({ kind: "from", track: t }) }, subject.placeItems);
+        const setMixFrom = subject.kind === "track" ? subject.setMixFrom : undefined;
+        return trackMenuEntries(track, { ...context(subject.kind === "track" && subject.inOwnSet), automixFrom: t => openAutomix({ kind: "from", track: t }), setMixFrom }, subject.placeItems);
       },
       onOpenChange(open, subject) {
         if (!open) return;

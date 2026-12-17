@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { MenuButton, MenuEntry } from "../src/lib/menus/entries";
-import { INFO_ITEM, MENU_REASONS, selectionMenuEntries, trackLine, trackMenuEntries, type TrackMenuContext } from "../src/lib/menus/trackMenu";
+import { INFO_ITEM, MENU_REASONS, MIX_FROM_ITEM, selectionMenuEntries, trackLine, trackMenuEntries, type TrackMenuContext } from "../src/lib/menus/trackMenu";
 import { STATUS_LOOK } from "../src/lib/roleLook";
 import { djBulkFields } from "../src/lib/bulkFields";
 import { STATUS_VALUES, type DJSet, type Track } from "../src/lib/types";
@@ -308,5 +308,29 @@ describe("selection menu: «Μαζική επεξεργασία» in the DJ prof
     const set = (...args: unknown[]) => void args;
     expect(labels(selectionMenuEntries(tracks, context({ profile: "therapy", bulkFields: fields, bulkSet: set })))).toContain("Μαζική επεξεργασία…");
     expect(labels(selectionMenuEntries(tracks, context()))).toContain("Μαζική επεξεργασία…");
+  });
+});
+
+describe("«Μίξη set από εδώ» (a set row's entry)", () => {
+  const withAutomix = (over: Partial<TrackMenuContext> = {}) => context({ automixFrom: () => {}, ...over });
+
+  test("only where the place gives it, right after «Αυτόματη μίξη από εδώ…»", () => {
+    expect(labels(trackMenuEntries(track(), withAutomix()))).not.toContain(MIX_FROM_ITEM);
+    let started = 0;
+    const entries = trackMenuEntries(track(), withAutomix({ setMixFrom: { onSelect: () => { started += 1; }, reason: false } }));
+    const names = labels(entries);
+    expect(names.indexOf(MIX_FROM_ITEM)).toBe(names.indexOf("Αυτόματη μίξη από εδώ…") + 1);
+    const item = find(entries, MIX_FROM_ITEM);
+    expect(item).toMatchObject({ disabled: false });
+    if (item.type === "item") item.onSelect();
+    expect(started).toBe(1);
+  });
+
+  test("disabled with the place's reason, and for a missing file", () => {
+    const reason = "τελευταίο track του set";
+    expect(find(trackMenuEntries(track(), withAutomix({ setMixFrom: { onSelect: () => {}, reason } })), MIX_FROM_ITEM))
+      .toMatchObject({ disabled: true, reason });
+    expect(find(trackMenuEntries(track({ missing: true }), withAutomix({ setMixFrom: { onSelect: () => {}, reason: false } })), MIX_FROM_ITEM))
+      .toMatchObject({ disabled: true, reason: MENU_REASONS.missing });
   });
 });

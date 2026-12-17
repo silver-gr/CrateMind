@@ -85,7 +85,7 @@ function SetSplitColumn({
   const activeSet = renameOverride && listedSet?.id === renameOverride.set.id && listedSet.title === renameOverride.previousTitle
     ? renameOverride.set : listedSet;
   const title = activeSet?.title ?? "";
-  const { button: mixButton } = useSetMixButton(editor, title);
+  const { button: mixButton, mixFrom } = useSetMixButton(editor, title);
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState<{ id: number; title: string; trackCount: number } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -319,7 +319,7 @@ function SetSplitColumn({
     body = (
       <SetColumn editor={editor} trackMenu={trackMenu} browseBind={setBrowse.bind} playingTrackId={playingTrackId}
         clockPlan={clockPlan} clockDrift={clockDrift} selectedTrackId={selectedTrackId} onSelect={onOpenTrack} onPlay={play}
-        fit="container" emptyHint={SPLIT_EMPTY_HINT}
+        fit="container" emptyHint={SPLIT_EMPTY_HINT} mixFrom={mixFrom}
         rowAction={track => (
           <AddToOtherSetMenu track={track} sets={sets} currentSetId={activeSetId} disabled={editor.savingOrder}
             addToSet={addToSet} onSetCreated={onSetsChanged} onOpenSet={id => navigate(`/sets?id=${id}`)} />

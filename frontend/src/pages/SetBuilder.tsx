@@ -149,7 +149,7 @@ export default function SetBuilder() {
   const clockPlan = planFor(setClocks, loadedSetId === setId ? setId : null);
   const clockRows = loadedSetId === setId ? rows : NO_ROWS;
   const clockDrift = useSetClockDrift(clockRows, clockPlan);
-  const { state: setMix, disabled: mixDisabled, toggle: toggleSetMix, button: mixButton } =
+  const { state: setMix, disabled: mixDisabled, toggle: toggleSetMix, button: mixButton, mixFrom } =
     useSetMixButton(editor, sets.find(set => set.id === setId)?.title ?? "");
   const setTracks = loadedSetId === setId ? rows.map(row => row.track) : [];
   // Controller browse: the set's rows.
@@ -527,7 +527,7 @@ export default function SetBuilder() {
             playingTrackId={playingTrackId} clockPlan={clockPlan} clockDrift={clockDrift}
             selectedTrackId={selection?.source === "set" ? selectedTrack?.id : null}
             onSelect={trackId => setSelection({ trackId, source: "set", setId })}
-            onPlay={play} onBridge={bridgeBetween} rowAction={track => (
+            onPlay={play} onBridge={bridgeBetween} mixFrom={mixFrom} rowAction={track => (
               <AddToOtherSetMenu track={track} sets={sets} currentSetId={setId} disabled={savingOrder}
                 addToSet={addToSet} onSetCreated={() => {
                   // Without ?id= the page follows the newest set; pin the open one so the new set does not take over.

@@ -70,6 +70,8 @@ export interface TrackMenuContext {
   automix?(tracks: Track[]): void;
   /** «Αυτόματη μίξη από εδώ…»: this track and the recommender's next ones as a mix (never in a deck menu). */
   automixFrom?(track: Track): void;
+  /** «Μίξη set από εδώ»: a set row's own entry, the set's mix from this row on; `reason` says why it cannot start. */
+  setMixFrom?: { onSelect(): void; reason: string | false };
 }
 
 export const MENU_REASONS = {
@@ -84,6 +86,8 @@ export const MENU_REASONS = {
 
 /** The ⓘ: opens the track's card, its facts and its profile. */
 export const INFO_ITEM = "Πληροφορίες & προφίλ";
+/** A set row's «Μίξη set από εδώ» (the owner, 2026-12-17: start the set's mix at any row). */
+export const MIX_FROM_ITEM = "Μίξη set από εδώ";
 
 /** «Καλλιτέχνης – τίτλος», or just the title (file name) without an artist. */
 export function trackLine(track: Pick<Track, "artist" | "title" | "file_name">): string {
@@ -180,6 +184,7 @@ export function trackMenuEntries(track: Track, ctx: TrackMenuContext, placeItems
     SEPARATOR,
     flowFinder && ctx.profile === "dj" && { type: "item", icon: Workflow, label: "Προτάσεις από εδώ", onSelect: () => flowFinder(track) },
     automixFrom && { type: "item", icon: Repeat, label: "Αυτόματη μίξη από εδώ…", ...disabledBy(missing), onSelect: () => automixFrom(track) },
+    ctx.setMixFrom && { type: "item", icon: Play, label: MIX_FROM_ITEM, ...disabledBy(missing, ctx.setMixFrom.reason), onSelect: ctx.setMixFrom.onSelect },
     openArtist && !(artist && ctx.artistFiltered?.(artist)) && {
       type: "item", icon: UserRound, label: "Tracks του καλλιτέχνη",
       ...disabledBy(!artist && MENU_REASONS.noArtist), onSelect: () => openArtist(artist),

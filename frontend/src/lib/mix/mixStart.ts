@@ -67,16 +67,18 @@ export function startTransitionPreview(deps: PreviewDeps, input: { from: Track; 
 }
 
 /** «Αναπαραγωγή ως μίξη»: the second track on B (paused), then the first on A (playing; a two-deck load unlocks the
- *  audio inside this gesture), then the set session; the conductor pre-loads every later track itself. */
+ *  audio inside this gesture), then the set session; the conductor pre-loads every later track itself.
+ *  `startIndex` («Μίξη set από εδώ»): the mix starts at that row and needs one row after it. */
 export function startSetMix(
   deps: Pick<PreviewDeps, "load" | "mixer">,
-  input: { setId: number; setTitle: string; tracks: Track[]; transitions: SetTransition[] },
+  input: { setId: number; setTitle: string; tracks: Track[]; transitions: SetTransition[]; startIndex?: number },
 ): void {
-  const [first, second] = input.tracks;
+  const startIndex = Math.max(0, input.startIndex ?? 0);
+  const first = input.tracks[startIndex], second = input.tracks[startIndex + 1];
   if (!first || !second) return;
   loadPair(deps, first, second);
   startMixSession({
-    mode: "set", setId: input.setId, setTitle: input.setTitle, tracks: input.tracks, transitions: input.transitions, startIndex: 0,
+    mode: "set", setId: input.setId, setTitle: input.setTitle, tracks: input.tracks, transitions: input.transitions, startIndex,
     restore: restoreOf(deps.mixer),
   });
 }

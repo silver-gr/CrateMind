@@ -87,6 +87,26 @@ describe("startSetMix", () => {
     expect(s.restore).toEqual({ keylock: { A: false, B: true }, range: { A: 0.08, B: 0.16 } });
   });
 
+  test("«Μίξη set από εδώ»: from a middle row, that row on A and the next on B, and the queue starts there", () => {
+    const calls: string[] = [];
+    startSetMix({ load: (deck, t, opts) => { calls.push(`${deck}:${t.id}:${opts?.play}`); return true; }, mixer },
+      { setId: 7, setTitle: "Βραδινό", tracks: [track(1), track(2), track(3), track(4)], transitions: [row], startIndex: 1 });
+    expect(calls).toEqual(["B:3:false", "A:2:true"]);
+    const s = getMixSession();
+    expect(s).toMatchObject({ mode: "set", setId: 7, status: "loading", currentDeck: "A", index: 0 });
+    expect(s.queue.map(q => q.trackId)).toEqual([2, 3, 4]);
+    expect(s.expected.A?.trackId).toBe(2);
+    expect(s.expected.B?.trackId).toBe(3);
+  });
+
+  test("«Μίξη set από εδώ» on the last row starts nothing", () => {
+    const calls: string[] = [];
+    startSetMix({ load: (deck, t) => { calls.push(`${deck}:${t.id}`); return true; }, mixer },
+      { setId: 7, setTitle: "x", tracks: [track(1), track(2), track(3)], transitions: [], startIndex: 2 });
+    expect(calls).toEqual([]);
+    expect(getMixSession().status).toBe("idle");
+  });
+
   test("fewer than two tracks: nothing is loaded and no session starts", () => {
     const calls: string[] = [];
     startSetMix({ load: (deck, t) => { calls.push(`${deck}:${t.id}`); return true; }, mixer },
@@ -272,8 +292,18 @@ describe("Set Builder wiring", () => {
     const toggle = mix.match(/\n  function toggle\(\) \{([\s\S]+?)\n  \}/)?.[1] ?? "";
     expect(toggle).not.toMatch(/\bawait\b/);
     expect(toggle).toContain('if (state === "active") { stopMixSession("user"); return; }');
-    expect(toggle).toContain("shouldRequireSecondPress(slots, deckIsPlaying,");
-    expect(toggle.indexOf("startSetMix(")).toBeGreaterThan(toggle.indexOf("mixPress.current.reset()"));
+    expect(toggle).toContain("start(0);");
+    // The round button and a set row's «Μίξη set από εδώ» share one synchronous start with the second-press guard.
+    const start = mix.match(/\n  function start\(startIndex: number\) \{([\s\S]+?)\n  \}/)?.[1] ?? "";
+    expect(start).not.toMatch(/\bawait\b/);
+    expect(start).toContain("shouldRequireSecondPress(slots, deckIsPlaying,");
+    expect(start.indexOf("startSetMix(")).toBeGreaterThan(start.indexOf("mixPress.current.reset()"));
+    expect(start).toContain("startIndex });");
+    const startFrom = mix.match(/\n  function startFrom\(i: number\) \{([\s\S]+?)\n  \}/)?.[1] ?? "";
+    expect(startFrom).not.toMatch(/\bawait\b/);
+    expect(startFrom).toContain("start(i)");
+    expect(src).toContain("mixFrom={mixFrom}");
+    expect(column).toContain("mixFrom={mixFrom}");
     // The split's play/stop stands at the bottom of SplitMixControls' button column (2026-12-12).
     expect(column).toContain("onActiveSetChange={onActiveSetChange} mixButton={mixButton} />");
     const split = readFileSync(new URL("../src/components/library/SplitMixControls.tsx", import.meta.url), "utf8");

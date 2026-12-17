@@ -27,7 +27,7 @@ const MENU_CLOSE_MS = 300;
 
 export default function SetColumn({
   editor, trackMenu, browseBind, scrollRef, playingTrackId, clockPlan, clockDrift, selectedTrackId, onSelect, onPlay,
-  onBridge, rowAction, fit, emptyHint,
+  onBridge, rowAction, fit, emptyHint, mixFrom,
 }: {
   editor: SetEditor;
   trackMenu: MenuSource<TrackMenuSubject>;
@@ -43,6 +43,8 @@ export default function SetColumn({
   rowAction?: (track: Track) => ReactNode;
   fit?: "viewport" | "container";
   emptyHint?: ReactNode;
+  /** «Μίξη set από εδώ» on a row (`useSetMixButton`'s `mixFrom`): starts the set's mix at row `i`. */
+  mixFrom?: { start(i: number): void; reason(i: number): string | false };
 }) {
   const {
     setId, rows, setEditingNote, savingOrder, loadedSetId, pairNotes, commitOrder, reorder, remove, saveNote, editingNote,
@@ -60,6 +62,7 @@ export default function SetColumn({
       // The set's rows carry the status on their profile.
       track: { ...row.track, personal_status: row.profile?.personal_status ?? row.track.personal_status },
       inOwnSet: true,
+      setMixFrom: mixFrom && { onSelect: () => mixFrom.start(i), reason: mixFrom.reason(i) },
       placeItems: [
         { type: "item", icon: ChevronUp, label: "Μετακίνηση πάνω", disabled: savingOrder || i === 0, onSelect: () => void reorder(i, i - 1) },
         { type: "item", icon: ChevronDown, label: "Μετακίνηση κάτω", disabled: savingOrder || i === rows.length - 1, onSelect: () => void reorder(i, i + 1) },
