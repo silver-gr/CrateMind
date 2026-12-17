@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fallbackKey, formatKey, keyColor, keyFromAnalysis, keySourceText, resolveKey, shownKey, toCamelot, uncertainKey, writtenKey, type KeySource, type KeySources } from "../src/lib/camelot";
+import { fallbackKey, formatKey, keyColor, keyFromAnalysis, keySourceText, resolveKey, shownKey, toCamelot, uncertainKey, type KeySource, type KeySources } from "../src/lib/camelot";
 import { canonicalCamelot } from "../src/lib/keyWheelSource";
 
 // The same file backend/tests/test_key_twin.py feeds services/musical_key.py (resolve_key) and the SQL key.
@@ -30,12 +30,10 @@ describe("the shown key, against the backend's vectors", () => {
         expect(formatKey(shownKey(t))).toBe(formatKey(t.key_text, fallbackKey(t)));
         expect(keyColor(shownKey(t))).toBe(keyColor(t.key_text, fallbackKey(t)));
         expect(keyFromAnalysis(t)).toBe(!t.key_text?.trim() && !!fallbackKey(t));
-        expect(writtenKey(t)).toBe(t.key_text?.trim() || null);
         const old = toCamelot(t.key_text?.trim().replace(/^~/, "")) ?? toCamelot(fallbackKey(t)?.trim().replace(/^~/, ""));
         expect(canonicalCamelot(t)).toBe(old ? `${old.n}${old.side}` : null);
       } else {
         expect(resolveKey(t).source).toBe("manual");
-        expect(writtenKey(t)).toBe(vector.key);
         expect(keyFromAnalysis(t)).toBe(false);
         expect(canonicalCamelot(t)).toBe(vector.key);
       }

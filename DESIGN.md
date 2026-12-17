@@ -207,7 +207,7 @@ flowchart TD
 ### 4. The Drag-and-Drop Set Timeline (Set Builder)
 - **Μορφή:** Κάθετη σειριακή χρονική λωρίδα με Framer Motion Reorder ([SetTimeline.tsx](frontend/src/components/SetTimeline.tsx)).
 - **Μεταβάσεις:**
-  - Δείκτες απόκλισης BPM μεταξύ γειτονικών κομματιών (`Δ BPM`, chip tone: `chartreuse` για <=3, `cyan` για <=8, `amber` για >8).
+  - Δείκτες ζεύγους στη δεξιά άκρη της γραμμής ([PairPills.tsx](frontend/src/components/PairPills.tsx), έως 450 px): `Δ BPM` και τα δύο keys τελευταία. Το χρώμα λέει μόνο την κρίση: `chartreuse` με ✓ ταιριάζουν, `amber` με «!» ρίσκο (άλμα >8 BPM, keys που δεν ταιριάζουν), `rose` με «!» δεν ταιριάζουν (tempo πάνω από το όριο 16%, σημειωμένο clash).
   - Κουμπί **Bridge Finder (Γέφυρα)** ανάμεσα σε δύο tracks.
   - Pair Notes Memory (καταγραφή σημειώσεων επιτυχημένης μετάβασης).
 - **Καμπύλες:** SVG sparklines εξέλιξης σε πραγματικό χρόνο για **BPM**, **Ενέργεια** και **Σκοτεινότητα** ([Curve.tsx](frontend/src/components/Curve.tsx)).

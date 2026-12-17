@@ -79,10 +79,16 @@ describe("the pair row in the timeline", () => {
     expect(html).not.toContain("Τύπος μετάβασης");
   });
 
-  test("«γέφυρα» stands last, at the right end, shown with the row's hover; the note sits before it", () => {
+  test("one line: the transition, the note filling the row, «γέφυρα» on hover, then the pills at the right end (2026-12-17)", () => {
     for (const pair of [first, second]) {
-      expect(pair.indexOf("data-pair-bridge")).toBeGreaterThan(pair.indexOf("data-pair-note"));
-      expect(pair.slice(pair.indexOf("data-pair-bridge"), pair.indexOf("data-pair-bridge") + 260)).toContain("group-hover/connector:opacity-100");
+      const at = (mark: string) => pair.indexOf(mark);
+      expect(at("data-pair-note")).toBeGreaterThan(-1);
+      expect(at("data-pair-bridge")).toBeGreaterThan(at("data-pair-note"));
+      expect(at("data-pair-pills")).toBeGreaterThan(at("data-pair-bridge"));
+      // It takes no room at rest, so the note reaches the pills.
+      expect(pair.slice(at("data-pair-bridge"), at("data-pair-bridge") + 200)).toMatch(/class="hidden [^"]*group-hover\/connector:flex/);
+      expect(pair.slice(at("data-pair-note"), at("data-pair-note") + 420)).toContain("flex-1");
+      expect(pair).toContain("max-w-[450px]");
     }
   });
 

@@ -162,6 +162,7 @@ export {
   IconSignRight as Signpost,
   IconPencil as Pencil,
   IconCheck as Check,
+  IconExclamationMark as ExclamationMark,
   IconChecklist as Checklist,
   IconDeviceUsb as Usb,
   IconListCheck as ListCheck,

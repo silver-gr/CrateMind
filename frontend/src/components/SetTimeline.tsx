@@ -1,6 +1,6 @@
 import { cn } from "../lib/cn";
 import { effectiveBpm } from "../lib/tempo";
-import { shownKey, formatKey, keyColor, uncertainKey, writtenKey } from "../lib/camelot";
+import { formatKey, isCompatible, keyColor, shownKey, toCamelot, uncertainKey } from "../lib/camelot";
 import { bpmColor } from "../lib/bpmColor";
 import { axisLabel } from "../lib/labels";
 import { ratingAction } from "../lib/fastRating";
@@ -8,21 +8,22 @@ import { usePref, type LibraryProfile } from "../lib/prefs";
 import { bandAction, type TagKeyAction } from "../lib/tagKeys";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Reorder, useDragControls, useReducedMotionConfig, type DragControls, type Transition } from "motion/react";
-import { ChevronDown, ChevronUp, Clock, Link2, ListMusic, Moon, Music2, Play, Split, X, Zap } from "../lib/icons";
+import { Check, ChevronDown, ChevronUp, Clock, ExclamationMark, Link2, ListMusic, Moon, Music2, Play, Split, X, Zap } from "../lib/icons";
 import type { SetClockPlan } from "../lib/prefs";
 import { setClock, type Drift } from "../lib/setClock";
 import { ROLE_LOOK } from "../lib/roleLook";
-import { ROLE_LABEL, ROLE_MEANING, ROLE_VALUES, roleParts, type RoleValue } from "../lib/tasteProfile";
+import { ROLE_LABEL, ROLE_MEANING, ROLE_VALUES, roleParts, texturePair, type RoleValue } from "../lib/tasteProfile";
 import type { ChipTone } from "../lib/queryChips";
 import type { PairNote, SetTrackRow, Track } from "../lib/types";
 import { pairKey, type SetTransition } from "../lib/transitions/types";
 import type { PairWarning } from "../lib/setChecks";
 import type { NoteEdit } from "../lib/transitionNote";
 import { carryRowKeys } from "../lib/setTimelineKeys";
-import PairNoteField, { ON_ROW_HOVER } from "./PairNoteField";
+import PairNoteField from "./PairNoteField";
+import PairPills from "./PairPills";
 import { flagChips, stretchChip } from "../lib/transitions/copy";
 import { keyClashBars } from "../lib/transitions/flags";
-import { tempoDeviation } from "../lib/transitions/planner";
+import { STRETCH_WARN, tempoDeviation } from "../lib/transitions/planner";
 import { carryChip, carryOffers, type CarriedTransition } from "../lib/transitions/carry";
 import { TransitionPill, TransitionPreview } from "./transitions/TransitionPill";
 import { VoiceTag } from "./TasteOptional";
@@ -97,10 +98,12 @@ interface Props {
 
 /** The breakpoints at which a row's fixed columns show, per `fit`. The viewport strings are the page's own, unchanged. */
 const SHOW = {
-  viewport: { energy: "md:flex", rating: "lg:flex", therapyEnergy: "md:block", tempo: "sm:flex", key: "sm:flex" },
+  viewport: { energy: "md:flex", rating: "lg:flex", therapyEnergy: "md:block", tempo: "sm:flex", key: "sm:flex", bridge: "sm:not-sr-only" },
   container: {
     energy: "@min-[48rem]/set-rows:flex", rating: "@min-[60rem]/set-rows:flex", therapyEnergy: "@min-[48rem]/set-rows:block",
     tempo: "@min-[40rem]/set-rows:flex", key: "@min-[40rem]/set-rows:flex",
+    // The word beside the icon; a narrow column shows the icon alone.
+    bridge: "@min-[40rem]/set-rows:not-sr-only",
   },
 } as const;
 
@@ -159,11 +162,32 @@ function TimelineItem({ row, transition, disabled, onDragStart, onDragEnd, child
   );
 }
 
-function bpmDeltaTone(delta: number): ChipTone {
-  const abs = Math.abs(delta);
-  if (abs <= 3) return "chartreuse";
-  if (abs <= 8) return "cyan";
-  return "amber";
+/** What a pair pill says: green with a tick, the two go together; with a «!», amber is a risk and rose does not match. */
+type Verdict = "chartreuse" | "amber" | "rose";
+const Tick = ({ className }: { className?: string }) => <Check aria-hidden strokeWidth={2.75} className={className} />;
+const Bang = ({ className }: { className?: string }) => <ExclamationMark aria-hidden strokeWidth={2.75} className={className} />;
+
+function VerdictPill({ verdict, title, children }: { verdict: Verdict; title?: string; children: ReactNode }) {
+  const good = verdict === "chartreuse";
+  return (
+    <SmartChip tone={verdict} icon={good ? Tick : Bang} title={title} className="gap-1 px-2 py-0.5">
+      <span className="sr-only">{good ? "Ταιριάζει:" : "Προσοχή:"} </span>{children}
+    </SmartChip>
+  );
+}
+
+/** More than this between two tracks is a jump (the set analysis's `bpm_jump` threshold). */
+const BPM_JUMP = 8;
+
+/** The keys the two rows show, side by side; null when either has none the wheel knows. `texture`: two «υφή» neighbours. */
+function keyPill(from: Track, to: Track, texture: boolean): ReactNode {
+  const [a, b] = [formatKey(shownKey(from)), formatKey(shownKey(to))];
+  const [x, y] = [toCamelot(a), toCamelot(b)];
+  if (!x || !y) return null;
+  if (isCompatible(x, y)) return <VerdictPill verdict="chartreuse">{a} → {b}</VerdictPill>;
+  if (texture) return <SmartChip tone="muted" title="Δύο «υφή» στη σειρά: εδώ το key δεν μετράει" className="px-2 py-0.5">{a} → {b}</SmartChip>;
+  const unsure = uncertainKey(from) || uncertainKey(to) ? " · τουλάχιστον ένα από τα δύο δεν είναι σίγουρο" : "";
+  return <VerdictPill verdict="amber" title={`Τα keys δεν ταιριάζουν στον τροχό Camelot${unsure}`}>{a} → {b}</VerdictPill>;
 }
 
 function fmtDur(s?: number | null) {
@@ -311,6 +335,8 @@ export default function SetTimeline({
         // its rating in its warning chip.
         const clashShown = pairWarns.some(w => w.kind === "noted_clash");
         const markText = note ? [note.transition_type, note.rating && !clashShown ? `${note.rating}/5` : null].filter(Boolean).join(" · ") : "";
+        const deviation = curBpm != null && nextBpm != null ? tempoDeviation(curBpm, nextBpm) : null;
+        const bpmVerdict: Verdict = stretch?.tone ?? (delta != null && Math.abs(delta) > BPM_JUMP ? "amber" : "chartreuse");
         const flags = transition && next ? flagChips({ keyBars: keyClashBars(
           dj ? { ...row.track, melody: row.profile?.melody } : row.track,
           dj ? { ...next.track, melody: next.profile?.melody } : next.track, transition) }) : [];
@@ -487,8 +513,9 @@ export default function SetTimeline({
               </div>
             </div>
 
-            {/* The pair row between this track and the next: the pills, always shown; the note, edited in place;
-                «σημείωση» (without a note) and «γέφυρα» at the right end, shown with the row's hover or focus. */}
+            {/* The pair row between this track and the next, on one line (the owner, 2026-12-17): the transition, then the
+                note, which fills the row up to the pills at its right end (PairPills). «σημείωση» (without a note) and
+                «γέφυρα» show with the row's hover or focus. */}
             {next && (
               <div data-set-connector onPointerDown={e => e.stopPropagation()} className="group/connector flex items-start py-1">
                 {/* The spine: its line under the track numbers' centre (card border, padding, grip, gap: 51 px), the
@@ -501,7 +528,7 @@ export default function SetTimeline({
                       onPreview={() => onPreviewTransition(i)} className="absolute top-px left-[41px]" />
                   )}
                 </span>
-                <PairIn key={`${row.track.id}-${next.track.id}`} animate={pairMotion} className="ml-2.5 flex min-w-0 flex-1 flex-wrap items-start gap-1.5">
+                <PairIn key={`${row.track.id}-${next.track.id}`} animate={pairMotion} className="ml-2.5 flex min-w-0 flex-1 items-start gap-1.5 pr-[11px]">
                 {transition && (
                   <TransitionPill
                     transition={transition}
@@ -510,33 +537,12 @@ export default function SetTimeline({
                   />
                 )}
                 {offer && carry && (
-                  <span className="inline-flex max-w-full items-center gap-1" data-carry-offer>
-                    <SmartChip tone="blue" title={carry.title} className="truncate px-2 py-0.5">{carry.label}</SmartChip>
+                  <span className="inline-flex min-w-0 items-center gap-1" data-carry-offer>
+                    <SmartChip tone="blue" title={carry.title} className="min-w-0 shrink truncate px-2 py-0.5">{carry.label}</SmartChip>
                     {onUseCarried && (
                       <SmartChip tone="cyan" onClick={() => onUseCarried(offer)} title={carry.title} className="px-2 py-0.5">{carry.action}</SmartChip>
                     )}
                   </span>
-                )}
-                {stretch && <SmartChip tone={stretch.tone} title={stretch.title} className="px-2 py-0.5">{stretch.label}</SmartChip>}
-                {flags.map(f => <SmartChip key={f.label} tone={f.tone} title={f.title} className="px-2 py-0.5">{f.label}</SmartChip>)}
-                {delta != null && (
-                  <SmartChip tone={bpmDeltaTone(delta)} className="px-2 py-0.5">
-                    {delta >= 0 ? "+" : ""}
-                    {delta} BPM
-                  </SmartChip>
-                )}
-                {writtenKey(row.track) && writtenKey(next.track) && (
-                  <SmartChip tone="violet" className="px-2 py-0.5">
-                    {formatKey(writtenKey(row.track))} → {formatKey(writtenKey(next.track))}
-                  </SmartChip>
-                )}
-                {pairWarns.map(w => (
-                  <span key={w.kind} data-pair-warning={w.kind} className="contents">
-                    <SmartChip tone={w.tone} className="px-2 py-0.5">{w.text}</SmartChip>
-                  </span>
-                ))}
-                {markText && (
-                  <SmartChip tone="magenta" icon={Link2} title={MARK_TITLE} className="px-2 py-0.5">{markText}</SmartChip>
                 )}
                 <PairNoteField text={note?.notes} editing={editingAt === row.position}
                   pairName={`${i + 1} → ${i + 2}`}
@@ -545,13 +551,33 @@ export default function SetTimeline({
                     setEditingAt(null);
                     if (edit.save) onSaveNote?.(row.track.id, next.track.id, edit.notes);
                   }} />
+                {/* Takes no room until the row is hovered, so the note reaches the pills. */}
                 {onBridge && (
-                <span data-pair-bridge className={cn("flex", ON_ROW_HOVER)}>
+                <span data-pair-bridge className="hidden shrink-0 group-focus-within/connector:flex group-hover/connector:flex [@media(hover:none)]:flex">
                   <SmartChip tone="muted" icon={Split} onClick={() => onBridge(i)} title="Βρες track-γέφυρα" className="px-2 py-0.5">
-                    γέφυρα
+                    <span className={cn("sr-only", show.bridge)}>γέφυρα</span>
                   </SmartChip>
                 </span>
                 )}
+                <PairPills>
+                  {markText && (
+                    <SmartChip tone="magenta" icon={Link2} title={MARK_TITLE} className="px-2 py-0.5">{markText}</SmartChip>
+                  )}
+                  {pairWarns.map(w => (
+                    <span key={w.kind} data-pair-warning={w.kind} className="contents">
+                      <VerdictPill verdict={w.tone}>{w.text}</VerdictPill>
+                    </span>
+                  ))}
+                  {flags.map(f => <VerdictPill key={f.label} verdict={f.tone} title={f.title}>{f.label}</VerdictPill>)}
+                  {stretch && <VerdictPill verdict={stretch.tone} title={stretch.title}>{stretch.label}</VerdictPill>}
+                  {delta != null && (
+                    <VerdictPill verdict={bpmVerdict} title={bpmVerdict === "chartreuse" ? undefined : stretch?.title ?? (deviation != null && deviation <= STRETCH_WARN
+                      ? "Άλμα στο BPM, αλλά τα δύο tempo ταιριάζουν στο μισό ή στο διπλό" : `Άλμα πάνω από ${BPM_JUMP} BPM`)}>
+                      {delta >= 0 ? "+" : ""}{delta} BPM
+                    </VerdictPill>
+                  )}
+                  {keyPill(row.track, next.track, dj && texturePair(row.profile?.melody, next.profile?.melody))}
+                </PairPills>
                 </PairIn>
               </div>
             )}

@@ -178,12 +178,6 @@ export function shownKey(track?: KeySources | null): string | null {
   return resolveKey(track).key;
 }
 
-/** A key somebody wrote down, as text: the one picked by hand, else the file's tag; never an analysis's (the set
- * rows' «8A → 9A» chip, which stands only between two such keys). */
-export function writtenKey(track?: KeySources | null): string | null {
-  return track?.key_manual?.trim() || track?.key_text?.trim() || null;
-}
-
 /** Whether the shown key is one of the analyses' (not picked by hand, not the file's tag). */
 export function keyFromAnalysis(track?: KeySources | null): boolean {
   const source = resolveKey(track).source;

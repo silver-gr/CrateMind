@@ -295,13 +295,29 @@ test("the row's end controls show only under the pointer or the focus, over the 
   }
 });
 
-test("the pair row's key chip writes the files' tags as the rows' own badges do, in Camelot (2026-12-17)", () => {
+test("a pair's pills say what matches: ✓ green, ! amber for a risk, ! rose for no match (2026-12-17)", () => {
   const noop = () => {};
-  const html = (from: string, to: string) => renderToString(
-    <SetTimeline rows={[from, to].map((key_text, i) => ({ ...rows[i], track: { ...rows[i].track, id: 7 + i, key_text } }))}
-      pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop} onBridge={noop} />,
-  ).replaceAll("<!-- -->", "");
-  expect(html("G#", "Dm")).toContain("4B → 7A");
-  expect(html("D", "D#m")).toContain("10B → 2A");
-  expect(html("6m", "3d")).toContain("1A → 10B"); // Open Key
+  type Side = { bpm?: number; key_text?: string; key_analyzed?: string; melody?: number };
+  const pills = (from: Side, to: Side, profile: "dj" | "therapy" = "dj") => {
+    const html = renderToString(
+      <SetTimeline profile={profile} rows={[from, to].map(({ melody, ...track }, i) => ({ ...rows[i],
+        profile: { track_id: 7 + i, melody } as SetTrackRow["profile"], track: { ...rows[i].track, id: 7 + i, ...track } }))}
+        pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop} onBridge={noop} transitions={{ [pairKey(7, 8)]: auto }} />,
+    ).replaceAll("<!-- -->", "");
+    const area = html.slice(html.indexOf("data-pair-pills"), html.indexOf('data-set-position="1"'));
+    return [...area.matchAll(/data-variant="outline" class="([^"]*)"[^>]*>(<svg.*?<\/svg>)?(?:<span class="sr-only">[^<]*<\/span>)?([^<]+)<\/span>/g)].map(([, look, icon = "", text]) =>
+      `${icon.includes("exclamation-mark") ? "!" : icon.includes("icon-check") ? "✓" : "·"} ${/ text-cm-(\w+)/.exec(look)?.[1]} ${text}`);
+  };
+  const auto = { preset: "auto", tempo_match: true, reasons: [], persisted: false, resolved_preset: "fade" } as unknown as SetTransition;
+  // Written as the rows' badges write them, whatever the files' tags say; analysed keys count too.
+  expect(pills({ key_text: "Bm" }, { key_text: "D#m" })).toEqual(["! amber 10A → 2A"]);
+  expect(pills({ key_text: "6m" }, { key_analyzed: "A minor" })).toEqual(["! amber 1A → 8A"]);
+  expect(pills({ key_text: "Am" }, { key_text: "Em" })).toEqual(["✓ chartreuse 8A → 9A"]);
+  expect(pills({ key_text: "Am" }, {})).toEqual([]);
+  // The tempo pill agrees with the stretch pill beside it.
+  expect(pills({ bpm: 140 }, { bpm: 145 })).toEqual(["✓ chartreuse +5 BPM"]);
+  expect(pills({ bpm: 140 }, { bpm: 149 })).toEqual(["! amber +9 BPM"]);
+  expect(pills({ bpm: 140 }, { bpm: 170 })).toEqual(["! rose Χωρίς ταίριασμα tempo", "! rose +30 BPM"]);
+  // Two «υφή» neighbours: the key does not count, so it gets no verdict (as in the transition flags).
+  expect(pills({ key_text: "8A", melody: 1 }, { key_text: "2A", melody: 1 })).toEqual(["· muted 8A → 2A"]);
 });
