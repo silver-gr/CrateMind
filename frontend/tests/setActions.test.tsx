@@ -1,15 +1,13 @@
 import { expect, mock, spyOn, test } from "bun:test";
-import { isValidElement, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import SetActions from "../src/components/SetActions";
 import SetSplitActions from "../src/components/library/SetSplitActions";
-import { SetRenameField } from "../src/components/ManageSetsList";
 import * as buttonComponents from "../src/components/ui/button";
 import { DropdownMenuEntries } from "../src/components/ui/dropdown-menu";
 import * as dropdownComponents from "../src/components/ui/dropdown-menu";
-import type { MenuEntry } from "../src/lib/menus/entries";
-import { setMenuEntries, splitSetMenuEntries, splitSetTools, type SetMenuActions } from "../src/lib/menus/setMenu";
+import { setMenuEntries, splitSetTools, type SetMenuActions } from "../src/lib/menus/setMenu";
 import { suppressPlaybackShortcut } from "../src/lib/keyboardGuard";
 import { ownsPlaybackKeys, releaseAudio, reportPlayback } from "../src/lib/player";
 import type { MediaLike } from "../src/lib/media";
@@ -35,111 +33,63 @@ const dj = {
   gigPrep: { disabled: false, run: noop }, prep: noop,
 };
 const therapy = { ...base, gigPrep: dj.gigPrep };
-const menuLabel = "Ενέργειες set";
-const actionLabels = ["Αυτόματο set…", "Βελτίωση σειράς…", "Προετοιμασία gig…", "Εξαγωγή"];
-const overflowLabels = ["Μετονομασία", "Δημιουργία αντιγράφου", ...actionLabels.slice(0, 3),
-  "Γρήγορη προετοιμασία…", "Εξαγωγή", "Διαγραφή set…"];
+const toolNames = ["Αυτόματο set", "Βελτίωση σειράς", "Προετοιμασία gig", "Γρήγορη προετοιμασία", "Εξαγωγή"];
 const buttonsIn = (html: string) => html.match(/<button\b[^>]*>.*?<\/button>/g) ?? [];
 const menuItemsIn = (html: string) => html.match(/<div role="menuitem"[^>]*>.*?<\/div>/g) ?? [];
 const textOf = (html: string) => html.replace(/<[^>]+>/g, "");
+const nameOf = (button: string) => /aria-label="([^"]+)"/.exec(button)?.[1] ?? textOf(button);
 
-function renderSplit(actions: Parameters<typeof splitSetMenuEntries>[0],
-  slots: { selector?: ReactNode; stats?: ReactNode; toggles?: ReactNode } = {}) {
-  return renderToStaticMarkup(<SetSplitActions selector={null}
-    tools={splitSetTools(actions)} menu={splitSetMenuEntries(actions)} {...slots} />);
+function renderSplit(actions: Parameters<typeof splitSetTools>[0], slots: { selector?: ReactNode; toggles?: ReactNode } = {}) {
+  return renderToStaticMarkup(<SetSplitActions selector={null} tools={splitSetTools(actions)} {...slots} />);
 }
 
-test("the split shows captioned ghost tools at the pane breakpoints for each profile", () => {
-  const from48 = ["48rem", "hidden @min-[48rem]/set-rows:inline-flex"] as const;
-  const from60 = ["60rem", "hidden @min-[60rem]/set-rows:inline-flex"] as const;
-  for (const [actions, labels, breakpoints] of [
-    [dj, actionLabels, [from48, from48, from60, from60]],
-    [therapy, actionLabels.slice(2), [from48, from48]],
-  ] as const) {
-    const tools = splitSetTools(actions);
-    expect(tools.map(({ from }) => from)).toEqual(breakpoints.map(([from]) => from));
+test("the split's tools are icons alone, each named by its tooltip, at every pane width (2026-12-18)", () => {
+  for (const [actions, names] of [[dj, toolNames], [therapy, ["Προετοιμασία gig", "Εξαγωγή"]]] as const) {
     const buttons = buttonsIn(renderSplit(actions));
-    const captioned = buttons.filter(button => button.includes('data-size="sm"'));
-    expect(captioned.map(textOf)).toEqual([...labels]);
-    for (const [index, button] of captioned.entries()) {
+    expect(buttons.map(nameOf)).toEqual([...names]);
+    for (const button of buttons) {
+      expect(textOf(button)).toBe("");
+      expect(button).toContain('data-size="icon-sm"');
       expect(button).toContain('data-variant="ghost"');
-      expect(button).toContain(breakpoints[index][1]);
-      expect(button).toMatch(/<svg[^>]*stroke-width="1\.5"[^>]*class="size-\[18px\]"/);
-      expect(button).toContain("focus-visible:ring-cm-cyan/60");
-      expect(button).not.toContain('disabled=""');
-      expect(button).not.toContain("size-7");
+      expect(button).toContain(`data-tip="${nameOf(button)}"`);
+      expect(button).toMatch(/<svg[^>]*class="size-\[18px\]"/);
+      expect(button).not.toMatch(/disabled=""|@min-\[/);
     }
-    const exportButton = captioned.at(-1)!;
-    expect(exportButton).toContain('aria-haspopup="menu"');
-    expect(exportButton).toContain("tabler-icon-chevron-down");
-    const overflow = buttons.filter(button => button.includes(`aria-label="${menuLabel}"`));
-    expect(overflow).toHaveLength(1);
-    expect(textOf(overflow[0])).toBe("…");
-    expect(overflow[0]).toContain('data-size="icon-sm"');
-    expect(overflow[0]).toContain('aria-haspopup="menu"');
-    expect(overflow[0]).toContain(`data-tip="${menuLabel}"`);
-    expect(overflow[0].split("><")[0]).not.toMatch(/data-tour|\bhidden\b|size-7/);
-    expect(buttons).toHaveLength(labels.length + 1);
+    expect(buttons.at(-1)).toContain('aria-haspopup="menu"');
   }
+  // No «…» and no words: what the head does not show is on the set's row in the picker.
+  expect(renderSplit(dj)).not.toMatch(/Ενέργειες set|Μετονομασία|αντιγράφου|Διαγραφή/);
   expect(setMenuEntries(dj).some(entry => "label" in entry && entry.label === "Αυτόματο set…")).toBe(false);
 });
 
-test("the overflow lists every offered action in words, and the export button opens the formats", () => {
+test("the export button opens the formats", () => {
   // Render the content in place since an SSR render skips portals.
-  const content = spyOn(dropdownComponents, "DropdownMenuContent").mockImplementation(({ children, onCloseAutoFocus }) => (
-    <section data-test-menu={onCloseAutoFocus ? "overflow" : "formats"}>
-      <DropdownMenuPrimitive.Content forceMount>{children}</DropdownMenuPrimitive.Content>
-    </section>
+  const content = spyOn(dropdownComponents, "DropdownMenuContent").mockImplementation(({ children }) => (
+    <DropdownMenuPrimitive.Content forceMount>{children}</DropdownMenuPrimitive.Content>
   ));
-  const items = (html: string, menu: string) => menuItemsIn(html.split(`data-test-menu="${menu}">`)[1].split("</section>")[0]);
   try {
-    for (const [actions, labels, groups] of [
-      [dj, overflowLabels, [2, 4, 7]],
-      [therapy, overflowLabels.filter(label => ![...actionLabels.slice(0, 2), "Γρήγορη προετοιμασία…"].includes(label)), [2, 4]],
-    ] as const) {
-      const html = renderSplit(actions);
-      const overflow = items(html, "overflow");
-      expect(overflow.map(textOf)).toEqual(labels);
-      expect(overflow).toHaveLength(labels.length);
-      expect(overflow.at(-1)).toContain("text-cm-rose");
-      expect(overflow.at(-1)).toContain('data-danger="true"');
-      expect(overflow.find(item => textOf(item) === "Εξαγωγή")).toContain('aria-haspopup="menu"');
-      expect(html).not.toMatch(/Νέο set|Διαχείριση sets|Σήμανση set ως παιγμένο/);
-      let labelCount = 0;
-      expect(splitSetMenuEntries(actions).flatMap(entry => {
-        if (entry.type === "separator") return [labelCount];
-        labelCount++;
-        return [];
-      })).toEqual([...groups]);
-      expect(items(html, "formats").map(textOf)).toEqual([
-        "M3U", "CSV", "Markdown", "JSON (metadata συλλογής)", "Rekordbox (XML)", "Rekordbox (XML), όλα τα sets",
-      ]);
-    }
+    expect(menuItemsIn(renderSplit(dj)).map(textOf)).toEqual([
+      "M3U", "CSV", "Markdown", "JSON (metadata συλλογής)", "Rekordbox (XML)", "Rekordbox (XML), όλα τα sets",
+    ]);
   } finally {
     content.mockRestore();
   }
 });
 
-test("the split keeps the overflow available while actions wait for a load or save", () => {
+test("a tool that waits for a load or a save is disabled and keeps its name as a native title", () => {
   const save = { ...dj, busy: true, improveOrder: { disabled: true, run: noop } };
   const load = { ...save, gigPrep: { disabled: true, run: noop } };
-  const enabled = (actions: typeof save) => buttonsIn(renderSplit(actions))
-    .filter(button => !button.includes('disabled=""')).map(textOf);
-  expect(enabled(save)).toEqual(["Αυτόματο set…", "Προετοιμασία gig…", "…"]);
-  expect(enabled(load)).toEqual(["Αυτόματο set…", "…"]);
-  const menu = splitSetMenuEntries(load);
-  expect(menu.filter(entry => "label" in entry && "disabled" in entry && entry.disabled).map(entry => "label" in entry && entry.label))
-    .toEqual(overflowLabels.filter(label => label !== "Αυτόματο set…"));
-  const noActiveSet = splitSetMenuEntries({ ...load, prep: undefined });
-  expect(noActiveSet.some(entry => "label" in entry && entry.label === "Γρήγορη προετοιμασία…")).toBe(false);
+  const enabled = (actions: typeof save) => buttonsIn(renderSplit(actions)).filter(button => !button.includes('disabled=""')).map(nameOf);
+  expect(enabled(save)).toEqual(["Αυτόματο set", "Προετοιμασία gig"]);
+  expect(enabled(load)).toEqual(["Αυτόματο set"]);
+  expect(buttonsIn(renderSplit(load))[1]).toContain('title="Βελτίωση σειράς"');
+  expect(splitSetTools({ ...load, prep: undefined }).map(tool => tool.label)).not.toContain("Γρήγορη προετοιμασία…");
 });
 
-test("the head keeps the selector and toggles above the clipped readings and tools", () => {
-  const html = renderSplit(dj, { selector: <button>Ενεργό set</button>, stats: <span data-test-stats />,
-    toggles: <button>Crates</button> });
-  expect(html).toMatch(/data-set-split-actions[^>]*min-w-40 flex-1[^>]*><button>Ενεργό set<\/button><\/div><div data-set-split-actions[^>]*><button>Crates<\/button><\/div><\/div>/);
-  expect(html).toMatch(/<div class="min-w-0 h-5 overflow-hidden"><span data-test-stats="true"><\/span><\/div><div data-set-split-actions[^>]*><button/);
-  expect(renderSplit(dj)).not.toContain("h-5 overflow-hidden");
+test("the head is one row: the picker, the drawers, a hairline, the tools", () => {
+  const html = renderSplit(dj, { selector: <button>Ενεργό set</button>, toggles: <button>Crates</button> });
+  expect(html).toMatch(/^<div class="flex min-w-0 items-center gap-2"><div data-set-split-actions[^>]*min-w-40 flex-1[^>]*><button>Ενεργό set<\/button><\/div><div data-set-split-actions[^>]*><button>Crates<\/button><\/div><span aria-hidden="true" class="h-5 w-px[^>]*><\/span><div data-set-split-actions/);
+  expect(renderSplit(dj)).not.toContain("w-px");
 });
 
 test("Space belongs to the head buttons and activates a tool without toggling a loaded deck", () => {
@@ -147,8 +97,15 @@ test("Space belongs to the head buttons and activates a tool without toggling a 
   let clickTool: (() => void) | undefined;
   const Button = buttonComponents.Button;
   const buttons = spyOn(buttonComponents, "Button").mockImplementation(props => {
-    if (props.onClick && Array.isArray(props.children) && props.children.includes("Αυτόματο set…")) {
-      clickTool = () => props.onClick!({} as never);
+    if (props.onClick && props["aria-label"] === "Αυτόματο set") {
+      // The tooltip round the button closes on the same click, through the window's timers.
+      clickTool = () => {
+        const saved = Object.getOwnPropertyDescriptor(globalThis, "window");
+        Object.defineProperty(globalThis, "window", { configurable: true, value: { clearTimeout: noop } });
+        try { props.onClick!({} as never); } finally {
+          if (saved) Object.defineProperty(globalThis, "window", saved); else Reflect.deleteProperty(globalThis, "window");
+        }
+      };
     }
     return Button(props);
   });
@@ -159,8 +116,8 @@ test("Space belongs to the head buttons and activates a tool without toggling a 
       selector: <button>Ενεργό set</button>, toggles: <button>Crates</button>,
     });
     const grouped = Array.from(html.matchAll(/<div data-set-split-actions[^>]*>(.*?)<\/div>/g),
-      group => buttonsIn(group[1]).map(textOf));
-    expect(grouped).toEqual([["Ενεργό set"], ["Crates"], [...actionLabels, "…"]]);
+      group => buttonsIn(group[1]).map(nameOf));
+    expect(grouped).toEqual([["Ενεργό set"], ["Crates"], toolNames]);
     expect(ownsPlaybackKeys(media, true)).toBe(true);
     for (const label of grouped.flat()) {
       const target = {
@@ -176,7 +133,7 @@ test("Space belongs to the head buttons and activates a tool without toggling a 
         if (media.paused) void media.play();
         else media.pause();
       }
-      if (!space.defaultPrevented && label === "Αυτόματο set…") clickTool!();
+      if (!space.defaultPrevented && label === "Αυτόματο set") clickTool!();
     }
     expect(run).toHaveBeenCalledTimes(1);
     expect(media.pause).not.toHaveBeenCalled();
@@ -184,36 +141,6 @@ test("Space belongs to the head buttons and activates a tool without toggling a 
   } finally {
     buttons.mockRestore();
     releaseAudio(media);
-  }
-});
-
-test("the inline rename waits for the overflow menu to release focus", () => {
-  const rename = mock(() => renderToStaticMarkup(<SetRenameField set={{ id: 1, title: "Δοκιμή" }}
-    onClose={noop} onRenamed={noop} />));
-  let onClose: ((event: Event) => void) | undefined;
-  let selectRename: (() => void) | undefined;
-  const content = spyOn(dropdownComponents, "DropdownMenuContent").mockImplementation(({ children, onCloseAutoFocus }) => {
-    if (onCloseAutoFocus && isValidElement<{ entries: MenuEntry[] }>(children)) {
-      onClose = onCloseAutoFocus;
-      const item = children.props.entries.find(entry => entry.type === "item" && entry.label === "Μετονομασία");
-      if (item?.type === "item") selectRename = item.onSelect;
-    }
-    return null;
-  });
-  try {
-    renderSplit({ ...dj, rename });
-    onClose!(new Event("close", { cancelable: true }));
-    expect(rename).not.toHaveBeenCalled();
-    selectRename!();
-    expect(rename).not.toHaveBeenCalled();
-    const event = new Event("close", { cancelable: true });
-    onClose!(event);
-    expect(event.defaultPrevented).toBe(true);
-    expect(rename.mock.results[0].value).toContain('aria-label="Νέο όνομα set"');
-    onClose!(new Event("close", { cancelable: true }));
-    expect(rename).toHaveBeenCalledTimes(1);
-  } finally {
-    content.mockRestore();
   }
 });
 

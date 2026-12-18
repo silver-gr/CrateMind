@@ -27,15 +27,19 @@ import { FAB, FAB_PLAIN, FAB_TONE } from "./LibraryActionFabs";
  * new mix status bar in automix mode, besides playing a set mix"): the line starts with the mix's name, and the buttons
  * add «Συνέχεια με προτάσεις» and «Διακοπή». A host without the set's own play/stop always has «Διακοπή».
  */
+/** The floating pills' look: the mix's line and the set's readings. */
+const PILL = "glass cm-dense pointer-events-auto flex h-10 max-w-full min-w-0 items-center rounded-full border border-cm-border-hi px-3.5 shadow-cm-3";
 /** The column of round buttons at the host's bottom right; the set's play/stop is its last. */
 const MIX_COLUMN = "pointer-events-none absolute right-4 bottom-3 z-30 flex flex-col items-center gap-2";
 
-export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange, mixButton, layout = "column", style }: {
+export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange, mixButton, stats, layout = "column", style }: {
   shown: boolean;
   editor?: SetEditor;
   activeSetId?: number | null;
   onActiveSetChange?(id: number): void;
   mixButton?: ReactNode;
+  /** The open set's readings: a pill of their own at the bottom right, with or without a mix. */
+  stats?: ReactNode;
   /** "column": the buttons over each other at the host's bottom right; "row": the line and its buttons in one row. */
   layout?: "column" | "row";
   /** The row's place in its host (its `bottom`, which follows the host's floating buttons). */
@@ -72,11 +76,15 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
     return registerMixEdit(() => editor.editTransition(editPair));
   }, [editor, activeSetId, editPair]);
   const skippable = hosting && canSkip(s, now, mixOutPlaying());
-  // With no mix here, the set host still shows its «Αναπαραγωγή ως μίξη» button (d0323fbe hid it with the bar).
-  if (!hosting) return mixButton && layout === "column" ? <div className={MIX_COLUMN}>{mixButton}</div> : null;
+  /** Readings at the right, the mix's line on the other side (the owner, 2026-12-18); in a narrow pane the line stands alone. */
+  const statsPill = stats && <div data-set-stats-pill className={cn(PILL, "ml-auto shrink-0 gap-2.5", hosting && "hidden @min-[44rem]/set-rows:flex")}>{stats}</div>;
+  const pills = (content: ReactNode) => <div className="pointer-events-none absolute right-16 bottom-3 left-3 z-30 flex items-center justify-end gap-2">{content}</div>;
+  // With no mix here, the set host still shows its readings and its «Αναπαραγωγή ως μίξη» button (d0323fbe hid it with the bar).
+  if (!hosting) return layout === "column" && (mixButton || statsPill)
+    ? <>{statsPill && pills(statsPill)}{mixButton && <div className={MIX_COLUMN}>{mixButton}</div>}</> : null;
 
   const line = (
-    <div data-split-mix-line className="glass cm-dense pointer-events-auto flex h-10 max-w-full min-w-0 items-center rounded-full border border-cm-border-hi px-3.5 shadow-cm-3">
+    <div data-split-mix-line className={PILL}>
       {listMix && <ListLead s={s} />}
       <MixStatusLine s={s} now={now} />
     </div>
@@ -143,7 +151,7 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
           </Tip>
         </div>
       )}
-      <div className="pointer-events-none absolute right-16 bottom-3 left-3 z-30 flex justify-end">{line}</div>
+      {pills(<>{line}{statsPill}</>)}
       <div className={MIX_COLUMN}>
         {buttons}
         {mixButton}

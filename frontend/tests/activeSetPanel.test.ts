@@ -18,12 +18,12 @@ test("the panel reloads its set on every change that moves its rows, analysis or
   expect(column).not.toContain("logSetPlay");
 });
 
-test("the analysis starts with cards, while the split head owns the picker, stats, actions and set dialogs", () => {
+test("the analysis starts with cards, while the set column owns the picker, stats, tools and the gig dialog", () => {
   for (const part of ["<LoadingLine", "Δοκίμασε ξανά", "<SetInfoCards", "<SetKeyWheelCard", "showStatTiles={false}"]) {
     expect(panel).toContain(part);
   }
   expect(panel).not.toContain("data-active-set-title");
-  for (const part of ["<SetPicker", "<SetStatsLine", "<SetSplitActions", "<SetRenameField", "<GigPrepDialog", "<DeleteSetDialog"]) {
+  for (const part of ["<SetPicker", "<SetStatsLine", "<SetSplitActions", "<GigPrepDialog"]) {
     expect(panel).not.toContain(part);
     expect(column).toContain(part);
   }
@@ -32,9 +32,6 @@ test("the analysis starts with cards, while the split head owns the picker, stat
   expect(column).toMatch(/<SetPicker[\s\S]*?onCreated=\{onSetUpsert\}/);
   for (const part of ["<SetActions onNew={newSet}", "<ManageSetsDialog", "<RenameSetDialog"]) expect(builder).toContain(part);
   expect(column).toContain("const loaded = activeSetId !== null && editor.loadedSetId === activeSetId;");
-  expect(column).toMatch(/async function withSavedTitle[^\n]*\n\s*if \(activeSetId === null \|\| !loaded\) return;/);
-  expect(column).toContain("remove: () => void withSavedTitle(requestDelete)");
-  expect(column).toContain("setDeleting({ id, title: savedTitle, trackCount: editor.rows.length });");
   expect(panel).toMatch(/<EmptyState icon=\{ListMusic\} title="Δεν υπάρχουν DJ sets">\s*Φτιάξε το πρώτο με «Νέο set»\./);
   expect(panel).not.toMatch(/onCreateSet|action=\{/);
   // No drift timer, and the planner stays in «Χτίσιμο set».

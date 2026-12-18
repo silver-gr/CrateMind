@@ -40,23 +40,26 @@ describe("«Ενεργό set δίπλα στα Αρχεία»: widths and room",
     expect(SPLIT_EMPTY_HINT).toContain("«Προσθήκη στο…» με το όνομα του ενεργού set");
   });
 
-  test("the picker fills the first row and readings, captioned tools and overflow share the second", () => {
+  test("the head is one 65 px row, and the readings are a floating pill over the list (2026-12-18)", () => {
     const column = read("../src/components/library/SetSplitColumn.tsx");
-    const actions = read("../src/components/library/SetSplitActions.tsx");
     const picker = read("../src/components/library/SetPicker.tsx");
-    const head = column.slice(column.indexOf("data-split-head"), column.indexOf("</ActionContextMenu>"));
+    const head = column.slice(column.indexOf("data-split-head"), column.indexOf("<div ref={listBox}"));
     expect(column).toContain("@container/set-rows");
-    expect(actions).toContain("flex flex-col gap-y-1");
-    expect(actions).toContain("min-w-40 flex-1");
-    expect(actions).toMatch(/\{selector\}[\s\S]*?\{toggles\}[\s\S]*?\{stats\}[\s\S]*?tools\.map[\s\S]*?aria-label=\{MENU_LABEL\}/);
-    // More room round the head (the owner, 2026-12-12: "make the header more comfortable"), as the rating part's.
-    for (const style of ["cm-page-header", "panel-head-edge", "bg-cm-bg", "px-4 pt-3.5 pb-4"]) expect(head).toContain(style);
+    // 16 + 32 + 16 and the edge line; the head holds nothing that could add a second line.
+    for (const style of ["cm-page-header", "panel-head-edge", "bg-cm-bg", "px-4 py-4"]) expect(head).toContain(style);
+    expect(head).toMatch(/<SetPicker[\s\S]*?<\/div>/);
+    expect(head).not.toMatch(/SetStatsLine|Αποθήκευση/);
     expect(column).toContain("[&_.scroll-fade-y]:[scrollbar-width:none] [&_.scroll-fade-y::-webkit-scrollbar]:hidden");
     expect(picker).toContain("w-full min-w-40 flex-1");
     expect(picker).toContain('className="min-w-0 truncate"');
-    expect(head).toMatch(/<SetPicker[\s\S]*?stats=\{loaded && editor\.analysis && <SetStatsLine analysis=\{editor\.analysis\} rows=\{editor\.rows\} className="min-w-0 h-5 overflow-hidden"/);
-    expect(head).toContain('{editor.savingOrder && <span role="status" className="text-2xs text-cm-faint">Αποθήκευση…</span>}');
-    expect(head).not.toContain("splitSummary");
+    expect(column).toMatch(/stats=\{loaded && editor\.analysis && editor\.rows\.length > 0 && <>\s*<SetStatsLine analysis=\{editor\.analysis\} rows=\{editor\.rows\} className="flex-nowrap" \/>/);
+    expect(column).toContain('{editor.savingOrder ? "Αποθήκευση…" : ""}</span>');
+    const controls = read("../src/components/library/SplitMixControls.tsx");
+    // Readings right, the mix's line on the other side; in a narrow pane the line stands alone.
+    expect(controls).toContain('cn(PILL, "ml-auto shrink-0 gap-2.5", hosting && "hidden @min-[44rem]/set-rows:flex")');
+    expect(controls).toContain("{pills(<>{line}{statsPill}</>)}");
+    // The last row scrolls clear of the 40 px pill, 12 px off the bottom.
+    expect(read("../src/components/SetColumn.tsx")).toContain('fit === "container" ? "pb-15" : "pb-14"');
   });
 
   test("the split's columns default to the owner's twelve, each a Library column", () => {
@@ -206,22 +209,14 @@ describe("the set column", () => {
     expect(read("../src/components/library/SetPicker.tsx")).toMatch(/<Button[^>]*size="sm"/);
     expect(column).not.toContain("border-l");
     expect(column).not.toContain("<ResizeHandle");
-    expect(column).toMatch(/\{room !== null && \(\s*<ActionContextMenu[\s\S]*?<div ref=\{splitHead\} data-split-head/);
+    expect(column).toMatch(/\{room !== null && \(\s*<div ref=\{splitHead\} data-split-head/);
     expect(column).not.toContain("Άνοιγμα στο Χτίσιμο set");
   });
-  test("rename swaps in the inline field, Escape restores focus to the head controls, and a save refreshes sets", () => {
-    const buttons = read("../src/components/library/SetSplitActions.tsx");
-    const field = read("../src/components/ManageSetsList.tsx").split("export function ManageSetRow")[0];
-    expect(buttons).toContain("pendingRename.current = entry.onSelect");
-    expect(buttons).toContain("buttonRef={toolRefs?.[entry.label]}");
-    expect(buttons).toMatch(/ref=\{buttonRef\}[\s\S]*?onClick=\{\(\) => \{ glyph\.play\(\); entry\.onSelect\(\); \}\}/);
-    expect(column).toContain("rename: () => { if (activeSet) setRenaming(current => current ?? activeSet); }");
-    expect(column).toMatch(/selector=\{renaming && renaming\.id === activeSetId \? \(\s*<SetRenameField ref=\{renameField\} set=\{renaming\}[\s\S]*?\) : \(\s*<SetPicker/);
-    expect(field).toMatch(/event.key === "Escape"[^\n]*\n\s*event.preventDefault\(\);\s*void finish\(null, true\)/);
-    expect(column).toMatch(/onClose=\{restoreFocus => \{\s*restoreRenameFocus\.current = restoreFocus;\s*setRenaming\(current => current === renaming \? null : current\);/);
-    expect(column).toMatch(/if \(renaming \|\| !restoreRenameFocus\.current\) return;\s*restoreRenameFocus\.current = false;\s*restoreActionFocus\(\);/);
-    expect(column).toMatch(/onRenamed=\{set => \{\s*const listed = currentListedSet.current;\s*if \(listed\?\.id === set.id\) setRenameOverride\(\{ set, previousTitle: listed.title \}\);\s*onSetsChanged\(\);/);
-    expect(column).not.toContain("RenameSetDialog");
+  test("rename, copy and delete are only on the set's row in the picker (2026-12-18)", () => {
+    for (const gone of ["SetRenameField", "DeleteSetDialog", "ActionContextMenu", "duplicateSetById", "menuTrigger", "renam"]) expect(column).not.toContain(gone);
+    const list = read("../src/components/ManageSetsList.tsx");
+    expect(list).toMatch(/actions=\{picker \? \{ busy: pending \|\| copying, duplicate: \(\) => \{ void duplicate\(set\); \}, remove: \(\) => askDelete\(set\) \} : undefined\}/);
+    expect(list).toMatch(/event.key === "Escape"[^\n]*\n\s*event.preventDefault\(\);\s*void finish\(null, true\)/);
   });
   test("the split opens both DJ dialogs and activates either new set after requesting the list refresh", () => {
     expect(column).toMatch(/autoSet: libraryProfile === "dj" \?/);
@@ -231,34 +226,24 @@ describe("the set column", () => {
     expect(column).toContain("onSaved={created => { closeReorder(); activateCreatedSet(created); }}");
     expect(column).toMatch(/function activateCreatedSet\(created: DJSet\) \{\s*onSetsChanged\(\);\s*onActiveSetChange\(created\.id\);/);
   });
-  test("the context menu uses the buttons' actions and releases focus before opening inline rename", () => {
-    expect(column).toContain('const headTarget = loaded ? activeSetId : "empty";');
-    expect(column).toMatch(/<ActionContextMenu menu=\{\{ entries: target => target === headTarget \? splitSetMenuEntries\(\{\s*\.\.\.actions, rename: \(\) => \{ renameAfterMenu\.current = activeSet \?\? null; \},\s*\}\) : \[\] \}\} pick=\{\(\) => headTarget\}/);
-    expect(column).toMatch(/onCloseAutoFocus=\{event => \{[\s\S]*?event\.preventDefault\(\);\s*setRenaming\(current => current \?\? target\);/);
-    expect(column).toContain("<SetSplitActions tools={splitSetTools(actions)} menu={splitSetMenuEntries(actions)} toggles={<>");
+  test("each tool gives its button to the dialog it opens", () => {
+    expect(column).toContain("<SetSplitActions tools={tools} toggles={<>");
     expect(column).toContain("[GIG_MENU]: gigPrepButton");
-    expect(column).toContain("menuTriggerRef={menuTrigger}");
+    expect(column).toContain('"Γρήγορη προετοιμασία…": prepButton');
+    expect(column).toContain("setId: activeSetId }, prepButton.current)");
+    expect(read("../src/components/library/SetSplitActions.tsx")).toContain("buttonRef={toolRefs?.[entry.label]}");
   });
-  test("copy and delete wait for the same inline rename and use its saved title", () => {
-    expect(column).toMatch(/const savedTitle = renameField.current \? await renameField.current.save\(\) : title;\s*if \(savedTitle !== null [^\n]+ await action\(activeSetId, savedTitle\);/);
-    expect(column).toContain("duplicate: () => void withSavedTitle(duplicate)");
-    expect(column).toContain("remove: () => void withSavedTitle(requestDelete)");
-    expect(column).toContain("await duplicateSetById(id, savedTitle)");
-    expect(column).toContain("setDeleting({ id, title: savedTitle, trackCount: editor.rows.length })");
-  });
-  test("dialog dismissal tries the tool, overflow, picker and head in order", () => {
+  test("dialog dismissal tries the tool, the picker and the head in order", () => {
     expect(column).toContain("triggerRef={setSelector}");
-    expect(column).toMatch(/await deleteSetAndCleanUp\(id\);\s*setDeleting\(null\);\s*onSetsChanged\(\[id\]\);/);
-    expect(column).toMatch(/<DeleteSetDialog[\s\S]*?onCloseAutoFocus=\{event => \{\s*event.preventDefault\(\);\s*restoreActionFocus\(\);/);
     expect(column).toMatch(/<GigPrepDialog[\s\S]*?onCloseAutoFocus=\{event => \{\s*event.preventDefault\(\);\s*restoreActionFocus\(gigPrepButton.current\);/);
-    expect(column).toContain("for (const target of [button, menuTrigger.current, setSelector.current, splitHead.current])");
+    expect(column).toContain("for (const target of [button, setSelector.current, splitHead.current])");
     expect(column).toMatch(/target\.focus\(\{ preventScroll: true \}\);\s*if \(document\.activeElement === target\) return;/);
     expect(column).toContain("const opener = splitHead.current");
     expect(column).toContain("withDialogOpener(splitHead.current");
     expect(column).toMatch(/event\.target !== event\.currentTarget \|\| !returnFocusTool\.current[\s\S]*?restoreActionFocus\(button\);/);
     expect(column).toMatch(/returnFocusTool\.current = autoSetButton;\s*setAutoSet\(null\);/);
     expect(column).toMatch(/returnFocusTool\.current = reorderButton;\s*setReordering\(null\);/);
-    for (const dialog of ["GigPrepDialog", "DeleteSetDialog"]) {
+    for (const dialog of ["GigPrepDialog"]) {
       expect(read(`../src/components/${dialog}.tsx`)).toMatch(/<DialogContent[^>]*onCloseAutoFocus=\{onCloseAutoFocus\}/);
     }
   });

@@ -207,10 +207,11 @@ test("the Library's side-panel icon buttons and the set rows' grip and play use 
   expect(timeline).toContain('const REORDER_TIP = "Σύρε για αλλαγή θέσης ή χρησιμοποίησε τα βέλη";');
   expect(timeline).not.toContain("title={REORDER_TIP}");
   const actions = read("components/library/SetSplitActions.tsx");
-  expect(actions).toContain('const MENU_LABEL = "Ενέργειες set"');
-  expect(actions).toMatch(/<Tip text=\{MENU_LABEL\}>\s*<DropdownMenuTrigger asChild>\s*<Button[^>]*aria-label=\{MENU_LABEL\}/);
-  expect(actions).toContain("{image}{label}");
-  expect(actions).not.toContain("title=");
+  expect(actions).toContain('<Tip text={label} side="bottom">');
+  expect(actions).toContain('<Tip text={name} side="bottom" off={open}>');
+  // A disabled button gets no pointer events for the bubble: its name is a native title then, and only then.
+  expect(actions).toContain("title={disabled ? label : undefined}");
+  expect(actions).toContain("title: disabled ? name : undefined");
 });
 
 test("Tip with `off` keeps the child mounted in the same place and shows no text", () => {

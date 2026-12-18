@@ -1,4 +1,4 @@
-import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type Ref } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
@@ -8,10 +8,11 @@ import {
   selectSetRow, setShownDate, submitSetRename, visibleSets,
   type SetSort, type SetSortKey,
 } from "../lib/manageSets";
+import { duplicateSetById } from "../lib/setActions";
 import { SET_CATALOG_CHANGED, SET_CHANGED } from "../lib/setChanges";
 import { TRACKS_REMOVED } from "../lib/libraryRemoval";
 import { formatSetDuration } from "../lib/setDuration";
-import { ArrowUpDown, ListPlus, Pencil, Search, Trash2, X } from "../lib/icons";
+import { ArrowUpDown, Copy, ListPlus, Pencil, Search, Trash2, X } from "../lib/icons";
 import { isMacPlatform } from "../lib/settingsWindow";
 import type { DJSet, SetSummary } from "../lib/types";
 import { FAB, FAB_PLAIN, FAB_SMALL } from "./library/LibraryActionFabs";
@@ -37,6 +38,7 @@ interface Props {
 const tracks = (n: number) => (n === 1 ? "1 κομμάτι" : `${n} κομμάτια`);
 const sortKeys = Object.keys(SET_SORT_LABELS) as SetSortKey[];
 const RENAME_SHOWN = "group-hover/set-row:pointer-events-auto group-hover/set-row:opacity-100 group-has-[:focus-visible]/set-row:pointer-events-auto group-has-[:focus-visible]/set-row:opacity-100";
+const ROW_ACTION = cn("pointer-events-none size-7 opacity-0 motion-safe:transition-opacity motion-safe:duration-150", RENAME_SHOWN);
 const ROW_REVEAL = "group-hover/set-row:block group-has-[:focus-visible]/set-row:block";
 const SET_CURRENT = "shadow-[inset_2px_0_0_var(--color-cm-cyan)]";
 
@@ -46,21 +48,15 @@ function shownDate(set: SetSummary): string {
     : date.toLocaleDateString("el-GR", { day: "numeric", month: "short", year: "numeric" });
 }
 
-export type SetRenameHandle = {
-  /** Resolves to the title to use, or null when the save fails. */
-  save(): Promise<string | null>;
-};
-
-export function SetRenameField({ set, onClose, onRenamed, ref }: {
+export function SetRenameField({ set, onClose, onRenamed }: {
   set: Pick<SetSummary, "id" | "title">;
   onClose(restoreFocus: boolean): void;
   onRenamed(set: DJSet): void;
-  ref?: Ref<SetRenameHandle>;
 }) {
   const editor = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  // Blur, Enter and actions that need the title share the same submission.
-  const submission = useRef<Promise<string | null> | null>(null);
+  // Blur and Enter share the same submission.
+  const submission = useRef<Promise<void> | null>(null);
   const [saving, setSaving] = useState(false);
 
   useLayoutEffect(() => {
@@ -76,18 +72,15 @@ export function SetRenameField({ set, onClose, onRenamed, ref }: {
         toast.error("Δεν ήταν δυνατή η μετονομασία του set", { description: result.message });
         setSaving(false);
         submission.current = null;
-        return null;
+        return;
       }
       onClose(restoreFocus && !!editor.current?.contains(document.activeElement));
-      if (result.status === "cancelled") return set.title;
+      if (result.status === "cancelled") return;
       toast.success(`Το set λέγεται τώρα «${result.set.title}»`);
       onRenamed(result.set);
-      return result.set.title;
     });
     return submission.current;
   }
-
-  useImperativeHandle(ref, () => ({ save: () => finish(input.current?.value ?? null, false) }));
 
   return (
     <div ref={editor} data-set-rename-field aria-busy={saving}
@@ -113,13 +106,15 @@ export function SetRenameField({ set, onClose, onRenamed, ref }: {
   );
 }
 
-export function ManageSetRow({ set, current, selected, sortKey, onRenamed, onSelect }: {
+/** With `actions` (the picker) the pencil is followed by copy and delete, on the row under the pointer or the focus. */
+export function ManageSetRow({ set, current, selected, sortKey, onRenamed, onSelect, actions }: {
   set: SetSummary;
   current: boolean;
   selected: boolean;
   sortKey?: SetSortKey;
   onRenamed(set: DJSet): void;
   onSelect(keys: { shift: boolean; toggle: boolean }): void;
+  actions?: { busy: boolean; duplicate(): void; remove(): void };
 }) {
   const titleId = useId();
   const rowButton = useRef<HTMLButtonElement>(null);
@@ -169,7 +164,8 @@ export function ManageSetRow({ set, current, selected, sortKey, onRenamed, onSel
                 event.preventDefault();
                 if (!event.repeat) onSelect({ shift: false, toggle: event.key === " " });
               }}
-              className="block w-full min-w-0 cursor-pointer px-2 py-2 text-left text-sm text-cm-text group-hover/set-row:pr-8 group-has-[:focus-visible]/set-row:pr-8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cm-cyan">
+              className={cn("block w-full min-w-0 cursor-pointer px-2 py-2 text-left text-sm text-cm-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cm-cyan",
+                actions ? "group-hover/set-row:pr-24 group-has-[:focus-visible]/set-row:pr-24" : "group-hover/set-row:pr-8 group-has-[:focus-visible]/set-row:pr-8")}>
               <span className="flex items-baseline gap-1">
                 <span id={titleId} title={set.title} className={cn("min-w-0 truncate", current && "font-semibold text-cm-cyan")}>{set.title}</span>
                 {!sortKey && <span id={`${titleId}-detail`} className={cn(detailClass, "hidden max-w-[calc(100%-1.25rem)] shrink-0 text-2xs", ROW_REVEAL)}>{length} · {date}</span>}
@@ -179,11 +175,25 @@ export function ManageSetRow({ set, current, selected, sortKey, onRenamed, onSel
           </div>
           <div role="gridcell" className="pointer-events-none absolute inset-y-0 right-1 flex items-center">
             <Tip text="Μετονομασία">
-              <Button type="button" size="icon-sm" variant="ghost" className={cn("pointer-events-none size-7 opacity-0 motion-safe:transition-opacity motion-safe:duration-150", RENAME_SHOWN)}
+              <Button type="button" size="icon-sm" variant="ghost" className={ROW_ACTION}
                 aria-label={`Μετονομασία «${set.title}»`} onClick={() => setEditing(true)}>
                 <Pencil aria-hidden="true" />
               </Button>
             </Tip>
+            {actions && <>
+              <Tip text="Δημιουργία αντιγράφου">
+                <Button type="button" size="icon-sm" variant="ghost" className={ROW_ACTION} disabled={actions.busy}
+                  aria-label={`Δημιουργία αντιγράφου του «${set.title}»`} onClick={actions.duplicate}>
+                  <Copy aria-hidden="true" />
+                </Button>
+              </Tip>
+              <Tip text="Διαγραφή set">
+                <Button type="button" size="icon-sm" variant="ghost" className={cn(ROW_ACTION, "hover:bg-cm-rose/12 hover:text-cm-rose")} disabled={actions.busy}
+                  aria-label={`Διαγραφή του «${set.title}»`} onClick={actions.remove}>
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              </Tip>
+            </>}
           </div>
         </>
       )}
@@ -274,6 +284,9 @@ export function ManageSetsList({ dialog, mode = "dialog", openSetId, onPickSet, 
   const scrolledToCurrent = useRef(false);
   const focusSearchAfterDelete = useRef(false);
   const [draft, setDraft] = useState<string | null>(null);
+  /** The set a row's bin asked about; null while the question is about the selection. Kept while the question fades out. */
+  const [single, setSingle] = useState<SetSummary | null>(null);
+  const [copying, setCopying] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingNewSet = useRef(false);
   const newSetInput = useRef<HTMLInputElement>(null);
@@ -294,7 +307,8 @@ export function ManageSetsList({ dialog, mode = "dialog", openSetId, onPickSet, 
   }, [dialogOpen]);
 
   useEffect(() => {
-    if (!shownNow || deleting) return;
+    // A copy adds its tracks one by one, each with its own event: the list is read once, when it is done.
+    if (!shownNow || deleting || copying) return;
     let request: AbortController | undefined;
     function load() {
       request?.abort();
@@ -323,7 +337,7 @@ export function ManageSetsList({ dialog, mode = "dialog", openSetId, onPickSet, 
       reload.current = null;
       for (const event of events) window.removeEventListener(event, load);
     };
-  }, [shownNow, deleting]);
+  }, [shownNow, deleting, copying]);
 
   useLayoutEffect(() => {
     if (!picker || sets === null || scrolledToCurrent.current) return;
@@ -344,6 +358,7 @@ export function ManageSetsList({ dialog, mode = "dialog", openSetId, onPickSet, 
   const empties = emptySetIds(shown);
   const unselectedEmpties = empties.filter(id => !selected.has(id));
   const chosen = (sets ?? []).filter(set => selected.has(set.id));
+  const doomed = single ? [single] : chosen;
   const pending = refreshing || failed || deleting;
   const hasFilter = !!filter.trim();
 
@@ -414,14 +429,14 @@ export function ManageSetsList({ dialog, mode = "dialog", openSetId, onPickSet, 
   }
 
   async function deleteChosen() {
-    if (pending || !chosen.length) return;
+    if (pending || !doomed.length) return;
     setDeleting(true);
-    const result = await deleteSetsOneByOne(chosen.map(({ id, title }) => ({ id, title })));
+    const result = await deleteSetsOneByOne(doomed.map(({ id, title }) => ({ id, title })));
     const summary = deleteSetsSummary(result);
     if (summary.ok) toast.success(summary.title);
     else toast.error(summary.title, { description: summary.description });
-    // Keep failed deletions selected for a retry.
-    setSelected(new Set(result.failed.map(set => set.id)));
+    // Keep failed deletions of a selection selected for a retry. A row's own bin leaves the rest of the selection alone.
+    if (!single) setSelected(new Set(result.failed.map(set => set.id)));
     if (result.deleted.length) {
       const deleted = result.deleted.map(set => set.id);
       if (picker) {
@@ -432,6 +447,25 @@ export function ManageSetsList({ dialog, mode = "dialog", openSetId, onPickSet, 
     }
     setConfirming(false);
     setDeleting(false);
+  }
+
+  async function duplicate(set: SetSummary) {
+    if (copying) return;
+    setCopying(true);
+    try {
+      const copy = await duplicateSetById(set.id, set.title);
+      toast.success(`Δημιουργήθηκε αντίγραφο: ${copy.title}`);
+    } catch (error) {
+      toast.error("Δεν ήταν δυνατή η δημιουργία αντιγράφου", { description: apiMessage(error) });
+    } finally {
+      setCopying(false);
+      onChanged([]);
+    }
+  }
+
+  function askDelete(set: SetSummary | null) {
+    setSingle(set);
+    setConfirming(true);
   }
 
   function selectEmpty() {
@@ -522,7 +556,8 @@ export function ManageSetsList({ dialog, mode = "dialog", openSetId, onPickSet, 
                   className="divide-y divide-cm-contrast/8">
                   {shown.map(set => (
                     <ManageSetRow key={set.id} set={set} current={set.id === openSetId} selected={selected.has(set.id)} sortKey={sort?.key}
-                      onRenamed={renameComplete} onSelect={keys => select(set, keys)} />
+                      onRenamed={renameComplete} onSelect={keys => select(set, keys)}
+                      actions={picker ? { busy: pending || copying, duplicate: () => { void duplicate(set); }, remove: () => askDelete(set) } : undefined} />
                   ))}
                 </ul>
               )}
@@ -570,7 +605,7 @@ export function ManageSetsList({ dialog, mode = "dialog", openSetId, onPickSet, 
       {(!picker || chosen.length > 0) && (
         <SetSelectionBar count={chosen.length} emptyCount={unselectedEmpties.length} pending={pending}
           onSelectEmpty={selectEmpty}
-          onClear={() => { if (picker) searchInput.current?.focus(); setSelected(new Set()); }} onDelete={() => setConfirming(true)} />
+          onClear={() => { if (picker) searchInput.current?.focus(); setSelected(new Set()); }} onDelete={() => askDelete(null)} />
       )}
     </div>
   );
@@ -605,15 +640,15 @@ export function ManageSetsList({ dialog, mode = "dialog", openSetId, onPickSet, 
             searchInput.current?.focus({ preventScroll: true });
           } : undefined}>
           <DialogHeader>
-            <DialogTitle>{chosen.length === 1 ? "Διαγραφή set" : `Διαγραφή ${chosen.length} sets`}</DialogTitle>
-            <DialogDescription>{deleteSetsMessage(chosen.length)}</DialogDescription>
+            <DialogTitle>{doomed.length === 1 ? "Διαγραφή set" : `Διαγραφή ${doomed.length} sets`}</DialogTitle>
+            <DialogDescription>{deleteSetsMessage(doomed.length)}</DialogDescription>
           </DialogHeader>
           <ul className="max-h-48 list-disc space-y-0.5 overflow-y-auto pl-5 text-sm text-cm-text">
-            {chosen.map(set => <li key={set.id}>{set.title} <span className="text-cm-faint">({tracks(set.track_count)})</span></li>)}
+            {doomed.map(set => <li key={set.id}>{set.title} <span className="text-cm-faint">({tracks(set.track_count)})</span></li>)}
           </ul>
           <DialogFooter>
             <Button ref={cancelButton} variant="outline" disabled={deleting} onClick={() => setConfirming(false)}><X aria-hidden="true" />Ακύρωση</Button>
-            <Button variant="destructive" disabled={pending || !chosen.length} onClick={() => { void deleteChosen(); }}><Trash2 aria-hidden="true" />{deleting ? "Διαγραφή…" : "Διαγραφή"}</Button>
+            <Button variant="destructive" disabled={pending || !doomed.length} onClick={() => { void deleteChosen(); }}><Trash2 aria-hidden="true" />{deleting ? "Διαγραφή…" : "Διαγραφή"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

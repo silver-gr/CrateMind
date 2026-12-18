@@ -1,22 +1,20 @@
-import { useRef, type ReactNode, type Ref } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import { cn } from "../../lib/cn";
-import { ChevronDown, Pencil } from "../../lib/icons";
+import type { AppIcon } from "../../lib/icons";
 import { SET_PANE_DRAWERS, setPaneDrawerId, type PaneDrawerId } from "../../lib/librarySplit";
-import type { MenuEntry } from "../../lib/menus/entries";
-import type { SplitSetTool } from "../../lib/menus/setMenu";
+import type { SetTool } from "../../lib/menus/setMenu";
 import { BarIcon, useIconPlay } from "../layout/BarIcons";
 import { Button } from "../ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuEntries, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Tip } from "../ui/tooltip";
 
-const CONTROL = "text-cm-muted focus-visible:ring-2 focus-visible:ring-cm-cyan/60 motion-reduce:active:scale-100";
-const TOOL_FROM = {
-  "48rem": "hidden @min-[48rem]/set-rows:inline-flex",
-  "60rem": "hidden @min-[60rem]/set-rows:inline-flex",
-};
-const MENU_LABEL = "Ενέργειες set";
-
-type Action = Extract<MenuEntry, { type: "item" | "sub" }>;
+/** The head's buttons are icons alone: 32 px, an 18 px glyph, the name in the tooltip and as the accessible name. A disabled
+ *  one keeps its name as a native title, since it gets no pointer events for the bubble. */
+const ICON_BUTTON = "text-cm-muted focus-visible:ring-2 focus-visible:ring-cm-cyan/60 motion-reduce:active:scale-100 disabled:pointer-events-auto disabled:cursor-not-allowed aria-expanded:bg-cm-cyan/12 aria-expanded:text-cm-cyan aria-expanded:hover:text-cm-cyan";
+const Glyph = ({ glyph, icon }: { glyph: ReturnType<typeof useIconPlay>; icon: AppIcon }) =>
+  <BarIcon ref={glyph.icon} icon={icon} className="size-[18px]" />;
+/** The menu's «…» says a window follows; a tooltip names the button. */
+const nameOf = (label: string) => label.replace(/…$/, "");
 
 export function SetPaneToggle({ id, label, open, disabled, onToggle }: {
   id: PaneDrawerId;
@@ -25,94 +23,64 @@ export function SetPaneToggle({ id, label, open, disabled, onToggle }: {
   disabled?: boolean;
   onToggle: (id: PaneDrawerId) => void;
 }) {
-  const { icon: Icon } = SET_PANE_DRAWERS[id];
+  const glyph = useIconPlay();
   return (
     <Tip text={label} side="bottom">
-      <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => onToggle(id)}
-        aria-label={label} aria-expanded={open} aria-controls={setPaneDrawerId(id)}
-        className={cn(CONTROL, "w-8 px-0 has-[>svg]:px-0 @min-[44rem]/set-rows:w-auto @min-[44rem]/set-rows:has-[>svg]:px-2.5",
-          "aria-expanded:border-cm-cyan/30 aria-expanded:bg-cm-cyan/10 aria-expanded:text-cm-cyan aria-expanded:hover:text-cm-cyan")}>
-        <Icon aria-hidden="true" />
-        <span className="hidden @min-[44rem]/set-rows:inline">{label}</span>
+      <Button type="button" size="icon-sm" variant="ghost" disabled={disabled} title={disabled ? label : undefined} {...glyph.hover}
+        onClick={() => { glyph.play(); onToggle(id); }}
+        aria-label={label} aria-expanded={open} aria-controls={setPaneDrawerId(id)} className={ICON_BUTTON}>
+        <Glyph glyph={glyph} icon={SET_PANE_DRAWERS[id].icon} />
       </Button>
     </Tip>
   );
 }
 
-function SetSplitTool({ entry, from, buttonRef }: { entry: Action; from: SplitSetTool["from"]; buttonRef?: Ref<HTMLButtonElement> }) {
-  const { icon, label, disabled } = entry;
+function SetSplitTool({ entry, buttonRef }: { entry: SetTool; buttonRef?: Ref<HTMLButtonElement> }) {
+  const { icon, disabled } = entry;
+  const name = nameOf(entry.label);
   const glyph = useIconPlay();
-  const image = icon && <BarIcon ref={glyph.icon} icon={icon} className="size-[18px]" />;
-  const className = cn(CONTROL, TOOL_FROM[from]);
+  const [open, setOpen] = useState(false);
+  const look = {
+    type: "button", variant: "ghost", size: "icon-sm", "aria-label": name, title: disabled ? name : undefined, className: ICON_BUTTON, ...glyph.hover,
+  } as const;
+  if (!icon) return null;
   if (entry.type === "sub") return (
-    <DropdownMenu onOpenChange={open => { if (open) glyph.play(); }}>
-      <DropdownMenuTrigger asChild disabled={disabled}>
-        <Button ref={buttonRef} type="button" variant="ghost" size="sm"
-          {...glyph.hover} className={cn(className, "aria-expanded:bg-cm-contrast/8 aria-expanded:text-cm-text")}>
-          {image}{label}<ChevronDown aria-hidden="true" className="size-3.5" />
-        </Button>
-      </DropdownMenuTrigger>
+    <DropdownMenu open={open} onOpenChange={next => { setOpen(next); if (next) glyph.play(); }}>
+      <Tip text={name} side="bottom" off={open}>
+        <DropdownMenuTrigger asChild disabled={disabled}>
+          <Button ref={buttonRef} {...look}><Glyph glyph={glyph} icon={icon} /></Button>
+        </DropdownMenuTrigger>
+      </Tip>
       <DropdownMenuContent align="end">
         <DropdownMenuEntries entries={entry.entries} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
   return (
-    <Button ref={buttonRef} type="button" variant="ghost" size="sm" disabled={disabled} {...glyph.hover}
-      onClick={() => { glyph.play(); entry.onSelect(); }} className={className}>
-      {image}{label}
-    </Button>
+    <Tip text={name} side="bottom">
+      <Button ref={buttonRef} {...look} disabled={disabled} onClick={() => { glyph.play(); entry.onSelect(); }}><Glyph glyph={glyph} icon={icon} /></Button>
+    </Tip>
   );
 }
 
-export default function SetSplitActions({ selector, stats, tools, menu, toggles, toolRefs, menuTriggerRef }: {
+/**
+ * The set head's one row (the owner, 2026-12-18: the two-line head was "fat" and crowded): the picker, then the pane's
+ * drawers, a hairline, and the set's tools. The readings are the floating pill at the list's bottom right
+ * (`SplitMixControls`), and rename, copy and delete are on each set's row in the picker.
+ */
+export default function SetSplitActions({ selector, tools, toggles, toolRefs }: {
   selector: ReactNode;
-  stats?: ReactNode;
-  tools: SplitSetTool[];
-  menu: MenuEntry[];
+  tools: SetTool[];
   toggles?: ReactNode;
   toolRefs?: Record<string, Ref<HTMLButtonElement>>;
-  menuTriggerRef?: Ref<HTMLButtonElement>;
 }) {
-  const pendingRename = useRef<(() => void) | null>(null);
-  const menuEntries = menu.map(entry => entry.type === "item" && entry.icon === Pencil
-    ? { ...entry, onSelect: () => { pendingRename.current = entry.onSelect; } }
-    : entry);
-
   return (
-    <div className="flex flex-col gap-y-1">
-      <div className="flex min-w-0 items-center gap-2">
-        <div data-set-split-actions className="min-w-40 flex-1 [&_[data-slot=input]]:h-8">{selector}</div>
-        {toggles && <div data-set-split-actions className="flex shrink-0 items-center gap-0.5">{toggles}</div>}
-      </div>
-      <div className="flex min-w-0 items-center gap-1">
-        {stats && <div className="min-w-0 h-5 overflow-hidden">{stats}</div>}
-        <div data-set-split-actions className="ml-auto flex shrink-0 items-center gap-0.5">
-          {tools.map(({ entry, from }) => (entry.type === "item" || entry.type === "sub") && (
-            <SetSplitTool key={entry.label} entry={entry} from={from} buttonRef={toolRefs?.[entry.label]} />
-          ))}
-          <DropdownMenu>
-            <Tip text={MENU_LABEL}>
-              <DropdownMenuTrigger asChild>
-                <Button ref={menuTriggerRef} type="button" variant="ghost" size="icon-sm" aria-label={MENU_LABEL}
-                  className={cn(CONTROL, "aria-expanded:bg-cm-contrast/8 aria-expanded:text-cm-text")}>
-                  <span aria-hidden="true" className="mb-1 text-xl leading-none">…</span>
-                </Button>
-              </DropdownMenuTrigger>
-            </Tip>
-            <DropdownMenuContent align="end" onCloseAutoFocus={event => {
-              // Let the menu release its focus scope before mounting the inline field.
-              const rename = pendingRename.current;
-              pendingRename.current = null;
-              if (rename) {
-                event.preventDefault();
-                rename();
-              }
-            }}>
-              <DropdownMenuEntries entries={menuEntries} />
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+    <div className="flex min-w-0 items-center gap-2">
+      <div data-set-split-actions className="min-w-40 flex-1">{selector}</div>
+      {toggles && <div data-set-split-actions className="flex shrink-0 items-center gap-0.5">{toggles}</div>}
+      {toggles && <span aria-hidden="true" className="h-5 w-px shrink-0 bg-cm-border" />}
+      <div data-set-split-actions className="flex shrink-0 items-center gap-0.5">
+        {tools.map(entry => <SetSplitTool key={entry.label} entry={entry} buttonRef={toolRefs?.[entry.label]} />)}
       </div>
     </div>
   );

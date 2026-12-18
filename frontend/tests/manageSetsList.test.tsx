@@ -139,19 +139,21 @@ test("the editor submits on Enter and blur, cancels on Escape and stays open on 
   expect(editor).toMatch(/event.key === "Escape"[^\n]*\n\s*event.preventDefault\(\);\s*void finish\(null, true\)/);
   expect(editor).toContain("if (!event.currentTarget.contains(event.relatedTarget) && input.current) void finish(input.current.value, false);");
   expect(editor).toMatch(/if \(submission.current\) return submission.current;\s*setSaving\(true\);\s*submission.current = submitSetRename/);
-  expect(editor).toMatch(/if \(result.status === "failed"\) \{\s*toast.error\("Δεν ήταν δυνατή η μετονομασία του set", \{ description: result.message \}\);\s*setSaving\(false\);\s*submission.current = null;\s*return null;\s*\}\s*onClose\(/);
-  expect(editor).toContain("return result.set.title;");
+  expect(editor).toMatch(/if \(result.status === "failed"\) \{\s*toast.error\("Δεν ήταν δυνατή η μετονομασία του set", \{ description: result.message \}\);\s*setSaving\(false\);\s*submission.current = null;\s*return;\s*\}\s*onClose\(/);
 });
 
 test("set summaries follow row writes, catalog writes and track removal independently of the filter", () => {
   const list = read("components/ManageSetsList.tsx");
   expect(list).toContain("const events = [SET_CHANGED, SET_CATALOG_CHANGED, TRACKS_REMOVED];");
   expect(list).toContain("window.addEventListener(event, load)");
-  expect(list).toContain("}, [shownNow, deleting]);");
+  expect(list).toContain("}, [shownNow, deleting, copying]);");
   expect(list).toContain("const empties = emptySetIds(shown)");
   expect(list).toContain("const unselectedEmpties = empties.filter(id => !selected.has(id))");
   expect(list).toContain("const chosen = (sets ?? []).filter(set => selected.has(set.id));");
-  expect(list).toContain("deleteSetsOneByOne(chosen.map");
+  expect(list).toContain("deleteSetsOneByOne(doomed.map");
+  // A row's bin asks about that set alone and leaves the selection as it is.
+  expect(list).toContain("const doomed = single ? [single] : chosen;");
+  expect(list).toContain("if (!single) setSelected(");
   expect(list).toMatch(/function renameComplete\(renamed: DJSet\)[\s\S]*?onChanged\(\[\]\)/);
   expect(read("lib/api.ts")).toMatch(/renameSet: \(id: number, title: string\) =>\s*req<DJSet>[^\n]*\.then\(announceSetCatalogChanged\)/);
 });

@@ -101,7 +101,7 @@ export default function SetColumn({
         return card === row ? { first: rows[i].position } : i + 1 < rows.length ? { second: i } : null;
       }}>
     <div className={`flex min-h-0 flex-1 flex-col ${BROWSE_FOCUS_CLASS}`} {...browseBind}>
-    <motion.div ref={scrollRef} layoutScroll className={cn("scroll-fade-y min-h-0 flex-1 overflow-auto", fit === "container" ? "pb-1" : "pb-14")} aria-busy={editor.savingOrder}>
+    <motion.div ref={scrollRef} layoutScroll className={cn("scroll-fade-y min-h-0 flex-1 overflow-auto", fit === "container" ? "pb-15" : "pb-14")} aria-busy={editor.savingOrder}>
       <SetTimeline
         key={editor.setId}
         rows={editor.loadedSetId === editor.setId ? editor.rows : []}

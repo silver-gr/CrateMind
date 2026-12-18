@@ -53,7 +53,10 @@ test("the drawer is a labelled region linked to its toggle and keeps its closed 
   expect(toggle).toContain('aria-controls="library-pane-analysis-drawer"');
   expect(toggle).toContain('aria-expanded="false"');
   expect(toggle).toContain('disabled=""');
-  expect(toggle).toContain('@min-[44rem]/set-rows:inline');
+  // An icon alone; disabled, its name is the native title.
+  expect(toggle).toContain('data-size="icon-sm"');
+  expect(toggle).toContain('title="Ανάλυση"');
+  expect(toggle).not.toContain(">Ανάλυση<");
 });
 
 test("opening focuses the region, Escape clears search before closing, and outside Escape does neither", async () => {
