@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrateMind — Design review · 13 December 2026</title>
+<link rel="stylesheet" href="proposal.css">
+<style>
+@font-face{font-family:Plex;src:url("../../../frontend/node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2");font-weight:100 700;font-display:swap}
+@font-face{font-family:Plex;src:url("../../../frontend/node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-greek-wght-normal.woff2");unicode-range:U+0370-03FF,U+1F00-1FFF;font-weight:100 700;font-display:swap}
+@font-face{font-family:Literata;src:url("../../../frontend/node_modules/@fontsource-variable/literata/files/literata-latin-opsz-normal.woff2");font-display:swap}
+@font-face{font-family:JB;src:url("../../../frontend/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2");font-weight:100 800;font-display:swap}
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{color:#172130;background:#f3f5f7;font:15px/1.48 Plex,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;--quiet:#526175;--rule:#cdd4dd;--link:#075d75}
+body,h1,h2,h3,p,figure,dl,dd{margin:0}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}button{background:none;border:0}button:disabled{opacity:.55;cursor:default}a{color:var(--link);text-underline-offset:4px}a:hover{text-decoration-thickness:2px}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #006986;outline-offset:3px}
+.wrap{width:min(1280px,93%);margin:auto}header{border-bottom:1px solid var(--rule)}header .wrap,.tools,.flex,.brand,nav,.bar,.data,.tile,.eyebrow,.foot,.topline{display:flex;align-items:center}header .wrap{gap:28px;min-height:68px}header .brand{gap:10px;font-size:17px;font-weight:600;letter-spacing:-.4px}header .brand img{width:31px;height:31px;border-radius:8px}header nav{gap:24px;flex:1;align-self:stretch}nav a{display:flex;height:100%;align-items:center;color:var(--quiet);font-size:14px;font-weight:500;white-space:nowrap;text-decoration:none;border-bottom:2px solid transparent;padding-top:2px}nav a[aria-current]{color:#102a38;border-color:#03718a}nav a:hover{color:#006782}.ref{display:flex;gap:18px;font-size:13px;font-weight:500}
+.intro{display:flex;justify-content:space-between;align-items:end;gap:24px;margin:34px 0 23px}.eyebrow,.mono{font:500 12px/1.5 JB,ui-monospace,monospace}.eyebrow{color:var(--link);gap:10px;letter-spacing:.04em;margin-bottom:8px}.eyebrow span{color:var(--quiet)}h1{font:400 clamp(29px,3vw,42px)/1.23 Literata,Georgia,serif;letter-spacing:-.035em;margin-bottom:10px}p{color:var(--quiet);max-width:76ch;text-wrap:pretty}.intro p{font-size:16px}
+.tools,.bar{gap:12px;flex-wrap:wrap}.tools{flex-shrink:0}.tools label{display:grid;font-size:12px;gap:3px;color:var(--quiet);font-weight:500}.tools select,.tool{color:#122033;background:#fff;border:1px solid #b1bbc7;border-radius:8px;font-size:14px;font-weight:500;height:36px;padding:0 12px}.tools select{min-width:110px}.tool:hover:enabled{background:#e8eef3}
+.specimen{background:var(--cm-canvas);color:var(--cm-ink);border:1px solid var(--cm-line);border-radius:14px;overflow:hidden;font-size:14px;box-shadow:0 12px 30px -23px #12203355}
+.specimen p{color:var(--cm-muted)}.specimen :is(button,input):focus-visible{outline-color:var(--cm-focus);outline-offset:2px}.specimen button{transition:background-color var(--cm-fast) ease-out}.bar{min-height:64px;background:var(--cm-panel);padding:12px 18px;border-bottom:1px solid var(--cm-line)}.bar h2{font-size:18px;font-weight:600}.bar small,.sub{color:var(--cm-subtle);font-size:12px}.bar input{width:100%;height:34px;padding:0 12px;border:1px solid var(--cm-edge);border-radius:var(--cm-radius);background:var(--cm-well)}.bar input::placeholder{color:var(--cm-subtle)}.bar label{margin-left:auto;width:min(260px,100%)}.specimen .cmd{border:1px solid var(--cm-edge);border-radius:var(--cm-radius);font-weight:500;font-size:13px;min-height:var(--cm-control);padding:5px 12px}.cmd[aria-pressed=true],.specimen .cmd:hover{background:var(--cm-selected)}.specimen .primary,.specimen .primary:hover{color:var(--cm-on-action);background:var(--cm-action);border:0;min-height:36px;font-weight:600}.specimen .primary:hover{text-decoration:underline;text-underline-offset:3px}
+.work{display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,25%,330px)}.tracks{container-type:inline-size;min-width:0}.data{width:100%;display:grid;grid-template-columns:32px minmax(0,1fr) 65px 62px 112px 94px 94px;gap:8px;text-align:left;min-height:var(--cm-row);padding:3px 16px;border-bottom:1px solid var(--cm-line);font-weight:500}.data.head{min-height:34px;background:var(--cm-rail);font-size:12px;color:var(--cm-subtle)}.data:hover{background:var(--cm-hover)}.head:hover{background:var(--cm-rail)}.data:last-child{border:0}.data[aria-pressed=true]{background:var(--cm-open);box-shadow:inset 2px 0 var(--cm-action)}.data[aria-pressed=true] .order{color:var(--cm-action)}.specimen .data:focus-visible{outline-offset:-3px}.num{text-align:right;font:500 13px JB,ui-monospace,monospace}.head .num{font:inherit}.sub{display:block;font-weight:400}.id{min-width:0}.id>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.order{color:var(--cm-subtle);font:500 11px JB,monospace}.status{justify-self:start;margin-left:12px;font-size:12px;line-height:20px;font-weight:600;color:var(--tone)}.st-banger{--tone:var(--cm-ok)}.st-skip{--tone:var(--cm-danger)}.st-good{--tone:var(--cm-action)}.st-try{--tone:var(--cm-info)}.st-default{--tone:var(--cm-subtle)}.role{font-size:13px;color:var(--cm-muted)}.dots{display:flex;gap:3px;align-items:center}.dots i{height:5px;border-radius:3px;flex:1;background:var(--cm-line)}.dots .lit{background:var(--cm-action)}.data .dots{max-width:74px}.data .dots i:not(.lit){background:transparent;outline:1px solid var(--cm-edge);outline-offset:-1px}.data .id>span:first-child{line-height:20px}.data .id>.sub{line-height:16px}
+@container(max-width:735px){.data{grid-template-columns:24px minmax(0,1fr) 56px 50px 110px 82px}.data>.role{display:none}}
+@container(max-width:610px){.data{grid-template-columns:24px minmax(0,1fr) 52px 44px 106px;gap:4px;padding-inline:12px}.data>.energy{display:none}}
+@container(max-width:486px){.data{grid-template-columns:minmax(0,1fr) 48px 45px}.data>.status,.data>.order{display:none}}
+aside{padding:18px 20px;background:var(--cm-rail);border-left:1px solid var(--cm-line)}.topline{justify-content:space-between;gap:8px}.topline .sub{font-weight:500}.detail h3{margin:20px 0 1px;font-size:21px;line-height:1.25;font-weight:600}.detail dl{display:grid;grid-template-columns:1fr 1fr;gap:14px 8px;padding:16px 0;margin:16px 0;border-block:1px solid var(--cm-line)}dt{font-size:12px;color:var(--cm-subtle)}dd{font-size:14px;font-weight:500}dd.mono{font-size:17px}.detail>.cmd{width:100%}.topline .cmd{white-space:nowrap}.detail .status{margin:0}.detail ol{padding:0;list-style-position:inside;margin:16px 0}.detail li{font-size:13px;padding:10px 0;border-top:1px solid var(--cm-line)}.detail li button{float:right;color:var(--cm-action);min-height:24px}.detail p{font-size:13px}.foot{padding:0 18px;min-height:48px;gap:16px;color:var(--cm-muted);background:var(--cm-panel);border-top:1px solid var(--cm-line);font-size:12px;flex-wrap:wrap}.foot span:last-child{margin-left:auto;color:var(--cm-subtle)}.foot strong{font:600 12px JB,monospace;color:var(--cm-action)}
+.keynotes{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin:28px 0}.keynotes article{border-top:1px solid #adb8c6;padding-top:14px}.keynotes h3{font-size:16px;font-weight:600;margin-bottom:6px}.keynotes p{font-size:14px}.keynotes a{display:inline-block;margin-top:8px;font-size:13px}.fine{padding-bottom:32px;font-size:13px;color:var(--quiet)}
+.review{display:grid;grid-template-columns:235px minmax(0,1fr);gap:24px}.recordlist{max-height:min(70vh,690px);overflow:auto;padding-right:8px}.recordlist a{display:flex;align-items:center;border-bottom:1px solid var(--rule);padding:10px 8px;gap:10px;text-decoration:none;color:#243143;font-size:13px}.recordlist a[aria-current]{background:#d9ecf1;color:#004e65;font-weight:600;box-shadow:inset 2px 0 #087994}.recordlist a:hover{background:#e5e9ef}.recordlist a:focus-visible{outline-offset:-3px}.recordlist small{color:#526175;font-family:JB,monospace}.frame{background:#e3e7ed;border-radius:10px;display:block;text-align:center;overflow:hidden}.frame img{display:block;max-height:61vh;width:100%;object-fit:contain}figcaption{margin-top:16px}.recordtitle{font-size:19px;margin-bottom:4px}.badge{color:#126077;display:block;font:500 12px/1.6 JB,monospace;margin-bottom:4px}
+.pairs{padding:12px 22px 18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 30px}.tile{padding:12px 0;border-bottom:1px solid var(--cm-line);gap:14px}.tile b{font-size:14px;font-weight:500;flex:1}.tile i{width:26px;height:26px;border-radius:6px;border:1px solid var(--cm-edge);background:var(--swatch)}.tile code{font:12px JB,monospace}.tile .ratio{width:98px;text-align:right;font-size:13px;color:var(--cm-muted)}.tile .issue{color:var(--cm-danger);font-weight:600}.limits{font-size:14px;margin:17px 0 36px}
+@media(max-width:970px){.intro{align-items:start;flex-direction:column;gap:16px;margin-top:22px}.ref{font-size:12px}.work{grid-template-columns:minmax(0,1fr) 246px}aside{padding:16px}header .wrap{gap:17px}header nav{gap:14px}.brand img{display:none}.review{grid-template-columns:180px minmax(0,1fr);gap:14px}}
+@media(max-width:805px){header .wrap{flex-wrap:wrap;gap:12px;padding:12px 0 0}.ref{margin-left:auto}header nav{order:3;flex:0 0 100%;height:34px;gap:22px}.keynotes,.work,.pairs,.review{grid-template-columns:1fr}.recordlist{display:flex;overflow-x:auto;max-height:none;white-space:nowrap}.recordlist a{flex-shrink:0}.recordlist a[aria-current]{box-shadow:inset 0 -2px #087994}aside{border-left:none;border-top:1px solid var(--cm-line)}.detail h3{margin-top:12px}.foot{padding:12px;gap:8px}.foot span:last-child{margin:0}.bar label{order:3;width:100%}.bar input{width:100%}.bar button{margin-left:auto}.tools{gap:8px;flex-shrink:1}.tile{gap:8px}.tile .ratio{width:80px}.pairs{padding:8px 12px}.tile b{font-size:13px}.keynotes{gap:18px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="brand"><img src="../../../frontend/public/icons/icon-192.png" alt="">CrateMind</div>
+<nav aria-label="Design review"><a href="#preview">Proposal</a><a href="#evidence">25 captures</a><a href="#colors">Color checks</a></nav>
+<div class="ref"><a href="README.md">Full audit</a><a href="SYSTEM.md">Delivery plan</a></div></div></header>
+<main class="wrap">
+<section id="preview">
+<div class="intro"><div><div class="eyebrow">01 / 03 <span>Design proposal · 13 Dec 2026</span></div>
+<h1>Compare tracks at a glance</h1><p>Keep BPM and key in view. Give the open track a clear edge and the list a solid background.</p></div>
+<div class="tools"><label>Theme<select id="theme"><option value="dark">Night</option><option value="light">Solar</option></select></label><label>Row height<select id="density"><option value="compact">44 px</option><option value="normal" selected>52 px</option><option value="roomy">64 px</option></select></label></div></div>
+<div class="specimen" id="sample" lang="el" data-theme="dark" data-density="normal">
+<div class="bar"><h2>Αρχεία</h2><small id="count" aria-live="polite"></small><label><input id="query" type="search" aria-label="Αναζήτηση κομματιών" placeholder="Τίτλος ή καλλιτέχνης"></label><button class="cmd" id="showset" aria-pressed="false">Ενεργό set</button></div>
+<div class="work"><div class="tracks" role="group" aria-label="Κομμάτια">
+<div class="data head" aria-hidden="true"><span class="order">#</span><span>Κομμάτι</span><span class="num">BPM</span><span class="num">Key</span><span class="status" style="color:inherit">Κατάσταση</span><span class="role">Ρόλος</span><span class="energy">Ενέργεια</span></div>
+<div id="rows"></div></div>
+<aside aria-label="Στοιχεία" class="detail" id="detail"></aside></div>
+<div class="foot"><strong>A / B</strong><span>Χωρίς φορτωμένο κομμάτι</span><span role="status" id="feedback">Δείγμα σχεδίασης · χωρίς ήχο</span></div>
+</div>
+<div class="keynotes">
+<article><h3>Protect the draft</h3><p>Switching tracks cleared an unsaved Therapy note. Preserve edits per track and show which changes still need saving.</p><a href="#shot-24">Inspect the note and return</a></article>
+<article><h3>Show what failed</h3><p>When counts failed, a library with 360 tracks appeared empty. Keep the last complete result and offer a retry.</p><a href="#shot-17">See the failed request state</a></article>
+<article><h3>Recover 122 px</h3><p>The empty player takes 170 px. The proposed 48 px strip gives that space back until a deck is loaded.</p><a href="#shot-18">See the hidden rating controls</a></article>
+</div><div class="fine">Interactive design sample · Try search, select a row or add tracks to the local set. All sample values are illustrative. No audio, storage or CrateMind connection.</div>
+</section>
+<section id="evidence" hidden>
+<div class="intro"><div><div class="eyebrow">02 / 03 <span>Production web build · synthetic data</span></div><h1>Visual evidence</h1><p>Choose a step or open its original screenshot at full resolution.</p></div><div class="tools"><button id="prev" class="tool">Previous</button><button id="next" class="tool">Next</button></div></div>
+<div class="review"><div class="recordlist" id="recordlist" role="navigation" aria-label="Audit steps"></div><figure><a id="open" class="frame" target="_blank" rel="noopener"><img id="image" alt=""></a><figcaption aria-live="polite"><span id="meta" class="badge"></span><h2 class="recordtitle" id="title"></h2><p id="note"></p></figcaption></figure></div>
+</section>
+<section id="colors" hidden>
+<div class="intro"><div><div class="eyebrow">03 / 03 <span>Proposed tokens · sRGB</span></div><h1>Color roles and contrast</h1><p>Each ratio uses the weakest pairing across eight solid surfaces, or the specified fill for its foreground.</p></div><div class="tools"><label>Theme<select id="theme2"><option value="dark">Night</option><option value="light">Solar</option></select></label></div></div>
+<div class="specimen pairs" data-theme="dark" id="pairs"></div><p class="limits">Small text target 4.5 to 1. Essential boundaries and focus target 3 to 1. A dash identifies a ground or decorative divider. Actual overlays and platform materials need rendered checks. <a href="proposal.css">View tokens</a></p>
+</section>
+</main>
+<script>
+const byId=id=>document.getElementById(id);
+const frames=[["01-start","Choose a profile","Competing prompts","A clear, reversible choice between DJ and Μουσικοθεραπεία competes with a bright installation prompt. Defer the web prompt until the first task ends.","F12"],["02-library","Open Αρχεία","Constrained","The table has 986 visible pixels for 1,755 pixels of content. An empty 330 px inspector and a 170 px idle dock hold space before a track is chosen.","F04"],["03-selection","Select Ocean Vortex","Misleading value","The selection edge is clear. BPM and key appear below large artwork. The fixture lacks beat counts and the inspector prints “≈ NaN bars”.","F03"],["04-command","Open Εντολές","Useful, with a shortcut risk","The active row and keyboard hints are distinct. Selection held in the browser. Isolated handlers both respond to modified K. Add a regression test.","F06"],["05-split","Request the split at 1440","Blocked","The toggle lights up. The message asks the DJ to hide a panel or enlarge the window. The available column is 1,030 px, ten short of the limit.","F04"],["06-wide","Widen to 1600","Constrained","The set opens. Just 516 px remain for track comparison. A title and part of the waveform take up the visible width.","F04"],["07-compact","Resize to 1024","Constrained","A 570 px table and large artwork compete for space. The lit page mark sits behind several rows and floating actions.","F09"],["08-minimum","Resize to 800","Constrained","The inspector moves below the rows. Five full rows remain visible above the idle player. The inspector tab is visible before its content.","F05"],["09-solar","Switch to Solar","Low emphasis","The selection survives the switch. Gray remix text at 11 px uses 60% opacity. The strongest color near the lower rows can come from the background.","F07"],["10-sets","Read the set in Solar","Crowded","The sequence and duration are easy to find. Repeated transition chips compete with the exceptions, and the floating play button sits over a key.","F05"],["11-tag","Rate a track in Solar","Mixed","Hotkeys and status are adjacent, but a large preview remains even with no waveform. The same malformed break value appears in the facts panel.","F03"],["12-sources","Open an incomplete source catalog","Conflicting guidance","The reduced test schema produces an unavailable message. A zero count and a prompt to select a list remain visible at the same time.","F02"],["13-settings","Open Ρυθμίσεις","Strong baseline","The eight sections are grouped and the focused search is easy to see. Use this opener and focus behavior as a reference for other windows.","F08"],["14-search","Search for Controller on web","Unclear result","Search moves to Decks, where help mentions a controller. The desktop Controller section is absent. Show which text matched and where the setting exists.","F11"],["15-energy","Read the Energy map","Semantics gap","The summary reports 360 tracks. Coverage appears as both numbers and gauges. The grid farther down contains 25 buttons and no semantic rows.","F07"],["16-dashboard","Navigate to Πίνακας","Unclear destination","A status drawer opens over Αρχεία while the Files destination stays active. Indicate the open drawer on its launcher and restore focus on close.","F10"],["17-counts","Block track counts","False empty state","The same 360 tracks now appear as «Κενή συλλογή». Keep count failures distinct from verified zero results and offer retry.","F02"],["18-rate","Rate at 1366 × 768","Controls below fold","The header, queue filters, preview and empty dock leave every quick rating choice below the visible area. Keep the primary rating actions with audition and Next.","F05"],["19-builder","Inspect the set in Night","Occluded key","The floating play control overlaps the sixth key. Reserve controls outside the scrolling data lane and keep risk text stronger than ordinary transitions.","F05"],["20-populated","Inspect a complete source fixture","Useful baseline","The selected list, source, membership counts and detail are visible together. At narrower widths, open the detail directly and return to the same list position.","F11"],["21-decks","Load both decks, paused","Tight workspace","A/B rails and mirrored transport survive. The Library has 256 px of height. Generated silence explains the flat waveforms. No audio performance claim is made.","F05"],["22-compact-decks","Resize two decks to 800","Action overlap","Large waveforms fold away. A/B match buttons and another floating control overlap the table edge. Keep timing and transport stable, move actions into a dedicated strip.","F05"],["23-therapy","Switch to Μουσικοθεραπεία","Clipped label","The axes and profile actions change. A status is clipped to «ΕΓΚΕΚΡΙΜ…». Verify long Greek terms and distinguish the profile’s deliberate vocabulary.","F09"],["24-draft","Type a personal note","Unsaved","The note «Δοκιμή · ήρεμη εισαγωγή» is visible in Ocean Vortex. The save button has no separate pending indicator.","F01"],["25-return","Switch tracks and return","Draft lost","After visiting Pulse Pulse and returning to Ocean Vortex, the note is empty. No confirmation appeared. This was an unsaved edit in a disposable fixture.","F01"]];
+const records=[
+["Crystal Whisper","Amatik","138","11A","Δοκιμή","Άνοιγμα",2,"try"],
+["Engine Signal","Amatik (Paxvenori Remix)","140","10A","Εγκεκριμένο","Γέφυρα",3,"good"],
+["Forest Temple","Amatik","140","9A","Απόφυγε","Έξοδος",2,"skip"],
+["Ocean Vortex","Amatik","141","9A","BANGER","Γέφυρα",5,"banger"],
+["Pulse Pulse","Amatik (Sentalnol Remix)","143","8A","Δοκιμή","Άνοιγμα",3,"try"],
+["Mirror Machine","Ashdra","146","8A","Εγκεκριμένο","Γέφυρα",4,"good"]];
+let chosen=3, showSet=false, activeSet=[], shot=0;
+function chooseTheme(value){
+  for(const id of ["sample","pairs"])byId(id).dataset.theme=value;
+  for(const id of ["theme","theme2"])byId(id).value=value;
+  paintColors();
+}
+function renderTracks(){
+  const q=byId('query').value.trim().toLocaleLowerCase('el');
+  const matches=records.map((r,i)=>i).filter(i=>records[i].slice(0,2).join(' ').toLocaleLowerCase('el').includes(q));
+  byId('count').textContent=matches.length+(matches.length===1?' κομμάτι':' κομμάτια');
+  byId('rows').innerHTML=matches.map(i=>{
+    const [t,a,b,k,s,r,e,c]=records[i];
+    return '<button class="data" data-index="'+i+'" aria-pressed="'+(i===chosen)+'" aria-label="'+[t,a,b+' BPM',k,s,r,'Ενέργεια '+e+' από 5'].join(', ')+'"><span class="order">'+String(i+1).padStart(2,'0')+'</span><span class="id"><span>'+t+'</span><span class="sub">'+a+'</span></span><span class="num">'+b+'</span><span class="num">'+k+'</span><span class="status st-'+c+'">'+s+'</span><span class="role">'+r+'</span><span class="energy dots">'+Array.from({length:5},(_,j)=>'<i class="'+(j<e?'lit':'')+'"></i>').join('')+'</span></button>'
+  }).join('')||'<p style="padding:24px">Κανένα αποτέλεσμα. Δοκίμασε άλλον τίτλο ή καλλιτέχνη.</p>';
+}
+function showDetail(){
+  const [t,a,b,k,s,r,e,c]=records[chosen],has=activeSet.includes(chosen);
+  byId("showset").textContent='Ενεργό set · '+activeSet.length;
+  byId("showset").setAttribute("aria-pressed",showSet);
+  byId("detail").innerHTML=showSet?'<div class="topline"><b>Ενεργό set</b><button class="cmd" id="back">Στοιχεία</button></div><ol>'+activeSet.map(i=>'<li>'+records[i][0]+'<button data-remove="'+i+'" aria-label="Αφαίρεση '+records[i][0]+'">Αφαίρεση</button></li>').join('')+'</ol>'+(activeSet.length?'':'<p>Διάλεξε ένα κομμάτι για προσθήκη στο set.</p>'):
+    '<div class="topline"><span class="sub">Ανοιχτό κομμάτι</span><span class="status st-'+c+'">'+s+'</span></div><h3>'+t+'</h3><p>'+a+'</p><dl><div><dt>BPM</dt><dd class="mono">'+b+'</dd></div><div><dt>Key</dt><dd class="mono">'+k+'</dd></div><div><dt>Ρόλος</dt><dd>'+r+'</dd></div><div><dt>Ενέργεια</dt><dd>'+e+' / 5</dd></div></dl><button id="add" class="cmd primary">'+(has?'Αφαίρεση από το set':'Προσθήκη στο set')+'</button>';
+}
+byId('density').onchange=e=>byId("sample").dataset.density=e.target.value;
+byId('theme').onchange=byId('theme2').onchange=e=>chooseTheme(e.target.value);
+byId('query').oninput=()=>{renderTracks();const stillVisible=!!byId('rows').querySelector('[aria-pressed=true]');byId('feedback').textContent=stillVisible?'Δείγμα σχεδίασης · χωρίς ήχο':'Το ανοιχτό κομμάτι είναι εκτός αποτελεσμάτων.'};
+byId('rows').onclick=e=>{
+  const btn=e.target.closest('button');
+  if(!btn)return;
+  chosen=Number(btn.dataset.index);showSet=false;
+  for(const row of byId('rows').children)row.setAttribute('aria-pressed',row===btn);
+  showDetail();byId('feedback').textContent='Επιλογή · '+records[chosen][0];
+};
+byId('showset').onclick=()=>{showSet=!showSet;showDetail()};
+byId('detail').onclick=e=>{
+  const btn=e.target.closest('button');if(!btn)return;
+  if(btn.id==='back'){showSet=false;showDetail();byId('showset').focus();return}
+  const index=btn.id==='add'?chosen:Number(btn.dataset.remove);
+  const added=!activeSet.includes(index);
+  activeSet=added?[...activeSet,index]:activeSet.filter(i=>i!==index);
+  byId('feedback').textContent=(added?'Προστέθηκε · ':'Αφαιρέθηκε · ')+records[index][0];
+  showDetail();byId(showSet?'back':'add').focus();
+};
+function luminance(hex){
+  const rgb=hex.match(/[a-f0-9]{2}/gi).map(s=>parseInt(s,16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
+  return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
+}
+function paintColors(){
+  const style=getComputedStyle(byId('pairs'));
+  const roles=['canvas','rail','panel','raised','well','hover','selected','open','line','edge','ink','muted','subtle','action','on-action','focus','ok','advice','danger','on-danger','info','depth'];
+  const colors=Object.fromEntries(roles.map(r=>[r,style.getPropertyValue('--cm-'+r).trim()]));
+  if(!colors.canvas){byId('pairs').textContent='The local proposal.css file could not be loaded.';return}
+  const ratio=(a,b)=>{const a1=luminance(colors[a]),b1=luminance(colors[b]);return (Math.max(a1,b1)+.05)/(Math.min(a1,b1)+.05)};
+  byId('pairs').innerHTML=roles.map((r,i)=>{
+    const score=i<9?null:r.startsWith('on-')?ratio(r,r.slice(3)):Math.min(...roles.slice(0,8).map(bg=>ratio(r,bg)));
+    const issue=score!==null&&score<(['edge','focus'].includes(r)?3:4.5);
+    return '<div class="tile"><i style="--swatch:'+colors[r]+'"></i><b>'+r+'</b><code>'+colors[r]+'</code><span class="ratio '+(issue?'issue':'')+'">'+(score===null?'—':score.toFixed(2)+' : 1')+'</span></div>'
+  }).join('');
+}
+byId('recordlist').innerHTML=frames.map(([slug,title],i)=>'<a href="#shot-'+(i+1)+'"><small>'+slug.slice(0,2)+'</small>'+title+'</a>').join('');
+function showRoute(){
+  const hash=location.hash.slice(1),selected=hash.startsWith("shot-")?'evidence':hash==='colors'||hash==='evidence'?hash:'preview';
+  for(let id of ['preview','evidence','colors'])byId(id).hidden=id!==selected;
+  for(const link of document.querySelectorAll('header nav a')){
+    if(link.hash==='#'+selected)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')
+  }
+  if(selected==='evidence'){
+    const n=Number(hash.slice(5));shot=Number.isInteger(n)&&n>=1&&n<=frames.length?n-1:0;
+    const [slug,title,health,note,finding]=frames[shot];
+    byId('image').alt=title+'. '+health+'. '+note;
+    byId('image').src=byId('open').href='evidence/'+slug+'.png';
+    byId('title').textContent=title+' · '+health;
+    byId('meta').textContent=slug.slice(0,2)+' / '+frames.length+'     ·     '+finding;
+    byId('note').textContent=note;byId('prev').disabled=shot===0;byId('next').disabled=shot===frames.length-1;
+    const list=byId('recordlist');
+    for(let link of list.children)link.removeAttribute('aria-current');
+    const active=list.children[shot];active.setAttribute('aria-current','step');
+    active.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  if(selected==='colors')paintColors();
+  window.scrollTo(0,0);
+}
+byId('prev').onclick=()=>location.hash='shot-'+shot;
+byId('next').onclick=()=>location.hash='shot-'+(shot+2);
+window.onhashchange=showRoute;
+renderTracks();showDetail();showRoute();
+</script>
+</body>
+</html>

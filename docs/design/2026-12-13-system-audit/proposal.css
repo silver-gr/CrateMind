@@ -1,0 +1,66 @@
+/* CrateMind design proposal · local specimen only. No imports from the application.
+   Production migration should alias compatible --cm-* roles and preserve the existing palette for performance data. */
+.specimen {
+  --cm-row: 52px;
+  --cm-control: 32px;
+  --cm-radius: 8px;
+  --cm-inset: 12px;
+  --cm-fast: 120ms;
+  --cm-base: 180ms;
+  --cm-enter: 240ms;
+}
+.specimen[data-theme="dark"] {
+  color-scheme: dark;
+  --cm-canvas: #141518;
+  --cm-rail: #191B20;
+  --cm-panel: #202329;
+  --cm-raised: #292C34;
+  --cm-well: #17191E;
+  --cm-line: #393D46;
+  --cm-edge: #818B9B;
+  --cm-ink: #F1F3F6;
+  --cm-muted: #C2C8D1;
+  --cm-subtle: #A7B0BE;
+  --cm-hover: #282C33;
+  --cm-selected: #313741;
+  --cm-open: #1C363F;
+  --cm-action: #56D8E9;
+  --cm-on-action: #101D22;
+  --cm-focus: #73E2F1;
+  --cm-ok: #B4E480;
+  --cm-advice: #FFD182;
+  --cm-danger: #FF939A;
+  --cm-on-danger: #301014;
+  --cm-info: #8FC1FF;
+  --cm-depth: #CAA9FF;
+}
+.specimen[data-theme="light"] {
+  color-scheme: light;
+  --cm-canvas: #F2F3F6;
+  --cm-rail: #F6F7F9;
+  --cm-panel: #FFFFFF;
+  --cm-raised: #FFFFFF;
+  --cm-well: #EBEEF3;
+  --cm-line: #D9DFE6;
+  --cm-edge: #738092;
+  --cm-ink: #1B2230;
+  --cm-muted: #414C5F;
+  --cm-subtle: #515E70;
+  --cm-hover: #EDF1F5;
+  --cm-selected: #DFE5ED;
+  --cm-open: #DAEEF4;
+  --cm-action: #006782;
+  --cm-on-action: #FFFFFF;
+  --cm-focus: #006986;
+  --cm-ok: #346311;
+  --cm-advice: #794600;
+  --cm-danger: #AA263D;
+  --cm-on-danger: #FFFFFF;
+  --cm-info: #1656A6;
+  --cm-depth: #693BA9;
+}
+.specimen[data-density="compact"] { --cm-row: 44px; }
+.specimen[data-density="roomy"] { --cm-row: 64px; }
+@media (prefers-reduced-motion: reduce) {
+  .specimen { --cm-fast: 0ms; --cm-base: 0ms; --cm-enter: 0ms; }
+}

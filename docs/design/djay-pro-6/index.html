@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>CrateMind · Από τα Αρχεία στη μίξη | Μελέτη του djay Pro 6</title>
+<link rel="icon" href="../../../frontend/public/icons/icon-192.png">
+<style>
+@font-face{font-family:Plex;src:url(../../../frontend/node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-greek-wght-normal.woff2);unicode-range:U+0370-03FF;font-weight:100 700;font-display:swap}
+@font-face{font-family:Plex;src:url(../../../frontend/node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2);font-weight:100 700;font-display:swap}
+@font-face{font-family:Literata;src:url(../../../frontend/node_modules/@fontsource-variable/literata/files/literata-greek-wght-normal.woff2);unicode-range:U+0370-03FF;font-weight:200 900;font-display:swap}
+@font-face{font-family:Literata;src:url(../../../frontend/node_modules/@fontsource-variable/literata/files/literata-latin-wght-normal.woff2);font-weight:200 900;font-display:swap}
+:root{--ground:#141518;--panel:#1d1e22;--line:#37383e;--ink:#f0f1f3;--muted:#b7bac2;--faint:#a1a5ad;--cyan:#49d9ea;--lime:#b9e778;--amber:#f4c578;--violet:#c4abf5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.48 Plex,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+a,button,summary{color:inherit;text-underline-offset:4px;cursor:pointer}
+a{color:var(--cyan);text-decoration-thickness:1px;text-decoration-color:#3a7881}
+a:hover{text-decoration-color:currentColor}
+button{font:inherit;background:none;border:0;padding:0}
+button:hover,summary:hover{color:var(--cyan)}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+h1,h2,h3,p,figure{margin:0}
+h1,h2{font:520 clamp(25px,2.1vw,38px)/1.21 Literata,Georgia,serif;letter-spacing:-.025em;text-wrap:balance}
+h3{font-size:17px;font-weight:600}
+[hidden]{display:none!important}
+.wrap{width:min(1552px,94%);margin:auto}
+header{border-bottom:1px solid var(--line);background:#191a1e}
+header .wrap,.brand,nav,.tabs,.tabs a,.caption,.section-head,.filters,.dialogbar{display:flex;align-items:center}
+header .wrap{min-height:64px;justify-content:space-between;gap:15px}
+.brand{font-size:19px;font-weight:600;gap:10px;letter-spacing:-.01em}
+.brand img{width:34px;height:34px}
+.brand span{border-left:1px solid #494b50;padding-left:16px;margin-left:6px;color:var(--muted);font-size:14px;font-weight:400}
+nav{gap:26px}
+nav a,.tabs a{font-size:15px;text-decoration:none;color:var(--muted);font-weight:500}
+nav a:hover,.tabs a:hover{color:var(--ink)}
+time,.caption,.kicker,.context,.source p,footer{font-size:14px;color:var(--muted)}
+.tabs{gap:30px;margin:12px 0 24px;border-bottom:1px solid var(--line)}
+.tabs a{position:relative;min-height:54px;gap:10px;font-size:16px}
+.tabs a span,.seq,.spot span{font-size:13px;font-weight:500;color:var(--faint)}
+.tabs a[aria-current],.tabs a[aria-current] span{color:var(--cyan)}
+.tabs a[aria-current]::after{content:"";position:absolute;bottom:-1px;width:100%;height:2px;background:var(--cyan)}
+.context{margin-left:auto}
+.study{display:grid;grid-template-columns:minmax(0,2.25fr) minmax(330px,1fr);align-items:start;gap:clamp(22px,3vw,53px);margin-bottom:42px}
+.scenario{display:grid;grid-template-columns:minmax(285px,2fr) 3fr;gap:26px;align-items:center;margin:-14px 0 34px;padding:18px 22px 20px;background:var(--panel);border-radius:12px}
+.scenario label{font-size:14px;color:var(--muted);font-weight:500;min-width:0}
+.scenario select{font:500 15px Plex,system-ui,sans-serif;cursor:pointer;display:block;width:100%;margin-top:7px;min-height:40px;padding:6px 12px;color:var(--ink);background:var(--ground);border:1px solid #494b50;border-radius:8px}
+.scenario output{font-size:16px;max-width:70ch;text-wrap:pretty}
+.shot{display:block;position:relative;width:100%;border-radius:12px;overflow:hidden;cursor:zoom-in;box-shadow:0 0 0 1px #46484e}
+.shot img{display:block;width:100%;height:auto}
+.mark{position:absolute;border:2px solid var(--cyan);border-radius:8px;box-shadow:0 0 0 2000px #050609b5;pointer-events:none}
+.caption,.dialogbar{justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}
+.caption a,.dialogbar button{font-weight:500}
+.caption button,.dialogbar button,.filters button{min-height:34px;padding:4px 12px;border:1px solid #45474e;border-radius:8px;font-size:14px}
+.kicker{font-weight:500;color:var(--cyan);margin:2px 0 10px}
+.lead{font-size:clamp(15px,1.08vw,18px);color:var(--muted);margin:15px 0 20px;max-width:48ch;text-wrap:pretty}
+.guide{font-size:13px;color:var(--faint);margin:0 0 7px}
+.spot{border-top:1px solid var(--line);display:grid;grid-template-columns:24px 1fr;width:100%;gap:3px 4px;align-items:baseline;text-align:left;padding:clamp(11px,1.1vw,18px) 2px}
+.spot strong{font-size:16px;line-height:1.35;font-weight:600}
+.spot small{grid-column:2;font-size:14px;color:var(--muted);line-height:1.45;text-wrap:pretty}
+.spot[aria-pressed=true] strong,.spot[aria-pressed=true] span{color:var(--cyan)}
+.rec{border-left:2px solid var(--cyan);padding:2px 0 2px 16px;max-width:78ch;margin:18px 0 26px;color:var(--muted);font-size:16px;text-wrap:pretty}
+.rec b{color:var(--ink);font-weight:600}
+.chapter{border-top:1px solid var(--line);padding:38px 0 52px}
+.section-head{justify-content:space-between;flex-wrap:wrap;gap:16px}
+.filters{gap:8px;flex-wrap:wrap}
+.filters button{color:var(--muted)}
+.filters button[aria-pressed=true]{color:var(--cyan);border-color:#376872;background:#1a3035}
+.filters button:hover{border-color:var(--cyan);color:var(--cyan)}
+details{border-block-start:1px solid var(--line)}
+details:last-of-type{border-bottom:1px solid var(--line)}
+details[open]{background:var(--panel)}
+summary{display:grid;grid-template-columns:30px 122px minmax(190px,1fr) 1.6fr 18px;gap:18px;align-items:center;padding:15px 12px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);width:7px;height:7px;transform:rotate(45deg);margin:0 0 3px 2px}
+details[open] summary::after{transform:rotate(225deg);margin:4px 0 0 2px}
+summary strong{font-weight:600;font-size:16px}
+summary small{font-size:15px;color:var(--muted)}
+.phase{font-size:14px;color:var(--lime)}
+[data-phase="next"] .phase{color:var(--cyan)}
+[data-phase="research"] .phase{color:var(--violet)}
+.detail{margin:0 54px 0 200px;display:grid;grid-template-columns:1fr 1.6fr;gap:16px;padding-bottom:22px;line-height:1.55}
+.detail p{color:var(--muted);max-width:66ch}
+.detail b{color:var(--ink);font-weight:500}
+.sources{display:grid;grid-template-columns:repeat(3,1fr);gap:4%;margin-top:24px}
+.source{border-top:1px solid var(--line);padding:16px 0}
+.source p{margin:8px 0 14px;max-width:45ch}
+.source a{display:block;width:fit-content;margin:6px 0}
+.limit{margin-top:16px;max-width:94ch;color:var(--muted);font-size:14px}
+footer{padding:18px 0 36px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+dialog{background:var(--ground);border:1px solid var(--line);padding:0;border-radius:12px;color:var(--ink);width:96vw;max-width:96vw;max-height:96vh;overflow:hidden}
+dialog::backdrop{background:#07080ae8}
+.dialogbar{margin:0;padding:10px 14px;border-bottom:1px solid var(--line)}
+.dialogbar b{margin-right:auto;font-size:15px}
+.zoom{max-height:calc(94vh - 60px);overflow:auto;text-align:center}
+.zoom img{max-height:calc(94vh - 64px);max-width:100%;display:block;margin:auto;cursor:zoom-in}
+.zoom.actual img{max-height:none;max-width:none;cursor:zoom-out}
+body:has(dialog[open]){overflow:hidden}
+@media(min-width:1650px){.spot small,.lead{font-size:17px}.spot strong{font-size:18px}.guide{margin-top:30px}}
+@media(max-width:1180px){.study{gap:24px;grid-template-columns:minmax(0,2fr) minmax(305px,1fr)}.lead{margin:11px 0 15px}.spot{padding:11px 1px}.brand span{display:none}}
+@media(max-width:980px){
+  .study{grid-template-columns:1fr;gap:18px}.caption{margin-top:8px}.lead{max-width:72ch}.spot small{max-width:70ch}
+  .tabs{gap:24px;margin-top:6px}.context{display:none}
+  .sources{grid-template-columns:1fr;gap:0}.source p{max-width:66ch}
+  summary{grid-template-columns:28px 100px 1fr 18px;gap:4px 10px}summary small{grid-column:3}summary::after{grid-column:4;grid-row:1}
+  .detail{margin-left:160px;grid-template-columns:1fr;gap:10px}
+}
+@media(max-width:680px){
+  .scenario{display:block;padding:12px 14px 15px}.scenario select,.scenario output{font-size:14px}.scenario output{display:block;margin-top:12px}
+  header .wrap{min-height:54px}time{display:none}.brand{font-size:16px;gap:6px}.brand img{width:26px;height:26px}
+  nav{gap:14px}nav a{font-size:13px}.tabs{gap:0;justify-content:space-between;margin-bottom:16px}
+  .tabs a{gap:6px;font-size:14px;min-height:46px}.tabs a span{font-size:12px}
+  .caption{font-size:12px;gap:5px}.caption button{padding:3px 8px;font-size:13px}.shot{border-radius:6px}
+  .chapter{padding:27px 0 36px}.filters{gap:5px}.filters button{font-size:13px;padding:4px 8px}
+  summary{grid-template-columns:23px 1fr 18px;padding:12px 4px;gap:4px 8px}.phase{grid-column:2}.seq{grid-column:1}
+  summary strong,summary small{grid-column:2}summary::after{grid-column:3}.detail{margin:0 20px 0 35px}
+  .dialogbar{gap:6px}.dialogbar b{width:100%}.zoom,.zoom img{max-height:calc(94vh - 100px)}
+}
+@media print{
+  :root{color-scheme:light;--ground:white;--panel:white;--ink:#101115;--muted:#333;--faint:#444;--line:#aaa;--cyan:#005868;--violet:#594573;--lime:#315229}
+  nav,.tabs,.guide,.mark,.caption button,.filters,dialog,.cases{display:none!important}
+  header{background:white}.study[hidden],.study{display:block!important;break-after:page;margin:12px 0}
+  .shot{max-width:95%;box-shadow:none}.shot img{max-height:46vh;object-fit:contain}
+  .spot{padding:6px 0}.spot small{font-size:13px}.lead{max-width:none;margin:8px 0}
+  details[hidden]{display:block!important}details{break-inside:avoid}summary{padding:8px}
+  .sources{display:block}.source{break-inside:avoid}.detail{margin-left:16px}
+}
+</style>
+</head>
+<body>
+<header id="top"><div class="wrap">
+  <div class="brand"><img src="../../../frontend/public/icons/icon-192.png" alt="">CrateMind <span>Μελέτη σχεδιασμού</span></div>
+  <nav aria-label="Περιεχόμενα"><a href="#features">Λειτουργίες</a><a href="#sources">Πηγές</a></nav>
+  <time datetime="2026-12-13">13 Δεκεμβρίου 2026</time>
+</div></header>
+<main class="wrap">
+  <div class="tabs" role="navigation" aria-label="Προσχέδια">
+    <a href="#compare" aria-current="page"><span>01</span>Αρχεία</a>
+    <a href="#live"><span>02</span>Μίξη</a>
+    <a href="#set"><span>03</span>Χτίσιμο set</a>
+    <div class="context">Με αφορμή το djay Pro 6 για Mac</div>
+  </div>
+  <section class="study" data-view="compare" aria-labelledby="compare-title">
+    <figure>
+      <button class="shot" aria-label="Μεγέθυνση προσχεδίου Αρχείων">
+        <img src="01-compare.png" width="1487" height="1058" alt="Το Phase Garden παίζει στο A. Η επιλεγμένη γραμμή After the Solstice συγκρίνεται μαζί του στο δεξί πλαίσιο.">
+      </button>
+      <figcaption class="caption"><a href="https://cdn.digitaldjtips.com/app/uploads/2026/11/27180731/djay-pro-6-main-screen-v2.jpg">Στιγμιότυπο του djay · Digital DJ Tips</a><button class="enlarge">Μεγέθυνση</button></figcaption>
+    </figure>
+    <div>
+      <p class="kicker">Σύγκριση με το Deck A</p>
+      <h1 id="compare-title">Ποιο κομμάτι ταιριάζει μετά;</h1>
+      <p class="lead">Το Phase Garden παίζει. Ψάχνεις το επόμενο κομμάτι χωρίς να χάσεις τη θέση σου στα Αρχεία ή να φορτώσεις κάτι στο άλλο deck.</p>
+      <p class="guide">Διάλεξε ένα σημείο για να το δεις στην εικόνα.</p>
+      <button class="spot" data-box="80,255,967,221" aria-pressed="false"><span>Α</span><strong>Αναπαραγωγή και επιλογή</strong><small>Η ένδειξη αναπαραγωγής μένει δίπλα στον τίτλο που παίζει. Η λεπτή γραμμή δείχνει την επιλογή. Η κουκκίδα του ιστορικού κρατά τη δική της θέση.</small></button>
+      <button class="spot" data-box="1056,69,430,697" aria-pressed="false"><span>Β</span><strong>Σταθερό σημείο αναφοράς</strong><small>Καρφίτσωσε το Phase Garden και δοκίμασε άλλες επιλογές με τα βέλη. Τα 7 και 8 ανήκουν στην ίδια βαθμίδα ενέργειας, την «ώθηση».</small></button>
+      <button class="spot" data-box="1065,780,413,75" aria-pressed="false"><span>Γ</span><strong>Κράτησέ το για ακρόαση</strong><small>Η προσωρινή λίστα κρατά επιλογές από διαφορετικές αναζητήσεις. Η προσθήκη αφήνει τον ήχο και το ενεργό set όπως είναι.</small></button>
+    </div>
+  </section>
+  <section class="study" data-view="live" aria-labelledby="live-title">
+    <figure>
+      <button class="shot" aria-label="Μεγέθυνση προσχεδίου μίξης"><img src="02-live.png" width="1487" height="1058" alt="Δύο κυματομορφές με κοινό δείκτη. Κάτω τους φαίνονται στη σειρά άλμα στο Drop και παύση για το Deck A."></button>
+      <figcaption class="caption"><a href="https://cdn.algoriddim.com/assets/djay-pro-6/mac/tracksense-sections-1920w-64bc2917.webp">Στιγμιότυπο του djay · Algoriddim</a><button class="enlarge">Μεγέθυνση</button></figcaption>
+    </figure>
+    <div>
+      <p class="kicker">Στο τέλος του μέρους</p>
+      <h2 id="live-title">Τι θα κάνει το Deck A;</h2>
+      <p class="lead">Έχεις βάλει στη σειρά ένα άλμα στο Drop και μια παύση. Θέλεις να αφαιρέσεις μόνο την παύση, ενώ η μουσική συνεχίζει.</p>
+      <p class="guide">Διάλεξε ένα σημείο για να το δεις στην εικόνα.</p>
+      <button class="spot" data-box="5,352,411,95" aria-pressed="false"><span>Α</span><strong>Πότε θα γίνει το άλμα</strong><small>Η αντίστροφη μέτρηση αφορά μόνο την πρώτη ενέργεια. Με ενεργό loop το όριο αλλάζει σε «Στο τέλος του loop».</small></button>
+      <button class="spot" data-box="420,364,796,70" aria-pressed="false"><span>Β</span><strong>Προορισμός και σειρά</strong><small>Το 2:31 είναι το σημείο του Drop μέσα στο αρχείο. Η παύση περιμένει μέχρι το τέλος του μέρους που θα παίξει μετά το άλμα.</small></button>
+      <button class="spot" data-box="860,364,622,70" aria-pressed="false"><span>Γ</span><strong>Ακύρωση μίας ενέργειας</strong><small>Το × στην «Παύση» αφήνει το άλμα στη θέση του. Το ξεχωριστό «Ακύρωση όλων στο Deck A» αφήνει το B ανέπαφο.</small></button>
+    </div>
+  </section>
+  <section class="study" data-view="set" aria-labelledby="set-title">
+    <figure>
+      <button class="shot" aria-label="Μεγέθυνση προσχεδίου set"><img src="03-set.png" width="1487" height="1058" alt="Το After the Solstice μπαίνει δοκιμαστικά ανάμεσα στο Phase Garden και το Half Awake. Στη δεύτερη μετάβαση επισημαίνεται το 9A προς 8B."></button>
+      <figcaption class="caption"><a href="https://cdn.algoriddim.com/assets/djay-pro-6/product/automix-1920w-059ea6a0.webp">Στιγμιότυπο του djay · Algoriddim</a><button class="enlarge">Μεγέθυνση</button></figcaption>
+    </figure>
+    <div>
+      <p class="kicker">Δοκιμή στο set</p>
+      <h2 id="set-title">Πώς ακούγεται η έξοδος;</h2>
+      <p class="lead">Το After the Solstice ταιριάζει με το προηγούμενο κομμάτι. Πριν το βάλεις στο set, δες τι αλλάζει μέχρι να μπει το Half Awake.</p>
+      <p class="guide">Διάλεξε ένα σημείο για να το δεις στην εικόνα.</p>
+      <button class="spot" data-box="4,350,453,295" aria-pressed="false"><span>Α</span><strong>Δοκιμή ανάμεσα στο 03 και το 04</strong><small>Το διακεκομμένο περίγραμμα δείχνει την προτεινόμενη θέση. Το set παραμένει στα επτά κομμάτια μέχρι την επιβεβαίωση.</small></button>
+      <button class="spot" data-box="470,184,1004,632" aria-pressed="false"><span>Β</span><strong>Μία μετάβαση γίνεται δύο</strong><small>Το «Τώρα» δείχνει 145 → 147 BPM. Το «Με προσθήκη» δείχνει 145 → 146 → 147 BPM. Έλεγξε χωριστά την είσοδο και την έξοδο.</small></button>
+      <button class="spot" data-box="473,830,1005,122" aria-pressed="false"><span>Γ</span><strong>Το σημείο που αξίζει να ακούσεις</strong><small>Το 8A → 9A είναι γειτονικό. Το 9A → 8B θέλει ακρόαση. Το αν θα ακουστεί σύγκρουση εξαρτάται και από την επικάλυψη.</small></button>
+    </div>
+  </section>
+  <div class="cases">
+    <div class="scenario">
+      <label>Κλικ στο 1:24 ενός νέου κομματιού
+        <select id="case-1">
+          <option data-answer="Το B φορτώνει το κομμάτι στο 1:24 και περιμένει σε παύση. Το A συνεχίζει.">Παίζει το A, το B είναι άδειο</option>
+          <option data-answer="«Το Deck B έχει ήδη κομμάτι». Η θέση και το περιεχόμενο των δύο decks μένουν ίδια.">Παίζει το A, το B έχει άλλο κομμάτι</option>
+          <option data-answer="«Και τα δύο decks παίζουν». Μπορείς να κρατήσεις το σημείο στη λίστα ακρόασης.">Παίζουν και τα δύο decks</option>
+          <option data-answer="Η ακρόαση αλλάζει το κομμάτι στο A και ξεκινά στο 1:24 από την κύρια έξοδο. Η ένδειξη πρέπει να το γράφει πριν το κλικ.">Λειτουργία ενός deck</option>
+        </select>
+      </label>
+      <output for="case-1" aria-live="polite">Το B φορτώνει το κομμάτι στο 1:24 και περιμένει σε παύση. Το A συνεχίζει.</output>
+    </div>
+    <div class="scenario">
+      <label>Δύο ενέργειες στο A
+        <select id="case-2">
+          <option data-answer="Στην ουρά μένει μόνο το άλμα στο Drop. Στο επόμενο όριο το A θα πάει στο 2:31 και θα συνεχίσει.">Αφαιρώ την παύση</option>
+          <option data-answer="Η παύση έρχεται πρώτη και περιμένει το επόμενο έγκυρο όριο του A. Η ακύρωση δεν σταματά τη μουσική εκείνη τη στιγμή.">Αφαιρώ το άλμα</option>
+          <option data-answer="Για το άλμα μετρά το τέλος του loop. Η επόμενη ενέργεια αποκτά δικό της όριο όταν έρθει η σειρά της.">Ενεργοποιώ loop</option>
+          <option data-answer="Η ουρά του A αδειάζει. Η μουσική συνεχίζει και διατηρούνται οι ανεξάρτητες ενέργειες του B.">Ακυρώνω όλες τις ενέργειες του A</option>
+        </select>
+      </label>
+      <output for="case-2" aria-live="polite">Στην ουρά μένει μόνο το άλμα στο Drop. Στο επόμενο όριο το A θα πάει στο 2:31 και θα συνεχίσει.</output>
+    </div>
+    <div class="scenario">
+      <label>Ανάμεσα στις θέσεις 03 και 04
+        <select id="case-3">
+          <option data-answer="Δύο βήματα του +1 BPM. Το 9A → 8B στην έξοδο χρειάζεται ακρόαση. Η αρχική σειρά μένει διαθέσιμη για σύγκριση.">Με το After the Solstice</option>
+          <option data-answer="Μία μετάβαση από 145 σε 147 BPM. Το 8A → 8B είναι συγγενικό ζεύγος. Μπορείς να διατηρήσεις την αρχική αλλαγή.">Χωρίς προσθήκη</option>
+          <option data-answer="Στην έξοδο γράψε «Αβέβαιο Key». Άφησε τη σύγκριση ρυθμού ορατή και απόφυγε την ένδειξη αρμονικής σύγκρουσης.">Το Key του Half Awake είναι αβέβαιο</option>
+          <option data-answer="«Το set άλλαξε. Δες ξανά τη θέση.» Ανανέωσε τους γείτονες πριν επιτρέψεις την προσθήκη. Η πρόταση παραμένει διαθέσιμη.">Άλλαξε η σειρά του set</option>
+        </select>
+      </label>
+      <output for="case-3" aria-live="polite">Δύο βήματα του +1 BPM. Το 9A → 8B στην έξοδο χρειάζεται ακρόαση. Η αρχική σειρά μένει διαθέσιμη για σύγκριση.</output>
+    </div>
+  </div>
+  <section class="chapter" id="features" aria-labelledby="feat-title">
+    <div class="section-head">
+      <h2 id="feat-title">12 βελτιώσεις για το CrateMind</h2>
+      <div class="filters" role="group" aria-label="Σειρά υλοποίησης">
+        <button data-filter="all" aria-pressed="true">Όλες · 12</button>
+        <button data-filter="first" aria-pressed="false">Πρώτα · 4</button>
+        <button data-filter="next" aria-pressed="false">Έπειτα · 5</button>
+        <button data-filter="research" aria-pressed="false">Διερεύνηση · 3</button>
+      </div>
+    </div>
+    <p class="rec"><b>Ξεκίνα από τα Αρχεία.</b> Η ένδειξη του deck και η εξήγηση πριν το κλικ λύνουν την ίδια απορία. Ποιο κομμάτι παίζει και τι θα ακουστεί αν πατήσω εδώ; Και τα δύο βασίζονται σε στοιχεία που ήδη έχει η εφαρμογή.</p>
+    <div id="list">
+    <details data-phase="first">
+      <summary><span class="seq">01</span><span class="phase">Πρώτα</span><strong>Ένδειξη A και B στη γραμμή</strong><small>Ξεχώρισε το κομμάτι που παίζει από αυτό που εξετάζεις.</small></summary>
+      <div class="detail"><p>Ο πίνακας ξεχωρίζει επιλογή και ιστορικό. Πρόσθεσε το γράμμα του deck και την κατάστασή του σε σταθερή θέση, χωρίς να κουνιέται ο τίτλος.</p><p><b>Δοκιμή</b> · Με άλλο κομμάτι επιλεγμένο, πάτησε παύση στο A. Η ένδειξη γίνεται «A · σε παύση». Αν το ίδιο αρχείο βρίσκεται και στα δύο decks, φαίνονται και τα δύο.</p></div>
+    </details>
+    <details data-phase="first">
+      <summary><span class="seq">02</span><span class="phase">Πρώτα</span><strong>Πριν πατήσεις την κυματομορφή</strong><small>Δες αν θα ακουστεί μουσική ή αν το B θα περιμένει σε παύση.</small></summary>
+      <div class="detail"><p>Δίπλα στο υπάρχον όνομα μέρους και στον χρόνο δείξε το προβλεπόμενο αποτέλεσμα. Με δύο decks και το A να παίζει, το άδειο B δείχνει «Φόρτωση στο B σε παύση».</p><p><b>Δοκιμή</b> · Δοκίμασε με το B άδειο, κατειλημμένο και σε μετάβαση. Με δύο decks σε αναπαραγωγή εξήγησε το κλείδωμα. Έλεγξε ξανά την κατάσταση τη στιγμή του κλικ.</p></div>
+    </details>
+    <details data-phase="first">
+      <summary><span class="seq">03</span><span class="phase">Πρώτα</span><strong>Αφαίρεση ενός φίλτρου</strong><small>Διόρθωσε μόνο το εύρος BPM χωρίς να ξαναγράψεις την αναζήτηση.</small></summary>
+      <div class="detail"><p>Η αναζήτηση εμφανίζει τους όρους και επιτρέπει συνολικό καθαρισμό. Δώσε στα απλά φίλτρα χωριστή αφαίρεση και επεξεργασία με πληκτρολόγιο.</p><p><b>Δοκιμή</b> · Αφαίρεσε το BPM και κράτησε τις λέξεις και το Key. Αν ένας όρος ανήκει σε σύνθετη συνθήκη OR, άνοιξε τον σχετικό όρο στο πεδίο ώστε να παραμείνει έγκυρη η σύνταξη.</p></div>
+    </details>
+    <details data-phase="first">
+      <summary><span class="seq">04</span><span class="phase">Πρώτα</span><strong>Ορατή έξοδος από το loop</strong><small>Βγες από ενεργό loop σε στενό παράθυρο με μία κίνηση.</small></summary>
+      <div class="detail"><p>Όταν δεν χωρούν όλα τα χειριστήρια, κράτησε το «Loop 8 beats · Έξοδος» στη γραμμή του deck. Οι αλλαγές μήκους μπορούν να μείνουν στο μενού.</p><p><b>Δοκιμή</b> · Στένεψε το κάθε deck κάτω από 540 px με ενεργή ενέργεια στο τέλος του μέρους. Η έξοδος μένει ορατή και χειρίζεται μόνο το σωστό deck, εφόσον το επιτρέπει η μίξη.</p></div>
+    </details>
+    <details data-phase="next">
+      <summary><span class="seq">05</span><span class="phase">Έπειτα</span><strong>Καρφιτσωμένη σύγκριση</strong><small>Άλλαξε υποψήφιο διατηρώντας σταθερό το κομμάτι αναφοράς.</small></summary>
+      <div class="detail"><p>Το υπάρχον «Ταιριάζει με το Deck A» φιλτράρει. Η πρόταση δείχνει δίπλα στην επιλογή BPM, Key, μέρος, υποείδος και τις δικές σου βαθμίδες ενέργειας. Το καρφίτσωμα κρατά το συγκεκριμένο κομμάτι.</p><p><b>Δοκιμή</b> · Αν το A αλλάξει, γράψε «Καρφιτσωμένο · Phase Garden» και βγάλε την ένδειξη αναπαραγωγής από την παλιά αναφορά. Μια άγνωστη τιμή μένει κενή με επεξήγηση.</p></div>
+    </details>
+    <details data-phase="next">
+      <summary><span class="seq">06</span><span class="phase">Έπειτα</span><strong>Προσωρινή λίστα ακρόασης</strong><small>Συγκέντρωσε επιλογές από διαφορετικές αναζητήσεις.</small></summary>
+      <div class="detail"><p>Κράτησε τίτλο και προαιρετικό σημείο ακρόασης μέχρι το κλείσιμο του παραθύρου. Δώσε αναδιάταξη, αφαίρεση και ρητή προσθήκη στο set. Η ουρά αξιολόγησης μένει ανεξάρτητη.</p><p><b>Δοκιμή</b> · Κράτησε τρία κομμάτια και άλλαξε φίλτρα. Όλα παραμένουν διαθέσιμα. Δεύτερη προσθήκη του ίδιου σημείου αποκαλύπτει την υπάρχουσα επιλογή, χωρίς διπλή εγγραφή ή ήχο.</p></div>
+    </details>
+    <details data-phase="next">
+      <summary><span class="seq">07</span><span class="phase">Έπειτα</span><strong>Χωριστή ακύρωση ανά deck</strong><small>Διάβασε ολόκληρη τη σειρά και βγάλε μία ενέργεια.</small></summary>
+      <div class="detail"><p>Σήμερα η σύνοψη δείχνει την πρώτη ενέργεια και πόσες ακολουθούν. Πρόσθεσε αριθμημένη λίστα με ξεχωριστή ακύρωση σε κάθε θέση και ρητή ακύρωση όλων στο συγκεκριμένο deck.</p><p><b>Δοκιμή</b> · Αφαίρεσε την παύση στο A και κράτησε το άλμα. Δοκίμασε και το αντίστροφο. Το B παραμένει όπως ήταν. Αν η ενέργεια μόλις εκτελέστηκε, το παλιό × δεν αγγίζει την επόμενη.</p></div>
+    </details>
+    <details data-phase="next">
+      <summary><span class="seq">08</span><span class="phase">Έπειτα</span><strong>Δοκιμή στις δύο μεταβάσεις</strong><small>Έλεγξε πώς μπαίνει και πώς βγαίνει η προτεινόμενη γέφυρα.</small></summary>
+      <div class="detail"><p>Άνοιξε τη «Δοκιμή εδώ» από τη γέφυρα ανάμεσα σε δύο θέσεις. Σύγκρινε την αρχική μετάβαση με τις δύο νέες, τους χρόνους και τις υπάρχουσες σημειώσεις. Ξεκίνα με προβολή μόνο.</p><p><b>Δοκιμή</b> · Με «Άκυρο» διατηρούνται η αρχική σειρά και ο ήχος. Για «Προσθήκη εδώ» χρειάζεται ενιαία αποθήκευση στην επιλεγμένη θέση. Αν άλλαξε το set ανανέωσε τη δοκιμή πριν την επιβεβαίωση.</p></div>
+    </details>
+    <details data-phase="next">
+      <summary><span class="seq">09</span><span class="phase">Έπειτα</span><strong>Ενεργό set σε μικρό πλάτος</strong><small>Κράτησε τον προορισμό ορατό όταν οι δύο στήλες δεν χωρούν.</small></summary>
+      <div class="detail"><p>Κάτω από 1.040 px διαθέσιμου χώρου στη σελίδα, σύμπτυξε τη δεξιά στήλη σε γραμμή με όνομα, πλήθος, διάρκεια και άνοιγμα της σειράς πάνω από τη λίστα.</p><p><b>Δοκιμή</b> · Στα 1.039 px διατήρησε την επιλογή, τη σειρά και τη θέση κύλισης. Στα 1.040 px επανάφερε τις δύο στήλες αν ήταν ανοιχτές. Το πλήκτρο Escape κλείνει την προσωρινή προβολή.</p></div>
+    </details>
+    <details data-phase="research">
+      <summary><span class="seq">10</span><span class="phase">Διερεύνηση</span><strong>Διατάξεις ανά εργασία</strong><small>Πέρασε από αναζήτηση σε προετοιμασία ή μίξη χωρίς επαναρύθμιση.</small></summary>
+      <div class="detail"><p>Δοκίμασε τρεις διατάξεις πάνω στις σημερινές προτιμήσεις. Η «Μίξη» δίνει χώρο στις δύο κυματομορφές, η «Προετοιμασία» στη σειρά του set και τα «Αρχεία» στις γραμμές.</p><p><b>Δοκιμή</b> · Άλλαξε διάταξη με ενεργό loop και αναζήτηση. Τα decks, οι ενέργειες, το προφίλ, το ερώτημα και η θέση αναπαραγωγής διατηρούνται. Η προηγούμενη διάταξη επανέρχεται.</p></div>
+    </details>
+    <details data-phase="research">
+      <summary><span class="seq">11</span><span class="phase">Διερεύνηση</span><strong>Διόρθωση ορίων μέρους</strong><small>Διόρθωσε μια λανθασμένη αρχή Drop και δες τι επηρεάζει.</small></summary>
+      <div class="detail"><p>Πρότεινε μετακίνηση κατά ένα μέτρο στη «Δομή και φράσεις», με το αρχικό όριο ορατό. Κράτησε τη διόρθωση χωριστά από την αυτόματη ανάλυση, τοπικά στο CrateMind.</p><p><b>Δοκιμή</b> · Δείξε προτεινόμενα cues και χρονισμούς που επηρεάζονται. Η επαναφορά αφήνει ανέπαφα τα αποθηκευμένα cues. Νέα ανάλυση ζητά επανέλεγχο πριν αξιοποιήσει μια παλιά διόρθωση.</p></div>
+    </details>
+    <details data-phase="research">
+      <summary><span class="seq">12</span><span class="phase">Διερεύνηση</span><strong>Ξεχωριστή έξοδος ακουστικών</strong><small>Άκουσε υποψήφιο ιδιωτικά μόνο με επαληθευμένη δρομολόγηση.</small></summary>
+      <div class="detail"><p>Τα CUE GAIN και CUE MIX κρατούν τιμές. Η ιδιωτική ακρόαση απαιτεί ξεχωριστή διαδρομή ήχου, επιλογή εξόδου και δοκιμή συσκευής. Ως τότε δείξε την πραγματική ενέργεια του deck.</p><p><b>Δοκιμή</b> · Με συνθετικό σήμα έλεγξε κύρια έξοδο, εγγραφή και αποσύνδεση συσκευής. Σε απώλεια εξόδου σταμάτα την προακρόαση χωρίς να μεταφερθεί στα ηχεία.</p></div>
+    </details>
+    </div>
+  </section>
+  <section class="chapter" id="sources" aria-labelledby="source-title">
+    <h2 id="source-title">Τι κρατάμε από το djay Pro 6</h2>
+    <div class="sources">
+      <div class="source"><h3>Ακρόαση μέσα στη λίστα</h3>
+        <p>Η προεπισκόπηση βρίσκεται δίπλα στον τίτλο. Το CrateMind έχει ήδη κυματομορφές ανά γραμμή και φίλτρα για τα decks. Το επόμενο βήμα είναι να φαίνεται ο προορισμός κάθε κλικ.</p>
+        <a href="https://www.digitaldjtips.com/reviews/djay-pro-6/">Digital DJ Tips · Δοκιμή της έκδοσης 6</a>
+        <a href="https://help.algoriddim.com/user-manual/djay-pro-mac/preparing-your-music/finding-tracks/preview">Algoriddim · Ακρόαση και έξοδοι</a>
+      </div>
+      <div class="source"><h3>Κοινή γλώσσα στα δύο decks</h3>
+        <p>Χρώμα, όνομα μέρους και μέτρα συνδέουν τις κυματομορφές με τα pads. Το CrateMind διαθέτει μετρητή φράσεων και προγραμματισμό ενεργειών. Η πρόταση κάνει ορατή τη σειρά εκτέλεσης.</p>
+        <a href="https://www.algoriddim.com/djay-pro-mac/">Algoriddim · Εικόνες της έκδοσης Mac</a>
+        <a href="https://help.algoriddim.com/user-manual/djay-pro-mac/performance-tools/pre-triggering/pre-triggering-sections">Εγχειρίδιο · Σειρά ενεργειών</a>
+      </div>
+      <div class="source"><h3>Η στιγμή της αλλαγής</h3>
+        <p>Στο Automix οι δύο λωρίδες συναντιούνται στο σημείο μίξης. Η πρόταση για τρίτο κομμάτι αξιοποιεί τις γέφυρες, τον επεξεργαστή μετάβασης και τις προσωπικές σημειώσεις του CrateMind.</p>
+        <a href="https://cdn.algoriddim.com/assets/djay-pro-6/product/automix-1920w-059ea6a0.webp">Algoriddim · Εικόνα του Automix</a>
+        <a href="https://help.algoriddim.com/topic/using-djay/whats-new-djay-pro-6">Εγχειρίδιο · Αλλαγές της έκδοσης 6</a>
+      </div>
+    </div>
+    <p class="limit"><strong>Όρια των εικόνων.</strong> Τα προσχέδια είναι στατικά, με ενδεικτικά κομμάτια. Στην εφαρμογή διατηρούμε το σήμα του CrateMind και τον όρο «Αρχεία». Οι τιμές 7 και 8 ανήκουν και οι δύο στη βαθμίδα «ώθηση». Η κλίμακα χρόνου, οι κυματομορφές και οι μετρητές είναι σχηματικοί.</p>
+  </section>
+</main>
+<footer class="wrap"><span>CrateMind · Μελέτη σχεδιασμού του Δεκεμβρίου 2026</span><a href="README.md" id="spec">Αποφάσεις και σενάρια δοκιμών</a><a href="#top">Στην αρχή</a></footer>
+<dialog aria-labelledby="zoom-title">
+  <div class="dialogbar"><b id="zoom-title"></b><button id="scale">Πραγματικό μέγεθος</button><button id="close" autofocus>Κλείσιμο</button></div>
+  <div class="zoom" tabindex="0" role="region" aria-label="Μεγεθυμένο προσχέδιο"><img alt=""></div>
+</dialog>
+<script>
+const studies = [...document.querySelectorAll('.study')]
+const cases = [...document.querySelectorAll('.scenario')]
+for (const example of cases) {
+  const selector = example.querySelector('select')
+  selector.onchange = () => { example.querySelector('output').textContent = selector.selectedOptions[0].dataset.answer }
+  selector.onchange()
+}
+const tabs = [...document.querySelectorAll('.tabs a')]
+const dialog = document.querySelector('dialog')
+const zoom = dialog.querySelector('.zoom')
+const large = zoom.querySelector('img')
+const scale = document.querySelector('#scale')
+const filters = [...document.querySelectorAll('[data-filter]')]
+const rows = [...document.querySelectorAll('[data-phase]')]
+function selectStudy(id) {
+  studies.forEach((study, index) => {
+    study.hidden = study.dataset.view !== id
+    cases[index].hidden = study.hidden
+    if (study.hidden) tabs[index].removeAttribute('aria-current')
+    else tabs[index].setAttribute('aria-current','page')
+  })
+}
+function navigate() {
+  const name = location.hash.slice(1)
+  if (studies.some(s => s.dataset.view === name)) {
+    selectStudy(name)
+    window.scrollTo(0,0)
+  } else if (!name) selectStudy(studies[0].dataset.view)
+}
+tabs.forEach((tab, i) => tab.addEventListener('click', event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  if (location.hash !== tab.hash) history.pushState(null, '', tab.hash)
+  selectStudy(studies[i].dataset.view)
+  window.scrollTo(0,0)
+}))
+window.addEventListener('hashchange', navigate)
+selectStudy(studies[0].dataset.view)
+navigate()
+function setScale(actual) {
+  zoom.classList.toggle('actual', actual)
+  scale.textContent = actual ? 'Προσαρμογή' : 'Πραγματικό μέγεθος'
+  zoom.scrollTo(0,0)
+}
+document.querySelector('#close').onclick = () => dialog.close()
+large.onclick = scale.onclick = () => setScale(!zoom.classList.contains('actual'))
+for (const study of studies) {
+  const shot = study.querySelector('.shot')
+  const pic = shot.querySelector('img')
+  const spots = [...study.querySelectorAll('.spot')]
+  const mark = document.createElement('span')
+  mark.className = 'mark'
+  mark.hidden = true
+  mark.setAttribute('aria-hidden', 'true')
+  shot.append(mark)
+  function highlight(active) {
+    for (const spot of spots) spot.setAttribute('aria-pressed',String(spot === active))
+    mark.hidden = !active
+    if (!active) return
+    const [x,y,w,h] = active.dataset.box.split(',').map(Number)
+    const pct = (v,base) => (v * 100 / base) + '%'
+    Object.assign(mark.style,{left:pct(x,1487),top:pct(y,1058),width:pct(w,1487),height:pct(h,1058)})
+  }
+  for (const spot of spots) spot.onclick = () => {
+    highlight(spot.getAttribute('aria-pressed') === 'true' ? null : spot)
+    if (!mark.hidden && shot.getBoundingClientRect().bottom < 100) shot.scrollIntoView({block:'center'})
+  }
+  study.onkeydown = event => { if (event.key === 'Escape') highlight(null) }
+  study.querySelector('.enlarge').onclick = shot.onclick = () => {
+    large.src = pic.src
+    large.alt = pic.alt
+    document.querySelector('#zoom-title').textContent = study.querySelector('.kicker').textContent
+    setScale(false)
+    dialog.showModal()
+  }
+}
+for (const filter of filters) filter.onclick = () => {
+  for (const button of filters) button.setAttribute('aria-pressed',String(button === filter))
+  for (const row of rows) row.hidden = filter.dataset.filter !== 'all' && row.dataset.phase !== filter.dataset.filter
+}
+let printState
+window.addEventListener('beforeprint', () => {
+  printState = rows.map(r => r.open)
+  for (const row of rows) row.open = true
+})
+window.addEventListener('afterprint', () => {
+  if (printState) rows.forEach((r,i) => { r.open = printState[i] })
+})
+</script>
+</body>
+</html>
