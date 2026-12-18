@@ -4,7 +4,7 @@ Guidance for every coding agent working in this repository. Claude Code loads `A
 
 **Where the detail lives.** This file holds what applies everywhere. Everything about one feature or one part of the code is in a rule file, `.claude/rules/<area>.md` (the index is below), whose `paths:` frontmatter lists the files it covers. Claude Code loads a rule by itself when it reads or edits one of those files. Every other agent (Codex, Gemini, …): before editing a file, run `rg -l '<file name>' .claude/rules` and read each rule it lists. A «see X» names a bold lead-in; `rg -n 'X' .claude/rules` finds it. Inside a rule, a later paragraph that says it replaces an earlier one wins.
 
-**Keeping it small.** A new feature note goes into the rule whose `paths:` cover its files, or into a new rule with its own `paths:` (and a line in the index), never into this file. This file stays under 30,000 bytes (Codex reads only the first 32 KiB of it) and each rule under 30,000 characters.
+**Keeping it small.** A new feature note goes into the rule whose `paths:` cover its files, or into a new rule with its own `paths:` (and a line in the index), never into this file. This file stays under 30,000 bytes (Codex reads only the first 32 KiB of it) and each rule under 30,000 characters. When a change replaces earlier behavior, rewrite the replaced paragraph in place instead of adding one that says it replaces the text above, so a rule never holds two versions of the same behavior.
 
 ## What this is
 
