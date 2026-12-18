@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "settings",
+  "target": { "kind": "route", "locator": "/settings" },
+  "selection": {
+    "grammar": "operations-console",
+    "adapter": "product-ui",
+    "domain": "productivity",
+    "page": "settings",
+    "recipe": "creative-professional",
+    "palette": "nocturne-violet",
+    "profile": "none",
+    "fallback": null
+  },
+  "decisions": {
+    "primaryDecision": "Find one setting fast (search or section tab) and see its current value and effect without leaving the dialog.",
+    "primaryAction": "Change a setting in place; it applies and saves at once, with no Save button.",
+    "signatureMove": "A content-sized modal panel anchored under the top bar, a fixed section toolbar that never moves, and search that dims non-matching sections."
+  },
+  "implementation": {
+    "sourceRoots": [
+      "frontend/src/pages/Settings.tsx",
+      "frontend/src/components/SettingsDialog.tsx",
+      "frontend/src/components/settings",
+      "frontend/src/lib/settingsSections.ts"
+    ],
+    "tokenFiles": ["frontend/src/index.css", "frontend/src/styles/palettes.css"]
+  },
+  "validation": {
+    "scoreFloor": 80,
+    "requiredRenders": [
+      { "id": "loaded-owner-window", "state": "loaded", "viewport": { "width": 2300, "height": 1300 } },
+      { "id": "loaded-min-window", "state": "loaded", "viewport": { "width": 1440, "height": 900 } },
+      { "id": "search-empty", "state": "empty", "viewport": { "width": 1440, "height": 900 } },
+      { "id": "keyboard-focus", "state": "focused", "viewport": { "width": 1440, "height": 900 } }
+    ],
+    "temporal": { "required": false, "scenarios": [] },
+    "humanAcceptance": false
+  }
+}

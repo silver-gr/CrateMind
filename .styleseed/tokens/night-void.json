@@ -1,0 +1,274 @@
+{
+  "$description": "Generated from frontend/src/index.css (Night Void, Quiet Void palette) by .styleseed/export-tokens.mjs. Do not edit by hand.",
+  "primitive": {
+    "cm": {
+      "bg": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0784,
+            0.0824,
+            0.0941
+          ],
+          "hex": "#141518"
+        },
+        "$description": "--cm-bg"
+      },
+      "bg-2": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.098,
+            0.102,
+            0.1176
+          ],
+          "hex": "#191a1e"
+        },
+        "$description": "--cm-bg-2"
+      },
+      "panel": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1216,
+            0.1255,
+            0.1412
+          ],
+          "hex": "#1f2024"
+        },
+        "$description": "--cm-panel"
+      },
+      "panel-2": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.149,
+            0.1529,
+            0.1725
+          ],
+          "hex": "#26272c"
+        },
+        "$description": "--cm-panel-2"
+      },
+      "text": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9294,
+            0.9333,
+            0.9451
+          ],
+          "hex": "#edeef1"
+        },
+        "$description": "--cm-text"
+      },
+      "muted": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.7137,
+            0.7176,
+            0.7412
+          ],
+          "hex": "#b6b7bd"
+        },
+        "$description": "--cm-muted"
+      },
+      "faint": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.6118,
+            0.6196,
+            0.6471
+          ],
+          "hex": "#9c9ea5"
+        },
+        "$description": "--cm-faint"
+      },
+      "cyan": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2431,
+            0.8471,
+            0.9059
+          ],
+          "hex": "#3ed8e7"
+        },
+        "$description": "--cm-cyan"
+      },
+      "violet": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.7255,
+            0.5843,
+            0.9647
+          ],
+          "hex": "#b995f6"
+        },
+        "$description": "--cm-violet"
+      },
+      "chartreuse": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.698,
+            0.8941,
+            0.4196
+          ],
+          "hex": "#b2e46b"
+        },
+        "$description": "--cm-chartreuse"
+      },
+      "amber": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9647,
+            0.7373,
+            0.3647
+          ],
+          "hex": "#f6bc5d"
+        },
+        "$description": "--cm-amber"
+      },
+      "rose": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9725,
+            0.4627,
+            0.4941
+          ],
+          "hex": "#f8767e"
+        },
+        "$description": "--cm-rose"
+      },
+      "accent-foreground": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0784,
+            0.0824,
+            0.0941
+          ],
+          "hex": "#141518"
+        },
+        "$description": "--accent-foreground (ink on accent fills)"
+      },
+      "border-on-panel": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2,
+            0.2039,
+            0.2196
+          ],
+          "hex": "#333438"
+        },
+        "$description": "--cm-border (white 9%) as drawn over --cm-panel; derived, not a token"
+      },
+      "focus-on-panel": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2,
+            0.5961,
+            0.6392
+          ],
+          "hex": "#3398a3"
+        },
+        "$description": "--cm-focus (cyan 65%) as drawn over --cm-panel; derived, not a token"
+      }
+    }
+  },
+  "semantic": {
+    "bg": {
+      "base": {
+        "$type": "color",
+        "$value": "{primitive.cm.bg}"
+      },
+      "subtle": {
+        "$type": "color",
+        "$value": "{primitive.cm.panel}"
+      },
+      "muted": {
+        "$type": "color",
+        "$value": "{primitive.cm.bg-2}"
+      },
+      "brand": {
+        "base": {
+          "$type": "color",
+          "$value": "{primitive.cm.cyan}"
+        }
+      },
+      "accent": {
+        "base": {
+          "$type": "color",
+          "$value": "{primitive.cm.violet}"
+        }
+      },
+      "success": {
+        "emphasis": {
+          "$type": "color",
+          "$value": "{primitive.cm.chartreuse}"
+        }
+      },
+      "warning": {
+        "emphasis": {
+          "$type": "color",
+          "$value": "{primitive.cm.amber}"
+        }
+      },
+      "danger": {
+        "emphasis": {
+          "$type": "color",
+          "$value": "{primitive.cm.rose}"
+        }
+      }
+    },
+    "fg": {
+      "base": {
+        "$type": "color",
+        "$value": "{primitive.cm.text}"
+      },
+      "muted": {
+        "$type": "color",
+        "$value": "{primitive.cm.muted}"
+      },
+      "inverse": {
+        "$type": "color",
+        "$value": "{primitive.cm.accent-foreground}"
+      }
+    },
+    "bd": {
+      "base": {
+        "$type": "color",
+        "$value": "{primitive.cm.border-on-panel}"
+      },
+      "brand": {
+        "base": {
+          "$type": "color",
+          "$value": "{primitive.cm.focus-on-panel}"
+        }
+      }
+    }
+  }
+}

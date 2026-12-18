@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "projectId": "cratemind",
+  "defaults": {
+    "agent": "claude",
+    "domain": "productivity",
+    "adapter": "product-ui",
+    "recipe": "creative-professional",
+    "palette": "nocturne-violet",
+    "profile": "none",
+    "fallback": "operations-console"
+  },
+  "brand": {
+    "keyColor": "#3ED8E7",
+    "paletteCharacter": "calm",
+    "paletteMode": "dark",
+    "paletteHarmony": "auto",
+    "surfaceTemperature": "cool",
+    "fontFamilies": [
+      "IBM Plex Sans",
+      "Literata",
+      "JetBrains Mono"
+    ],
+    "radius": "balanced",
+    "elevation": "tonal",
+    "density": "compact",
+    "motion": {
+      "seed": "silk",
+      "intensity": "restrained"
+    },
+    "imageryRole": "data-first"
+  },
+  "tokens": {
+    "source": ".styleseed/tokens/night-void.json",
+    "format": "dtcg",
+    "roles": {
+      "accent": "semantic.bg.accent.base",
+      "accentForeground": "semantic.fg.inverse"
+    }
+  },
+  "decisions": [
+    {
+      "id": "D-001",
+      "kind": "decision",
+      "axis": "radii",
+      "values": [
+        8,
+        10,
+        14,
+        999
+      ],
+      "statement": "Quiet Void corners: buttons and inputs 8, a box nested in a panel 10, panels, cards, menus and dialogs 14, chips and meters fully round.",
+      "approvedBy": "Silver",
+      "date": "2026-12-18",
+      "source": "DESIGN.md §4 (Quiet Void radii); frontend/src/index.css --radius-*"
+    },
+    {
+      "id": "D-002",
+      "kind": "decision",
+      "axis": "controlRadius",
+      "values": [
+        8
+      ],
+      "statement": "Buttons and the controls that share their corner are 8px (rounded-md).",
+      "approvedBy": "Silver",
+      "date": "2026-12-18",
+      "source": "DESIGN.md §4 (Quiet Void radii); frontend/src/index.css --radius-*"
+    },
+    {
+      "id": "D-003",
+      "kind": "decision",
+      "axis": "fieldRadius",
+      "values": [
+        8
+      ],
+      "statement": "Inputs, selects and textareas are 8px (rounded-md).",
+      "approvedBy": "Silver",
+      "date": "2026-12-18",
+      "source": "DESIGN.md §4 (Quiet Void radii); frontend/src/index.css --radius-*"
+    }
+  ]
+}

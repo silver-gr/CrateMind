@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "generator": {
+    "name": "StyleSeed Token Import",
+    "version": "5.0.0",
+    "format": "dtcg"
+  },
+  "input": {
+    "source": ".styleseed/tokens/night-void.json",
+    "format": "dtcg",
+    "mode": "dark",
+    "modeName": null,
+    "sha256": "sha256:6fa313fda61972f976f651757a19afc56ffdd9ca7f8d54fd7236fc20158f8a69"
+  },
+  "tokens": {
+    "total": 28,
+    "byType": {
+      "color": 28
+    },
+    "layering": {
+      "status": "checked",
+      "counts": {
+        "primitive": 15,
+        "semantic": 13,
+        "type": 0,
+        "component": 0,
+        "outside": 0,
+        "total": 28
+      }
+    }
+  },
+  "mapping": {
+    "background": {
+      "token": "semantic.bg.base",
+      "value": "#141518",
+      "via": "canon"
+    },
+    "surface": {
+      "token": "semantic.bg.subtle",
+      "value": "#1F2024",
+      "via": "canon"
+    },
+    "chrome": {
+      "token": "semantic.bg.muted",
+      "value": "#191A1E",
+      "via": "canon"
+    },
+    "foreground": {
+      "token": "semantic.fg.base",
+      "value": "#EDEEF1",
+      "via": "canon"
+    },
+    "mutedForeground": {
+      "token": "semantic.fg.muted",
+      "value": "#B6B7BD",
+      "via": "canon"
+    },
+    "chromeForeground": {
+      "token": "semantic.fg.base",
+      "value": "#EDEEF1",
+      "via": "canon"
+    },
+    "border": {
+      "token": "semantic.bd.base",
+      "value": "#333438",
+      "via": "canon"
+    },
+    "primary": {
+      "token": "semantic.bg.brand.base",
+      "value": "#3ED8E7",
+      "via": "canon"
+    },
+    "primaryForeground": {
+      "token": "semantic.fg.inverse",
+      "value": "#141518",
+      "via": "canon"
+    },
+    "accent": {
+      "token": "semantic.bg.accent.base",
+      "value": "#B995F6",
+      "via": "project"
+    },
+    "accentForeground": {
+      "token": "semantic.fg.inverse",
+      "value": "#141518",
+      "via": "project"
+    },
+    "focus": {
+      "token": "semantic.bd.brand.base",
+      "value": "#3398A3",
+      "via": "canon"
+    },
+    "success": {
+      "token": "semantic.bg.success.emphasis",
+      "value": "#B2E46B",
+      "via": "canon"
+    },
+    "successForeground": {
+      "token": "semantic.fg.inverse",
+      "value": "#141518",
+      "via": "canon"
+    },
+    "warning": {
+      "token": "semantic.bg.warning.emphasis",
+      "value": "#F6BC5D",
+      "via": "canon"
+    },
+    "warningForeground": {
+      "token": "semantic.fg.inverse",
+      "value": "#141518",
+      "via": "canon"
+    },
+    "danger": {
+      "token": "semantic.bg.danger.emphasis",
+      "value": "#F8767E",
+      "via": "canon"
+    },
+    "dangerForeground": {
+      "token": "semantic.fg.inverse",
+      "value": "#141518",
+      "via": "canon"
+    }
+  },
+  "roles": {
+    "background": "#141518",
+    "surface": "#1F2024",
+    "chrome": "#191A1E",
+    "foreground": "#EDEEF1",
+    "mutedForeground": "#B6B7BD",
+    "chromeForeground": "#EDEEF1",
+    "border": "#333438",
+    "primary": "#3ED8E7",
+    "primaryForeground": "#141518",
+    "accent": "#B995F6",
+    "accentForeground": "#141518",
+    "focus": "#3398A3",
+    "success": "#B2E46B",
+    "successForeground": "#141518",
+    "warning": "#F6BC5D",
+    "warningForeground": "#141518",
+    "danger": "#F8767E",
+    "dangerForeground": "#141518"
+  },
+  "contrast": [
+    {
+      "foreground": "foreground",
+      "background": "background",
+      "ratio": 15.74,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "foreground": "mutedForeground",
+      "background": "background",
+      "ratio": 9.13,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "foreground": "foreground",
+      "background": "surface",
+      "ratio": 14.03,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "foreground": "chromeForeground",
+      "background": "chrome",
+      "ratio": 14.99,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "foreground": "primaryForeground",
+      "background": "primary",
+      "ratio": 10.59,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "foreground": "accentForeground",
+      "background": "accent",
+      "ratio": 7.56,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "foreground": "successForeground",
+      "background": "success",
+      "ratio": 12.35,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "foreground": "warningForeground",
+      "background": "warning",
+      "ratio": 10.67,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "foreground": "dangerForeground",
+      "background": "danger",
+      "ratio": 6.85,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "foreground": "focus",
+      "background": "background",
+      "ratio": 5.36,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "foreground": "focus",
+      "background": "surface",
+      "ratio": 4.77,
+      "minimum": 3,
+      "pass": true
+    }
+  ],
+  "valid": true,
+  "typeRoles": [],
+  "problems": [],
+  "warnings": [],
+  "notes": [],
+  "reasoning": [
+    "Values come from the project's token file; StyleSeed mapped its semantic roles onto them and measured contrast.",
+    "Nothing was generated, adjusted, or substituted. A failing gate or an unmapped role is a decision for the design-system owner."
+  ],
+  "css": ":root {\n  --ss-background: #141518; /* semantic.bg.base */\n  --ss-surface: #1F2024; /* semantic.bg.subtle */\n  --ss-chrome: #191A1E; /* semantic.bg.muted */\n  --ss-foreground: #EDEEF1; /* semantic.fg.base */\n  --ss-muted-foreground: #B6B7BD; /* semantic.fg.muted */\n  --ss-chrome-foreground: #EDEEF1; /* semantic.fg.base */\n  --ss-border: #333438; /* semantic.bd.base */\n  --ss-primary: #3ED8E7; /* semantic.bg.brand.base */\n  --ss-primary-foreground: #141518; /* semantic.fg.inverse */\n  --ss-accent: #B995F6; /* semantic.bg.accent.base */\n  --ss-accent-foreground: #141518; /* semantic.fg.inverse */\n  --ss-focus: #3398A3; /* semantic.bd.brand.base */\n  --ss-success: #B2E46B; /* semantic.bg.success.emphasis */\n  --ss-success-foreground: #141518; /* semantic.fg.inverse */\n  --ss-warning: #F6BC5D; /* semantic.bg.warning.emphasis */\n  --ss-warning-foreground: #141518; /* semantic.fg.inverse */\n  --ss-danger: #F8767E; /* semantic.bg.danger.emphasis */\n  --ss-danger-foreground: #141518; /* semantic.fg.inverse */\n}"
+}
