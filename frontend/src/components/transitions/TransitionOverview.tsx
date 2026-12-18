@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { cn } from "../../lib/cn";
 import { barSeconds } from "../../lib/beatGrid";
 import { useLiveSample, type LiveDeck } from "../../lib/mix/liveBrackets";
+import { useLiveLock, type LockPair } from "../../lib/mix/liveLock";
 import type { PartChip } from "../../lib/partStrip";
 import { PAIR_COPY } from "../../lib/transitions/brackets";
 import { CONTROL_COPY } from "../../lib/transitions/copy";
@@ -129,19 +130,30 @@ export function playingAt(decks: { A: LiveDeck | null; B: LiveDeck | null }, tra
  * A line with the decks' arrow head on a track's own half while a deck plays that track, in a live mix as in the preview (the owner, 2026-12-18:
  * "some times I gotta see it coming and know if I am gonna change the transition in time"). Over the cards, so it shows
  * from the track's first second. On the shared 4 Hz reading, and a component of its own, so a reading redraws the lines alone.
+ * During a mix of this set an amber line marks the cut-off (`liveLock`), and past it the playhead is rose: a save is for
+ * the next time.
  */
-function OverviewPlayheads({ out, in: inn }: { out: LaneSpec; in: LaneSpec }) {
+function OverviewPlayheads({ out, in: inn, live }: { out: LaneSpec; in: LaneSpec; live: LockPair | null }) {
   const { decks } = useLiveSample(true);
+  const lock = useLiveLock(live, null);
   const { t0, t1 } = overviewLayout(out, inn);
-  return ([["out", out], ["in", inn]] as const).map(([side, lane]) => {
+  const left = (lane: LaneSpec, atS: number) => pct((sourceToAudio(lane, atS) - t0) / Math.max(1e-6, t1 - t0));
+  const lines = ([["out", out], ["in", inn]] as const).map(([side, lane]) => {
     const at = playingAt(decks, lane.trackId);
     return at === null ? null : (
       <span key={side} aria-hidden="true" data-overview-playhead={side}
-        className={cn("pointer-events-none absolute z-30 h-[34px] w-0.5 -translate-x-1/2 bg-cm-text shadow-[0_0_0_1px_var(--cm-bg)] before:absolute before:left-1/2 before:h-1.5 before:w-2.5 before:-translate-x-1/2 before:bg-cm-text",
+        className={cn("pointer-events-none absolute z-30 h-[34px] w-0.5 -translate-x-1/2 shadow-[0_0_0_1px_var(--cm-bg)] before:absolute before:left-1/2 before:h-1.5 before:w-2.5 before:-translate-x-1/2 before:bg-inherit",
+          side === "out" && lock?.state === "locked" ? "bg-cm-rose" : "bg-cm-text",
           side === "out" ? "top-[-3px] before:top-0 before:[clip-path:polygon(0_0,100%_0,50%_100%)]" : "bottom-[-3px] before:bottom-0 before:[clip-path:polygon(0_100%,100%_100%,50%_0)]")}
-        style={{ left: pct((sourceToAudio(lane, at) - t0) / Math.max(1e-6, t1 - t0)) }} />
+        style={{ left: left(lane, at) }} />
     );
   });
+  return <>
+    {lock?.atS != null && (
+      <span aria-hidden="true" data-overview-lock className="pointer-events-none absolute top-[-3px] z-10 h-[34px] w-0.5 -translate-x-1/2 bg-cm-amber" style={{ left: left(out, lock.atS) }} />
+    )}
+    {lines}
+  </>;
 }
 
 /**
@@ -151,7 +163,7 @@ function OverviewPlayheads({ out, in: inn }: { out: LaneSpec; in: LaneSpec }) {
  * card (`card`) stands over its end and gives way (`overviewCardModes`); while a press runs here both are hidden, so a
  * moving view rectangle or a bracket's drag is never covered.
  */
-export function TransitionOverview({ out, in: inn, window: win, view, onViewChange, outChips, inChips, brackets, onBracket, card, className }: {
+export function TransitionOverview({ out, in: inn, window: win, view, onViewChange, outChips, inChips, brackets, onBracket, card, live = null, className }: {
   out: LaneSpec;
   in: LaneSpec;
   window: { outStartS: number; bars: number };
@@ -163,6 +175,8 @@ export function TransitionOverview({ out, in: inn, window: win, view, onViewChan
   onBracket?: PartStripProps["onBracket"];
   /** A track's card, whole or as its tile alone. It never takes the pointer. */
   card?(side: "out" | "in", tile: boolean): ReactNode;
+  /** The set and pair the editor holds, for the cut-off of a running mix. */
+  live?: LockPair | null;
   className?: string;
 }) {
   const layout = overviewLayout(out, inn);
@@ -265,7 +279,7 @@ export function TransitionOverview({ out, in: inn, window: win, view, onViewChan
           {card(side, modes[side] === "tile")}
         </div>
       ))}
-      <OverviewPlayheads out={out} in={inn} />
+      <OverviewPlayheads out={out} in={inn} live={live} />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { cn } from "../../lib/cn";
 import { TOP_BAR_HEIGHT } from "../../lib/deckView";
 import { ArrowBackUp, ArrowForwardUp, Blend, Pause, Pencil, Play, RotateCcw, Save, Trash2, TriangleAlert, X } from "../../lib/icons";
 import { deckTransportOf } from "../../lib/mix/deckTransport";
+import { savedInTime } from "../../lib/mix/liveLock";
 import { getMixSession, stopMixSession, subscribeMix } from "../../lib/mix/mixSession";
 import { createSecondPress, shouldRequireSecondPress, startTransitionPreview } from "../../lib/mix/mixStart";
 import { getMixer } from "../../lib/mixer";
@@ -19,7 +20,7 @@ import { useTrackCues } from "../../lib/trackCues";
 import { useDownbeat } from "../../lib/trackDownbeat";
 import { useTrackStructure } from "../../lib/trackStructureStore";
 import { PAIR_COPY, bracketEdges, bracketWindow } from "../../lib/transitions/brackets";
-import { CONTROL_COPY, CURVE_EDIT_COPY, EDITOR_COPY, MIX_COPY, STRUCTURE_COPY, flagChips, stretchChip, structureHint } from "../../lib/transitions/copy";
+import { CONTROL_COPY, CURVE_EDIT_COPY, EDITOR_COPY, LOCK_COPY, MIX_COPY, STRUCTURE_COPY, flagChips, stretchChip, structureHint } from "../../lib/transitions/copy";
 import { escapeStep, halfBarUs, type CurveSelection, type CurveSide } from "../../lib/transitions/curveEdit";
 import { lineError } from "../../lib/transitions/curvePoints";
 import { sampleCurves, seedLine } from "../../lib/transitions/curves";
@@ -49,6 +50,7 @@ import { Kbd, TipWithKey } from "../ui/KeyboardHint";
 import { Tip } from "../ui/tooltip";
 import { isMacPlatform } from "../../lib/settingsWindow";
 import { DurationPicker, EntryNudges, IntroLead, TempoMatch, TransitionWarnings, WindowNudges, ZoomControls, formatRate, gridChip } from "./TransitionLength";
+import { LiveLockChip } from "./LiveLockChip";
 import { CARD_MAX_WIDTH, TAG_SHARE, TransitionOverview, followWindow, overviewLayout } from "./TransitionOverview";
 import { TransitionParams, type CurveFamily } from "./TransitionParams";
 import { TransitionPresets } from "./TransitionPresets";
@@ -329,10 +331,15 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     else dispatch({ type: "bars", bars: n });
   };
 
+  /** What a running mix of this set would play: the header's countdown and the overview's cut-off line read it. */
+  const livePair = useMemo(() => ({ setId, from: from.track.id, to: to.track.id }), [setId, from.track.id, to.track.id]);
+
   // ---- save / reset / close ---------------------------------------------------------------------------------
-  const announceSaved = (row: SetTransition) => {
+  const announceSaved = (row: SetTransition, message: string) => {
     window.dispatchEvent(new Event("cratemind:set-transition"));
     onSaved(row);
+    // A running mix of this set says whether the row came in time to be heard now.
+    void savedInTime(livePair, row).then(inTime => { if (inTime) toast.success(message); else toast.info(LOCK_COPY.savedLate); });
   };
   const save = async (): Promise<boolean> => {
     if (saving || !dirty) return !dirty;
@@ -341,8 +348,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
       const body = savePayload(state, introWindow);
       const row = await api.saveSetTransition(setId, body);
       dispatch({ type: "saved", row, sent: p });
-      toast.success(MIX_COPY.saved);
-      announceSaved(row);
+      announceSaved(row, MIX_COPY.saved);
       return true;
     } catch {
       toast.error(EDITOR_COPY.saveFailed);
@@ -361,9 +367,8 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
         dispatch({ type: "reset", row });
         setSelected(null);
         setViewState(null);
-        announceSaved(row);
-      }
-      toast.success(EDITOR_COPY.resetDone);
+        announceSaved(row, EDITOR_COPY.resetDone);
+      } else toast.success(EDITOR_COPY.resetDone);
     } catch {
       toast.error(EDITOR_COPY.resetFailed);
     } finally {
@@ -525,6 +530,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                 <span className="@max-[900px]/editor:sr-only">{MIX_COPY.unsaved}</span>
               </span>
             )}
+            <LiveLockChip pair={livePair} draftStartS={dirty && grids && !cut ? outStartS : null} />
             <DialogDescription className="sr-only">{description}</DialogDescription>
             <div className="ml-auto flex items-center gap-2">
               <div role="group" aria-label={`${EDITOR_COPY.undo} / ${EDITOR_COPY.redo}`} className="flex items-center">
@@ -561,7 +567,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
             <div className="relative shrink-0" style={{ height: OVERVIEW_HEIGHT }}>
               {lanes
                 ? <TransitionOverview out={lanes.out} in={lanes.in} window={{ outStartS, bars }} view={view}
-                    outChips={out.chips} inChips={inn.chips} brackets={brackets} onBracket={onBracket} card={trackCard}
+                    outChips={out.chips} inChips={inn.chips} brackets={brackets} onBracket={onBracket} card={trackCard} live={livePair}
                     onViewChange={centerAudioS => setViewState({ bars: view.bars, centerAudioS })} />
                 : <>
                     <div className="absolute inset-0 rounded-md bg-cm-line/5" />

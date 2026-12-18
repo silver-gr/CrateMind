@@ -119,6 +119,8 @@ export type MixEvent =
 const ARM_LEAD_S = 4;
 const ARM_BEFORE_END_S = 8;
 const LAST_CHANCE_S = 2;
+/** The audio time a set mix arms a pair at: its window starts at `t0` and the outgoing track reaches the plan's end at `outEnd`. */
+export const armDeadline = (t0: number, outEnd: number): number => Math.min(t0 - ARM_LEAD_S, outEnd - ARM_BEFORE_END_S);
 /** A live override needs the window more than this far ahead: no arm happens earlier (the deadline is ≥ t0 − 8). */
 export const LIVE_LOCK_S = ARM_BEFORE_END_S;
 /** Anchors this close count as the same (a saved row against the override). */
@@ -204,7 +206,7 @@ export function nextStep(s: MixSession, e: MixEvent): MixSession {
       if (s.status !== "playing" && !(s.status === "loading" && s.ready[s.currentDeck])) return s;
       const base = withWindow(s, e.t0, e.window);
       if (!s.queue[s.index + 1] || e.t0 == null || e.outEnd == null) return base;
-      const deadline = s.mode === "preview" ? -Infinity : Math.min(e.t0 - ARM_LEAD_S, e.outEnd - ARM_BEFORE_END_S);
+      const deadline = s.mode === "preview" ? -Infinity : armDeadline(e.t0, e.outEnd);
       if (e.now < deadline) return base;
       if (s.status === "playing" && s.ready[otherDeck(s.currentDeck)]) {
         // The user is playing the next deck (e.g. pre-listening): the mix cannot take it, so it hands control back.

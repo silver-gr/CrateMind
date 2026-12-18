@@ -125,6 +125,17 @@ export const EDITOR_COPY = {
   customBlurb: "Ρυθμίσεις ή καμπύλες αλλαγμένες με το χέρι",
 } as const;
 
+/** The editor during a live mix of this set (lib/mix/liveLock.ts): until when a save is heard in this play. */
+export const LOCK_COPY = {
+  open: (time: string) => `Κλειδώνει σε ${time}`,
+  openTip: "Αποθήκευσε ως τότε για να ακουστεί η αλλαγή σε αυτή τη μίξη. Μετά η μετάβαση παίζει όπως είναι αποθηκευμένη.",
+  passed: "Το νέο παράθυρο πέρασε",
+  passedTip: "Το παράθυρο που όρισες αρχίζει πριν από το σημείο που παίζει τώρα, ή πολύ κοντά του. Μετακίνησέ το πιο μετά για να ακουστεί σε αυτή τη μίξη.",
+  locked: "Κλείδωσε",
+  lockedTip: "Η μετάβαση παίζει όπως ήταν αποθηκευμένη. Μια αποθήκευση τώρα ισχύει από την επόμενη φορά.",
+  savedLate: "Αποθηκεύτηκε, αλλά η μετάβαση είχε ήδη κλειδώσει: η αλλαγή θα ακουστεί την επόμενη φορά.",
+} as const;
+
 /** Curves shaped by hand on the lanes: the lanes' description while a line is lit, and why a window takes no points. */
 export const CURVE_EDIT_COPY = {
   hint: "Πάτα πάνω στη φωτεινή γραμμή για νέο σημείο σε bar ή μισό bar· σύρε ένα σημείο πάνω-κάτω για την τιμή του και δεξιά-αριστερά ανά μισό bar· διπλό κλικ το σβήνει.",
