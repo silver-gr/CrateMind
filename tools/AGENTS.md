@@ -1,88 +1,17 @@
-# AGENTS.md
+# Music-ReORG tools
 
-Guidance for coding agents working in the Music-ReORG workspace these scripts came from (run them from its root).
+These standalone catalog scripts resolve `Media/` and `media_catalog.sqlite` from the working directory. Their original Music-ReORG workspace has a `Media` symlink to an external library. The repository's [source audio and QA protections](../AGENTS.md#protect-the-library) apply here.
 
-## Project Overview
+- `import_media_to_db.py` scans with `ffprobe` and runs `DELETE FROM media_files` before rebuilding the catalog. Warn before a fresh import unless explicitly requested. Never act on `DEDUP_REPORT.md` without explicit confirmation. Analysis reports and media are data.
+- `analyze_bpm.py` writes BPM columns with `ffmpeg` and librosa or its NumPy/SciPy fallback. `--force` reprocesses existing results. A small `--limit` still writes to the selected DB.
+- For smoke tests use a synthetic directory with no symlinks and a new disposable catalog. The importer follows symlinks. The analyzer reads the paths stored in the DB. From the original workspace, use its Python 3.14 `.venv_bpm/bin/python` and the absolute path to each script. Check `--help` first.
 
-This workspace catalogs and analyzes a local music library. It is intentionally small:
-
-- `import_media_to_db.py` scans `Media/` and writes audio metadata to `media_catalog.sqlite`.
-- `analyze_bpm.py` estimates BPM values for rows in `media_catalog.sqlite`.
-- `DEDUP_REPORT.md`, `non_320.txt`, `hashes.txt`, `fingerprints.txt`, `tags.txt`, and `sc_*.json` are analysis outputs/reports.
-- `Media` is a symlink to an external music library volume. Treat it as source data, not project code.
-
-There is no package manifest and no test suite at the moment. Prefer small, direct Python changes over adding framework or build-system machinery.
-
-## Local Runtime
-
-Use the local BPM virtualenv when running the Python scripts:
+Set `TOOLS` to this directory, `FIXTURES` to the synthetic tree and `TEST_DB` to a new path in a disposable directory.
 
 ```bash
-.venv_bpm/bin/python import_media_to_db.py --help
-.venv_bpm/bin/python analyze_bpm.py --help
+.venv_bpm/bin/python "${TOOLS:?}/import_media_to_db.py" --media-root "${FIXTURES:?}" --db "${TEST_DB:?}" &&
+.venv_bpm/bin/python "${TOOLS:?}/analyze_bpm.py" --db "${TEST_DB:?}" --limit 10 --workers 2 &&
+sqlite3 "${TEST_DB:?}" '.schema media_files'
 ```
 
-Observed local dependencies:
-
-- Python 3.14 via `.venv_bpm/bin/python`
-- `numpy`
-- `scipy`
-- `librosa`
-- system `ffmpeg` and `ffprobe`
-
-The import script needs `ffprobe`. The BPM script needs `ffmpeg`, and uses `librosa` when available with a NumPy/SciPy fallback.
-
-## Common Commands
-
-Index the music library into the default database:
-
-```bash
-.venv_bpm/bin/python import_media_to_db.py
-```
-
-Index a different library or database:
-
-```bash
-.venv_bpm/bin/python import_media_to_db.py --media-root /path/to/Music --db /path/to/media_catalog.sqlite
-```
-
-Analyze BPM for tracks that do not already have BPM values:
-
-```bash
-.venv_bpm/bin/python analyze_bpm.py
-```
-
-Run a small BPM smoke test before a long analysis:
-
-```bash
-.venv_bpm/bin/python analyze_bpm.py --limit 10 --workers 2
-```
-
-Force BPM re-analysis:
-
-```bash
-.venv_bpm/bin/python analyze_bpm.py --force
-```
-
-Inspect the catalog schema:
-
-```bash
-sqlite3 media_catalog.sqlite '.schema media_files'
-```
-
-## Data Safety
-
-- Do not edit, delete, move, or rename files under `Media/` unless the user explicitly asks.
-- Do not run deduplication or deletion actions from `DEDUP_REPORT.md` without explicit confirmation.
-- `import_media_to_db.py` recreates the `media_files` table contents with `DELETE FROM media_files`; call this out before running it if the user did not directly request a fresh import.
-- `analyze_bpm.py` mutates BPM columns in the SQLite catalog. Use `--limit` for smoke tests.
-- Avoid committing `.venv_bpm/`, `__pycache__/`, `.DS_Store`, `Media`, and SQLite `-wal`/`-shm` runtime files.
-
-## Code Style
-
-- Keep scripts as standard-library-first Python with small focused helper functions.
-- Preserve the existing `argparse` command-line style.
-- Use `pathlib.Path` for filesystem paths.
-- Keep SQLite schema migrations additive and idempotent, as in `ensure_bpm_columns`.
-- Prefer structured parsing (`json`, SQLite queries, `ffprobe` JSON) over ad hoc string parsing.
-- Keep comments sparse and useful; most of the current code is self-explanatory.
+Run analysis only after a successful fixture import. Prefer small standard-library helpers, `argparse`, `pathlib.Path`, structured parsing and additive, idempotent migrations like `ensure_bpm_columns`. Keep virtualenvs, caches, `.DS_Store`, media and SQLite runtime files out of commits.
