@@ -137,7 +137,7 @@ function props(over: Partial<SetVideoViewProps> & { cover?: CoverChoices; art?: 
     files: [FILE], failed: null, file: NAME, onFile: noop, filter: "", onFilter: noop, missing: null,
     tracklist: LIST, listFailed: null, text: TEXT, onText: noop, offer: null, onTakeOffer: noop, shift: "", onShift: noop,
     title: "Set · 1 Δεκεμβρίου 2026", onTitle: noop, cover, onCover: noop,
-    art, artFailed: null, artError: null, adding: false, onAddArt: noop, removing: null, onRemoveArt: noop,
+    art, artView: "list", onArtView: noop, artFailed: null, artError: null, adding: false, onAddArt: noop, removing: null, onRemoveArt: noop,
     scene: coverScene({ cover, items, title: "Set", date: "01.12.2026", length: "2:00:00", envelope: null, pictures: new Map(), emblem: null, preview: true }),
     plan: planFor(cover, items), envelope: { state: "idle" }, onVideoTouch: noop,
     video: { state: "idle" }, starting: false, onMake: noop, stopping: false, onStop: noop, desktop: true,
@@ -153,7 +153,7 @@ const RUNNING: RecordingVideoStatus = { state: "running", id: "1", source: NAME,
   copy_audio: false, message: null, phase: "video", expected_bytes: 8e8 };
 
 describe("the window", () => {
-  test("two columns: the list that «Αντιγραφή» copies, with its shift; the video with its styles, art and summary", () => {
+  test("the list that «Αντιγραφή» copies, with its shift; the video with its styles, art and summary", () => {
     const html = render();
     expect(html).toContain("Πακέτο για YouTube");
     expect(html).toContain("Αντιγραφή");
@@ -173,7 +173,9 @@ describe("the window", () => {
     expect(html).toContain("@3xl:grid-cols-");
     // The button copies what the field shows, edits included.
     expect(read("frontend/src/components/SetVideoDialog.tsx")).toContain("copyText(props.text)");
-    expect(read("frontend/src/components/SetVideoDialog.tsx")).toContain("sm:max-w-5xl");
+    expect(read("frontend/src/components/SetVideoDialog.tsx")).toContain("sm:max-w-[min(112rem,calc(100vw-2rem))]");
+    // «Τα αρχεία μου» stands in a column of its own, right of the preview, on a wide window.
+    expect(html).toContain("@7xl:col-start-3");
   });
 
   test("his files: thumbnails with «Αφαίρεση», a loop as background brings «Κίνηση φόντου» (5 minutes by default)", () => {
@@ -182,6 +184,8 @@ describe("the window", () => {
     const html = render({ art, cover });
     expect(html).toContain("Αφαίρεση");
     expect(html).toContain(">κίνηση<");
+    // «Αφαίρεση» shows on the row's hover, on its keyboard focus and where there is no hover.
+    expect(html).toContain("sr-only shrink-0 group-hover/art:not-sr-only has-focus-visible:not-sr-only [@media(hover:none)]:not-sr-only");
     // (Radix renders a Select's chosen text only in the browser; the default interval shows in the summary line.)
     expect(html).toContain("Κίνηση φόντου");
     expect(html).toContain("Κινούμενο · 2560 × 1440 · 30 fps · το φόντο κινείται στο πρώτο λεπτό και κάθε 5 λεπτά");
@@ -192,7 +196,17 @@ describe("the window", () => {
     expect(still).not.toContain("Κίνηση φόντου");
     expect(still).toContain("Ακίνητη εικόνα");
     expect(still).toContain("Λογότυπο");
-    expect(still).toContain("Θέση");
+    for (const label of ["Θέση κουτιού", "Μέγεθος κουτιού"]) expect(still).toContain(label);
+    // «CrateMind» has a place and a size only where it is a small mark.
+    expect(still).not.toContain("Θέση CrateMind");
+    const wave = render({ art, cover: { ...cover, style: "waveform" } });
+    for (const label of ["Θέση CrateMind", "Μέγεθος CrateMind"]) expect(wave).toContain(label);
+    expect(wave).not.toContain("Μέγεθος κουτιού");
+    // The grid shows thumbnails alone, eight a row; names stay for the tooltip and the screen reader.
+    const grid = render({ art, cover, artView: "grid" });
+    expect(grid).toContain("grid-cols-8");
+    expect(grid).toContain('<span class="sr-only top-0">loop.mp4</span>');
+    expect(grid).toContain('aria-label="Αφαίρεση: loop.mp4"');
     // Removal is refused while a video is made.
     expect(render({ art, cover, video: RUNNING })).toContain('title="Δεν αφαιρείται τίποτα όσο φτιάχνεται βίντεο."');
   });

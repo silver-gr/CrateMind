@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
-  BOX_H, BOX_MAX_W, BOX_MIN, BOX_PLACES, COVER_H, COVER_STYLES, COVER_W, MOTION_CHOICES, SET_VIDEO_DEFAULTS, boxRect,
-  cleanDjName, coverScene, coverSlots, djNameReason, effectiveChoices, layerPlan, metaBaseline, normalizeSetVideoPrefs,
+  BOX_H, BOX_MAX_W, BOX_MIN, BOX_PLACES, COVER_H, COVER_STYLES, COVER_W, MARK_PLACES, MOTION_CHOICES, SET_VIDEO_DEFAULTS, SIZE_MAX, SIZE_MIN, boxRect,
+  cleanDjName, coverScene, coverSlots, djNameReason, effectiveChoices, layerPlan, markSlot, metaBaseline, normalizeSetVideoPrefs,
   normalizeSetVideoValues, planFor, stripBars, stripOf, videoSummary, type CoverImage, type CoverStyle, type Rect,
 } from "../src/lib/setVideoCovers";
 import type { SetVideoArtItem } from "../src/lib/types";
@@ -119,6 +119,43 @@ describe("layout", () => {
     expect(boxRect("bottom-right", 1, "cratemind")).toEqual({ x: 2560 - 72 - 432, y: 1176 - 40 - 432, w: 432, h: 432 });
     expect(boxRect("top-left", 16 / 9, "cratemind")).toEqual({ x: 72, y: 72, w: 768, h: 432 });
     expect(boxRect("left", 1, "cratemind").y).toBe(Math.round((1176 - 432) / 2));
+  });
+
+  test("the box's size: a percent of the designed one, inside the frame at every place and size", () => {
+    expect(boxRect("top-left", 1, "cratemind", 50)).toEqual({ x: 72, y: 72, w: 216, h: 216 });
+    for (const style of STYLES) for (const place of [...BOX_PLACES.map(entry => entry.id), "at:0,0", "at:2560,1440"] as const) {
+      for (const aspect of [1, 16 / 9, 0.25, 40]) for (const size of [SIZE_MIN, 100, SIZE_MAX]) {
+        expect({ style, place, aspect, size, inside: inside(boxRect(place, aspect, style, size)) }).toEqual({ style, place, aspect, size, inside: true });
+      }
+    }
+    expect(normalizeSetVideoValues({ setVideoBoxSize: 9999, setVideoMarkSize: 1 })).toEqual({ setVideoBoxSize: SIZE_MAX, setVideoMarkSize: SIZE_MIN });
+    expect(normalizeSetVideoValues({ setVideoBoxSize: "150", setVideoMarkSize: Number.NaN })).toEqual({ setVideoBoxSize: 100, setVideoMarkSize: 100 });
+  });
+
+  test("«CrateMind» on «Κυματομορφή»: six places, clear of the texts and the waveform at every size", () => {
+    expect(MARK_PLACES.map(place => place.label)).toEqual(
+      ["Πάνω αριστερά", "Πάνω στο κέντρο", "Πάνω δεξιά", "Κάτω αριστερά", "Κάτω στο κέντρο", "Κάτω δεξιά"]);
+    expect(markSlot("top-left", 100)).toEqual({ x: 160, y: 200, size: 64, align: "left" });
+    const slots = coverSlots("waveform", { djName: true, logoAspect: null });
+    for (const { id } of MARK_PLACES) for (const percent of [SIZE_MIN, 100, SIZE_MAX]) {
+      const mark = markSlot(id, percent);
+      const capTop = mark.y - 0.72 * mark.size;
+      if (id.startsWith("top")) expect(mark.y).toBeLessThan(slots.djName!.y - slots.djName!.size);
+      else expect(capTop).toBeGreaterThan(slots.strip.barsTop + slots.strip.barsH);
+      expect(mark.y).toBeLessThan(COVER_H - 24);
+    }
+    expect(normalizeSetVideoValues({ setVideoMarkPlace: "middle" })).toEqual({ setVideoMarkPlace: "top-left" });
+  });
+
+  test("a box dragged in the preview keeps its centre, never leaves the frame, and is remembered", () => {
+    expect(boxRect("at:1280,720", 1, "cratemind")).toEqual({ x: 1064, y: 504, w: 432, h: 432 });
+    for (const place of ["at:0,0", "at:2560,1440", "at:9999,9999", "at:0,1440"] as const) {
+      for (const aspect of [1, 16 / 9, 0.25, 40]) expect(inside(boxRect(place, aspect, "own"))).toBe(true);
+    }
+    expect(normalizeSetVideoValues({ setVideoBoxPlace: "at:300,1200" })).toEqual({ setVideoBoxPlace: "at:300,1200" });
+    for (const bad of ["at:", "at:1.5,2", "at:-4,2", "at:12345,2", "at:1,2,3", ["at:1,2"]]) {
+      expect(normalizeSetVideoValues({ setVideoBoxPlace: bad })).toEqual({ setVideoBoxPlace: "bottom-right" });
+    }
   });
 });
 

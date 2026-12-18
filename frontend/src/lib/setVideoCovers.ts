@@ -21,8 +21,10 @@ export const COVER_STYLES: readonly { id: CoverStyle; label: string }[] = [
   { id: "own", label: "Δικά μου γραφικά" },
 ];
 
-export type BoxPlace = "top-left" | "top-right" | "left" | "right" | "bottom-left" | "bottom-right";
-export const BOX_PLACES: readonly { id: BoxPlace; label: string }[] = [
+type NamedPlace = "top-left" | "top-right" | "left" | "right" | "bottom-left" | "bottom-right";
+/** A named place, or where he dragged the box in the preview: its centre in the video's 2560 × 1440. */
+export type BoxPlace = NamedPlace | `at:${number},${number}`;
+export const BOX_PLACES: readonly { id: NamedPlace; label: string }[] = [
   { id: "top-left", label: "Πάνω αριστερά" },
   { id: "top-right", label: "Πάνω δεξιά" },
   { id: "left", label: "Αριστερά" },
@@ -31,12 +33,41 @@ export const BOX_PLACES: readonly { id: BoxPlace; label: string }[] = [
   { id: "bottom-right", label: "Κάτω δεξιά" },
 ];
 
+const DRAGGED = /^at:(\d{1,4}),(\d{1,4})$/;
+
+/** The centre of a dragged box, or null for a named place. */
+export function draggedCentre(place: string): { x: number; y: number } | null {
+  const match = DRAGGED.exec(place);
+  return match ? { x: Number(match[1]), y: Number(match[2]) } : null;
+}
+
+/** Where «Κυματομορφή» writes «CrateMind»: above the title, or in the free band under the waveform. */
+export type MarkPlace = "top-left" | "top" | "top-right" | "bottom-left" | "bottom" | "bottom-right";
+export const MARK_PLACES: readonly { id: MarkPlace; label: string }[] = [
+  { id: "top-left", label: "Πάνω αριστερά" },
+  { id: "top", label: "Πάνω στο κέντρο" },
+  { id: "top-right", label: "Πάνω δεξιά" },
+  { id: "bottom-left", label: "Κάτω αριστερά" },
+  { id: "bottom", label: "Κάτω στο κέντρο" },
+  { id: "bottom-right", label: "Κάτω δεξιά" },
+];
+
+/** The sizes the sliders offer, as a percentage of the designed size. */
+export const SIZE_MIN = 30;
+export const SIZE_MAX = 300;
+export const SIZE_STEP = 5;
+const sizeOf = (value: unknown) =>
+  (typeof value === "number" && Number.isFinite(value) ? Math.min(SIZE_MAX, Math.max(SIZE_MIN, Math.round(value))) : 100);
+
 /** «Κίνηση φόντου»: a background loop runs through the first minute, then once at every 5-minute (default) or 2-minute mark. */
 export type MotionEvery = 300 | 120;
 export const MOTION_CHOICES: readonly { value: MotionEvery; label: string }[] = [
   { value: 300, label: "Πρώτο λεπτό, μετά κάθε 5 λεπτά" },
   { value: 120, label: "Πρώτο λεπτό, μετά κάθε 2 λεπτά" },
 ];
+
+/** «Τα αρχεία μου» as rows with names, or as thumbnails alone. */
+export type ArtView = "list" | "grid";
 
 export interface SetVideoPrefs {
   setVideoStyle: CoverStyle;
@@ -48,7 +79,12 @@ export interface SetVideoPrefs {
   /** "none" or an id. */
   setVideoBox: string;
   setVideoBoxPlace: BoxPlace;
+  /** Percent of the designed size, like `setVideoMarkSize`. */
+  setVideoBoxSize: number;
+  setVideoMarkPlace: MarkPlace;
+  setVideoMarkSize: number;
   setVideoMotionEvery: MotionEvery;
+  setVideoArtView: ArtView;
 }
 
 export const SET_VIDEO_DEFAULTS: SetVideoPrefs = {
@@ -58,7 +94,11 @@ export const SET_VIDEO_DEFAULTS: SetVideoPrefs = {
   setVideoLogo: "cratemind",
   setVideoBox: "none",
   setVideoBoxPlace: "bottom-right",
+  setVideoBoxSize: 100,
+  setVideoMarkPlace: "top-left",
+  setVideoMarkSize: 100,
   setVideoMotionEvery: 300,
+  setVideoArtView: "list",
 };
 
 export const DJ_NAME_MAX = 60;
@@ -89,13 +129,22 @@ export function normalizeSetVideoValues(values: Partial<Record<keyof SetVideoPre
   }
   if ("setVideoBox" in values) out.setVideoBox = isArtId(values.setVideoBox) ? values.setVideoBox : "none";
   if ("setVideoBoxPlace" in values) {
-    out.setVideoBoxPlace = BOX_PLACES.some(place => place.id === values.setVideoBoxPlace) ? values.setVideoBoxPlace as BoxPlace : SET_VIDEO_DEFAULTS.setVideoBoxPlace;
+    const place = values.setVideoBoxPlace;
+    out.setVideoBoxPlace = BOX_PLACES.some(entry => entry.id === place) || (typeof place === "string" && draggedCentre(place))
+      ? place as BoxPlace : SET_VIDEO_DEFAULTS.setVideoBoxPlace;
   }
+  if ("setVideoBoxSize" in values) out.setVideoBoxSize = sizeOf(values.setVideoBoxSize);
+  if ("setVideoMarkPlace" in values) {
+    out.setVideoMarkPlace = MARK_PLACES.some(entry => entry.id === values.setVideoMarkPlace)
+      ? values.setVideoMarkPlace as MarkPlace : SET_VIDEO_DEFAULTS.setVideoMarkPlace;
+  }
+  if ("setVideoMarkSize" in values) out.setVideoMarkSize = sizeOf(values.setVideoMarkSize);
   if ("setVideoMotionEvery" in values) out.setVideoMotionEvery = values.setVideoMotionEvery === 120 ? 120 : 300;
+  if ("setVideoArtView" in values) out.setVideoArtView = values.setVideoArtView === "grid" ? "grid" : "list";
   return out;
 }
 
-/** All seven, valid, from a stored blob (missing ones are the defaults). */
+/** All of them, valid, from a stored blob (missing ones are the defaults). */
 export function normalizeSetVideoPrefs(stored: Partial<Record<keyof SetVideoPrefs, unknown>> | null | undefined): SetVideoPrefs {
   const present = Object.fromEntries(Object.entries(stored ?? {}).filter(([key]) => key in SET_VIDEO_DEFAULTS));
   return { ...SET_VIDEO_DEFAULTS, ...normalizeSetVideoValues(present) };
@@ -110,10 +159,13 @@ export interface CoverChoices {
   logo: string;
   box: string;
   place: BoxPlace;
+  boxSize: number;
+  markPlace: MarkPlace;
+  markSize: number;
   every: MotionEvery;
 }
 
-export function effectiveChoices(prefs: SetVideoPrefs, items: readonly SetVideoArtItem[]): CoverChoices {
+export function effectiveChoices(prefs: Omit<SetVideoPrefs, "setVideoArtView">, items: readonly SetVideoArtItem[]): CoverChoices {
   const byId = new Map(items.map(item => [item.id, item]));
   const logo = prefs.setVideoLogo;
   return {
@@ -123,6 +175,9 @@ export function effectiveChoices(prefs: SetVideoPrefs, items: readonly SetVideoA
     logo: logo === "cratemind" ? logo : byId.get(logo)?.kind === "image" ? logo : "none",
     box: byId.has(prefs.setVideoBox) ? prefs.setVideoBox : "none",
     place: prefs.setVideoBoxPlace,
+    boxSize: prefs.setVideoBoxSize,
+    markPlace: prefs.setVideoMarkPlace,
+    markSize: prefs.setVideoMarkSize,
     every: prefs.setVideoMotionEvery,
   };
 }
@@ -195,21 +250,44 @@ export function coverSlots(style: CoverStyle, opts: { djName: boolean; logoAspec
   return { strip, logo, djName, title: { x: COVER_W / 2, y: top + Math.round(titleSize * 0.8), w: 2000, size: titleSize, floor: 48, align: "center" } };
 }
 
+const MARK_SIZE = 64;
+const CAP = 0.72; // the wordmark's capital height, as a share of its size
+
+/** «CrateMind» on «Κυματομορφή»: along the top it grows downwards, at the bottom it stays centred under the waveform. */
+export function markSlot(place: MarkPlace, percent: number): { x: number; y: number; size: number; align: "left" | "center" | "right" } {
+  const strip = stripOf("waveform");
+  const size = MARK_SIZE * percent / 100;
+  const align = place.endsWith("left") ? "left" : place.endsWith("right") ? "right" : "center";
+  const under = (strip.barsTop + strip.barsH + COVER_H) / 2;
+  return {
+    x: align === "left" ? strip.x : align === "right" ? strip.x + strip.w : COVER_W / 2,
+    y: Math.round(place.startsWith("top") ? 154 + CAP * size : under + CAP * size / 2), size, align,
+  };
+}
+
 export const BOX_H = 432; // 30% of the frame's height
 export const BOX_MAX_W = 768; // 30% of its width
 export const BOX_MARGIN = 72;
 export const BOX_MIN = 32;
 
-/** The box's rect for an asset of `aspect` (w / h) at `place`; the backend fits the loop inside it, centred. */
-export function boxRect(place: BoxPlace, aspect: number, style: CoverStyle): Rect {
+/** The box's rect for an asset of `aspect` (w / h) at `place`, `size` percent of the designed one; the backend fits the
+ *  loop inside it, centred. A large one may reach over the strip, never out of the frame. */
+export function boxRect(place: BoxPlace, aspect: number, style: CoverStyle, size = 100): Rect {
   const ratio = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
   let h = BOX_H, w = BOX_H * ratio;
   if (w > BOX_MAX_W) { w = BOX_MAX_W; h = BOX_MAX_W / ratio; }
-  w = Math.max(BOX_MIN, Math.round(w));
-  h = Math.max(BOX_MIN, Math.round(h));
+  w = Math.max(BOX_MIN, Math.round(w * size / 100));
+  h = Math.max(BOX_MIN, Math.round(h * size / 100));
+  const centre = draggedCentre(place);
+  if (centre) {
+    return {
+      x: Math.min(COVER_W - w, Math.max(0, Math.round(centre.x - w / 2))),
+      y: Math.min(COVER_H - h, Math.max(0, Math.round(centre.y - h / 2))), w, h,
+    };
+  }
   const metaTop = stripOf(style).metaTop;
   const left = BOX_MARGIN, right = COVER_W - BOX_MARGIN - w;
-  switch (place) {
+  switch (place as NamedPlace) {
     case "top-left": return { x: left, y: BOX_MARGIN, w, h };
     case "top-right": return { x: right, y: BOX_MARGIN, w, h };
     case "left": return { x: left, y: Math.max(BOX_MARGIN, Math.round((metaTop - h) / 2)), w, h };
@@ -306,6 +384,8 @@ export interface CoverScene {
   emblem: CoverImage | null;
   /** A still box drawn by the page (in the preview, a loop's first frame too). */
   box: { image: CoverImage; rect: Rect } | null;
+  /** «CrateMind» on «Κυματομορφή»: its place and its percent of the designed size. */
+  mark: { place: MarkPlace; size: number };
 }
 
 export interface CoverReport {
@@ -640,13 +720,13 @@ function paintEmblem(pen: Pen, emblem: CoverImage, cx: number, cy: number, s: nu
 }
 
 /** «CrateMind» in Geist 800, white into cyan into violet, with its glow. */
-function paintWordmark(pen: Pen, x: number, baseline: number, size: number, align: "left" | "center") {
+function paintWordmark(pen: Pen, x: number, baseline: number, size: number, align: "left" | "center" | "right") {
   const { ctx } = pen;
   ctx.save();
   ctx.font = font(800, size, COVER_FONT.wordmark);
   const tracking = -0.04 * size;
   const width = trackedWidth(ctx, "CrateMind", tracking);
-  const left = align === "center" ? x - width / 2 : x;
+  const left = align === "center" ? x - width / 2 : align === "right" ? x - width : x;
   const fill = ctx.createLinearGradient(left, 0, left + width, 0);
   fill.addColorStop(0, INK);
   fill.addColorStop(0.26, INK);
@@ -732,7 +812,8 @@ function paintFront(pen: Pen, scene: CoverScene): CoverReport {
     fillTracked(ctx, "DJ INTELLIGENCE", cx - trackedWidth(ctx, "DJ INTELLIGENCE", tracking) / 2, 1102 + Math.round(30 * SANS_BASE), tracking);
     ctx.restore();
   } else if (scene.style === "waveform") {
-    paintWordmark(pen, 160, 200, 64, "left");
+    const mark = markSlot(scene.mark.place, scene.mark.size);
+    paintWordmark(pen, mark.x, mark.y, mark.size, mark.align);
   } else if (slots.logo) {
     if (scene.logo === "cratemind" && scene.emblem) {
       const s = Math.min(slots.logo.w, slots.logo.h);
@@ -790,8 +871,33 @@ export function paintCover(ctx: CanvasRenderingContext2D, scene: CoverScene, par
   return report;
 }
 
-/** Everything the preview shows in one picture: what moves is shown by its first frame. */
-export const PREVIEW_PARTS: CoverParts = FLAT;
+/** The preview as two ready pictures with the box between them, stacked as the video stacks them: moving or resizing the
+ *  box costs no new drawing of the rest. What moves is shown by its first frame. */
+export interface PreviewLayers {
+  report: CoverReport;
+  paint: (ctx: CanvasRenderingContext2D, box: CoverScene["box"]) => void;
+}
+
+export function previewLayers(scene: CoverScene, width: number, height: number): PreviewLayers {
+  const scale = width / COVER_W;
+  const [back, backCtx] = canvasOf(width, height);
+  const [front, frontCtx] = canvasOf(width, height);
+  paintCover(backCtx, scene, { ground: true, mood: true, box: false, front: false, grain: true }, scale);
+  const report = paintCover(frontCtx, scene, FRONT, scale);
+  return {
+    report,
+    paint: (ctx, box) => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(back, 0, 0);
+      if (box) {
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+        drawFitted(ctx, box.image, box.rect, "contain");
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+      }
+      ctx.drawImage(front, 0, 0);
+    },
+  };
+}
 
 /** The fonts the cover uses, loaded for `text` (Fontsource splits Greek and Latin into faces of their own). */
 export async function loadCoverFonts(text: string): Promise<void> {
@@ -864,7 +970,8 @@ export function coverScene(input: {
     ground: cover.ground === "style" ? null : pictures.get(cover.ground) ?? null,
     logo: cover.style !== "own" || cover.logo === "none" ? null : cover.logo === "cratemind" ? "cratemind" : pictures.get(cover.logo) ?? null,
     emblem: input.emblem,
-    box: boxItem && boxImage ? { image: boxImage, rect: boxRect(cover.place, boxItem.width / boxItem.height, cover.style) } : null,
+    box: boxItem && boxImage ? { image: boxImage, rect: boxRect(cover.place, boxItem.width / boxItem.height, cover.style, cover.boxSize) } : null,
+    mark: { place: cover.markPlace, size: cover.markSize },
   };
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { toast } from "sonner";
 import { useLocation, useNavigationType } from "react-router-dom";
 import { Dialog as DialogPrimitive } from "radix-ui";
@@ -11,7 +11,7 @@ import { LoadingLine } from "./ui/LoadingLine";
 import { SearchField } from "./ui/SearchField";
 import { StatusMark, type StatusMarkStatus } from "./ui/StatusMark";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { SetVideoArt } from "./SetVideoArt";
+import { SetVideoFiles, SetVideoPickers, useThumbs } from "./SetVideoArt";
 import { api } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { isDesktopRuntime } from "../lib/desktopRuntime";
@@ -24,9 +24,9 @@ import {
   shiftProblem, sizeText, videoStatusText,
 } from "../lib/setVideo";
 import {
-  COVER_STYLES, COVER_W, PREVIEW_PARTS, boxRect, cleanDjName, closePicture, coverScene, decodePicture,
-  djNameReason, effectiveChoices, isArtId, loadCoverFonts, loadEmblem, paintCover, planFor, renderCover, videoSummary,
-  type CoverChoices, type CoverImage, type CoverReport, type CoverScene, type CoverStyle, type LayerPlan,
+  COVER_H, COVER_STYLES, COVER_W, boxRect, cleanDjName, closePicture, coverScene, decodePicture,
+  djNameReason, effectiveChoices, isArtId, loadCoverFonts, loadEmblem, planFor, previewLayers, renderCover, videoSummary,
+  type ArtView, type BoxPlace, type CoverChoices, type CoverImage, type CoverScene, type CoverStyle, type LayerPlan, type PreviewLayers, type Rect,
 } from "../lib/setVideoCovers";
 import type {
   RecordingEnvelope, RecordingFile, RecordingTracklist, RecordingVideoStatus, SetVideoArtList,
@@ -37,8 +37,9 @@ const POLL_FAILURES_MAX = 10;
 const POLL_LOST = "Η εφαρμογή δεν απαντά· δεν είναι γνωστό αν το βίντεο τελείωσε. Άνοιξε ξανά το παράθυρο σε λίγο.";
 /** «Μετατόπιση» asks for the list again this long after typing stops. */
 export const SHIFT_DELAY_MS = 400;
-/** The preview is redrawn this long after the last change. */
+/** The preview is redrawn this long after the last change, or at once when its last drawing was quick. */
 const PREVIEW_DELAY_MS = 150;
+const PREVIEW_QUICK_MS = 40;
 const PREVIEW_W = 960;
 const PREVIEW_H = 540;
 
@@ -75,6 +76,8 @@ export interface SetVideoViewProps {
   cover: CoverChoices;
   onCover: (change: Partial<CoverChoices>) => void;
   art: SetVideoArtList | null;
+  artView: ArtView;
+  onArtView: (view: ArtView) => void;
   artFailed: string | null;
   artError: string | null;
   adding: boolean;
@@ -104,26 +107,68 @@ function markOf(video: RecordingVideoStatus): StatusMarkStatus {
   }
 }
 
-/** The cover as the video will show it, drawn at 960 × 540 a moment after the last change (his loops by their first
- *  frame, marked «κίνηση»). */
-function CoverPreview({ scene, plan }: { scene: CoverScene; plan: LayerPlan }) {
+/** The cover as the video will show it, drawn at 960 × 540 (his loops by their first frame). The box is dragged where he
+ *  wants it; «Θέση κουτιού» is the same choice from the keyboard. */
+function CoverPreview({ scene, onPlace, held }: { scene: CoverScene; onPlace: (place: BoxPlace) => void; held: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [report, setReport] = useState<CoverReport | null>(null);
+  const [layers, setLayers] = useState<PreviewLayers | null>(null);
+  const cost = useRef(Infinity);
+  const { style, title, djName, date, length, envelope, ground, logo, emblem, mark } = scene;
   useEffect(() => {
     let live = true;
     const timer = setTimeout(() => {
-      void loadCoverFonts(`${scene.title} ${scene.djName}`).then(() => {
-        const ctx = live ? canvas.current?.getContext("2d") : null;
-        if (!ctx) return;
+      void loadCoverFonts(`${title} ${djName}`).then(() => {
+        if (!live) return;
+        const start = performance.now();
         try {
-          setReport(paintCover(ctx, scene, PREVIEW_PARTS, PREVIEW_W / COVER_W));
+          setLayers(previewLayers(scene, PREVIEW_W, PREVIEW_H));
         } catch {
           /* a picture closed under it: the next change draws again */
         }
+        cost.current = performance.now() - start;
       });
-    }, PREVIEW_DELAY_MS);
+    }, cost.current <= PREVIEW_QUICK_MS ? 0 : PREVIEW_DELAY_MS);
     return () => { live = false; clearTimeout(timer); };
-  }, [scene]);
+    // Everything the two layers show; the box is not among it.
+  }, [style, title, djName, date, length, envelope, ground, logo, emblem, mark.place, mark.size]);
+
+  // The drag itself lives in the ref: a release can come before the last move has rendered.
+  const drag = useRef<{ x: number; y: number; unit: number; rect: Rect; at: Rect | null } | null>(null);
+  const [moved, setMoved] = useState<Rect | null>(null);
+  const image = scene.box?.image ?? null;
+  const rect = moved ?? scene.box?.rect ?? null;
+  useLayoutEffect(() => {
+    const ctx = canvas.current?.getContext("2d");
+    if (!ctx || !layers) return;
+    try {
+      layers.paint(ctx, image && rect ? { image, rect } : null);
+    } catch {
+      /* a picture closed under it */
+    }
+  }, [layers, image, rect]);
+  const grab = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || !rect || !canvas.current) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { x: event.clientX, y: event.clientY, unit: COVER_W / canvas.current.getBoundingClientRect().width, rect, at: null };
+  };
+  const move = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const from = drag.current;
+    if (!from) return;
+    const { w, h } = from.rect;
+    const x = Math.min(COVER_W - w, Math.max(0, Math.round(from.rect.x + (event.clientX - from.x) * from.unit)));
+    const y = Math.min(COVER_H - h, Math.max(0, Math.round(from.rect.y + (event.clientY - from.y) * from.unit)));
+    if (!from.at && x === from.rect.x && y === from.rect.y) return;
+    from.at = { x, y, w, h };
+    setMoved(from.at);
+  };
+  const drop = (keep: boolean) => {
+    const at = drag.current?.at;
+    drag.current = null;
+    if (!at) return;
+    if (keep) onPlace(`at:${Math.round(at.x + at.w / 2)},${Math.round(at.y + at.h / 2)}`);
+    setMoved(null);
+  };
   const shrunk = scene.style === "cratemind"
     ? "Ο τίτλος είναι μεγάλος για τη γραμμή του εξωφύλλου και μικραίνει πολύ· γράψε τον πιο σύντομο."
     : "Ο τίτλος είναι μεγάλος και μικραίνει πολύ για να χωρέσει· γράψε τον πιο σύντομο.";
@@ -131,11 +176,21 @@ function CoverPreview({ scene, plan }: { scene: CoverScene; plan: LayerPlan }) {
     <div className="space-y-1.5">
       <div className="relative overflow-hidden rounded-lg border border-cm-border bg-cm-well">
         <canvas ref={canvas} width={PREVIEW_W} height={PREVIEW_H} aria-label="Προεπισκόπηση εξωφύλλου" role="img" className="block aspect-video h-auto w-full" />
-        {plan.animated && (
-          <span className="absolute top-2 right-2 rounded-full bg-cm-bg/80 px-2 py-0.5 text-2xs text-cm-cyan ring-1 ring-cm-cyan/30">κίνηση</span>
+        {rect && !held && (
+          <div
+            aria-hidden="true"
+            data-cover-box
+            title="Σύρε το όπου θέλεις"
+            className="absolute cursor-grab touch-none rounded-sm ring-cm-cyan hover:ring-1 active:cursor-grabbing active:ring-1"
+            style={{ left: `${rect.x / COVER_W * 100}%`, top: `${rect.y / COVER_H * 100}%`, width: `${rect.w / COVER_W * 100}%`, height: `${rect.h / COVER_H * 100}%` }}
+            onPointerDown={grab}
+            onPointerMove={move}
+            onPointerUp={() => drop(true)}
+            onPointerCancel={() => drop(false)}
+          />
         )}
       </div>
-      {report?.titleShrunk && <p className="text-xs text-cm-amber">{shrunk}</p>}
+      {layers?.report.titleShrunk && <p className="text-xs text-cm-amber">{shrunk}</p>}
     </div>
   );
 }
@@ -155,6 +210,8 @@ export function SetVideoView(props: SetVideoViewProps) {
   const shown = files ? filterRecordings(files, props.filter, file) : [];
   const nameReason = djNameReason(cover.style, cover.logo);
   const badShift = shiftProblem(props.shift);
+  const items = props.art?.items ?? [];
+  const thumbs = useThumbs(items);
   return (
     <>
       <header className="flex shrink-0 items-center gap-3 border-b border-cm-border px-6 pt-5 pb-4 pr-14">
@@ -174,7 +231,7 @@ export function SetVideoView(props: SetVideoViewProps) {
             props.failed ? <p role="alert" className="text-ui text-cm-rose">{props.failed}</p>
               : <p className="text-sm text-cm-muted">Δεν υπάρχει εγγραφή στον φάκελο export. Πάτα REC στην πάνω μπάρα για να γράψεις ένα set.</p>
           ) : (
-            <div className="grid gap-x-8 gap-y-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+            <div className="grid gap-x-8 gap-y-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] @7xl:grid-cols-[minmax(0,0.65fr)_minmax(0,1.15fr)_minmax(0,1.2fr)]">
               <div className="min-w-0 space-y-6">
                 <div className="space-y-2">
                   <span className="micro-caption block text-cm-faint">Εγγραφή</span>
@@ -261,14 +318,17 @@ export function SetVideoView(props: SetVideoViewProps) {
                 onPointerEnter={props.onVideoTouch}
                 onFocusCapture={props.onVideoTouch}
               >
-                <h3 id="set-video-mp4" className="micro-label">Βίντεο</h3>
-                <CoverPreview scene={props.scene} plan={props.plan} />
+                <div className="flex min-h-7.5 items-center justify-between gap-3">
+                  <h3 id="set-video-mp4" className="micro-label">Βίντεο</h3>
+                  {props.plan.animated && <span className="rounded-full bg-cm-cyan/12 px-2 py-0.5 text-ui text-cm-cyan">κίνηση</span>}
+                </div>
+                <CoverPreview scene={props.scene} onPlace={place => props.onCover({ place })} held={held} />
                 {props.envelope.state === "loading" && <LoadingLine label="Φόρτωση της κυματομορφής της εγγραφής…" />}
                 {props.envelope.state === "failed" && (
                   <p className="text-xs text-cm-amber">Χωρίς κυματομορφή στο εξώφυλλο: {props.envelope.reason}</p>
                 )}
-                <div className="space-y-1">
-                  <span className="micro-caption block text-cm-faint">Στυλ εξωφύλλου</span>
+                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+                  <span className="micro-caption text-cm-faint">Στυλ εξωφύλλου</span>
                   <ChoiceSwitch
                     ariaLabel="Στυλ εξωφύλλου"
                     value={cover.style}
@@ -294,19 +354,7 @@ export function SetVideoView(props: SetVideoViewProps) {
                     {nameReason && <p className="text-xs text-cm-faint">{nameReason}</p>}
                   </div>
                 </div>
-                <SetVideoArt
-                  art={props.art}
-                  failed={props.artFailed}
-                  cover={cover}
-                  onCover={props.onCover}
-                  onAdd={props.onAddArt}
-                  adding={props.adding}
-                  error={props.artError}
-                  onRemove={props.onRemoveArt}
-                  removing={props.removing}
-                  removeBlocked={running ? "Δεν αφαιρείται τίποτα όσο φτιάχνεται βίντεο." : null}
-                  disabled={held}
-                />
+                <SetVideoPickers items={items} thumbs={thumbs} cover={cover} onCover={props.onCover} disabled={held} />
                 <p className="text-ui text-cm-muted">{videoSummary(props.plan, cover.every)}</p>
                 {current && <p className="text-xs text-cm-faint">{audioNote(current.audio)}</p>}
                 <div className="flex flex-wrap items-center gap-3">
@@ -335,6 +383,23 @@ export function SetVideoView(props: SetVideoViewProps) {
                 {running && !ours && <p className="text-xs text-cm-faint">Φτιάχνεται βίντεο άλλης εγγραφής ({video.source}).</p>}
                 {props.starting && <LoadingLine label="Φτιάχνεται το εξώφυλλο…" />}
               </section>
+
+              <div className="relative min-w-0 @3xl:col-start-2 @7xl:col-start-3">
+                <SetVideoFiles
+                  art={props.art}
+                  thumbs={thumbs}
+                  view={props.artView}
+                  onView={props.onArtView}
+                  failed={props.artFailed}
+                  onAdd={props.onAddArt}
+                  adding={props.adding}
+                  error={props.artError}
+                  onRemove={props.onRemoveArt}
+                  removing={props.removing}
+                  removeBlocked={running ? "Δεν αφαιρείται τίποτα όσο φτιάχνεται βίντεο." : null}
+                  disabled={held}
+                />
+              </div>
             </div>
           )}
       </div>
@@ -405,7 +470,11 @@ export function useSetVideo(wanted: string | undefined): SetVideoViewProps {
   const [logo, setLogo] = usePref("setVideoLogo");
   const [box, setBox] = usePref("setVideoBox");
   const [place, setPlace] = usePref("setVideoBoxPlace");
+  const [boxSize, setBoxSize] = usePref("setVideoBoxSize");
+  const [markPlace, setMarkPlace] = usePref("setVideoMarkPlace");
+  const [markSize, setMarkSize] = usePref("setVideoMarkSize");
   const [every, setEvery] = usePref("setVideoMotionEvery");
+  const [artView, setArtView] = usePref("setVideoArtView");
   const [art, setArt] = useState<SetVideoArtList | null>(null);
   const [artFailed, setArtFailed] = useState<string | null>(null);
   const [artError, setArtError] = useState<string | null>(null);
@@ -537,8 +606,8 @@ export function useSetVideo(wanted: string | undefined): SetVideoViewProps {
   const items = useMemo(() => art?.items ?? [], [art]);
   const cover = useMemo(() => effectiveChoices({
     setVideoStyle: style, setVideoDjName: djName, setVideoGround: ground, setVideoLogo: logo, setVideoBox: box,
-    setVideoBoxPlace: place, setVideoMotionEvery: every,
-  }, items), [style, djName, ground, logo, box, place, every, items]);
+    setVideoBoxPlace: place, setVideoBoxSize: boxSize, setVideoMarkPlace: markPlace, setVideoMarkSize: markSize, setVideoMotionEvery: every,
+  }, items), [style, djName, ground, logo, box, place, boxSize, markPlace, markSize, every, items]);
   const onCover = (change: Partial<CoverChoices>) => {
     if (change.style !== undefined) setStyle(change.style);
     if (change.djName !== undefined) setDjName(change.djName);
@@ -546,6 +615,9 @@ export function useSetVideo(wanted: string | undefined): SetVideoViewProps {
     if (change.logo !== undefined) setLogo(change.logo);
     if (change.box !== undefined) setBox(change.box);
     if (change.place !== undefined) setPlace(change.place);
+    if (change.boxSize !== undefined) setBoxSize(change.boxSize);
+    if (change.markPlace !== undefined) setMarkPlace(change.markPlace);
+    if (change.markSize !== undefined) setMarkSize(change.markSize);
     if (change.every !== undefined) setEvery(change.every);
   };
 
@@ -581,7 +653,7 @@ export function useSetVideo(wanted: string | undefined): SetVideoViewProps {
       const renderScene = coverScene({ cover, items, title, date, length, envelope: data, pictures: ready, emblem: mark, preview: false });
       const boxItem = items.find(item => item.id === cover.box);
       const render = await renderCover(renderScene, plan, {
-        boxRect: boxItem ? boxRect(cover.place, boxItem.width / boxItem.height, cover.style) : null,
+        boxRect: boxItem ? boxRect(cover.place, boxItem.width / boxItem.height, cover.style, cover.boxSize) : null,
         every: cover.every,
       });
       if (!mounted.current) return;
@@ -642,7 +714,7 @@ export function useSetVideo(wanted: string | undefined): SetVideoViewProps {
     files, failed, file, onFile: selectFile, filter, onFilter: setFilter, missing, tracklist, listFailed, text, onText: setText,
     offer, onTakeOffer: () => { if (offer !== null) { setText(offer); setOffer(null); } },
     shift, onShift: setShift, title, onTitle: setTitle, cover, onCover,
-    art, artFailed, artError, adding, onAddArt: list => void addArt(list), removing, onRemoveArt: id => void removeArt(id),
+    art, artView, onArtView: setArtView, artFailed, artError, adding, onAddArt: list => void addArt(list), removing, onRemoveArt: id => void removeArt(id),
     scene, plan, envelope, onVideoTouch: () => setTouched(true),
     video, starting, onMake: () => void make(), stopping, onStop: () => void stop(), desktop: isDesktopRuntime(),
   };
@@ -680,7 +752,7 @@ export default function SetVideoDialog() {
           const at = event.target;
           if (at instanceof Element && at.closest("[data-sonner-toaster]")) event.preventDefault();
         }}
-        className="flex max-h-[min(92dvh,960px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"
+        className="flex max-h-[min(92dvh,1040px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(112rem,calc(100vw-2rem))]"
       >
         {open && <SetVideoBody key={round} wanted={wanted} />}
       </DialogContent>

@@ -20,7 +20,7 @@ import type { MixExit } from "./mixPoint";
 import { deckViewLayoutOf, type DeckViewLayout } from "./deckView";
 import { AUTO_GAIN_TARGET_DEFAULT, normalizeAutoGainTarget } from "./playbackLoudness";
 import {
-  SET_VIDEO_DEFAULTS, normalizeSetVideoPrefs, normalizeSetVideoValues, type BoxPlace, type CoverStyle, type MotionEvery,
+  SET_VIDEO_DEFAULTS, normalizeSetVideoPrefs, normalizeSetVideoValues, type ArtView, type BoxPlace, type CoverStyle, type MarkPlace, type MotionEvery,
 } from "./setVideoCovers";
 
 export type LibraryProfile = "dj" | "therapy";
@@ -165,8 +165,12 @@ export interface Prefs {
   setVideoGround: string; // «Φόντο»: "style" or the id (16 hex) of one of «Τα αρχεία μου»
   setVideoLogo: string; // «Λογότυπο» of «Δικά μου γραφικά»: "cratemind", "none" or an image's id
   setVideoBox: string; // «Κινούμενο κουτί»: "none" or an id
-  setVideoBoxPlace: BoxPlace; // its «Θέση»
+  setVideoBoxPlace: BoxPlace; // «Θέση κουτιού», or where it was dragged in the preview
+  setVideoBoxSize: number; // «Μέγεθος κουτιού», percent
+  setVideoMarkPlace: MarkPlace; // «Θέση CrateMind» of «Κυματομορφή»
+  setVideoMarkSize: number; // «Μέγεθος CrateMind», percent
   setVideoMotionEvery: MotionEvery; // «Κίνηση φόντου»: after the first minute a background loop runs every 300 s or 120 s
+  setVideoArtView: ArtView; // «Τα αρχεία μου»: rows or thumbnails
 }
 
 /** One set's «Ρολόι βραδιάς» plan: "HH:MM" start, optional "HH:MM" slot end, the overlap of each mix in seconds. */
