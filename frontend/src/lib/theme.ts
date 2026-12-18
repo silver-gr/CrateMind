@@ -94,20 +94,21 @@ export function setThemeChoice(choice: ThemeChoice): void {
 }
 
 /**
- * Switch theme with a circular reveal from (x, y) where View Transitions exist; instant otherwise or under
- * reduced motion (OS or the in-app data-reduce-motion). `flush` commits React's re-render inside the transition
+ * Store a choice with a circular reveal from (x, y) where View Transitions exist; instant otherwise, under reduced
+ * motion (OS or the in-app data-reduce-motion) and when the theme in force stays the same («Σύστημα» on a dark system). `flush` commits React's re-render inside the transition
  * (the caller passes react-dom's flushSync, which keeps this module free of react-dom). CSS: styles/shell.css.
  */
-export function setThemeAnimated(theme: Theme, x: number, y: number, flush: (fn: () => void) => void): void {
+export function setThemeAnimated(choice: ThemeChoice, x: number, y: number, flush: (fn: () => void) => void): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   const start = (document as Document & { startViewTransition?: (cb: () => void) => unknown }).startViewTransition?.bind(document);
   const reduce = root.hasAttribute("data-reduce-motion")
     || (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  if (!start || reduce) { setTheme(theme); return; }
+  const theme = choice === "system" ? systemTheme() : choice;
+  if (!start || reduce || theme === getTheme()) { setThemeChoice(choice); return; }
   root.style.setProperty("--cm-vt-x", `${x}px`);
   root.style.setProperty("--cm-vt-y", `${y}px`);
-  start(() => { flush(() => setTheme(theme)); });
+  start(() => { flush(() => setThemeChoice(choice)); });
 }
 
 /** React hook to read and change active theme. */
@@ -125,7 +126,7 @@ export function useTheme(): [Theme, (t: Theme) => void] {
   return [theme, setTheme];
 }
 
-/** The stored choice («Σύστημα» included), for Settings' switch. */
+/** The stored choice («Σύστημα» included), for the theme switch. */
 export function useThemeChoice(): [ThemeChoice, (choice: ThemeChoice) => void] {
   const [choice, setLocalChoice] = useState<ThemeChoice>(getThemeChoice);
   useEffect(() => {

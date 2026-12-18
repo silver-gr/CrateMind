@@ -1,11 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/api";
-import { AppWindow, ChevronDown, ChevronLeft, ChevronRight, ListTree, Palette, Search, SettingsIcon, Spiral, Volume2 } from "../../lib/icons";
+import {
+  AppWindow, BookOpen, ChevronDown, ChevronLeft, ChevronRight, HelpCircle, Keyboard, Lightbulb, ListTree, Palette, Search, SettingsIcon, Signpost, Spiral, Volume2,
+} from "../../lib/icons";
+import { APP_VERSION, runtimeLabel } from "../../lib/appInfo";
+import { isDesktopRuntime } from "../../lib/desktopRuntime";
+import { openFirstSteps } from "../../lib/firstSteps";
+import { openGlossary } from "../../lib/glossary";
+import { SEPARATOR, type MenuEntry } from "../../lib/menus/entries";
+import { openShortcuts } from "../../lib/shortcutsWindow";
+import { openWhatsNew, TOUR_ID, useTourState, whatsNewTitle } from "../../lib/tour";
 import { openVisuals, VISUALS_WINDOW_LABEL, visualsShortcutText } from "../../lib/visuals";
 import { openVisualsWindowOrNotify } from "../../lib/visualsWindow";
 import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
 import { useWindowOpen } from "../../lib/openWindows";
-import { useThemeChoice } from "../../lib/theme";
 import { ThemeSwitch } from "../ThemeSwitch";
 import { Button } from "../ui/button";
 import { TipWithKey } from "../ui/KeyboardHint";
@@ -24,6 +32,7 @@ import { MaximizerControls, MaximizerReductionBar } from "../MaximizerControls";
 import { barChip } from "../RecordingControls";
 import { GlossaryLink } from "../GlossaryLink";
 import BackgroundPicker from "../backgrounds/BackgroundPicker";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuEntries, DropdownMenuTrigger } from "../ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Tip } from "../ui/tooltip";
 import {
@@ -129,7 +138,7 @@ export function LoudnessBarButton({ outside }: { outside: boolean }) {
 }
 
 /**
- * The top bar's icon buttons (search, theme, background, settings): as tall as its chips, a lit square while their popover is open. The open
+ * The top bar's icon buttons (search, help, background): as tall as its chips, a lit square while their popover is open. The open
  * look reads `aria-expanded`: inside `Tip` the tooltip's `data-state` replaces the popover's on the button.
  */
 export const barIcon = "pointer-events-auto flex size-[28px] shrink-0 items-center justify-center rounded-md text-cm-muted transition hover:bg-cm-contrast/10 hover:text-cm-text motion-safe:active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-cm-cyan aria-expanded:bg-cm-cyan/12 aria-expanded:text-cm-cyan [&_svg]:size-[18px]";
@@ -206,7 +215,6 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
   const content = useRef<HTMLDivElement>(null);
   const nextFocus = useRef<string | null>(null);
   const glyph = useIconPlay();
-  const [themeChoice, setThemeChoice] = useThemeChoice();
   function changePage(next: typeof backgroundPage) {
     backgroundPage = next;
     nextFocus.current = next === "presets" ? "[data-background-back]" : "[data-background-presets]";
@@ -257,7 +265,7 @@ export function BackgroundSettingsButton({ className }: { className?: string }) 
             {/* The theme, as the popup's last row under a hairline that keeps the popup's own margins (the owner, 2026-12-12). */}
             <div data-popup-theme className="mt-3 flex items-center justify-between border-t border-cm-border pt-2 pl-1">
               <span className="text-ui text-cm-muted">Θέμα</span>
-              <ThemeSwitch bare value={themeChoice} onChange={setThemeChoice} />
+              <ThemeSwitch />
             </div>
           </>
         )}
@@ -280,16 +288,41 @@ export function SearchBarButton({ className }: { className?: string }) {
   );
 }
 
-/** «Ρυθμίσεις» in the top bar: opens the Settings window on the section it showed last, lit while it is open. */
-export function SettingsBarButton({ className }: { className?: string }) {
-  const open = useWindowOpen("settings");
+/** What «Βοήθεια και Ρυθμίσεις» lists, in order; `tour` is the version «Τι νέο» opens on. */
+export function helpMenuEntries(tour: string, mac: boolean, about: string): MenuEntry[] {
+  return [
+    { type: "item", icon: SettingsIcon, label: "Ρυθμίσεις", shortcut: mac ? "⌘," : "Ctrl+,", onSelect: () => openSettings() },
+    SEPARATOR,
+    { type: "item", icon: Keyboard, label: "Συντομεύσεις πληκτρολογίου", shortcut: "?", onSelect: openShortcuts },
+    { type: "item", icon: Lightbulb, label: whatsNewTitle(tour), onSelect: () => openWhatsNew(tour) },
+    { type: "item", icon: Signpost, label: "Πρώτα βήματα", onSelect: openFirstSteps },
+    { type: "item", icon: BookOpen, label: "Λεξικό όρων", onSelect: () => openGlossary() },
+    SEPARATOR,
+    { type: "label", label: about },
+  ];
+}
+
+/**
+ * «Βοήθεια και Ρυθμίσεις» in the top bar (the owner, 2026-12-18): one menu in the place of the theme button, holding the
+ * settings button's entry too. The last line says which version this is and where it runs.
+ */
+export function HelpBarButton({ className }: { className?: string }) {
+  const [open, setOpen] = useState(false);
   const glyph = useIconPlay();
+  const tour = useTourState()?.tour ?? TOUR_ID;
+  const runtime = runtimeLabel({ desktop: isDesktopRuntime(), nativeHost: document.documentElement.dataset.nativeHost, userAgent: navigator.userAgent });
   return (
-    <Tip side="bottom" text={<TipWithKey shortcut={isMacPlatform() ? "⌘," : "Ctrl+,"}>Ρυθμίσεις</TipWithKey>} off={open}>
-      <button type="button" aria-label="Ρυθμίσεις" aria-haspopup="dialog" aria-expanded={open} data-top-bar-settings {...glyph.hover}
-        onClick={() => { glyph.play(); openSettings(); }} className={cn(barIcon, className)}>
-        <BarIcon ref={glyph.icon} icon={SettingsIcon} />
-      </button>
-    </Tip>
+    <DropdownMenu open={open} onOpenChange={next => { setOpen(next); if (next) glyph.play(); }}>
+      <Tip side="bottom" text="Βοήθεια και Ρυθμίσεις" off={open}>
+        <DropdownMenuTrigger asChild>
+          <button type="button" aria-label="Βοήθεια και Ρυθμίσεις" data-top-bar-help {...glyph.hover} className={cn(barIcon, className)}>
+            <BarIcon ref={glyph.icon} icon={HelpCircle} />
+          </button>
+        </DropdownMenuTrigger>
+      </Tip>
+      <DropdownMenuContent side="bottom" align="end" sideOffset={2} className="cm-dense">
+        <DropdownMenuEntries entries={helpMenuEntries(tour, isMacPlatform(), `CrateMind ${APP_VERSION} · ${runtime}`)} />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

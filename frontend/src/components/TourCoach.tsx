@@ -442,7 +442,7 @@ export default function TourCoach() {
     updateTourState(s => ({ ...s, card: "done" }));
     setCardOn(false);
     if (open) openWhatsNew();
-    else toast.info(`Το «${whatsNewTitle(tour)}» βρίσκεται στην παλέτα (⌘K ή Ctrl+K) και στις Ρυθμίσεις › «Γενικά» › «Βοήθεια».`);
+    else toast.info(`Το «${whatsNewTitle(tour)}» βρίσκεται στην παλέτα (⌘K ή Ctrl+K) και στο κουμπί «Βοήθεια και Ρυθμίσεις» της πάνω μπάρας.`);
   };
 
   const docked: CSSProperties = { left: 16, bottom: windowOpen ? 16 : "calc(var(--cm-player-height, 64px) + 16px)" };

@@ -77,10 +77,12 @@ describe('settings sections', () => {
   });
 
   test('the guides are found in «Γενικά», the version and its history in System', () => {
-    for (const query of ['τι νέο', 'πρώτα βήματα', 'λεξικό όρων', 'βοήθεια', 'συμβουλές', 'ξενάγηση', 'διαδραστικός οδηγός νέων χαρακτηριστικών']) {
+    for (const query of ['πρώτα βήματα', 'λεξικό όρων', 'βοήθεια', 'συμβουλές', 'ξενάγηση', 'διαδραστικός οδηγός νέων χαρακτηριστικών']) {
       expect(ids(query), query).toContain('general');
       expect(ids(query), query).not.toContain('system');
     }
+    // «Τι νέο» opens from the top bar's help menu and ⌘K, no longer from Settings (the owner, 2026-12-18).
+    expect(ids('τι νέο')).toEqual([]);
     for (const query of ['σχετικά', 'ιστορικό εκδόσεων']) expect(ids(query), query).toContain('system');
   });
 

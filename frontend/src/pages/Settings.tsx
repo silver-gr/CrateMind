@@ -27,7 +27,7 @@ import { ExportFolderSettings } from "../components/ExportFolderSettings";
 import { APP_VERSION, CHANGELOG_TITLE, openAbout, openReleaseHistory } from "../lib/appInfo";
 import { openGlossary } from "../lib/glossary";
 import { openFirstSteps } from "../lib/firstSteps";
-import { HINTS_HELP, HINTS_LABEL, openWhatsNew, TOUR_ID, updateTourState, useTourState, whatsNewTitle } from "../lib/tour";
+import { HINTS_HELP, HINTS_LABEL, updateTourState, useTourState } from "../lib/tour";
 import { api } from "../lib/api";
 import type { Job } from "../lib/types";
 import { pollJob, type JobConnection } from "../lib/jobPolling";
@@ -102,7 +102,6 @@ import {
   type SettingsSectionId,
 } from "../lib/settingsSections";
 import { useSettingsTarget } from "../lib/settingsWindow";
-import { useThemeChoice } from "../lib/theme";
 import { clearRawMidi, clearUnhandledMidi, formatUnhandled, setRawMidiLog, useRawMidiLog, useUnhandledMidi } from "../lib/midiDiagnostics";
 import { SHIFT_SHORTCUT_HELP } from "../lib/midi";
 import { DECK_EVENTS_MAX, eventWallTime, useDeckEvents } from "../lib/deckEventLog";
@@ -120,7 +119,6 @@ import {
   BookOpen,
   HistoryIcon,
   Info,
-  Lightbulb,
   Signpost,
   ShieldCheck,
   ChevronDown,
@@ -239,7 +237,6 @@ export default function Settings() {
     else delete next[root];
     setTempoRangeByRoot(next);
   }
-  const [themeChoice, setThemeChoice] = useThemeChoice();
   const [backupKeep, setBackupKeep] = useState(() => {
     const stored = isDesktopRuntime() ? preferenceStorage.getItem(BACKUP_KEEP_KEY) : null;
     return stored && BACKUP_KEEP_DAYS.includes(stored) ? stored : "3";
@@ -492,8 +489,7 @@ export default function Settings() {
           <>
             <SettingsCard title="Βοήθεια">
               {/* py-0!: the card pads any child that is not a row; these cells pad themselves, so their hover fills the cell. */}
-              <div className="grid grid-cols-1 divide-y divide-cm-border py-0! sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                <HelpCell icon={Lightbulb} title={whatsNewTitle(tour?.tour ?? TOUR_ID)} text="Τα νέα της έκδοσης σε βήματα, με «Δείξε μου» για το καθένα." onClick={() => openWhatsNew()} />
+              <div className="grid grid-cols-1 divide-y divide-cm-border py-0! sm:grid-cols-2 sm:divide-x sm:divide-y-0">
                 <HelpCell icon={Signpost} title="Πρώτα βήματα" text="Από τον πρώτο φάκελο ως το πρώτο set και την εγγραφή." onClick={openFirstSteps} />
                 <HelpCell icon={BookOpen} title="Λεξικό όρων" text="LUFS, limiter, Sync, Camelot και άλλοι όροι με απλά λόγια." onClick={() => openGlossary()} />
               </div>
@@ -571,7 +567,7 @@ export default function Settings() {
           <>
             <SettingsCard title="Θέμα">
               <SettingRow label="Θέμα εμφάνισης">
-                <ThemeSwitch value={themeChoice} onChange={setThemeChoice} />
+                <ThemeSwitch />
               </SettingRow>
               <PalettePicker />
               <SettingRow label="Φόντο" help="Προσαρμόζεται στο θέμα της εφαρμογής. Η μειωμένη κίνηση κρατά το φόντο στατικό.">
@@ -1070,13 +1066,14 @@ export default function Settings() {
   // top, anchored under the top edge so the toolbar never moves when a section changes height. It scrolls inside
   // itself when a section is taller than the room. The outer box spans the window and lets clicks reach the backdrop.
   // The box begins under the top bar, so its bottom padding adds the bar's height: a section that fills the room
-  // leaves the same gap to the window's top and bottom edges.
+  // leaves the same gap (60 px) to the window's top and bottom edges. So the panel is at most the window's height less
+  // 120 px, and as wide as the window up to 1,050 px (the owner, 2026-12-18; 720 px wide before).
   return (
-    <div className="cm-settings-page flex h-full min-h-0 flex-col items-center px-4 pt-[clamp(8px,4dvh,40px)] pb-[calc(clamp(8px,4dvh,40px)+var(--cm-titlebar-height))] text-sm">
+    <div className="cm-settings-page flex h-full min-h-0 flex-col items-center px-4 pt-5 pb-[calc(20px+var(--cm-titlebar-height))] text-sm">
       <TabsPrimitive.Root
         value={section.id}
         onValueChange={value => selectSection(value)}
-        className="cm-settings-panel glass-strong backdrop-blur-[5px] pointer-events-auto flex max-h-full min-h-0 w-full max-w-[720px] flex-col overflow-clip rounded-2xl shadow-2xl shadow-black/30"
+        className="cm-settings-panel glass-strong backdrop-blur-[5px] pointer-events-auto flex max-h-full min-h-0 w-full max-w-[1050px] flex-col overflow-clip rounded-2xl shadow-2xl shadow-black/30"
       >
         <header className="shrink-0 border-b border-cm-border">
           <div className="cm-settings-titlebar flex min-h-11 items-center gap-3 px-4 pt-2.5">

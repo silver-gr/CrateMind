@@ -12,7 +12,7 @@ mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new 
 const { ANALYSIS_DECK_PAUSE, ANALYZE_NEW, AnalysisChip, AnalysisWaitingChip, WAITING_TIERS, WORDMARK_TIERS, analysisChipText, analysisPercent, analysisState, clockText, DECK_VIEW_WIDTH, RIGHT_GROUP, RIGHT_GROUP_ALL, rightGroup, rightGroupWidth, UpdateChip, UPDATE_STATIC, UPDATE_TIERS } = await import("../src/components/layout/TopBar");
 /** A right group with only the named items showing. */
 const only = (...on: Array<keyof typeof RIGHT_GROUP_ALL>) =>
-  ({ panelRight: false, search: false, settings: false, background: false, theme: false, clock: false, update: false, deckView: false, ...Object.fromEntries(on.map(key => [key, true])) }) as typeof RIGHT_GROUP_ALL;
+  ({ panelRight: false, search: false, help: false, background: false, clock: false, update: false, deckView: false, ...Object.fromEntries(on.map(key => [key, true])) }) as typeof RIGHT_GROUP_ALL;
 
 const { updateAnnouncement } = await import("../src/lib/appUpdate");
 const { loudnessTip } = await import("../src/components/layout/AppearanceControls");
@@ -158,18 +158,17 @@ describe("the bar over the title strip", () => {
     expect(pwa).toMatch(/\[data-top-bar\] \{\s*top: calc\(env\(titlebar-area-y, 0px\) \+ env\(titlebar-area-height, 0px\)\);/);
     expect(bar).toContain("data-top-bar");
   });
-  test("right of the centre: update, deck views, search, theme, background, settings, the clock, then every panel button at the edge", () => {
+  test("right of the centre: update, deck views, search, help, background, the clock, then every panel button at the edge", () => {
     const right = bar.slice(bar.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.length).toBeLessThan(bar.length);
-    // The owner's order of 2026-12-11, read from the window's edge inwards: the panel buttons, the clock, settings,
-    // the background, the theme, the search, then the new deck views and the update chip.
+    // Read from the window's edge inwards: the panel buttons, the clock, the background, the help menu (in the theme
+    // button's place since 2026-12-18), the search, then the deck views and the update chip.
     const order = [
       '<UpdateChip state={update} short hidden={!right.update} measureRef={updateRef} />',
       '<DeckViewToggles className={right.deckView ? undefined : "hidden"} />',
       '<SearchBarButton className={right.search ? undefined : "hidden"} />',
-      '<ThemeToggle tooltipSide="bottom" className={cn(barIcon, !right.theme && "hidden")} />',
+      '<HelpBarButton className={right.help ? undefined : "hidden"} />',
       '<BackgroundSettingsButton className={right.background ? undefined : "hidden"} />',
-      '<SettingsBarButton className={right.settings ? undefined : "hidden"} />',
       '!right.clock && "hidden")}>{clock}</span>',
       '{right.panelRight && <PagePanelBarToggle side="split" />}',
       '{right.panelRight && <PagePanelBarToggle side="right" />}',
@@ -190,28 +189,43 @@ describe("the bar over the title strip", () => {
     expect(controls).toContain("<BarIcon ref={glyph.icon} icon={Palette} />");
     expect(controls).not.toContain("ImageIcon");
     expect(controls).toContain('onClick={() => { glyph.play(); window.dispatchEvent(new Event("cm:palette")); }}');
-    expect(controls).toContain("onClick={() => { glyph.play(); openSettings(); }}");
+    // No theme and no settings button of their own (the owner, 2026-12-18): the help menu holds the settings.
+    expect(bar).not.toMatch(/ThemeToggle|SettingsBarButton/);
+    expect(controls).toContain("<BarIcon ref={glyph.icon} icon={HelpCircle} />");
   });
-  test("the right group shows what fits beside the centre, and gives way clock, search, settings, background, theme", () => {
+  test("«Βοήθεια και Ρυθμίσεις» lists the settings, the shortcuts, what's new, the guide, the glossary and the version", async () => {
+    const { helpMenuEntries } = await import("../src/components/layout/AppearanceControls");
+    const rows = helpMenuEntries("1.1", true, "CrateMind 1.1.0 · Desktop · macOS").map(entry => entry.type === "separator" ? "-"
+      : entry.type === "item" ? [entry.label, entry.shortcut ?? ""].join(" ").trim() : "label" in entry ? entry.label : entry.type);
+    expect(rows).toEqual(["Ρυθμίσεις ⌘,", "-", "Συντομεύσεις πληκτρολογίου ?", "Τι νέο στην 1.1", "Πρώτα βήματα", "Λεξικό όρων", "-", "CrateMind 1.1.0 · Desktop · macOS"]);
+    const windows = helpMenuEntries("1.0", false, "").filter(entry => entry.type === "item");
+    expect(windows.map(entry => entry.shortcut)).toEqual(["Ctrl+,", "?", undefined, undefined, undefined]);
+    expect(windows[2].label).toBe("Τι νέο στην 1.0");
+    // Each entry asks its own window to open.
+    const asked: string[] = [];
+    const original = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = { dispatchEvent: (event: Event) => { asked.push(event.type); return true; } };
+    try { for (const entry of windows) entry.onSelect(); } finally { (globalThis as { window?: unknown }).window = original; }
+    expect(asked).toEqual(["cm:settings", "cm:shortcuts", "cm:whats-new", "cm:first-steps", "cm:glossary"]);
+  });
+  test("the right group shows what fits beside the centre, and gives way clock, search, background, help", () => {
     // The bar's own sizes: 28 px icon buttons, 7.5 px gaps (gap-1.5), the clock's 5 px margin on each side.
     expect(RIGHT_GROUP).toEqual({ icon: 28, gap: 7.5, clockMargin: 5, clearance: 12 });
     const base = { panel: true, clock: 60, windows: false, update: 0 };
     const full = rightGroupWidth(RIGHT_GROUP_ALL, base);
-    // Search, theme, background, settings and the panel button; the clock with its two margins.
-    expect(full).toBe(28 * 5 + 70 + 5 * 7.5);
+    // Search, help, background and the panel button; the clock with its two margins.
+    expect(full).toBe(28 * 4 + 70 + 4 * 7.5);
     expect(rightGroup({ ...base, room: full })).toEqual({ ...RIGHT_GROUP_ALL, update: false, deckView: false });
-    expect(rightGroup({ ...base, room: full - 1 })).toEqual(only("panelRight", "search", "settings", "background", "theme"));
-    expect(rightGroup({ ...base, room: 170 })).toEqual(only("panelRight", "search", "settings", "background", "theme"));
-    expect(rightGroup({ ...base, room: 169 })).toEqual(only("panelRight", "settings", "background", "theme"));
-    expect(rightGroup({ ...base, room: 134.5 })).toEqual(only("panelRight", "settings", "background", "theme"));
-    expect(rightGroup({ ...base, room: 134 })).toEqual(only("panelRight", "background", "theme"));
-    expect(rightGroup({ ...base, room: 99 })).toEqual(only("panelRight", "background", "theme"));
-    expect(rightGroup({ ...base, room: 98 })).toEqual(only("panelRight", "theme"));
-    expect(rightGroup({ ...base, room: 63.5 })).toEqual(only("panelRight", "theme"));
+    expect(rightGroup({ ...base, room: full - 1 })).toEqual(only("panelRight", "search", "background", "help"));
+    expect(rightGroup({ ...base, room: 134.5 })).toEqual(only("panelRight", "search", "background", "help"));
+    expect(rightGroup({ ...base, room: 134 })).toEqual(only("panelRight", "background", "help"));
+    expect(rightGroup({ ...base, room: 99 })).toEqual(only("panelRight", "background", "help"));
+    expect(rightGroup({ ...base, room: 98 })).toEqual(only("panelRight", "help"));
+    expect(rightGroup({ ...base, room: 63.5 })).toEqual(only("panelRight", "help"));
     expect(rightGroup({ ...base, room: 63 })).toEqual(only("panelRight"));
     // Outside full screen no clock is drawn, so it takes no room.
-    expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, clock: 0 })).toBe(170);
-    expect(rightGroup({ ...base, clock: 0, room: 170 })).toEqual({ ...RIGHT_GROUP_ALL, update: false, deckView: false });
+    expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, clock: 0 })).toBe(134.5);
+    expect(rightGroup({ ...base, clock: 0, room: 134.5 })).toEqual({ ...RIGHT_GROUP_ALL, update: false, deckView: false });
     // The panel button never goes, off Windows, even with no room at all.
     expect(rightGroup({ ...base, room: -200 })).toEqual(only("panelRight"));
     // On Windows it moves to the left buttons only when even it would reach REC.
@@ -224,7 +238,7 @@ describe("the bar over the title strip", () => {
   test("the right update takes its measured width and gap and gives way just before the panels", () => {
     const base = { panel: true, clock: 60, windows: true, update: 88 };
     const full = rightGroupWidth(RIGHT_GROUP_ALL, base);
-    expect(full).toBe(28 * 5 + 70 + 88 + 6 * 7.5);
+    expect(full).toBe(28 * 4 + 70 + 88 + 5 * 7.5);
     expect(rightGroup({ ...base, room: full })).toEqual({ ...RIGHT_GROUP_ALL, deckView: false });
     expect(rightGroup({ ...base, room: full - 1 })).toEqual({ ...RIGHT_GROUP_ALL, clock: false, deckView: false });
     expect(rightGroup({ ...base, room: 123.5 })).toEqual(only("panelRight", "update"));
@@ -234,20 +248,20 @@ describe("the bar over the title strip", () => {
   });
   test("the full-screen group fits exactly beside MAX and armed REC, then drops the clock one pixel under", () => {
     const base = { panel: true, split: true, clock: 60, windows: false, update: 88, deckView: true };
-    // Search, theme, background, settings and two panel buttons, then the clock, update chip and deck views.
+    // Search, help, background and two panel buttons, then the clock, update chip and deck views.
     expect(DECK_VIEW_WIDTH).toBe(99);
-    expect(rightGroupWidth(RIGHT_GROUP_ALL, base)).toBe(6 * 28 + 70 + 88 + 99 + 8 * 7.5);
+    expect(rightGroupWidth(RIGHT_GROUP_ALL, base)).toBe(5 * 28 + 70 + 88 + 99 + 7 * 7.5);
     // Synthetic edges with MAX and the armed stop inside the measured centre cluster.
     const end = 1400;
-    const armedRecRight = 903;
+    const armedRecRight = 938.5;
     const room = end - armedRecRight - RIGHT_GROUP.clearance;
-    expect(room).toBe(485);
+    expect(room).toBe(449.5);
     expect(rightGroup({ ...base, room })).toEqual(RIGHT_GROUP_ALL);
     expect(rightGroup({ ...base, room: room - 1 })).toEqual({ ...RIGHT_GROUP_ALL, clock: false });
   });
-  test("deck views give way after the theme and before the update, with no width or gap when hidden", () => {
+  test("deck views give way after the help menu and before the update, with no width or gap when hidden", () => {
     const base = { panel: true, split: true, clock: 60, windows: false, update: 88, deckView: true };
-    expect(rightGroup({ ...base, room: 301 })).toEqual(only("panelRight", "update", "deckView", "theme"));
+    expect(rightGroup({ ...base, room: 301 })).toEqual(only("panelRight", "update", "deckView", "help"));
     expect(rightGroup({ ...base, room: 300 })).toEqual(only("panelRight", "update", "deckView"));
     expect(rightGroup({ ...base, room: 265.5 })).toEqual(only("panelRight", "update", "deckView"));
     const hidden = rightGroup({ ...base, room: 264.5 });
@@ -320,7 +334,7 @@ describe("the bar over the title strip", () => {
     expect(bar).toContain('const CONTROLLER_TIERS = { chip: "@max-[900px]/topbar:hidden", name: "@max-[1765px]/topbar:sr-only", full: "@max-[1805px]/topbar:sr-only" } as const;');
     const right = row.slice(row.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.indexOf('{right.panelRight && <PagePanelBarToggle side="right" />}')).toBeGreaterThan(-1);
-    expect(right.indexOf('{right.panelRight && <PagePanelBarToggle side="right" />}')).toBeGreaterThan(right.indexOf("<SettingsBarButton"));
+    expect(right.indexOf('{right.panelRight && <PagePanelBarToggle side="right" />}')).toBeGreaterThan(right.indexOf("<BackgroundSettingsButton"));
     // A page without a panel shows no button for it.
     expect(bar).toContain("if (!panel) return null;");
     // They take the pointer back like every bar button (24 px, the shared panel button), and say their state.
@@ -355,12 +369,12 @@ describe("the bar over the title strip", () => {
     expect(bar.match(/PagePanelBarToggle side="right"/g)).toHaveLength(2);
     expect(bar).toContain('{windows && !right.panelRight && <PagePanelBarToggle side="right" />}');
   });
-  test("once dropped, the theme and the background stay in reach from the palette and Settings", () => {
+  test("the theme and a dropped background stay in reach from the palette and Settings", () => {
     const palette = read("../src/components/CommandPalette.tsx");
     expect(palette).toContain('setTheme(theme === "dark" ? "light" : "dark")');
     expect(palette).toContain('onSelect={() => go("/settings?section=appearance")}');
     const settings = read("../src/pages/Settings.tsx");
-    expect(settings).toContain("<ThemeSwitch value={themeChoice} onChange={setThemeChoice} />");   // «Θέμα εμφάνισης», components/ThemeSwitch.tsx
+    expect(settings).toContain("<ThemeSwitch />");   // «Θέμα εμφάνισης», components/ThemeSwitch.tsx
     expect(settings).toContain("<BackgroundPicker compact hideLabel />");
   });
   test("no transform, so text, borders and the meter's gaps land on whole pixels", () => {

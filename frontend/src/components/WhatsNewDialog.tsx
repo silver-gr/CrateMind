@@ -126,7 +126,7 @@ export function WhatsNewBody({ title, tips, groups, seen, hints, onHints, onShow
 /**
  * «Τι νέο»: one tour's tips (lib/tourTips.ts tipsOf) as steps in groups, each with «Δείξε μου», which closes the window and
  * starts the walk at that step (components/TourCoach.tsx). Mounted once in AppShell and opened only through
- * `openWhatsNew` (the command palette, Settings › «Γενικά» › «Βοήθεια», the entry card, a release in «Ιστορικό
+ * `openWhatsNew` (the command palette, the top bar's «Βοήθεια και Ρυθμίσεις», the entry card, a release in «Ιστορικό
  * εκδόσεων», which names its own tour; the others open the tour in progress), so opening and closing it
  * navigates nowhere; a link into the app closes it. It writes only `hints`, through updateTourState.
  */

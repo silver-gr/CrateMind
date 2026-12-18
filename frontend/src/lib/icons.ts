@@ -118,6 +118,7 @@ export {
   IconExternalLink as ExternalLink,
   IconTool as Wrench,
   IconInfoCircle as Info,
+  IconHelpCircle as HelpCircle,
   IconRestore as Restore,
   IconCloudDownload as CloudDownload,
   IconMultiplier05x as HalfTempo,

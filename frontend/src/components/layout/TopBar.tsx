@@ -21,8 +21,7 @@ import { AutomixBarButton } from "../AutomixBarButton";
 import { barChip, TopBarRecord } from "../RecordingControls";
 import DecryptedText from "../ui/DecryptedText";
 import { StatusMark } from "../ui/StatusMark";
-import { ThemeToggle } from "../ui/ThemeToggle";
-import { BackgroundSettingsButton, LoudnessBarButton, SearchBarButton, SettingsBarButton, barIcon } from "./AppearanceControls";
+import { BackgroundSettingsButton, HelpBarButton, LoudnessBarButton, SearchBarButton } from "./AppearanceControls";
 import { BarIcon, useIconPlay } from "./BarIcons";
 import { DeckViewToggles } from "./DeckViewToggles";
 import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
@@ -229,10 +228,10 @@ export const AUTOMIX_WORD = "@max-[1250px]/topbar:hidden";
  * The right group's items (the owner, 2026-12-08: "have them always show, unless they go over vols/rec"): what shows is
  * decided by the room really left between the centre cluster (the meter's button, «LIM» / «MAX», and REC, whose box grows
  * while a set records) and the bar's right end, never by fixed widths. Left to right since 2026-12-11 (the owner's):
- * the update chip when a job shows, «Προβολή decks», «Αναζήτηση», the theme, «Επιλογή φόντου», «Ρυθμίσεις», the clock
+ * the update chip when a job shows, «Προβολή decks», «Αναζήτηση», «Βοήθεια και Ρυθμίσεις», «Επιλογή φόντου», the clock
  * in full screen, then the split and right panel buttons. They give way in this order: the
- * clock (information, not a control), «Αναζήτηση» and «Ρυθμίσεις» (the nav bar and ⌘K / ⌘, hold both), «Επιλογή φόντου»,
- * then the theme, «Προβολή decks» and the update chip. The panel buttons never go; on Windows the page's two move to the left buttons when even they would
+ * clock (information, not a control), «Αναζήτηση» (the nav bar and ⌘K hold it), «Επιλογή φόντου»,
+ * then «Βοήθεια και Ρυθμίσεις», «Προβολή decks» and the update chip. The panel buttons never go; on Windows the page's two move to the left buttons when even they would
  * reach REC (a press there would arm REC's stop), and stay on the right while they fit. The widths are the bar's own:
  * 28 px icon buttons (30 until 2026-12-10), 7.5 px gaps, the clock's text and its 5 px margin on each side. `room` is
  * the right end less REC's right edge and the 12 px the bar keeps between groups. `clock` 0: no clock is shown.
@@ -241,19 +240,19 @@ export const RIGHT_GROUP = { icon: 28, gap: 7.5, clockMargin: 5, clearance: 12 }
 export const DECK_VIEW_WIDTH = 3 * RIGHT_GROUP.icon + 2 * RIGHT_GROUP.gap;
 /** `split`: the Library's «Ενεργό set δίπλα στα Αρχεία» button, which stands right before the right panel's and moves with it. */
 export type RightGroupInput = { room: number; panel: boolean; clock: number; update: number; windows: boolean; split?: boolean; deckView?: boolean };
-export type RightGroup = { panelRight: boolean; search: boolean; settings: boolean; background: boolean; theme: boolean; clock: boolean; update: boolean; deckView: boolean };
-export const RIGHT_GROUP_ALL: RightGroup = { panelRight: true, search: true, settings: true, background: true, theme: true, clock: true, update: true, deckView: true };
-const RIGHT_GROUP_KEYS = ["panelRight", "search", "settings", "background", "theme", "clock", "update", "deckView"] as const;
+export type RightGroup = { panelRight: boolean; search: boolean; help: boolean; background: boolean; clock: boolean; update: boolean; deckView: boolean };
+export const RIGHT_GROUP_ALL: RightGroup = { panelRight: true, search: true, help: true, background: true, clock: true, update: true, deckView: true };
+const RIGHT_GROUP_KEYS = ["panelRight", "search", "help", "background", "clock", "update", "deckView"] as const;
 
 export function rightGroupWidth(group: RightGroup, { panel, clock, split, update, deckView }: Omit<RightGroupInput, "room" | "windows">): number {
-  const widths = [group.update && update > 0 && update, group.deckView && deckView && DECK_VIEW_WIDTH, group.search && RIGHT_GROUP.icon, group.theme && RIGHT_GROUP.icon, group.background && RIGHT_GROUP.icon, group.settings && RIGHT_GROUP.icon,
+  const widths = [group.update && update > 0 && update, group.deckView && deckView && DECK_VIEW_WIDTH, group.search && RIGHT_GROUP.icon, group.help && RIGHT_GROUP.icon, group.background && RIGHT_GROUP.icon,
     group.clock && clock > 0 && clock + 2 * RIGHT_GROUP.clockMargin, split && group.panelRight && RIGHT_GROUP.icon, panel && group.panelRight && RIGHT_GROUP.icon].filter((w): w is number => typeof w === "number");
   return widths.reduce((sum, w) => sum + w, 0) + Math.max(0, widths.length - 1) * RIGHT_GROUP.gap;
 }
 
 export function rightGroup(input: RightGroupInput): RightGroup {
   const steps: RightGroup[] = [{ ...RIGHT_GROUP_ALL, update: input.update > 0, deckView: Boolean(input.deckView) }];
-  for (const key of ["clock", "search", "settings", "background", "theme", "deckView", "update"] as const) steps.push({ ...steps[steps.length - 1], [key]: false });
+  for (const key of ["clock", "search", "background", "help", "deckView", "update"] as const) steps.push({ ...steps[steps.length - 1], [key]: false });
   if (input.windows && (input.panel || input.split)) steps.push({ ...steps[steps.length - 1], panelRight: false });
   return steps.find(step => rightGroupWidth(step, input) <= input.room) ?? steps[steps.length - 1];
 }
@@ -497,7 +496,7 @@ export function watchWordmarkGlint(word: HTMLElement | null): (() => void) | und
  * still zooms it. Left: the nav bar's show/hide button and, on a page with a left panel, that panel's; then the wordmark (or
  * the update chip) and a running analysis or scan, or «Ανάλυση · μόνο νέα» while tracks wait for one. Centre, on the window's centre line: «Ένταση ακρόασης» with the master
  * meter, the controller status to its left, and REC to its right. Right: the update chip when a job shows, «Προβολή decks»,
- * «Αναζήτηση», the theme, «Επιλογή φόντου», «Ρυθμίσεις», the clock
+ * «Αναζήτηση», «Βοήθεια και Ρυθμίσεις», «Επιλογή φόντου», the clock
  * in full screen, then the page's panel buttons (on Windows they stand after the left buttons when they would reach REC, `rightGroup`). The
  * three panel buttons never drop out as the window narrows: a hidden panel takes no room, so they are how it comes back. The corners stay clear for the macOS traffic lights (windowed) and
  * the Windows caption buttons; macOS full screen and the web runner have neither, so the bar starts 15 px in. Every item is
@@ -622,19 +621,18 @@ export default function TopBar() {
             </div>
           </div>
         </div>
-        {/* Right, ending at the window's edge: the update chip when a job shows, «Προβολή decks», «Αναζήτηση», the theme,
-            «Επιλογή φόντου», «Ρυθμίσεις», the clock in full screen, then the split and right panel buttons (on Windows
+        {/* Right, ending at the window's edge: the update chip when a job shows, «Προβολή decks», «Αναζήτηση»,
+            «Βοήθεια και Ρυθμίσεις», «Επιλογή φόντου», the clock in full screen, then the split and right panel buttons (on Windows
             they move to the left buttons when they would reach REC). They show
             whenever they fit beside what the centre really holds (the meter, «MAX», REC idle or recording, «Σίγουρα;»),
-            measured by `useRightGroup`; when they do not, the clock goes first, then the search, the settings, the
-            background, the theme, «Προβολή decks» and the update chip. */}
+            measured by `useRightGroup`; when they do not, the clock goes first, then the search, the
+            background, the help menu, «Προβολή decks» and the update chip. */}
         <div className="ml-auto flex items-center gap-1.5">
           {updating && job && update && <UpdateChip state={update} short hidden={!right.update} measureRef={updateRef} />}
           <DeckViewToggles className={right.deckView ? undefined : "hidden"} />
           <SearchBarButton className={right.search ? undefined : "hidden"} />
-          <ThemeToggle tooltipSide="bottom" className={cn(barIcon, !right.theme && "hidden")} />
+          <HelpBarButton className={right.help ? undefined : "hidden"} />
           <BackgroundSettingsButton className={right.background ? undefined : "hidden"} />
-          <SettingsBarButton className={right.settings ? undefined : "hidden"} />
           {fullscreen && <span ref={clockEl} data-top-bar-clock className={cn("mx-1 whitespace-nowrap font-mono text-xs font-medium tabular-nums text-cm-muted", !right.clock && "hidden")}>{clock}</span>}
           {right.panelRight && <PagePanelBarToggle side="split" />}
           {right.panelRight && <PagePanelBarToggle side="right" />}

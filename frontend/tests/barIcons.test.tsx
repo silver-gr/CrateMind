@@ -6,9 +6,9 @@ import { BAR_ICON_SHAPES, BarIcon, roundedRect } from "../src/components/layout/
 import type { Shape } from "../src/components/layout/NavIcons";
 import {
   Activity, ArrowBackUp, ArrowUpDown, AudioWaveform, ChartLine, Checklist, ClipboardCheck, Clusters, Compass, Copy, Download,
-  Heart, HistoryIcon, Link2, List, ListCheck, ListFilter, ListPlus, Moon, Palette, PanelLeft, PanelRight, Pencil, Piano,
+  Heart, HelpCircle, HistoryIcon, Link2, List, ListCheck, ListFilter, ListPlus, Palette, PanelLeft, PanelRight, Pencil, Piano,
   Play, Plus, Puzzle, Repeat, Replace, Save, Scan, Search, SettingsIcon, SkipForward, SlidersHorizontal, Spline, SplitView,
-  Sun, Tags, TextSpellcheck, Trash2, Volume2, Wrench, X, Zap, type AppIcon,
+  Tags, TextSpellcheck, Trash2, Volume2, Wrench, X, Zap, type AppIcon,
 } from "../src/lib/icons";
 
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
@@ -29,7 +29,7 @@ const shapeOf = (icon: AppIcon) => {
 
 describe("the top bar and Library's animated glyphs", () => {
   test("a Tabler icon's shape is that icon, path for path", () => {
-    const tabler: Array<[string, AppIcon]> = [["Palette", Palette], ["Sun", Sun], ["Moon", Moon], ["Volume2", Volume2], ["Repeat", Repeat],
+    const tabler: Array<[string, AppIcon]> = [["Palette", Palette], ["HelpCircle", HelpCircle], ["Volume2", Volume2], ["Repeat", Repeat],
       ["Compass", Compass], ["AudioWaveform", AudioWaveform], ["SettingsIcon", SettingsIcon], ["Search", Search],
       ["Activity", Activity], ["ChartLine", ChartLine], ["Clusters", Clusters], ["Copy", Copy], ["Replace", Replace],
       ["HistoryIcon", HistoryIcon], ["List", List], ["ListFilter", ListFilter], ["Piano", Piano], ["Puzzle", Puzzle],
@@ -75,7 +75,7 @@ describe("the top bar and Library's animated glyphs", () => {
     expect(toggle).toContain("onClick={() => { glyph.play(); onToggle(); }} {...glyph.hover}");
     expect(toggle).toContain('<BarIcon ref={glyph.icon} icon={Icon} nudge={side === "left" ? -1 : 1} />');
     for (const [file, mark] of [
-      ["../src/components/ui/ThemeToggle.tsx", '<BarIcon ref={glyph.icon} icon={isDark ? Sun : Moon} className="h-4 w-4" />'],
+      ["../src/components/layout/AppearanceControls.tsx", '<BarIcon ref={glyph.icon} icon={HelpCircle} />'],
       ["../src/components/AutomixBarButton.tsx", '<BarIcon ref={glyph.icon} icon={Repeat} className="size-[16px]" />'],
       ["../src/components/RecordingControls.tsx", '<RecDot ref={glyph.icon} />'],
       ["../src/components/layout/AppearanceControls.tsx", '<BarIcon ref={glyph.icon} icon={Volume2} className="size-4" />'],

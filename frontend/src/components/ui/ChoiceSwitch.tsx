@@ -8,7 +8,8 @@
 import { Fragment, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-export type ChoiceTone = "cyan" | "violet" | "rose";
+/** "neutral": a raised key in the text colour and a faint fill under the pointer, for a choice of icons (the theme). */
+export type ChoiceTone = "cyan" | "violet" | "rose" | "neutral";
 export type ChoiceSwitchSize = "xs" | "sm" | "icon";
 export type ChoiceOrientation = "horizontal" | "vertical";
 export interface ChoiceOption<T extends string> {
@@ -60,17 +61,19 @@ const BUTTON: Record<ChoiceSwitchSize, string> = {
 };
 /** A 28 px highlight and focus outline inside the vertical bar's 40 px hit area. */
 export const VERTICAL_ICON_BUTTON = "relative flex h-7 w-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-cm-muted transition-colors duration-(--cm-dur-fast) before:pointer-events-none before:absolute before:inset-x-1.5 before:inset-y-0 before:rounded-md before:transition-colors before:duration-(--cm-dur-fast) hover:text-cm-text hover:before:bg-cm-contrast/10 focus-visible:outline-none focus-visible:before:outline-2 focus-visible:before:outline-cm-cyan aria-pressed:text-cm-cyan aria-pressed:before:bg-cm-cyan/15 aria-pressed:hover:text-cm-cyan aria-pressed:hover:before:bg-cm-cyan/25 disabled:pointer-events-none disabled:opacity-50";
-const INK: Record<ChoiceTone, string> = { cyan: "aria-pressed:text-cm-cyan", violet: "aria-pressed:text-cm-violet", rose: "aria-pressed:text-cm-rose" };
+const INK: Record<ChoiceTone, string> = { cyan: "aria-pressed:text-cm-cyan", violet: "aria-pressed:text-cm-violet", rose: "aria-pressed:text-cm-rose", neutral: "aria-pressed:text-cm-text not-aria-pressed:hover:bg-cm-contrast/7" };
 /* The lit look, on the pressed button itself while there is no sliding box (first paint, a wrapped group). */
 const LIT_PRESSED: Record<ChoiceTone, string> = {
   cyan: "aria-pressed:bg-cm-cyan/14 aria-pressed:shadow-[inset_0_0_0_1px_oklch(from_var(--cm-cyan)_l_c_h/0.3)]",
   violet: "aria-pressed:bg-cm-violet/14 aria-pressed:shadow-[inset_0_0_0_1px_oklch(from_var(--cm-violet)_l_c_h/0.3)]",
   rose: "aria-pressed:bg-cm-rose/14 aria-pressed:shadow-[inset_0_0_0_1px_oklch(from_var(--cm-rose)_l_c_h/0.3)]",
+  neutral: "aria-pressed:bg-cm-contrast/14 aria-pressed:shadow-[inset_0_0_0_1px_var(--cm-border-hi)] light:aria-pressed:bg-cm-panel-2 light:aria-pressed:shadow-[0_0_0_1px_var(--cm-border),0_1px_2px_var(--cm-border-hi)]",
 };
 const LIT_THUMB: Record<ChoiceTone, string> = {
   cyan: "bg-cm-cyan/14 shadow-[inset_0_0_0_1px_oklch(from_var(--cm-cyan)_l_c_h/0.3)]",
   violet: "bg-cm-violet/14 shadow-[inset_0_0_0_1px_oklch(from_var(--cm-violet)_l_c_h/0.3)]",
   rose: "bg-cm-rose/14 shadow-[inset_0_0_0_1px_oklch(from_var(--cm-rose)_l_c_h/0.3)]",
+  neutral: "bg-cm-contrast/14 shadow-[inset_0_0_0_1px_var(--cm-border-hi)] light:bg-cm-panel-2 light:shadow-[0_0_0_1px_var(--cm-border),0_1px_2px_var(--cm-border-hi)]",
 };
 
 interface Thumb { left: number; right: number; top: number; bottom: number; height: number; leftDelayMs: number; rightDelayMs: number; slide: boolean }

@@ -282,10 +282,10 @@ describe("Settings", () => {
     }
   });
 
-  test("«Βοήθεια» opens the window and holds the tips' switch", () => {
-    expect(settings).toMatch(/<HelpCell [^\n]*title=\{whatsNewTitle\(tour\?\.tour \?\? TOUR_ID\)\}[^\n]*onClick=\{\(\) => openWhatsNew\(\)\}/);
+  test("«Βοήθεια» holds the tips' switch, and the list opens from the top bar's help menu (2026-12-18)", () => {
+    expect(settings).not.toContain("openWhatsNew");
+    expect(read("components/layout/AppearanceControls.tsx")).toContain("label: whatsNewTitle(tour), onSelect: () => openWhatsNew(tour)");
     expect(settings).toMatch(/<SettingToggle\s+label=\{HINTS_LABEL\}[\s\S]{0,200}updateTourState\(/);
-    expect(settings).toMatch(/onClick=\{\(\) => openWhatsNew\(\)\}[\s\S]{0,400}onClick=\{openFirstSteps\}/);
     expect(settings.includes('setPref("whatsNew"')).toBe(false);
   });
 });

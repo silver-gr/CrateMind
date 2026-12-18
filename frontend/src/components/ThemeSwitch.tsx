@@ -1,6 +1,8 @@
-import { cn } from "../lib/cn";
+import type { MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { Monitor, Moon, Sun, type AppIcon } from "../lib/icons";
-import type { ThemeChoice } from "../lib/theme";
+import { setThemeAnimated, setThemeChoice, useThemeChoice, type ThemeChoice } from "../lib/theme";
+import { ChoiceSwitch, type ChoiceOption } from "./ui/ChoiceSwitch";
 import { Tip } from "./ui/tooltip";
 
 /** The three choices, in the order the switch shows them: the system's, light, dark. */
@@ -10,34 +12,33 @@ export const THEME_CHOICES: { value: ThemeChoice; label: string; icon: AppIcon }
   { value: "dark", label: "Νυχτερινό Κενό", icon: Moon },
 ];
 
+/** The new theme opens as a circle from the pressed button's centre (a key press included). */
+function choose(choice: ThemeChoice, event: MouseEvent<HTMLButtonElement>) {
+  const box = event.currentTarget.getBoundingClientRect();
+  setThemeAnimated(choice, box.left + box.width / 2, box.top + box.height / 2, flushSync);
+}
+
+const OPTIONS: ChoiceOption<ThemeChoice>[] = THEME_CHOICES.map(({ value, label, icon: Icon }) => ({
+  value, label, tone: "neutral",
+  renderButton: props => (
+    <Tip text={label}>
+      <button {...props} aria-label={label} data-theme-choice={value} onClick={event => choose(value, event)}>
+        <Icon aria-hidden="true" className="size-4" />
+      </button>
+    </Tip>
+  ),
+}));
+
 /**
- * «Θέμα εμφάνισης» (the owner's reference of 2026-12-12, which replaced the three named tiles of 2026-12-10): three
- * icon buttons, a monitor for «Σύστημα», a sun and a moon, the chosen one on a soft square. In Settings they stand in
- * a small track; `bare` (the «Επιλογή φόντου» popup's last row) has no track. Each name is the button's accessible
- * name and its tooltip. Toggle buttons in a named group, as the app's other choices.
+ * «Θέμα εμφάνισης» as a segmented control (the owner's references of 2026-12-18): a monitor for «Σύστημα», a sun and a
+ * moon in one track, muted at rest, a faint fill under the pointer, and the chosen one on a raised key that slides to
+ * the next pick (`ChoiceSwitch`, tone "neutral"). The same control in Settings and in the «Επιλογή φόντου» popup, the
+ * only two places with the theme besides ⌘K. Each name is the button's accessible name and its tooltip.
  */
-export function ThemeSwitch({ value, onChange, bare = false }: {
-  value: ThemeChoice;
-  onChange: (choice: ThemeChoice) => void;
-  bare?: boolean;
-}) {
+export function ThemeSwitch() {
+  const [choice] = useThemeChoice();
   return (
-    <div role="group" aria-label="Θέμα εμφάνισης" data-theme-switch={bare ? "bare" : "track"}
-      className={cn("inline-flex items-center gap-0.5", !bare && "rounded-lg bg-cm-contrast/5 p-0.5")}>
-      {THEME_CHOICES.map(({ value: choice, label, icon: Icon }) => {
-        const on = choice === value;
-        return (
-          <Tip key={choice} text={label}>
-            <button type="button" aria-label={label} aria-pressed={on} data-theme-choice={choice} onClick={() => onChange(choice)}
-              className={cn(
-                "grid size-8 cursor-pointer place-items-center rounded-md transition-colors duration-(--cm-dur-fast) focus-visible:outline-2 focus-visible:outline-cm-cyan",
-                on ? "bg-cm-contrast/10 text-cm-text" : "text-cm-muted hover:text-cm-text",
-              )}>
-              <Icon aria-hidden="true" className="size-4" />
-            </button>
-          </Tip>
-        );
-      })}
-    </div>
+    <ChoiceSwitch bare value={choice} options={OPTIONS} onChange={setThemeChoice} ariaLabel="Θέμα εμφάνισης"
+      className="gap-0.5 rounded-lg border border-cm-border bg-cm-contrast/6 p-0.5" />
   );
 }

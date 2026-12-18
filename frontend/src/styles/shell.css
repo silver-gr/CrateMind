@@ -1,8 +1,8 @@
 /* App shell: theme-switch reveal and the rail's in-app reduced-motion rule.
    Imported by index.css; tokens (--cm-*) and utilities are defined there. */
 
-/* Theme switch (ThemeToggle → setThemeAnimated in lib/theme.ts): the new theme opens as a circle
-   from the toggle. The old snapshot stays put underneath; reduced motion never starts a transition. */
+/* Theme switch (ThemeSwitch → setThemeAnimated in lib/theme.ts): the new theme opens as a circle
+   from the pressed button. The old snapshot stays put underneath; reduced motion never starts a transition. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;

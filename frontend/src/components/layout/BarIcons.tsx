@@ -2,9 +2,9 @@ import { forwardRef, useImperativeHandle, useRef, type ReactNode } from "react";
 import { LazyMotion, domMin, m, useAnimationControls, useReducedMotionConfig, type Variants } from "motion/react";
 import {
   Activity, ArrowBackUp, ArrowUpDown, AudioWaveform, ChartLine, Checklist, ClipboardCheck, Clusters, Compass, Copy, Download,
-  HistoryIcon, Link2, List, ListCheck, ListFilter, ListMusic, ListPlus, Moon, Palette, PanelLeft, PanelRight, Pencil, Piano,
+  HelpCircle, HistoryIcon, Link2, List, ListCheck, ListFilter, ListMusic, ListPlus, Palette, PanelLeft, PanelRight, Pencil, Piano,
   Play, Plus, Puzzle, Repeat, Replace, Save, Scan, Search, SettingsIcon, SkipForward, SlidersHorizontal, Spline, SplitView,
-  Sun, Tags, TextSpellcheck, Trash2, Volume2, Wrench, X, Zap, type AppIcon,
+  Tags, TextSpellcheck, Trash2, Volume2, Wrench, X, Zap, type AppIcon,
 } from "../../lib/icons";
 import { AnimatedNavIcon, NAV_ICON_SHAPES, SEARCH_SHAPE, at, CENTRE, type NavIconHandle, type Shape } from "./NavIcons";
 
@@ -33,10 +33,6 @@ const turn: Variants = {
 const swell: Variants = {
   normal: { scale: 1 },
   animate: { scale: [1, 1.18, 1], transition: { duration: 0.8, ease: "easeInOut" } },
-};
-const dim: Variants = {
-  normal: { opacity: 1 },
-  animate: { opacity: [1, 0.7, 1], transition: { duration: 0.8, ease: "easeInOut" } },
 };
 const rock: Variants = {
   normal: { rotate: 0 },
@@ -76,7 +72,7 @@ const nudge: Variants = {
 export const roundedRect = (x: number, y: number, w: number, h: number, r: number): string =>
   `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 -${r} ${r}h-${w - 2 * r}a${r} ${r} 0 0 1 -${r} -${r}v-${h - 2 * r}a${r} ${r} 0 0 1 ${r} -${r}z`;
 
-// Tabler's own paths (palette, sun, moon, volume, repeat, compass, waveform), in Tabler's order.
+// Tabler's own paths (palette, help, volume, repeat, compass, waveform), in Tabler's order.
 const PALETTE: Shape = [{
   v: sway, o: at(12, 12), parts: [
     { d: "M12 21a9 9 0 0 1 0 -18c4.97 0 9 3.582 9 8c0 1.06 -.474 2.078 -1.318 2.828c-.844 .75 -1.989 1.172 -3.182 1.172h-2.5a2 2 0 0 0 -1 3.75a1.3 1.3 0 0 1 -1 2.25" },
@@ -85,14 +81,12 @@ const PALETTE: Shape = [{
     { d: "M15.5 10.5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", v: dab, custom: 2, o: CENTRE },
   ],
 }];
-const SUN: Shape = [{
-  v: turn, o: at(12, 12), parts: [
-    { d: "M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0", v: swell, o: at(12, 12) },
-    { d: "M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7", v: dim },
-  ],
-}];
-const MOON: Shape = [
-  { d: "M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008", v: rock, o: at(12, 12) },
+const HELP: Shape = [
+  { d: "M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" },
+  { v: rock, o: at(12, 12), parts: [
+    { d: "M12 16v.01" },
+    { d: "M12 13a2 2 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483" },
+  ] },
 ];
 const VOLUME: Shape = [
   { d: "M15 8a5 5 0 0 1 0 8", v: push(1.5, 0.1) },
@@ -377,7 +371,7 @@ const CROSS: Shape = [{
 
 /** Animated glyphs by the stationary icon they replace. */
 export const BAR_ICON_SHAPES: ReadonlyMap<AppIcon, Shape> = new Map<AppIcon, Shape>([
-  [Palette, PALETTE], [Sun, SUN], [Moon, MOON], [Volume2, VOLUME], [Repeat, REPEAT], [Compass, COMPASS], [AudioWaveform, WAVEFORM],
+  [Palette, PALETTE], [HelpCircle, HELP], [Volume2, VOLUME], [Repeat, REPEAT], [Compass, COMPASS], [AudioWaveform, WAVEFORM],
   [PanelLeft, PANEL_LEFT], [PanelRight, PANEL_RIGHT], [SplitView, SPLIT], [SettingsIcon, NAV_ICON_SHAPES["/settings"]], [Search, SEARCH_SHAPE],
   [List, LIST], [Piano, PIANO], [Puzzle, PUZZLE], [Copy, COPY], [Replace, REPLACE], [Zap, BOLT],
   [TextSpellcheck, SPELLCHECK], [Tags, TAGS], [Clusters, CLUSTERS], [ChartLine, CHART_LINE], [Activity, ACTIVITY],

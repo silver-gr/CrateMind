@@ -33,32 +33,30 @@ describe("the theme choice", () => {
 });
 
 describe("the switch", () => {
-  test("three icon buttons in order (system, light, dark), the chosen one pressed, each named", () => {
+  test("a segmented control of three icons in order (system, light, dark), the chosen one pressed, each named", () => {
     expect(THEME_CHOICES.map(c => c.label)).toEqual(["Σύστημα", "Ηλιακό Φως", "Νυχτερινό Κενό"]);
-    const html = renderToString(<ThemeSwitch value="system" onChange={() => {}} />);
-    expect(html).toContain('aria-label="Θέμα εμφάνισης"');
+    const html = renderToString(<ThemeSwitch />);   // no window: the default, dark
+    expect(html).toMatch(/role="group" aria-label="Θέμα εμφάνισης" data-slot="choice-switch"/);
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
-    expect(html).toMatch(/aria-label="Σύστημα" aria-pressed="true" data-theme-choice="system"/);
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-theme-choice="dark"/);
+    expect([...html.matchAll(/aria-label="([^"]+)" data-theme-choice="(\w+)"/g)].map(m => [m[2], m[1]])).toEqual(THEME_CHOICES.map(c => [c.value, c.label]));
     for (const glyph of ["tabler-icon-device-desktop", "tabler-icon-sun", "tabler-icon-moon"]) expect(html).toContain(glyph);
-    // Icons only: no name is printed, and the chosen one is a soft square, never a ring or an outline.
     expect(html).not.toContain(">Σύστημα<");
-    expect(html).not.toContain("ring-");
-    expect(html).toContain('data-theme-switch="track"');
   });
-  test("the bare form has no track, for the «Επιλογή φόντου» popup's last row", () => {
-    const html = renderToString(<ThemeSwitch bare value="dark" onChange={() => {}} />);
-    expect(html).toContain('data-theme-switch="bare"');
-    expect(html).not.toContain("bg-cm-contrast/5");
-    expect(html).toMatch(/aria-label="Νυχτερινό Κενό" aria-pressed="true"/);
-    const popup = readFileSync(new URL("../src/components/layout/AppearanceControls.tsx", import.meta.url), "utf8");
-    expect(popup).toContain("<ThemeSwitch bare value={themeChoice} onChange={setThemeChoice} />");
-    // Last in the popup, under a hairline inside the popup's own padding.
+  test("three looks: muted at rest, a faint fill under the pointer, a raised key for the chosen one, never an accent", () => {
+    const html = renderToString(<ThemeSwitch />);
+    for (const look of ["text-cm-muted", "not-aria-pressed:hover:bg-cm-contrast/7", "aria-pressed:bg-cm-contrast/14", "light:aria-pressed:bg-cm-panel-2"]) expect(html).toContain(look);
+    expect(html).not.toContain("bg-cm-cyan");
+  });
+  test("the same control in Settings and last in the «Επιλογή φόντου» popup, with the circular reveal", () => {
+    const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
+    expect(read("../src/pages/Settings.tsx")).toContain("<ThemeSwitch />");
+    const popup = read("../src/components/layout/AppearanceControls.tsx");
     const row = popup.indexOf("data-popup-theme");
     expect(row).toBeGreaterThan(popup.indexOf("VISUALS_WINDOW_LABEL}"));
     expect(popup.slice(row, row + 120)).toContain("border-t border-cm-border");
-  });
-  test("Settings uses it with the stored choice, and main.tsx follows the system", () => {
-    expect(readFileSync(new URL("../src/pages/Settings.tsx", import.meta.url), "utf8")).toContain("<ThemeSwitch value={themeChoice} onChange={setThemeChoice} />");
-    expect(readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8")).toContain("followSystemTheme();");
+    expect(popup.slice(row, row + 300)).toContain("<ThemeSwitch />");
+    expect(read("../src/components/ThemeSwitch.tsx")).toContain("setThemeAnimated(choice,");
+    expect(read("../src/main.tsx")).toContain("followSystemTheme();");
   });
 });
