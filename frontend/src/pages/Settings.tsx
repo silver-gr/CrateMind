@@ -841,7 +841,7 @@ export default function Settings() {
                   Τα αρχεία ήχου δεν τροποποιούνται.
                 </p>
                 <SpecularButton onClick={() => runScan()} disabled={busy || roots.length === 0} size="sm">
-                  {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Scan className="h-3.5 w-3.5" />}
+                  {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Scan className="h-3.5 w-3.5" />}
                   {busy ? "Εργασία…" : scanMode === "delta" ? "Έλεγχος αλλαγών" : "Πλήρης σάρωση"}
                 </SpecularButton>
               </div>
@@ -921,7 +921,7 @@ export default function Settings() {
                   help="Μόνο νέα: αρχεία χωρίς προηγούμενη προσπάθεια ανάλυσης, και μέτρηση LUFS όσων κομματιών δεν έχουν μετρηθεί ακόμη. Η επανανάλυση επεξεργάζεται ξανά όλη τη συλλογή, εκτός από όσα αρχεία σημειώθηκαν ως απόντα."
                 >
                   <SpecularButton onClick={() => runAnalyze(false)} disabled={busy || !hasFfmpeg} size="sm">
-                    {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AudioWaveform className="h-3.5 w-3.5" />}
+                    {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <AudioWaveform className="h-3.5 w-3.5" />}
                     Ανάλυση · μόνο νέα
                   </SpecularButton>
                   <ReanalyzeButton disabled={busy || !hasFfmpeg} onConfirm={() => runAnalyze(true)} />
