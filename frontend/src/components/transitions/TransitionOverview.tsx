@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import { barSeconds } from "../../lib/beatGrid";
+import { useLiveSample, type LiveDeck } from "../../lib/mix/liveBrackets";
 import type { PartChip } from "../../lib/partStrip";
 import { PAIR_COPY } from "../../lib/transitions/brackets";
 import { CONTROL_COPY } from "../../lib/transitions/copy";
@@ -116,6 +117,31 @@ function OverviewRow({ side, lane, span, chips, bracket, onBracket }: {
       </div>
     </div>
   );
+}
+
+/** Where `trackId` plays now, in its own seconds, on whichever deck plays it; null while none does. */
+export function playingAt(decks: { A: LiveDeck | null; B: LiveDeck | null }, trackId: number): number | null {
+  const deck = [decks.A, decks.B].find(d => d?.playing && d.trackId === trackId);
+  return deck ? deck.positionS : null;
+}
+
+/**
+ * A line with the decks' arrow head on a track's own half while a deck plays that track, in a live mix as in the preview (the owner, 2026-12-18:
+ * "some times I gotta see it coming and know if I am gonna change the transition in time"). Over the cards, so it shows
+ * from the track's first second. On the shared 4 Hz reading, and a component of its own, so a reading redraws the lines alone.
+ */
+function OverviewPlayheads({ out, in: inn }: { out: LaneSpec; in: LaneSpec }) {
+  const { decks } = useLiveSample(true);
+  const { t0, t1 } = overviewLayout(out, inn);
+  return ([["out", out], ["in", inn]] as const).map(([side, lane]) => {
+    const at = playingAt(decks, lane.trackId);
+    return at === null ? null : (
+      <span key={side} aria-hidden="true" data-overview-playhead={side}
+        className={cn("pointer-events-none absolute z-30 h-[34px] w-0.5 -translate-x-1/2 bg-cm-text shadow-[0_0_0_1px_var(--cm-bg)] before:absolute before:left-1/2 before:h-1.5 before:w-2.5 before:-translate-x-1/2 before:bg-cm-text",
+          side === "out" ? "top-[-3px] before:top-0 before:[clip-path:polygon(0_0,100%_0,50%_100%)]" : "bottom-[-3px] before:bottom-0 before:[clip-path:polygon(0_100%,100%_100%,50%_0)]")}
+        style={{ left: pct((sourceToAudio(lane, at) - t0) / Math.max(1e-6, t1 - t0)) }} />
+    );
+  });
 }
 
 /**
@@ -239,6 +265,7 @@ export function TransitionOverview({ out, in: inn, window: win, view, onViewChan
           {card(side, modes[side] === "tile")}
         </div>
       ))}
+      <OverviewPlayheads out={out} in={inn} />
     </div>
   );
 }

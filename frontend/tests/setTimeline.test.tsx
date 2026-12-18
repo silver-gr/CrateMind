@@ -303,7 +303,9 @@ test("a pair's pills say what matches: ✓ green, ! amber for a risk, ! rose for
       <SetTimeline profile={profile} rows={[from, to].map(({ melody, ...track }, i) => ({ ...rows[i],
         profile: { track_id: 7 + i, melody } as SetTrackRow["profile"], track: { ...rows[i].track, id: 7 + i, ...track } }))}
         pairNotes={{}} onReorder={noop} onMove={noop} onRemove={noop} onPlay={noop} onBridge={noop} transitions={{ [pairKey(7, 8)]: auto }} />,
-    ).replaceAll("<!-- -->", "");
+    ).replaceAll("<!-- -->", "")
+      // The cells that keep the numbers and the keys in columns.
+      .replace(/<span class="inline-block min-w-\[[\d.]+ch\][^"]*">([^<]*)<\/span>/g, "$1").replace(/<span class="whitespace-nowrap tabular-nums">([^<]*)<\/span>/g, "$1");
     const area = html.slice(html.indexOf("data-pair-pills"), html.indexOf('data-set-position="1"'));
     return [...area.matchAll(/data-variant="outline" class="([^"]*)"[^>]*>(<svg.*?<\/svg>)?(?:<span class="sr-only">[^<]*<\/span>)?([^<]+)<\/span>/g)].map(([, look, icon = "", text]) =>
       `${icon.includes("exclamation-mark") ? "!" : icon.includes("icon-check") ? "✓" : "·"} ${/ text-cm-(\w+)/.exec(look)?.[1]} ${text}`);
@@ -320,4 +322,20 @@ test("a pair's pills say what matches: ✓ green, ! amber for a risk, ! rose for
   expect(pills({ bpm: 140 }, { bpm: 170 })).toEqual(["! rose Χωρίς ταίριασμα tempo", "! rose +30 BPM"]);
   // Two «υφή» neighbours: the key does not count, so it gets no verdict (as in the transition flags).
   expect(pills({ key_text: "8A", melody: 1 }, { key_text: "2A", melody: 1 })).toEqual(["· muted 8A → 2A"]);
+});
+
+test("the pair pills stand centred under the cards' BPM and key, halfway between the two cards (2026-12-18)", () => {
+  const source = readFileSync(new URL("../src/components/SetTimeline.tsx", import.meta.url), "utf8");
+  const px = (name: string) => Number(new RegExp(`const ${name} = "(?:min-)?w-\\[(\\d+)px\\]`).exec(source)?.[1]);
+  const [key, tempo, bpmPill] = [px("KEY_WIDTH"), px("TEMPO_WIDTH"), px("BPM_PILL")];
+  // Both lines end 11 px from the card's edge. From there: the card's columns stand 10 px apart (gap-2.5), the pills 6 (gap-1.5).
+  expect(key + 10 + tempo / 2).toBe(key + 6 + bpmPill / 2);
+  expect(source).toContain("const KEY_PILL = `${KEY_WIDTH} justify-center`;");
+  expect(source).toMatch(/cn\("hidden shrink-0 justify-center", KEY_WIDTH, show\.key\)/);
+  expect(source).toMatch(/cn\("hidden shrink-0 flex-col items-center [^"]+", TEMPO_WIDTH, show\.tempo\)/);
+  // 7 px above the pills, 1 px and the rows' own 6 px (space-y-1.5) below them.
+  expect(source).toContain("data-set-connector onPointerDown={e => e.stopPropagation()} className=\"group/connector flex items-start pt-[7px] pb-px\"");
+  expect(source).toContain('className="space-y-1.5 p-2"');
+  // A pair without both keys keeps the key's column, so its BPM pill does not move to the edge.
+  expect(render(false, pair.map((r, i) => ({ ...r, track: { ...r.track, bpm: 140 + i, key_text: null } })))).toContain("data-pair-key-blank");
 });

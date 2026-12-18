@@ -118,7 +118,8 @@ export {
   IconExternalLink as ExternalLink,
   IconTool as Wrench,
   IconInfoCircle as Info,
-  IconHelpCircle as HelpCircle,
+  // Not IconHelpCircle: in the same circle its question mark is 40% shorter and read as a dot at 18 px (the owner, 2026-12-18).
+  IconHelp as HelpCircle,
   IconRestore as Restore,
   IconCloudDownload as CloudDownload,
   IconMultiplier05x as HalfTempo,

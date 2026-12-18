@@ -62,7 +62,10 @@ function CommandDialog({
         showCloseButton={showCloseButton}
         onEscapeKeyDown={onEscapeKeyDown}
       >
-        <Command {...commandProps} className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:micro-label [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-cm-faint [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5">
+        {/* ⌘K's spacing (the owner, 2026-12-18, after Raycast's): 40 px rows, a 56 px field, 18 px icons, 12 px to the text, and
+            one left edge for the icons and group names, one for the field's text and the rows' names. Rows with a detail line grow.
+            The important mark beats CommandItem's own 16 px, which is as specific. */}
+        <Command {...commandProps} className="**:data-[slot=command-input-wrapper]:h-14 **:data-[slot=command-input-wrapper]:gap-3 **:data-[slot=command-input-wrapper]:px-4 [&_[data-slot=command-input-wrapper]_svg]:h-4.5 [&_[data-slot=command-input-wrapper]_svg]:w-4.5 [&_[cmdk-input]]:h-14 [&_[cmdk-input]]:text-base [&_[cmdk-group]]:px-2 [&_[cmdk-group]]:pt-0 [&_[cmdk-group]]:pb-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-4 [&_[cmdk-group-heading]]:pb-2 [&_[cmdk-item]]:min-h-10 [&_[cmdk-item]]:gap-3 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2 [&_[cmdk-item]_svg]:size-4.5!">
           {children}
         </Command>
       </DialogContent>

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { TransitionOverview, followWindow } from "../src/components/transitions/TransitionOverview";
+import { TransitionOverview, followWindow, playingAt } from "../src/components/transitions/TransitionOverview";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import type { PartChip } from "../src/lib/partStrip";
 import { PAIR_COPY, bracketEdges } from "../src/lib/transitions/brackets";
@@ -24,6 +24,22 @@ const brackets = {
 const render = (props: Partial<ComponentProps<typeof TransitionOverview>> = {}) => renderToStaticMarkup(
   <TransitionOverview out={out} in={inn} window={win} view={{ centerAudioS: 8, bars: 16 }} onViewChange={() => {}} {...props} />,
 );
+
+describe("the overview's playheads (2026-12-18)", () => {
+  const deck = (trackId: number, playing: boolean, positionS: number) => ({ trackId, playing, positionS, grid: null, duration: 200, ready: true, rate: 1 });
+  test("a track's position comes from whichever deck plays it, and from none that is loaded and still", () => {
+    expect(playingAt({ A: deck(1, true, 42), B: deck(2, false, 9) }, 1)).toBe(42);
+    expect(playingAt({ A: deck(1, true, 42), B: deck(2, false, 9) }, 2)).toBeNull();
+    expect(playingAt({ A: deck(3, true, 1), B: deck(1, true, 7) }, 1)).toBe(7);
+    expect(playingAt({ A: null, B: null }, 1)).toBeNull();
+  });
+  test("nothing playing draws no line; the lines are drawn after the cards, over them", () => {
+    expect(render({ outChips, inChips, brackets })).not.toContain("data-overview-playhead");
+    const source = readFileSync(new URL("../src/components/transitions/TransitionOverview.tsx", import.meta.url), "utf8");
+    expect(source.indexOf("<OverviewPlayheads ")).toBeGreaterThan(source.indexOf("data-overview-card={side}"));
+    expect(source).toMatch(/data-overview-playhead=\{side\}\s+className=\{cn\("pointer-events-none absolute z-30 /);
+  });
+});
 
 describe("the overview's part rows", () => {
   test("two strips use the track spans and carry two bracket sliders and the viewport", () => {

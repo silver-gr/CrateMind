@@ -11,6 +11,8 @@ paths:
 
 # Command palette
 
+**Spacing** (since 2026-12-18, the owner's, with Raycast as the reference: the 32 px rows were "too compact"): set once, on `CommandDialog` in `components/ui/command.tsx` (⌘K is its only user; the FX picker's rows keep `CommandItem`'s own): 40 px rows that grow with a detail line, a 56 px field, 18 px icons, group names with 16 px above and 8 below, and one left edge for the field's and the rows' icons, one for their text. Seen in headless Chromium in both themes.
+
 *(From «Fifth look, 2026-12-12 10:00».)* **Command palette footer:** three zones (moving and opening left, «⌥1/2 Deck A / B» centred, «Tab ενέργειες» and Esc right); ⌥S and ⌫ work unlisted.
 
 *(From «Seventh look, 2026-12-12 13:30–15:00».)* **⌘K finds artists** (`CommandPalette.tsx`, `matchArtists`, `artistLibraryHref`, `paletteResultOrder` in `lib/paletteCommands.ts`): a «Καλλιτέχνες» group before «Tracks» (first 5 of `artistSuggestions` over `useArtistNames`, read once per open); Enter opens «Αρχεία» on `artist:"…"`.

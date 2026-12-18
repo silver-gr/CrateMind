@@ -167,14 +167,27 @@ type Verdict = "chartreuse" | "amber" | "rose";
 const Tick = ({ className }: { className?: string }) => <Check aria-hidden strokeWidth={2.75} className={className} />;
 const Bang = ({ className }: { className?: string }) => <ExclamationMark aria-hidden strokeWidth={2.75} className={className} />;
 
-function VerdictPill({ verdict, title, children }: { verdict: Verdict; title?: string; children: ReactNode }) {
+function VerdictPill({ verdict, title, className, children }: { verdict: Verdict; title?: string; className?: string; children: ReactNode }) {
   const good = verdict === "chartreuse";
   return (
-    <SmartChip tone={verdict} icon={good ? Tick : Bang} title={title} className="gap-1 px-2 py-0.5">
+    <SmartChip tone={verdict} icon={good ? Tick : Bang} title={title} className={cn("gap-1 px-2 py-0.5", className)}>
       <span className="sr-only">{good ? "Ταιριάζει:" : "Προσοχή:"} </span>{children}
     </SmartChip>
   );
 }
+
+/**
+ * The pair pills stand under what they compare (the owner, 2026-12-18: "align perfectly the pills between the … tracks"):
+ * the key pill is as wide as the cards' key column, and the BPM pill (86 px, 6 px before it) is centred under the 78 px
+ * tempo column, which stands 10 px before the key's. Each value has a cell of its own, so the ticks, the numbers and the
+ * arrows make columns too. 98 px holds «12A → 12B» with its mark.
+ */
+const KEY_WIDTH = "w-[98px]";
+const TEMPO_WIDTH = "w-[78px]";
+const BPM_PILL = "min-w-[86px] justify-center";
+const KEY_PILL = `${KEY_WIDTH} justify-center`;
+const KEY_CELL = "inline-block min-w-[3.25ch]";
+const BPM_CELL = "inline-block min-w-[3ch] text-right";
 
 /** More than this between two tracks is a jump (the set analysis's `bpm_jump` threshold). */
 const BPM_JUMP = 8;
@@ -184,10 +197,11 @@ function keyPill(from: Track, to: Track, texture: boolean): ReactNode {
   const [a, b] = [formatKey(shownKey(from)), formatKey(shownKey(to))];
   const [x, y] = [toCamelot(a), toCamelot(b)];
   if (!x || !y) return null;
-  if (isCompatible(x, y)) return <VerdictPill verdict="chartreuse">{a} → {b}</VerdictPill>;
-  if (texture) return <SmartChip tone="muted" title="Δύο «υφή» στη σειρά: εδώ το key δεν μετράει" className="px-2 py-0.5">{a} → {b}</SmartChip>;
+  const keys = <span className="whitespace-nowrap tabular-nums"><span className={cn(KEY_CELL, "text-right")}>{a}</span> → <span className={KEY_CELL}>{b}</span></span>;
+  if (isCompatible(x, y)) return <VerdictPill verdict="chartreuse" className={KEY_PILL}>{keys}</VerdictPill>;
+  if (texture) return <SmartChip tone="muted" title="Δύο «υφή» στη σειρά: εδώ το key δεν μετράει" className={cn("px-2 py-0.5", KEY_PILL)}>{keys}</SmartChip>;
   const unsure = uncertainKey(from) || uncertainKey(to) ? " · τουλάχιστον ένα από τα δύο δεν είναι σίγουρο" : "";
-  return <VerdictPill verdict="amber" title={`Τα keys δεν ταιριάζουν στον τροχό Camelot${unsure}`}>{a} → {b}</VerdictPill>;
+  return <VerdictPill verdict="amber" className={KEY_PILL} title={`Τα keys δεν ταιριάζουν στον τροχό Camelot${unsure}`}>{keys}</VerdictPill>;
 }
 
 function fmtDur(s?: number | null) {
@@ -468,11 +482,11 @@ export default function SetTimeline({
                       onChange={onRateEnergy ? (value) => onRateEnergy(row, ratingAction("energy", value, libraryProfile)) : undefined} />
                 </div>
               )}
-              <div className={cn("hidden w-[68px] shrink-0 flex-col items-start font-mono text-2xs leading-tight text-cm-muted", show.tempo)} data-set-column="tempo-duration">
+              <div className={cn("hidden shrink-0 flex-col items-center font-mono text-2xs leading-tight text-cm-muted", TEMPO_WIDTH, show.tempo)} data-set-column="tempo-duration">
                 <span className="whitespace-nowrap"><span style={{color: bpmColor(curBpm)}} className="text-ui font-semibold leading-tight tabular-nums">{curBpm?.toFixed(0) ?? "—"}</span>{curBpm != null && <span className="ml-[3px] text-2xs text-cm-text">BPM</span>}</span>
                 <span className="text-xs text-cm-text tabular-nums">{fmtDur(row.track.duration)}</span>
               </div>
-              <div className={cn("hidden w-12 shrink-0 justify-start", show.key)} data-set-column="key">
+              <div className={cn("hidden shrink-0 justify-center", KEY_WIDTH, show.key)} data-set-column="key">
                 {keyColor(formatKey(shownKey(row.track)))
                   ? <KeyPill track={row.track} className="text-ui leading-5" />
                   : <KeyBadge keyText={shownKey(row.track)} uncertain={uncertainKey(row.track)} className="max-w-full" />}
@@ -517,12 +531,12 @@ export default function SetTimeline({
                 note, which fills the row up to the pills at its right end (PairPills). «σημείωση» (without a note) and
                 «γέφυρα» show with the row's hover or focus. */}
             {next && (
-              <div data-set-connector onPointerDown={e => e.stopPropagation()} className="group/connector flex items-start py-1">
+              <div data-set-connector onPointerDown={e => e.stopPropagation()} className="group/connector flex items-start pt-[7px] pb-px">
                 {/* The spine: its line under the track numbers' centre (card border, padding, grip, gap: 51 px), the
                     preview on it, and the chips from the covers' left edge (61 px + 10 px; 50 px more with the clock
                     column), so every pair row lines up with the cards (the owner, 2026-12-12). */}
                 <span data-set-spine className={cn("relative shrink-0 self-stretch", time ? "w-[111px]" : "w-[61px]")}>
-                  <span aria-hidden="true" className="absolute -top-1 -bottom-1 left-[50px] w-px bg-gradient-to-b from-cm-violet/50 via-cm-cyan/30 to-transparent" />
+                  <span aria-hidden="true" className="absolute -inset-y-[7px] left-[50px] w-px bg-gradient-to-b from-cm-violet/50 via-cm-cyan/30 to-transparent" />
                   {transition && onPreviewTransition && (
                     <TransitionPreview mixable={mixable?.[row.track.id] !== false && mixable?.[next.track.id] !== false}
                       onPreview={() => onPreviewTransition(i)} className="absolute top-px left-[41px]" />
@@ -571,12 +585,14 @@ export default function SetTimeline({
                   {flags.map(f => <VerdictPill key={f.label} verdict={f.tone} title={f.title}>{f.label}</VerdictPill>)}
                   {stretch && <VerdictPill verdict={stretch.tone} title={stretch.title}>{stretch.label}</VerdictPill>}
                   {delta != null && (
-                    <VerdictPill verdict={bpmVerdict} title={bpmVerdict === "chartreuse" ? undefined : stretch?.title ?? (deviation != null && deviation <= STRETCH_WARN
+                    <VerdictPill verdict={bpmVerdict} className={BPM_PILL} title={bpmVerdict === "chartreuse" ? undefined : stretch?.title ?? (deviation != null && deviation <= STRETCH_WARN
                       ? "Άλμα στο BPM, αλλά τα δύο tempo ταιριάζουν στο μισό ή στο διπλό" : `Άλμα πάνω από ${BPM_JUMP} BPM`)}>
-                      {delta >= 0 ? "+" : ""}{delta} BPM
+                      <span className="whitespace-nowrap tabular-nums"><span className={BPM_CELL}>{delta >= 0 ? "+" : ""}{delta}</span> BPM</span>
                     </VerdictPill>
                   )}
-                  {keyPill(row.track, next.track, dj && texturePair(row.profile?.melody, next.profile?.melody))}
+                  {/* A pair without a key on both sides keeps the column, so its BPM pill stays under the others'. */}
+                  {keyPill(row.track, next.track, dj && texturePair(row.profile?.melody, next.profile?.melody))
+                    ?? (delta != null && <span aria-hidden="true" data-pair-key-blank className={cn(KEY_WIDTH, "shrink-0")} />)}
                 </PairPills>
                 </PairIn>
               </div>

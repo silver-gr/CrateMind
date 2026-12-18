@@ -469,14 +469,15 @@ describe("recent commands", () => {
 });
 
 describe("rows and wiring", () => {
-  test("the palette compacts its result rows and group headings without fixing their height", () => {
-    const palette = read("../src/components/CommandPalette.tsx");
-    const classes = palette.match(/<CommandDialog\b[^>]*\bclassName="([^"]+)"/)?.[1].split(/\s+/);
-    expect(classes).toContain("[&_[cmdk-list]_[cmdk-item]]:min-h-8");
-    expect(classes).toContain("[&_[cmdk-list]_[cmdk-item]]:py-1.5");
-    expect(classes).toContain("[&_[cmdk-list]_[cmdk-group-heading]]:py-1");
-    expect(classes).toContain("[&_[cmdk-list]_[cmdk-group]]:pb-0.5");
-    expect(classes?.some(token => token.startsWith("[&_[cmdk-list]_[cmdk-item]]:h-"))).toBe(false);
+  test("the palette's spacing (2026-12-18): 40 px rows that may grow, a 56 px field, 18 px icons, one left edge", () => {
+    const classes = read("../src/components/ui/command.tsx").match(/<Command \{\.\.\.commandProps\} className="([^"]+)"/)?.[1].split(/\s+/) ?? [];
+    for (const token of ["[&_[cmdk-item]]:min-h-10", "[&_[cmdk-input]]:h-14", "[&_[cmdk-item]_svg]:size-4.5!", "[&_[data-slot=command-input-wrapper]_svg]:w-4.5"]) expect(classes).toContain(token);
+    expect(classes.some(token => token.startsWith("[&_[cmdk-item]]:h-"))).toBe(false);
+    // The field's 16 px is the group's 8 and the row's 8, with the same 12 px to the text.
+    for (const token of ["**:data-[slot=command-input-wrapper]:px-4", "[&_[cmdk-group]]:px-2", "[&_[cmdk-item]]:px-2", "[&_[cmdk-group-heading]]:px-2",
+      "**:data-[slot=command-input-wrapper]:gap-3", "[&_[cmdk-item]]:gap-3"]) expect(classes).toContain(token);
+    // The palette adds no spacing of its own.
+    expect(read("../src/components/CommandPalette.tsx")).not.toContain("cmdk-item");
   });
 
   test("a command row shows its name and what it will do; a refused one is disabled with its reason", () => {
