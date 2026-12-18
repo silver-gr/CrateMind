@@ -127,3 +127,8 @@ reconciliation/**/*.png
 # Browser automation profile & shipped runtime (never versioned; purged from history 2026-12-02)
 /auth/
 /runtime/
+
+# Local, not project files: a stray tool-install log, benchmark run output, YouTube channel artwork and video (75 MB)
+/install.log
+/runs/
+/media-assets/YT-BGs-Logos/
