@@ -98,9 +98,9 @@ describe("status and names", () => {
   });
   test("raw tags: artist and title always, album and track number when present", () => {
     expect(rawLines(why().raw)).toEqual([
-      { label: "Tag καλλιτέχνη", value: "velor mint" },
-      { label: "Tag τίτλου", value: "Glass River (Original Mix) 145" },
-      { label: "Tag αριθμού κομματιού", value: "3" },
+      { label: "Καλλιτέχνης", value: "velor mint" },
+      { label: "Τίτλος", value: "Glass River (Original Mix) 145" },
+      { label: "Αριθμός κομματιού", value: "3" },
     ]);
     expect(rawLines({ artist: null, title: "  ", album: null, track_no: null, state: "ok" }).map(l => l.value)).toEqual(["—", "—"]);
   });
@@ -151,8 +151,8 @@ describe("the block", () => {
     for (const part of [
       "Γιατί αυτό το όνομα", "Για ματιά", "Velor Mint – Glass River",
       "Το «(Original Mix)» βγήκε από τον τίτλο.", "κανόνας T3", "κανόνας N7", "κανόνας F1", "κανόνας X9",
-      "Τέμπο", "145", "Προτεινόμενος φάκελος", "Tag καλλιτέχνη", "Tag τίτλου",
-      "Με κλειστά τα καθαρά ονόματα: velor mint – Glass River (Original Mix) 145",
+      "Τέμπο", "145", "Προτεινόμενος φάκελος", "Tags αρχείου Καλλιτέχνης velor mint Τίτλος Glass River (Original Mix) 145",
+      "Με κλειστά τα καθαρά ονόματα velor mint – Glass River (Original Mix) 145",
       "Εντάξει", "Διόρθωση",
     ]) expect(text).toContain(part);
     // No internal key reaches the screen: field names, status codes, the ruleset id.
@@ -173,7 +173,7 @@ describe("the block", () => {
       note: "χωρίς τα στοιχεία της πηγής, κατ' επιλογή σου",
     })} />));
     expect(text).toContain("Ερώτηση Είναι το «Orvane Duo» το ίδιο με το «Orvane Duo Live»;");
-    expect(text).toContain("Πριν την τελευταία αλλαγή: Velor Mynt – Glass River (νέα έκδοση κανόνων)");
+    expect(text).toContain("Πριν την τελευταία αλλαγή Velor Mynt – Glass River (νέα έκδοση κανόνων)");
     expect(text).toContain("χωρίς τα στοιχεία της πηγής, κατ' επιλογή σου");
   });
   test("a folder that names two artists: who it counts for, and the button that says otherwise", () => {
@@ -203,7 +203,7 @@ describe("the block", () => {
       raw: { artist: null, title: null, album: null, track_no: null, state: null },
     })} />));
     expect(text).toContain("κάνε σάρωση");
-    expect(text).not.toContain("Tag καλλιτέχνη");
+    expect(text).not.toContain("Tags αρχείου");
     expect(text).not.toContain("Διόρθωση");
     expect(text).not.toContain("Με κλειστά");
   });
@@ -236,7 +236,7 @@ describe("Library quick filters", () => {
   });
   test("mounted beside the Library's ready filters, and the why block reloads the inspector", () => {
     expect(read("../src/pages/Library.tsx")).toContain("<NamesQuickFilters query={query} onApply={runQuery} />");
-    expect(read("../src/components/ProfileEditor.tsx")).toContain("<NameWhy trackId={detail.track.id} onChanged={() => void onSaved()} />");
+    expect(read("../src/components/ProfileEditor.tsx")).toContain("nameWhyReady && <NameWhy trackId={detail.track.id} onChanged={() => void onSaved()}");
   });
 });
 

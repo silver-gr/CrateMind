@@ -12,6 +12,7 @@ import type { Profile, SoundCloudTrackDetail } from "../lib/types";
 import { GlossaryLink } from "./GlossaryLink";
 import { OldProfileFields } from "./OldProfileFields";
 import { ProfileSelect } from "./ProfileSelect";
+import { RatingCaption } from "./RatingCaption";
 import { FloorRiskSwitch, VoiceChips } from "./TasteOptional";
 import { TrackNotes } from "./TrackNotes";
 import { BandMeter, meterCaption } from "./ui/BandMeter";
@@ -87,9 +88,9 @@ export function DjRatingPanel({ detail, substyles, substyleInfo }: {
 
   const meter = (scale: BandScale) => (
     <div key={scale} className="min-w-0">
-      <div className="flex items-baseline justify-between gap-2">
-        <Tip text={SCALE_MEANING[scale]}><span className={CAPTION}>{SCALE_LABEL[scale]}</span></Tip>
-        <span className={cn("min-w-0 text-right text-xs", profile?.[scale] == null && hints?.[scale] ? "text-cm-faint" : "text-cm-text")}>
+      <div className="flex items-center justify-between gap-2">
+        <RatingCaption label={SCALE_LABEL[scale]} help={SCALE_MEANING[scale]} />
+        <span className={cn("min-w-0 text-right text-xs text-balance", profile?.[scale] == null && hints?.[scale] ? "text-cm-faint" : "text-cm-text")}>
           {meterCaption(scale, profile?.[scale], hints?.[scale])}
         </span>
       </div>
@@ -100,9 +101,9 @@ export function DjRatingPanel({ detail, substyles, substyleInfo }: {
 
   return (
     <GlassPanel className="min-w-0 space-y-3 p-3">
-      <SectionHeader className="mb-0" right={<GlossaryLink id="energy" />}>Αξιολόγηση track</SectionHeader>
+      <SectionHeader className="mb-1" right={<GlossaryLink id="energy" />}>Αξιολόγηση track</SectionHeader>
       <div>
-        <Tip text={STATUS_FIELD_MEANING}><span className={CAPTION}>Κατάσταση</span></Tip>
+        <RatingCaption label="Κατάσταση" help={STATUS_FIELD_MEANING} />
         <div role="group" aria-label="Κατάσταση" className="mt-1.5 flex flex-wrap justify-center gap-1.5">
           {statusValues("dj").map(s => (
             <ChoicePill key={s} {...STATUS_LOOK[s]} pressed={status === s}
@@ -113,7 +114,7 @@ export function DjRatingPanel({ detail, substyles, substyleInfo }: {
         </div>
       </div>
       <div>
-        <Tip text={ROLE_FIELD_MEANING}><span className={CAPTION}>Ρόλος στο set</span></Tip>
+        <RatingCaption label="Ρόλος στο set" help={ROLE_FIELD_MEANING} />
         <div role="group" aria-label="Ρόλος στο set" className="mt-1.5 flex flex-wrap justify-center gap-1.5">
           {ROLE_VALUES.map(code => (
             <ChoicePill key={code} {...ROLE_LOOK[code]} className="w-[98px] justify-center" pressed={roles.includes(code)}
@@ -155,7 +156,7 @@ export function DjOptionalPanel({ detail, children }: { detail: SoundCloudTrackD
 
   return (
     <GlassPanel className="min-w-0 space-y-3 p-3">
-      <SectionHeader className="mb-0">{GROUP_LABEL.optional}</SectionHeader>
+      <SectionHeader className="mb-1">{GROUP_LABEL.optional}</SectionHeader>
       <VoiceChips value={profile?.vocal_density} onWrite={write} />
       <FloorRiskSwitch profile={profile} onWrite={write} />
       {children && (

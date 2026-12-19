@@ -3,9 +3,34 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import CanonicalTrackCard from "../src/components/CanonicalTrackCard";
 import { InspectorSection } from "../src/components/InspectorSection";
+import { TrackFileFacts } from "../src/components/TrackFileFacts";
 import { TrackNotes } from "../src/components/TrackNotes";
 import { SoundCloudCard } from "../src/components/SoundCloudCard";
-import type { SoundCloudConfirmedMetadata } from "../src/lib/types";
+import { getPref, setPref } from "../src/lib/prefs";
+import type { SoundCloudConfirmedMetadata, Track } from "../src/lib/types";
+
+const file: Track = {
+  id: 21, file_name: "Paper Sea - Glass Current.flac", extension: "flac", absolute_path: "",
+  missing: false, play_count: 0,
+};
+
+test("the full filename leads the file facts, with original values and analysis below", () => {
+  const file_name = "ΜεγάλοΌνομα".repeat(12) + ".flac";
+  const html = renderToStaticMarkup(<TrackFileFacts track={{
+    ...file, file_name, original_title: "Glass Current", original_artist: "Paper Sea", bpm_grid: 146,
+  }} />);
+  const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  expect(text).toContain(`Όνομα αρχείου ${file_name} Αρχικός τίτλος Glass Current Αρχικός καλλιτέχνης Paper Sea Προέλευση BPM από το beatgrid του CrateMind`);
+  expect(html).toContain("select-text wrap-anywhere");
+  expect(html).not.toContain("truncate");
+});
+
+test("missing originals leave no blank rows and only analysis adds provenance to a tag BPM", () => {
+  const render = (fields: Partial<Track>) => renderToStaticMarkup(<TrackFileFacts track={{ ...file, ...fields }} />);
+  expect(render({ bpm: 142 }).match(/<dt\b/g)).toHaveLength(1);
+  expect(render({ bpm: 142, key_analyzed: "4B" })).toContain("Ανάλυση ήχου");
+  expect(render({ bpm_analyzed: 142, bpm_analyzed_confidence: 0.924 })).toContain("Ανάλυση ήχου (92% βεβαιότητα)");
+});
 
 const soundcloud: SoundCloudConfirmedMetadata = {
   track: {
@@ -27,6 +52,47 @@ const soundcloud: SoundCloudConfirmedMetadata = {
     reasons: ["local:9 ↔ soundcloud:7"],
   },
 };
+
+const inspectorSource = (snapshot: SoundCloudConfirmedMetadata | null) =>
+  renderToStaticMarkup(<SoundCloudCard embedded soundcloud={snapshot} candidates={[]} fallbackSeed={9} />);
+
+test("the centered SoundCloud card stays out of collections with no SoundCloud history", () => {
+  const previous = getPref("hasSoundCloud");
+  try {
+    setPref("hasSoundCloud", false);
+    expect(inspectorSource(null)).toBe("");
+    setPref("hasSoundCloud", true);
+    const empty = inspectorSource(null);
+    expect(empty).toContain("glass ");
+    expect(empty).toContain("justify-center");
+    expect(empty).toContain("Χωρίς συνδεδεμένη πηγή SoundCloud");
+    expect(empty).not.toContain("<details");
+  } finally {
+    setPref("hasSoundCloud", previous);
+  }
+});
+
+test("the centered link and availability precede the collapsed SoundCloud facts", () => {
+  const html = inspectorSource({ ...soundcloud, track: {
+    ...soundcloud.track, full_duration_ms: 375000, duration_ms: 30000, likes_count: 0, liked_by_me: false,
+  } });
+  const [header, disclosure] = html.split("<details");
+  expect(header).toContain("glass ");
+  expect(header).toContain("justify-center");
+  expect(header).toContain(`href="${soundcloud.track.permalink_url}"`);
+  expect(header).toContain("Άνοιγμα στο SoundCloud");
+  expect(header).toContain("Διαθέσιμο");
+  expect(html).not.toMatch(/<details[^>]*\sopen(?:\s|=|>)/);
+  const text = disclosure.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  for (const pair of [
+    "Αρχικός τίτλος RAW_UPLOAD_TITLE_150BPM", "Λογαριασμός ανάρτησης Label Account", "Διάρκεια 6:15",
+    "Στα αγαπημένα Όχι στο στιγμιότυπο", "Μου αρέσει 0", "Σχόλια μη διαθέσιμο",
+    "Τρόπος επιβεβαίωσης Κανονική ταυτότητα CrateMind", "Βαθμός αντιστοίχισης 98.0/100",
+  ]) expect(text).toContain(pair);
+  const offline = inspectorSource({ ...soundcloud, track: { ...soundcloud.track, available: false, permalink_url: null } });
+  expect(offline).toContain("Μη διαθέσιμο");
+  expect(offline).not.toContain("<a ");
+});
 
 test("SoundCloud puts the clean identity first and keeps raw evidence collapsed", () => {
   const html = renderToStaticMarkup(<SoundCloudCard soundcloud={soundcloud} candidates={[]} fallbackSeed={9} />);

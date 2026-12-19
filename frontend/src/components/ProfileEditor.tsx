@@ -23,16 +23,17 @@ import { KeyLabel, KeyPill } from "./ui/KeyBadge";
 import { InspectorSection } from "./InspectorSection";
 import { SoundCloudCard } from "./SoundCloudCard";
 import CanonicalTrackCard from "./CanonicalTrackCard";
+import { TrackFileFacts } from "./TrackFileFacts";
 import { TrackNotes } from "./TrackNotes";
 import { DjOptionalPanel, DjRatingPanel } from "./DjRatingPanel";
 import { MeasuredFactChips } from "./MeasuredFacts";
 import { SoundFamilyChip } from "./SoundFamilyChip";
 import { usePref } from "../lib/prefs";
-import { keyColor, keyFromAnalysis, keySourceText, shownKey } from "../lib/camelot";
+import { keyColor, keySourceText, shownKey } from "../lib/camelot";
 import { KeyPicker } from "./KeyPicker";
 import { bpmColor } from "../lib/bpmColor";
 import { BpmOctaveButtons } from "./BpmOctaveButtons";
-import { effectiveBpm, bpmSource, bpmDescription } from "../lib/tempo";
+import { effectiveBpm, bpmDescription } from "../lib/tempo";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import { Tip } from "./ui/tooltip";
@@ -46,6 +47,7 @@ import {
   Loader2,
   X,
   ChevronRight,
+  FolderOpen,
   Workflow,
   Ear,
 } from "../lib/icons";
@@ -153,7 +155,6 @@ export default function ProfileEditor({
   const title = detail.track.title || detail.track.file_name;
   const artist = detail.track.artist || "Άγνωστος καλλιτέχνης";
   const bpm = effectiveBpm(detail.track);
-  const tempoSource = bpmSource(detail.track);
   const axes = numFields();
   const secondaryAxes = axes.slice(4);
   const tagCount = detail.tags.length;
@@ -489,50 +490,30 @@ export default function ProfileEditor({
           <DjOptionalPanel detail={detail}>{tagsBlock}</DjOptionalPanel>
         )}
 
-        <GlassPanel className="min-w-0 space-y-3 p-3 text-xs text-cm-muted">
-          <SectionHeader className="mb-0">Στοιχεία αρχείου</SectionHeader>
-          <dl className="space-y-1 wrap-anywhere">
-            {((tempoSource != null && tempoSource !== "metadata") || keyFromAnalysis(detail.track)) && (
-              <div>
-                <dt className="text-cm-faint">Προέλευση</dt>
-                <dd>
-                  {tempoSource && tempoSource !== "metadata" && tempoSource !== "local" ? bpmDescription(detail.track) : "Ανάλυση ήχου"}
-                  {tempoSource === "local" && detail.track.bpm_analyzed_confidence
-                    ? ` (${Math.round(detail.track.bpm_analyzed_confidence * 100)}% βεβαιότητα)`
-                    : ""}
-                </dd>
-              </div>
+        <GlassPanel className="grid min-w-0 grid-cols-1 gap-3 p-3 text-ui wrap-anywhere text-cm-text">
+          <div className="space-y-2.5">
+            <h2 className="text-sm font-semibold">Στοιχεία αρχείου</h2>
+            <TrackFileFacts track={detail.track} />
+            {capabilities.native_dialogs && (
+              <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => {
+                void nativeAction("reveal_path", { track_id: detail.track.id }).catch(error => toast.error((error as Error).message));
+              }}>
+                <FolderOpen aria-hidden="true" />
+                Εμφάνιση στον φάκελο
+              </Button>
             )}
-            <div>
-              <dt className="text-cm-faint">Όνομα αρχείου</dt>
-              <dd>{detail.track.file_name}</dd>
-            </div>
-            {detail.track.original_title && (
-              <div>
-                <dt className="text-cm-faint">Αρχικός τίτλος</dt>
-                <dd>{detail.track.original_title}</dd>
-              </div>
-            )}
-            {detail.track.original_artist && (
-              <div>
-                <dt className="text-cm-faint">Αρχικός καλλιτέχνης</dt>
-                <dd>{detail.track.original_artist}</dd>
-              </div>
-            )}
-          </dl>
-          {nameWhyReady && <NameWhy trackId={detail.track.id} onChanged={() => void onSaved()} />}
-          {capabilities.native_dialogs && <Button variant="outline" size="sm" className="w-full" onClick={() => {
-            void nativeAction("reveal_path", { track_id: detail.track.id }).catch(error => toast.error((error as Error).message));
-          }}>Εμφάνιση στον φάκελο</Button>}
+          </div>
+          {nameWhyReady && <NameWhy trackId={detail.track.id} onChanged={() => void onSaved()} className="border-t border-cm-border pt-3 empty:hidden" />}
           {detail.canonical && <CanonicalTrackCard value={detail.canonical} soundcloud={detail.soundcloud} />}
-          <SoundCloudCard
-            embedded
-            soundcloud={detail.soundcloud}
-            candidates={detail.soundcloud_candidates}
-            fallbackSeed={detail.track.id}
-            onReview={hasProviderWorkflows(capabilities) ? onReviewSoundCloud : undefined}
-          />
         </GlassPanel>
+
+        <SoundCloudCard
+          embedded
+          soundcloud={detail.soundcloud}
+          candidates={detail.soundcloud_candidates}
+          fallbackSeed={detail.track.id}
+          onReview={hasProviderWorkflows(capabilities) ? onReviewSoundCloud : undefined}
+        />
       </div>
       {therapy && (footerTarget ? createPortal(saveBlock, footerTarget) : <div className="pt-1">{saveBlock}</div>)}
     </div>

@@ -72,7 +72,9 @@ In the «Track» column on the right, the «Αξιολόγηση track» (Track 
 - **Darkness** («Σκοτεινότητα») in five bands: καθόλου (none), λίγο (a little), αρκετό (quite), πολύ (very), βαθύ σκοτάδι (deep dark).
 - **Melody** («Μελωδία») in three bands: υφή (texture), μοτίβα (motifs), μελωδικό (melodic).
 
-Every press is saved at once, with no save button, and a message at the bottom right has «Αναίρεση» (Undo). A press on the band that is already lit clears the rating. Open «Λεπτομέρειες» (Details) for «Προαιρετικά» (Optional: «Φωνή» (Voice), «Ρίσκο για το floor» (Floor risk), tags and notes) and «Στοιχεία αρχείου» (File information). Details starts closed and remembers your choice on this device.
+Hover over the ⓘ before a field name to see what it means, or click it to keep the explanation open. Press Esc to close it. Each rating change saves immediately, with «Αναίρεση» (Undo) in the message at the bottom right. Press the lit band again to clear the rating.
+
+Open «Λεπτομέρειες» (Details) for «Προαιρετικά» (Optional), including «Φωνή» (Voice), «Ρίσκο για το floor» (Floor risk), tags and notes, and «Στοιχεία αρχείου» (File information). If the track has a SoundCloud match, the card below shows the link and availability. Expand «Στοιχεία πηγής» (Source details) to see statistics and how the match was made. Details starts closed and remembers your choice on this device.
 
 **Fast, with the keyboard:** «Χαρακτηρισμός tracks» (Track tagging; «Αξιολόγηση», Rating, in the navigation bar) hands you tracks one at a time, in queues such as «Χωρίς χαρακτηρισμό» (Untagged) and «Παιγμένα χωρίς ενέργεια» (Played without energy). Open the same queue with «Χαρακτηρισμός tracks δίπλα στα Αρχεία» (Tag tracks beside Files) in the vertical bar. While the queue is visible beside the table, J / K and the controller browse knob move through the queue, the pads rate as on the standalone page, and plays are excluded from «Ιστορικό» (History). Logging resumes when the split is too narrow to show or is closed.
 

@@ -8,7 +8,7 @@ import * as fastRating from "../src/lib/fastRating";
 import { floorRiskAction, voiceAction } from "../src/lib/fastRating";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 import { bandAction, roleAction } from "../src/lib/tagKeys";
-import { STATUS_MEANING } from "../src/lib/tasteProfile";
+import { ROLE_FIELD_MEANING, SCALE_MEANING, STATUS_FIELD_MEANING, STATUS_MEANING, VOICE_FIELD_MEANING } from "../src/lib/tasteProfile";
 import type { Profile, SoundCloudTrackDetail } from "../src/lib/types";
 
 const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
@@ -24,11 +24,11 @@ function detail(profile: Partial<Profile> | null, track: Record<string, unknown>
   } as unknown as SoundCloudTrackDetail;
 }
 
-const render = (profile: Partial<Profile> | null, track?: Record<string, unknown>) => renderToString(
+const render = (profile: Partial<Profile> | null, track?: Record<string, unknown>, substyleInfo?: { goa: { bpm: string; description: string } }) => renderToString(
   <MemoryRouter>
     <TooltipProvider>
       {/* In the inspector's order: the rating card, then the optional card. */}
-      <DjRatingPanel detail={detail(profile, track)} substyles={["goa", "forest"]} />
+      <DjRatingPanel detail={detail(profile, track)} substyles={["goa", "forest"]} substyleInfo={substyleInfo} />
       <DjOptionalPanel detail={detail(profile, track)} />
     </TooltipProvider>
   </MemoryRouter>,
@@ -51,6 +51,33 @@ describe("the DJ inspector's rating panel", () => {
     }
     expect(html).toContain("Τι σημαίνει;");
     expect(html.match(/Τι σημαίνει;/g)).toHaveLength(1);
+  });
+
+  test("an info button precedes each caption with help and keeps its existing explanation", () => {
+    const html = render(null);
+    const fields = [
+      ["Κατάσταση", STATUS_FIELD_MEANING], ["Ρόλος στο set", ROLE_FIELD_MEANING],
+      ["Ενέργεια", SCALE_MEANING.energy], ["Σκοτεινότητα", SCALE_MEANING.darkness],
+      ["Μελωδία", SCALE_MEANING.melody], ["Φωνή", VOICE_FIELD_MEANING],
+    ];
+    for (const [label, help] of fields) {
+      const button = html.match(new RegExp(`<button[^>]*aria-label="Πληροφορίες για «${label}»"[^>]*>.*?</button>`))?.[0] ?? "";
+      expect(button).toContain('type="button"');
+      expect(button).toContain('aria-haspopup="dialog"');
+      expect(button).toContain('aria-expanded="false"');
+      expect(button).toContain('data-local-space="true"');
+      expect(button).toContain(`data-tip="${help}"`);
+      expect(button).toMatch(new RegExp(`<svg[^>]*tabler-icon-info-circle.*?</svg><span[^>]*>${label}</span>`));
+    }
+    expect(html.match(/aria-label="Πληροφορίες για «/g)).toHaveLength(fields.length);
+  });
+
+  test("sub-genre help is a separate button before the combobox's label", () => {
+    const html = render(null, undefined, { goa: { bpm: "135–150", description: "Δοκιμαστική περιγραφή." } });
+    const helpAndLabel = html.match(/<button[^>]*aria-label="Πληροφορίες για «Υποείδος»"[^>]*>.*?<\/button><label for="([^"]+)"[^>]*>Υποείδος<\/label>/);
+    expect(helpAndLabel).not.toBeNull();
+    const combobox = html.match(/<button[^>]*role="combobox"[^>]*>/)?.[0];
+    expect(combobox).toContain(`id="${helpAndLabel?.[1]}"`);
   });
 
   test("four status pills with their meanings, and a stored offered status is pressed", () => {

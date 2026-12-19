@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { isDesktopRuntime } from "../lib/desktopRuntime";
 import { usePref } from "../lib/prefs";
 import type {
@@ -8,6 +8,8 @@ import type {
   SoundCloudTrackSnapshot,
 } from "../lib/types";
 import { Link2, Radio } from "../lib/icons";
+import { InspectorSection } from "./InspectorSection";
+import { FileFact } from "./TrackFileFacts";
 import { Artwork } from "./ui/Artwork";
 import { GlassPanel } from "./ui/GlassPanel";
 import { NumberCount } from "./ui/NumberCount";
@@ -29,6 +31,10 @@ function formatDate(value?: string | null) {
 function formatConfidence(value: number) {
   const percent = value <= 1 ? value * 100 : value;
   return `${percent.toFixed(percent % 1 === 0 ? 0 : 1)}%`;
+}
+
+function matchConfidence(match: SoundCloudMatch) {
+  return match.method === "canonical_recording" ? `${match.confidence.toFixed(1)}/100` : formatConfidence(match.confidence);
 }
 
 function ProviderArtwork({ snapshot, fallbackSeed }: {
@@ -77,27 +83,43 @@ function TrackIdentity({ track }: { track: SoundCloudTrackSnapshot }) {
   );
 }
 
-function SourceDetails({ rawTitle, method, reasons, children }: {
-  rawTitle: SoundCloudTrackSnapshot["title"];
-  method?: SoundCloudMatch["method"];
-  reasons: string[];
-  children?: ReactNode;
+function SourceDetails({ track, match, reasons = match?.reasons ?? [], embedded = false }: {
+  track: SoundCloudTrackSnapshot;
+  match?: SoundCloudMatch;
+  reasons?: string[];
+  /** The inspector keeps all source data inside the disclosure. The full card already shows the stats above it. */
+  embedded?: boolean;
 }) {
-  if (!rawTitle && !method && !reasons.length && !children) return null;
+  if (!track.title && !match?.method && !reasons.length && !embedded) return null;
   return (
-    <details className="mt-2 text-xs text-cm-muted">
-      <summary className="cursor-pointer">Στοιχεία πηγής</summary>
-      {children}
-      <div className="mt-2 space-y-1 wrap-anywhere text-2xs leading-snug">
-        {rawTitle && <p>Αρχικός τίτλος · {rawTitle}</p>}
-        {method && <p>Τρόπος επιβεβαίωσης · {matchMethodLabels.get(method) ?? "Σύνδεση SoundCloud"}</p>}
+    <InspectorSection title="Στοιχεία πηγής">
+      <div className="space-y-2.5 text-ui wrap-anywhere text-cm-text">
+        {(track.title || embedded) && (
+          <dl className="space-y-1.5">
+            {track.title && <FileFact label="Αρχικός τίτλος">{track.title}</FileFact>}
+            {embedded && (
+              <>
+                {track.uploader_username && <FileFact label="Λογαριασμός ανάρτησης">{track.uploader_username}</FileFact>}
+                <FileFact label="Είδος">{track.genre || "χωρίς είδος"}</FileFact>
+                <FileFact label="Διάρκεια">{formatDuration(track.full_duration_ms ?? track.duration_ms)}</FileFact>
+              </>
+            )}
+          </dl>
+        )}
+        {embedded && <TrackStats track={track} />}
+        {match && (
+          <dl className="space-y-1.5">
+            {match.method && <FileFact label="Τρόπος επιβεβαίωσης">{matchMethodLabels.get(match.method) ?? "Σύνδεση SoundCloud"}</FileFact>}
+            {embedded && <FileFact label="Βαθμός αντιστοίχισης">{matchConfidence(match)}</FileFact>}
+          </dl>
+        )}
         {reasons.length > 0 && (
-          <ul className="list-disc space-y-1 pl-4 text-cm-faint">
+          <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-cm-muted">
             {reasons.map((reason) => <li key={reason}>{reason}</li>)}
           </ul>
         )}
       </div>
-    </details>
+    </InspectorSection>
   );
 }
 
@@ -113,23 +135,21 @@ function TrackFacts({ track }: { track: SoundCloudTrackSnapshot }) {
 
 function TrackStats({ track }: { track: SoundCloudTrackSnapshot }) {
   return (
-    <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-y border-cm-line/20 py-3 text-2xs">
-      <div><span className="text-cm-faint">Ανέβηκε</span><p className="text-cm-text">{formatDate(track.display_date ?? track.created_at)}</p></div>
-      <div><span className="text-cm-faint">Στα αγαπημένα</span><p className="text-cm-text">{track.liked_by_me === true ? "Ναι" : track.liked_by_me === false ? "Όχι στο στιγμιότυπο" : formatDate(track.liked_at)}</p>{track.liked_by_me && track.liked_at && <p>{formatDate(track.liked_at)}</p>}</div>
+    <dl className="mt-2.5 space-y-1.5 border-y border-cm-border py-2.5">
+      <FileFact label="Ανέβηκε">{formatDate(track.display_date ?? track.created_at)}</FileFact>
+      <FileFact label="Στα αγαπημένα">
+        {track.liked_by_me === true ? "Ναι" : track.liked_by_me === false ? "Όχι στο στιγμιότυπο" : formatDate(track.liked_at)}
+        {track.liked_by_me && track.liked_at && <> · {formatDate(track.liked_at)}</>}
+      </FileFact>
       {[
         { label: "Μου αρέσει", value: track.likes_count },
         { label: "Κοινοποιήσεις", value: track.reposts_count },
         { label: "Ακροάσεις", value: track.playback_count },
         { label: "Σχόλια", value: track.comment_count },
       ].map(({ label, value }) => (
-        <div key={label}>
-          <span className="text-cm-faint">{label}</span>
-          <p className="font-mono text-cm-text">
-            {value == null ? "μη διαθέσιμο" : <NumberCount value={value} />}
-          </p>
-        </div>
+        <FileFact key={label} label={label}>{value == null ? "μη διαθέσιμο" : <NumberCount value={value} />}</FileFact>
       ))}
-    </div>
+    </dl>
   );
 }
 
@@ -161,7 +181,7 @@ function PendingCandidate({ candidate, fallbackSeed, onReview }: {
             Άνοιγμα ελέγχου SoundCloud
           </button>
         )}
-        <SourceDetails rawTitle={track.title} reasons={candidate.reasons} />
+        <SourceDetails track={track} reasons={candidate.reasons} />
       </div>
     </div>
   );
@@ -190,10 +210,10 @@ export function SoundCloudCard({
   if (embedded && !soundcloud) {
     if (!hasSoundCloud) return null; // a library with no SoundCloud record at all says nothing about it
     return (
-      <div className="flex items-center gap-1.5 text-xs text-cm-muted">
-        <Radio aria-hidden="true" className="h-4 w-4 shrink-0 text-cm-faint" />
-        Χωρίς συνδεδεμένη πηγή SoundCloud
-      </div>
+      <GlassPanel className="@container/soundcloud flex min-w-0 items-center justify-center gap-1.5 p-3 text-center text-ui text-cm-muted">
+        <Radio aria-hidden="true" className="size-4 shrink-0" />
+        <span className="text-balance @max-[248px]/soundcloud:text-xs">Χωρίς συνδεδεμένη πηγή SoundCloud</span>
+      </GlassPanel>
     );
   }
 
@@ -220,39 +240,31 @@ export function SoundCloudCard({
 
   const { track, match } = soundcloud;
   const availability = (
-    <SmartChip tone={track.available ? "cyan" : "muted"}>
+    <SmartChip tone={track.available ? "cyan" : "muted"} className="@max-[280px]/soundcloud:px-2">
       {track.available ? "Διαθέσιμο" : "Μη διαθέσιμο"}
     </SmartChip>
   );
-  const confidence = match.method === "canonical_recording" ? `${match.confidence.toFixed(1)}/100` : formatConfidence(match.confidence);
   const link = track.permalink_url && (
     <a
       href={track.permalink_url}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-1 text-xs font-medium text-cm-cyan transition hover:text-cm-blue"
+      className="inline-flex min-h-6 items-center gap-1 text-ui font-medium text-cm-cyan underline-offset-2 hover:underline @max-[280px]/soundcloud:text-xs"
     >
-      <Link2 aria-hidden="true" className="h-3 w-3" />
+      <Link2 aria-hidden="true" className="size-3.5 shrink-0" />
       Άνοιγμα στο SoundCloud
     </a>
   );
 
   if (embedded) {
     return (
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {link || <span className="text-xs font-medium text-cm-text">SoundCloud</span>}
+      <GlassPanel className="@container/soundcloud min-w-0 divide-y divide-cm-border">
+        <div className="flex flex-wrap items-center justify-center gap-1.5 px-2 py-3 text-center">
+          {link || <span className="text-ui font-semibold text-cm-text">SoundCloud</span>}
           {availability}
         </div>
-        <SourceDetails rawTitle={track.title} method={match.method} reasons={match.reasons}>
-          <TrackFacts track={track} />
-          <TrackStats track={track} />
-          <p className="mt-2 text-2xs">Βαθμός αντιστοίχισης · {confidence}</p>
-          {track.uploader_username && (
-            <p className="mt-1 break-words text-2xs">Λογαριασμός ανάρτησης · {track.uploader_username}</p>
-          )}
-        </SourceDetails>
-      </div>
+        <SourceDetails track={track} match={match} embedded />
+      </GlassPanel>
     );
   }
 
@@ -262,7 +274,7 @@ export function SoundCloudCard({
         <SectionHeader>SoundCloud</SectionHeader>
         <div className="mb-3 flex shrink-0 flex-wrap justify-end gap-1.5">
           {availability}
-          <SmartChip tone="chartreuse">{confidence}</SmartChip>
+          <SmartChip tone="chartreuse">{matchConfidence(match)}</SmartChip>
         </div>
       </div>
 
@@ -276,7 +288,7 @@ export function SoundCloudCard({
       </div>
 
       <TrackStats track={track} />
-      <SourceDetails rawTitle={track.title} method={match.method} reasons={match.reasons} />
+      <SourceDetails track={track} match={match} />
     </GlassPanel>
   );
 }

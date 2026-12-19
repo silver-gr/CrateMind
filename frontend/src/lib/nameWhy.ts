@@ -74,11 +74,11 @@ export function noRowText(why: Pick<NameWhy, "raw">): string {
 /** The raw tags as label/value lines; album and track number only when the file has them. */
 export function rawLines(raw: NameWhy["raw"]): { label: string; value: string }[] {
   const lines = [
-    { label: "Tag καλλιτέχνη", value: raw.artist?.trim() || "—" },
-    { label: "Tag τίτλου", value: raw.title?.trim() || "—" },
+    { label: "Καλλιτέχνης", value: raw.artist?.trim() || "—" },
+    { label: "Τίτλος", value: raw.title?.trim() || "—" },
   ];
-  if (raw.album?.trim()) lines.push({ label: "Tag άλμπουμ", value: raw.album.trim() });
-  if (raw.track_no?.trim()) lines.push({ label: "Tag αριθμού κομματιού", value: raw.track_no.trim() });
+  if (raw.album?.trim()) lines.push({ label: "Άλμπουμ", value: raw.album.trim() });
+  if (raw.track_no?.trim()) lines.push({ label: "Αριθμός κομματιού", value: raw.track_no.trim() });
   return lines;
 }
 

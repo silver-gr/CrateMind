@@ -5,10 +5,10 @@ import {
   floorRisk, floorRiskFromWeirdness, floorRiskInheritedText, voiceChip, type VoiceValue,
 } from "../lib/tasteProfile";
 import type { Profile } from "../lib/types";
+import { RatingCaption } from "./RatingCaption";
 import { SmartChip } from "./ui/SmartChip";
 import { VOICE_TONE } from "../lib/roleLook";
 import { Switch } from "./ui/switch";
-import { Tip } from "./ui/tooltip";
 
 /** A press on a voice chip: the lit one is taken away, another replaces it. */
 export function voicePress(stored: string | null | undefined, voice: VoiceValue): TagKeyAction {
@@ -19,7 +19,7 @@ export function voicePress(stored: string | null | undefined, voice: VoiceValue)
 export function VoiceChips({ value, onWrite }: { value: string | null | undefined; onWrite: (action: TagKeyAction) => void }) {
   return (
     <div>
-      <Tip text={VOICE_FIELD_MEANING}><span className="micro-caption text-cm-faint">Φωνή</span></Tip>
+      <RatingCaption label="Φωνή" help={VOICE_FIELD_MEANING} />
       <div role="group" aria-label="Φωνή" className="mt-1.5 flex flex-wrap justify-center gap-1.5">
         {VOICE_VALUES.map(voice => (
           <SmartChip key={voice} tone={VOICE_TONE[voice]} active={value === voice} pressed={value === voice}
