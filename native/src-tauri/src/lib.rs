@@ -343,6 +343,17 @@ fn window_material(arguments: &serde_json::Value) -> Result<bool, String> {
     arguments.get("sidebar").and_then(|v| v.as_bool()).ok_or_else(|| "Μη έγκυρο υλικό παραθύρου".to_string())
 }
 
+/// `set_window_theme`'s one argument: the appearance the window takes, or None to follow the system's.
+fn window_theme(arguments: &serde_json::Value) -> Result<Option<tauri::Theme>, String> {
+    native_actions::strict_keys(arguments, &["theme"])?;
+    match arguments.get("theme").and_then(|v| v.as_str()) {
+        Some("light") => Ok(Some(tauri::Theme::Light)),
+        Some("dark") => Ok(Some(tauri::Theme::Dark)),
+        Some("system") => Ok(None),
+        _ => Err("Μη έγκυρο θέμα παραθύρου".to_string()),
+    }
+}
+
 /// A macOS material (the blurred desktop; FullScreenUI, which lets more of the desktop's colour through than the
 /// sidebar material it replaced, the owner's choice of 2026-12-03; the switch keeps its first name, `sidebar`) behind
 /// the whole page, or none. The webview already draws no
@@ -768,6 +779,12 @@ pub fn run() {
                                     let _ = running.send(&native_actions::result_record(&id, result));
                                     continue;
                                 }
+                                if action == "set_window_theme" {
+                                    // Answered at once and never focuses the window.
+                                    let result = window_theme(&arguments).and_then(|theme| window.set_theme(theme).map_err(|e| e.to_string())).map(|_| (false, serde_json::Value::Null));
+                                    let _ = running.send(&native_actions::result_record(&id, result));
+                                    continue;
+                                }
                                 if action == "visuals_window" {
                                     // Answered at once and never focuses main.
                                     let app = window.app_handle();
@@ -868,9 +885,19 @@ pub fn run() {
 mod tests {
     use super::{
         check_now_arguments, install_busy, install_question, menu_screens, menu_script, quit_needs_confirmation,
-        splash_origin, splash_size, startup_url_for, visuals_ask, visuals_fullscreen_script, visuals_url, Quit,
+        splash_origin, splash_size, startup_url_for, visuals_ask, visuals_fullscreen_script, visuals_url, window_theme, Quit,
         VisualsAsk, BASE_SCREENS, LOADED_JS, PLAYING_JS, SPLASH_SIZE, SPLASH_SIZE_LARGE,
     };
+    #[test]
+    fn the_window_theme_is_light_dark_or_the_systems() {
+        assert_eq!(window_theme(&serde_json::json!({"theme": "light"})), Ok(Some(tauri::Theme::Light)));
+        assert_eq!(window_theme(&serde_json::json!({"theme": "dark"})), Ok(Some(tauri::Theme::Dark)));
+        assert_eq!(window_theme(&serde_json::json!({"theme": "system"})), Ok(None));
+        for bad in [serde_json::json!({}), serde_json::json!({"theme": "sepia"}), serde_json::json!({"theme": null}),
+            serde_json::json!({"theme": "dark", "window": "main"}), serde_json::json!(null)] {
+            assert!(window_theme(&bad).is_err(), "{bad}");
+        }
+    }
     #[test]
     fn the_visuals_window_action_takes_exactly_one_of_three_shapes() {
         assert_eq!(visuals_ask(&serde_json::json!({"open": true})), Ok(VisualsAsk::Open));

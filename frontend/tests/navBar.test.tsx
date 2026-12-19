@@ -445,4 +445,12 @@ describe("see-through (the Mac app, wherever the nav bar stands)", () => {
     expect(read("../../native/src-tauri/src/lib.rs")).toContain('native_actions::strict_keys(arguments, &["sidebar"])?;');
     expect(read("../../backend/app/desktop_runtime/native_actions.py")).toContain('elif req.action == "set_window_material":');
   });
+  test("the window takes the stored theme choice, so its material matches the app («Σύστημα» lets it go)", () => {
+    const hook = read("../src/lib/seeThrough.ts");
+    expect(hook).toContain("const [choice] = useThemeChoice();");
+    expect(hook).toContain('nativeAction("set_window_theme", { theme: choice })');
+    expect(read("../src/components/layout/AppShell.tsx")).toContain("  useNativeWindowTheme();");
+    expect(read("../../native/src-tauri/src/lib.rs")).toContain('if action == "set_window_theme" {');
+    expect(read("../../backend/app/desktop_runtime/native_actions.py")).toContain('elif req.action == "set_window_theme":');
+  });
 });

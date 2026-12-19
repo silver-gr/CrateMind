@@ -262,6 +262,17 @@ def test_window_material_takes_one_switch_and_nothing_else():
     assert len(protocol.calls) == 2
 
 
+def test_window_theme_takes_one_of_three_choices_and_nothing_else():
+    c, protocol = client()
+    for theme in ("light", "dark", "system"):
+        assert c.post("/api/desktop/native-actions", json={"action": "set_window_theme", "arguments": {"theme": theme}}).status_code == 200
+    assert protocol.calls == [("set_window_theme", {"theme": theme}) for theme in ("light", "dark", "system")]
+    for arguments in ({}, {"theme": "sepia"}, {"theme": None}, {"theme": True}, {"theme": ["dark"]}, {"theme": "dark", "window": "main"}):
+        response = c.post("/api/desktop/native-actions", json={"action": "set_window_theme", "arguments": arguments})
+        assert response.status_code == 422, arguments
+    assert len(protocol.calls) == 3
+
+
 def test_reveal_export_takes_a_plain_file_name_or_the_folder_itself(tmp_path, monkeypatch):
     """v1.0 audit, should 12: the export folder opens from Settings and from an export's toast; the page never names a path."""
     import app.config as cfg

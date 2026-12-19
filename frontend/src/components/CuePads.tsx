@@ -122,8 +122,8 @@ export function CuePads({ deck, trackId, state, slots, canCapture, canSeek, onCa
                     <span className="text-[9px] font-medium leading-none text-cm-muted">{index + 1}</span>
                     <span data-cue-section-label className={cn("w-full truncate font-semibold leading-tight text-cm-text", compact ? "text-[clamp(10px,16cqw,13px)]" : "text-xs")}>{ghost.label}</span>
                   </span>
-                  <span data-cue-preview-transport className="flex h-5 w-full shrink-0 items-center gap-1.5 border-t border-[var(--pad-color)]/25 bg-[color-mix(in_srgb,var(--pad-color)_20%,#12161c)] px-2 text-white/90 @max-4xl/player:px-1.5">
-                    <Play aria-hidden className="size-3 shrink-0 text-[color-mix(in_srgb,var(--pad-color)_35%,white)]" />
+                  <span data-cue-preview-transport className="flex h-5 w-full shrink-0 items-center gap-1.5 border-t border-[var(--pad-color)]/25 bg-[color-mix(in_srgb,var(--pad-color)_20%,var(--cm-bg))] px-2 text-cm-text @max-4xl/player:px-1.5">
+                    <Play aria-hidden className="size-3 shrink-0 text-[color-mix(in_srgb,var(--pad-color)_35%,var(--cm-text))]" />
                     <span className="font-mono text-[10px] leading-none tabular-nums">{formatClock(ghost.time_s)}</span>
                   </span>
                 </> : compact ? <>

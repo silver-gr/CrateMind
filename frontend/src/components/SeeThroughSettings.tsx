@@ -2,10 +2,10 @@ import { SettingRow, SettingsCard } from "./settings/SettingRow";
 import { Button } from "./ui/button";
 import { Slider } from "./ui/slider";
 import { Tip } from "./ui/tooltip";
-import { RotateCcw } from "../lib/icons";
+import { RotateCcw, TriangleAlert } from "../lib/icons";
 import { getPref, setPref, usePref } from "../lib/prefs";
 import { holdSeeThroughTuning, useSeeThroughOn } from "../lib/seeThrough";
-import { SEE_THROUGH_DEFAULTS, SOLID_MAX, type SeeThroughLevels } from "../lib/seeThroughLevels";
+import { SEE_THROUGH_DEFAULTS, SOLID_MAX, readabilityWarnings, type SeeThroughLevels } from "../lib/seeThroughLevels";
 
 type Row = { key: keyof SeeThroughLevels; label: string; help: string; max?: number };
 
@@ -34,12 +34,17 @@ function resetLevel(key: keyof SeeThroughLevels) {
   setPref("seeThrough", { ...getPref("seeThrough"), [key]: SEE_THROUGH_DEFAULTS[key] });
 }
 
-function LevelRow({ row, value }: { row: Row; value: number }) {
+function LevelRow({ row, value, warning }: { row: Row; value: number; warning?: string }) {
   const text = `${value}%`;
   const fallback = SEE_THROUGH_DEFAULTS[row.key];
   const isDefault = value === fallback;
   return (
-    <SettingRow label={row.label} help={row.help}>
+    <SettingRow label={row.label} help={warning ? <>
+      {row.help}
+      <span data-readability-warning className="mt-1 flex items-start gap-1.5 text-cm-amber">
+        <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />{warning}
+      </span>
+    </> : row.help}>
       <div className="flex w-69 items-center gap-3">
         {/* Each move is written at once: the window behind changes as the slider moves (its overlay steps aside meanwhile). */}
         <Slider min={0} max={row.max ?? 100} step={1} value={[value]} aria-label={row.label} aria-valuetext={text}
@@ -66,6 +71,7 @@ export function SeeThroughSettings() {
   const [levels] = usePref("seeThrough");
   const on = useSeeThroughOn();
   const rows = on ? [...SEE_THROUGH_ROWS, CLEAR_LANES_ROW] : [CLEAR_LANES_ROW];
+  const warnings = on ? readabilityWarnings(levels) : {};
   const changed = rows.some(row => levels[row.key] !== SEE_THROUGH_DEFAULTS[row.key]);
   const reset = () => {
     const next = { ...getPref("seeThrough") };
@@ -79,7 +85,7 @@ export function SeeThroughSettings() {
         ? "Πόσο αφήνει να φανεί η επιφάνεια εργασίας κάθε μέρος του παραθύρου: 0% συμπαγές, 100% εντελώς διάφανο. Αλλάζει όσο σέρνεις."
         : "0% συμπαγές, 100% εντελώς διάφανο."}
       action={changed ? <Button variant="ghost" size="sm" onClick={reset}>Επαναφορά</Button> : undefined}>
-      {rows.map(row => <LevelRow key={row.key} row={row} value={levels[row.key]} />)}
+      {rows.map(row => <LevelRow key={row.key} row={row} value={levels[row.key]} warning={warnings[row.key]} />)}
     </SettingsCard>
   );
 }

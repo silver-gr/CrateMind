@@ -174,6 +174,10 @@ def native_action(req: NativeAction, request: Request):
         # The macOS sidebar blur behind the page, for the see-through nav strip (frontend lib/seeThrough.ts).
         if set(arguments) != {"sidebar"} or type(arguments["sidebar"]) is not bool:
             raise HTTPException(422, "Μη έγκυρο υλικό παραθύρου.")
+    elif req.action == "set_window_theme":
+        # The app's theme choice as the Mac window's appearance, which its material follows (frontend lib/seeThrough.ts).
+        if set(arguments) != {"theme"} or arguments["theme"] not in ("light", "dark", "system"):
+            raise HTTPException(422, "Μη έγκυρο θέμα παραθύρου.")
     elif req.action == "visuals_window":
         # «Οπτικά» in a window of its own (frontend lib/visualsWindow.ts): open it, close it, or set its full screen.
         # Exactly one of the three; the shell checks it again and builds the window itself (the page names no address).

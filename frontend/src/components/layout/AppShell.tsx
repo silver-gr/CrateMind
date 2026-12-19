@@ -56,7 +56,7 @@ import { useDeckRescue } from "../../lib/useDeckRescue";
 import { useAnalyzeOnLoad } from "../../lib/useAnalyzeOnLoad";
 import { PageMark } from "./PageMark";
 import { useAnyWindowOpen } from "../../lib/openWindows";
-import { useSeeThroughChrome, useSeeThroughLevels, watchDockCorners } from "../../lib/seeThrough";
+import { useNativeWindowTheme, useSeeThroughChrome, useSeeThroughLevels, watchDockCorners } from "../../lib/seeThrough";
 import { LAYOUT_MOVED, watchSeeThroughShapes } from "../../lib/seeThroughShapes";
 import { useRestoreOutcome } from "../../lib/useRestoreOutcome";
 import { useLaunchBackupWarning } from "../../lib/launchNotice";
@@ -91,6 +91,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useAnalyzeOnLoad();
   useSeeThroughChrome();
   useSeeThroughLevels();
+  useNativeWindowTheme();
   useRestoreOutcome();
   // The library opened without today's launch backup (backend db.py LaunchBackupFailed): say why, until closed.
   useLaunchBackupWarning();

@@ -2,7 +2,7 @@
 // variables on <html> (lib/seeThroughLevels.ts, lib/seeThrough.ts useSeeThroughLevels).
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { SEE_THROUGH_DEFAULTS, SOLID_MAX, normalizeSeeThrough, seeThroughVars } from "../src/lib/seeThroughLevels";
+import { SEE_THROUGH_DEFAULTS, SOLID_MAX, normalizeSeeThrough, readabilityWarnings, seeThroughVars } from "../src/lib/seeThroughLevels";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -59,6 +59,22 @@ test("the stylesheet reads every variable, and Settings shows a slider for each"
   const card = read("../src/components/SeeThroughSettings.tsx");
   for (const key of Object.keys(SEE_THROUGH_DEFAULTS)) expect(card).toContain(`key: "${key}"`);
   expect(card).toContain("onPointerDown={holdSeeThroughTuning}");
+});
+
+test("a slider warns where text gets hard to read, and the defaults never do", () => {
+  const at = (solid: number, cards: number) => Object.keys(readabilityWarnings({ ...SEE_THROUGH_DEFAULTS, solid, cards }));
+  expect(readabilityWarnings(SEE_THROUGH_DEFAULTS)).toEqual({});
+  // The page and the cards together from 30% (the owner, 2026-12-19): under both sliders, with the same words.
+  expect(at(30, 30)).toEqual(["solid", "cards"]);
+  expect(at(29, 45)).toEqual([]);
+  expect(at(30, 29)).toEqual([]);
+  const pair = readabilityWarnings({ ...SEE_THROUGH_DEFAULTS, solid: 30, cards: 45 });
+  expect(pair.solid).toBe(pair.cards!);
+  // One slider alone, high enough.
+  expect(at(50, 0)).toEqual(["solid"]);
+  expect(at(0, 60)).toEqual(["cards"]);
+  expect(at(0, 59)).toEqual([]);
+  expect(read("../src/components/SeeThroughSettings.tsx")).toContain("const warnings = on ? readabilityWarnings(levels) : {};");
 });
 
 test("custom floating pickers share the menu surface", () => {

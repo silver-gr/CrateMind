@@ -210,7 +210,7 @@ In «Ρυθμίσεις» › «Εμφάνιση» › «Χρωματική πα
 
 In «Προσωπική», click the colour square or type a hex code such as `#F59A46`. The main colour applies to controls and Deck A. CrateMind suggests a second colour for Deck B. Choosing your own turns off «Αυτόματο» (Automatic). The arrows swap the two colours. The app adjusts brightness for readability and remembers your colours when you try another palette.
 
-In the Mac app, under «Ρυθμίσεις» › «Εμφάνιση» › «Διαφάνεια» (Settings › Appearance › Transparency), «Κάρτες και πεδία» (Cards and fields) sets one transparency percentage for cards, fields, table headers, context menus, dropdowns, popovers and the command palette. At 65% transparency, the fill is 35% opaque. Increasing transparency adds more blur behind open menus, popovers and the command palette.
+In the Mac app, under «Ρυθμίσεις» › «Εμφάνιση» › «Διαφάνεια» (Settings › Appearance › Transparency), «Κάρτες και πεδία» (Cards and fields) sets one transparency percentage for cards, fields, table headers, context menus, dropdowns, popovers and the command palette. At 65% transparency, the fill is 35% opaque. Increasing transparency adds more blur behind open menus, popovers and the command palette. Where the values make text hard to read («Σελίδα» (Page) and «Κάρτες και πεδία» both from 30%, «Σελίδα» alone from 50%, or «Κάρτες και πεδία» alone from 60%), a warning appears under the slider; the values are not limited.
 
 | | Desktop | Web (development environment) |
 |---|---|---|

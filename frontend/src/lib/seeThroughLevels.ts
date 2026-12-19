@@ -39,6 +39,26 @@ export function normalizeSeeThrough(stored: unknown): SeeThroughLevels {
   return levels;
 }
 
+/**
+ * From which values text gets hard to read. The page and the cards both at 30%: the owner's, from his tests of
+ * 2026-12-19 (menus and popups over a busy page). The two upper ones, for one slider alone, are a judgement.
+ */
+export const READABILITY = { both: 30, solid: 50, cards: 60 } as const;
+
+/** The warning under a slider whose value makes text hard to read. The sliders stay free: nothing is capped here. */
+export function readabilityWarnings(input: SeeThroughLevels): Partial<Record<keyof SeeThroughLevels, string>> {
+  const { solid, cards } = normalizeSeeThrough(input);
+  const { both } = READABILITY;
+  const pair = solid >= both && cards >= both
+    ? `«Σελίδα» και «Κάρτες και πεδία» είναι μαζί στο ${both}% ή πάνω: μενού, κάρτες και αναδυόμενα πλαίσια διαβάζονται δύσκολα.` : undefined;
+  const warnings: Partial<Record<keyof SeeThroughLevels, string>> = {};
+  const page = pair ?? (solid >= READABILITY.solid ? `Από ${READABILITY.solid}% και πάνω, οι λίστες της σελίδας διαβάζονται δύσκολα.` : undefined);
+  const card = pair ?? (cards >= READABILITY.cards ? `Από ${READABILITY.cards}% και πάνω, μενού και κάρτες διαβάζονται δύσκολα.` : undefined);
+  if (page) warnings.solid = page;
+  if (card) warnings.cards = card;
+  return warnings;
+}
+
 const share = (percent: number) => 1 - percent / 100;
 const text = (value: number) => String(Math.round(value * 1000) / 1000);
 

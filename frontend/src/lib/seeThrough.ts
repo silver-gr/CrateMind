@@ -4,6 +4,7 @@ import { usePref } from "./prefs";
 import { seeThroughVars } from "./seeThroughLevels";
 import { LAYOUT_MOVED } from "./seeThroughShapes";
 import { isMacPlatform } from "./settingsWindow";
+import { useThemeChoice } from "./theme";
 
 /** Only the Mac app has a window material to show; everywhere else the page keeps its look. */
 export const seeThroughSupported = (): boolean => isDesktopRuntime() && isMacPlatform();
@@ -34,6 +35,21 @@ export function useSeeThroughLevels(): void {
     const style = document.documentElement.style;
     for (const [name, value] of Object.entries(seeThroughVars(levels))) style.setProperty(name, value);
   }, [levels]);
+}
+
+/**
+ * The Mac window takes the app's theme (2026-12-19): its material follows the window's appearance, so without this a light
+ * app on a dark Mac stood on dark glass, and a dark app on a light Mac on light glass. It sends the stored choice, never
+ * the theme in force: «Σύστημα» lets the window go, else the page's own `prefers-color-scheme` would keep the forced
+ * answer. A change to «Σύστημα» may read that answer once; the window's release then fires the media query and
+ * `followSystemTheme` applies the system's. Mounted once, in AppShell.
+ */
+export function useNativeWindowTheme(): void {
+  const [choice] = useThemeChoice();
+  useEffect(() => {
+    if (!seeThroughSupported()) return;
+    nativeAction("set_window_theme", { theme: choice }).catch(() => {});
+  }, [choice]);
 }
 
 /**
