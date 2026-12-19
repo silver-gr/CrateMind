@@ -77,6 +77,7 @@ const subscribe = (listener: () => void) => {
 };
 const getState = () => state;
 export const useRecording = () => useSyncExternalStore(subscribe, getState, getState);
+export const subscribeRecording = subscribe;
 /** Read inside the single-deck gate; not a hook dependency, so REC never re-routes a playing deck. */
 export const recordingActive = () => state.status !== "off";
 

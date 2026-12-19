@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { artworkAsk, artworkSrc } from "../src/components/ui/Artwork";
 import { api } from "../src/lib/api";
+import { clearBeatGridCache, readBeatGrid } from "../src/lib/beatGrid";
 import { MIX_MESSAGES, dispatchMix, getMixSession, startMixSession, stopMixSession } from "../src/lib/mix/mixSession";
 import { dropFromListMix } from "../src/lib/mix/mixStart";
 import { followRemovalInMix, forgetRemovedTracks } from "../src/lib/removedTracks";
@@ -89,6 +90,26 @@ describe("a removed track's id can be given to another file", () => {
     expect(peekTrackStructure(6)?.bpm).toBe(140);           // a track that stayed keeps what is known
   });
 
+  test("removal forgets both saved and pending beat grids, and leaves other ids alone", async () => {
+    const originalGrid = api.getBeatGrid;
+    clearBeatGridCache();
+    try {
+      const grid = { bpm: 160, straight: true, anchor_s: 0, first_downbeat_index: 0, beats: null };
+      api.getBeatGrid = async () => grid;
+      await Promise.all([readBeatGrid(5), readBeatGrid(6)]);
+      const pending = readBeatGrid(7);
+      forgetRemovedTracks([5, 7]);
+      api.getBeatGrid = async () => ({ ...grid, bpm: 175 });
+      expect(await pending).toBeUndefined();
+      expect((await readBeatGrid(5))?.bpm).toBe(175);
+      expect((await readBeatGrid(6))?.bpm).toBe(160);
+      expect((await readBeatGrid(7))?.bpm).toBe(175);
+    } finally {
+      api.getBeatGrid = originalGrid;
+      clearBeatGridCache();
+    }
+  });
+
   test("every store kept per track id for the app's lifetime forgets the removed ids", () => {
     const module = source("lib/removedTracks.ts");
     for (const forget of ["forgetTrackCues", "forgetDownbeats", "forgetBeatGrids", "forgetStructures", "forgetGridMeasured", "forgetArtwork"]) {
@@ -97,7 +118,6 @@ describe("a removed track's id can be given to another file", () => {
     expect(module).toContain("forgetCueBatchTracks(trackIds);");
     expect(source("lib/trackCues.ts")).toContain("for (const id of trackIds) stores.delete(id);");
     expect(source("lib/trackDownbeat.ts")).toContain("for (const id of trackIds) stores.delete(id);");
-    expect(source("lib/beatGrid.ts")).toContain("for (const id of trackIds) dtoCache.delete(id);");
     expect(source("lib/useMeasuredFacts.ts")).toContain("for (const id of trackIds) measuredCache.delete(id);");
   });
 

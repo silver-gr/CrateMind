@@ -1,6 +1,9 @@
 ---
 paths:
   - "frontend/src/lib/audio/stretchDeck.ts"
+  - "frontend/src/lib/excerptPreview.ts"
+  - "frontend/src/lib/excerptPreviewOutput.ts"
+  - "frontend/tests/excerptPreview.test.ts"
   - "frontend/src/lib/player.tsx"
   - "frontend/src/lib/audio/masterBus.ts"
   - "frontend/src/lib/usePlaybackProcessing.ts"
@@ -43,6 +46,8 @@ paths:
 ---
 
 # Deck engine, master bus and deck settings
+
+- **Isolated excerpt playback** (19 December 2026). `excerptPreview` owns one audition at a time. `excerptPreviewOutput` connects a separate range-backed audio element and gain to normal output, outside the deck and recording graphs. It respects master attenuation, the single-deck listening level where available, and a shared session-only excerpt volume. Stored whole-track loudness and peak bound a single gain for the passages. Do not trigger analysis from this path. Verify the paused seek behind a closed gain before fading in. Release on loss of focus or visibility, owner change, deck playback, mixing or recording. No preview play enters deck history. A synchronous `getSlots()` read in the player also lets timed Next Up reject an intervening load before the next React commit.
 
 Two-deck playback uses the Signalsmith Stretch WASM worklet (`lib/audio/stretchDeck.ts`); since 2026-12-11 a paused Deck A that was loaded in single-deck mode (on the `<audio>` element) is loaded again on the engine, at its position, when Deck B gets its first track (`moveDeckAToEngine` in `lib/player.tsx`; never for a load placed "deck", a playing deck, or a deck a transition owns; with a controller connected the app is in two-deck mode from the start and never needs it); the deck waveform panels portal from `MiniPlayer` into `DeckViewSlot`. The deck engine's 160 ms schedule lead (`latency() + LEAD_MARGIN` in `stretchDeck.ts`) is measured, not slack: the vendored worklet takes a schedule the moment it arrives and needs about 93 ms after that for a start or a cue jump to land clean, and WebKit's message delay reached 43–122 ms under CPU load (`.omc/research/batch-10-2026-11-27/play-lead-harness`). Do not shorten it toward Open DJ's 55 ms without re-running that harness: at 55–80 ms starts come in soft and cue jumps carry the old position into the landing point.
 

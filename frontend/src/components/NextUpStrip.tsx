@@ -1,30 +1,53 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { toast } from "sonner";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import type { EnergyDirection } from "../lib/energyDirection";
+import { elapsedText } from "../lib/deckFacts";
 import { ArrowRight } from "../lib/icons";
 import { getDeckPlayState, subscribeDeckPlayState } from "../lib/lastPlayingDeck";
 import { transportOwnerOf } from "../lib/mix/deckTransport";
 import { getMixSession } from "../lib/mix/mixSession";
+import { countdown } from "../lib/mixPoint";
 import { detailTrack, useTrackMenu, type TrackMenuSubject } from "../lib/menus/useTrackMenu";
 import { TRACKS_REMOVED, type TracksRemovedDetail } from "../lib/libraryRemoval";
 import {
   askNextUp, excludedTracks, keepAnchor, keepAnswer, keepDirection, keptAnchor, keptAnswer, keptDirection, liveAnchor, loadRefusal,
   nextUpKey, nextUpView, resolveAnchor, sessionDeckLoads, shownSuggestions, withoutRemoved, type NextUpAnswer,
 } from "../lib/nextUp";
+import { useNextUpCandidates } from "../lib/nextUpData";
+import { applyNextUpEntry, getPublishedNextUpEntry, nextUpPlan, placedNextUpEntry, publishNextUpEntry, readNextUpSource, readNextUpTarget, subscribePublishedNextUpEntry } from "../lib/nextUpPlacement";
+import type { NextUpEntry } from "../lib/nextUpEntry";
 import { deckIsPlaying, usePlayer, type DeckId } from "../lib/player";
-import { usePref } from "../lib/prefs";
+import { getPref, usePref } from "../lib/prefs";
 import type { Recommendation } from "../lib/types";
 import EnergyDirectionControl from "./EnergyDirectionControl";
-import { NextUpCard } from "./NextUpCard";
+import { NextUpCard, nextUpTimingText } from "./NextUpCard";
 import { ActionContextMenu } from "./ui/context-menu";
+import { Tip } from "./ui/tooltip";
 
 const deckVar = (d: DeckId) => ({ "--deck": d === "A" ? "var(--cm-deck-a)" : "var(--cm-deck-b)" }) as CSSProperties;
 const mixRunning = () => {
   const s = getMixSession();
   return s.mode === "set" && s.status !== "idle" && s.status !== "stopping";
 };
+
+/** Read the live transport locally even when the separate Mix Point helper is off. */
+function useNextUpClock(active: boolean) {
+  const [, wake] = useReducer((version: number) => version + 1, 0);
+  useEffect(() => {
+    if (!active) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const visibility = () => {
+      clearInterval(timer);
+      if (!document.hidden) timer = setInterval(wake, 250);
+      wake();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    visibility();
+    return () => { document.removeEventListener("visibilitychange", visibility); clearInterval(timer); };
+  }, [active]);
+}
 
 /**
  * «Προτάσεις επόμενου track στα decks» (Prefs.deckNextUp; DeckViewSlot mounts it only while the switch is on): a row under
@@ -36,7 +59,7 @@ const mixRunning = () => {
  * clicked, and never while no deck has played.
  */
 export default function NextUpStrip() {
-  const { slots, load } = usePlayer();
+  const { slots, getSlots, load } = usePlayer();
   const play = useSyncExternalStore(subscribeDeckPlayState, getDeckPlayState, getDeckPlayState);
   const [recentLoads] = usePref("recentDeckLoads");
   const [profile] = usePref("libraryProfile");
@@ -80,14 +103,40 @@ export default function NextUpStrip() {
   const blocked = target !== null && play.playing[target];
   const view = nextUpView(own !== null, stale, own?.failed ?? false, cards.length);
 
+  const placed = useSyncExternalStore(subscribePublishedNextUpEntry, getPublishedNextUpEntry, () => null);
+  const timingActive = dj && anchor !== null && play.playing[anchor.from] && !blocked
+    && ((!stale && view === "cards") || placed !== null);
+  useNextUpClock(timingActive);
+  const source = timingActive && anchor && (typeof document === "undefined" || !document.hidden) ? readNextUpSource(anchor) : null;
+  const targetBefore = source && anchor ? readNextUpTarget(anchor, slots) : null;
+  const idsKey = targetBefore && !stale ? cards.map(rec => rec.track_id).join(",") : "";
+  const { candidates, version, invalidate } = useNextUpCandidates(idsKey, dj);
+  const renderedVersion = version.current;
+  const held = source && placed?.current() && placed.value.anchor.target === target
+    ? placedNextUpEntry(placed.value, source, slots) : null;
+  useEffect(() => { if (placed && !held && getPublishedNextUpEntry() === placed) publishNextUpEntry(null); }, [placed, held]);
+  const shortlist = useRef({ key, idsKey });
+  shortlist.current = { key, idsKey };
+
   // Only the latest click loads, and nothing loads after the strip is gone (switch off, deck ejected, panel folded).
   const loadSeq = useRef(0);
   useEffect(() => () => { loadSeq.current++; }, []);
+  const pendingPlacement = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const hide = () => { if (document.hidden) pendingPlacement.current?.abort(); };
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      pendingPlacement.current?.abort();
+      publishNextUpEntry(null);
+    };
+  }, []);
   const loadCard = (rec: Recommendation) => {
     if (!target) return;
     const refusal = () => loadRefusal(target, { targetPlaying: deckIsPlaying(target) || getDeckPlayState().playing[target], targetOwned: transportOwnerOf(target) !== null, mixRunning: mixRunning() });
     const first = refusal();
     if (first) { toast.error(first, { id: "next-up" }); return; }
+    pendingPlacement.current?.abort();
     const seq = ++loadSeq.current;
     api.getTrack(rec.track_id).then(d => {
       if (seq !== loadSeq.current) return;
@@ -96,6 +145,39 @@ export default function NextUpStrip() {
       if (load(target, detailTrack(d), { play: false, ifIdle: true })) toast.info(`Φορτώθηκε στο Deck ${target}`, { id: "next-up" });
       else toast.error(`Το Deck ${target} παίζει — δεν φορτώθηκε`, { id: "next-up" });
     }).catch(() => { if (seq === loadSeq.current) toast.error("Δεν ήταν δυνατή η φόρτωση του κομματιού.", { id: "next-up" }); });
+  };
+
+  const placeCard = (rec: Recommendation, entry: NextUpEntry) => {
+    if (!anchor || !source || !key || !targetBefore) return;
+    pendingPlacement.current?.abort();
+    const abort = new AbortController();
+    pendingPlacement.current = abort;
+    const seq = ++loadSeq.current;
+    const preDrop = getPref("cuePreDrop");
+    const exit = getPref("mixExits")[0];
+    const gap = getPref("dropGapBars");
+    const current = (beforeLoad: boolean) => {
+      if (abort.signal.aborted || seq !== loadSeq.current || version.current !== renderedVersion || document.hidden
+        || !getPref("deckNextUp") || getPref("libraryProfile") !== "dj"
+        || preDrop !== getPref("cuePreDrop") || exit !== getPref("mixExits")[0] || gap !== getPref("dropGapBars")) return false;
+      const live = getSlots();
+      const active = liveAnchor(getDeckPlayState(), { A: live.A.track?.id ?? null, B: live.B.track?.id ?? null });
+      return nextUpKey(active, keptDirection(), "dj") === key && (!beforeLoad || (shortlist.current.key === key && shortlist.current.idsKey === idsKey));
+    };
+    const request = { anchor, trackId: rec.track_id, fromToken: slots[anchor.from].token, targetBefore, source, entry };
+    void applyNextUpEntry(request, { slots: getSlots, load, current, signal: abort.signal }).then(outcome => {
+      if (!current(false)) return;
+      if (outcome.kind === "placed") {
+        publishNextUpEntry({ value: outcome.value, slots: getSlots, current: () => current(false) });
+        toast.info(`Cue στο Deck ${anchor.target} · ${elapsedText(entry.placement.cue)}`, { id: "next-up" });
+      } else if (outcome.kind === "loaded") {
+        toast.info(`Φορτώθηκε στο Deck ${anchor.target}. Το προτεινόμενο cue δεν εφαρμόστηκε.`, { id: "next-up" });
+      } else {
+        // A saved cue can change after the card was shown. Retire that offer before another click.
+        invalidate();
+        toast.info("Η προτεινόμενη είσοδος άλλαξε. Μπορείς να φορτώσεις το κομμάτι κανονικά.", { id: "next-up" });
+      }
+    });
   };
 
   const { menu, dialogs } = useTrackMenu({});
@@ -114,7 +196,13 @@ export default function NextUpStrip() {
         : (
           <ActionContextMenu menu={menu} rowSelector="[data-track-id]" pick={(row): TrackMenuSubject => ({ kind: "ref", id: Number(row.dataset.trackId) })}>
             <div className={cn("flex min-w-0 flex-1 items-center gap-1.5 transition-opacity", deck === "A" && "flex-row-reverse", stale && "opacity-60")} aria-busy={stale || undefined}>
-              {cards.map(rec => <NextUpCard key={rec.track_id} rec={rec} target={deck} blocked={blocked} onLoad={loadCard} keyFormat={keyFormat} />)}
+              {cards.map(rec => {
+                const candidate = candidates?.get(rec.track_id);
+                const entry = candidate && source && targetBefore ? nextUpPlan(source, candidate, deck) : null;
+                const replacing = slots[deck].track?.title || slots[deck].track?.file_name;
+                return <NextUpCard key={rec.track_id} rec={rec} target={deck} blocked={blocked} onLoad={loadCard} keyFormat={keyFormat}
+                  timed={entry ? { entry, replacing, place: () => placeCard(rec, entry) } : undefined} />;
+              })}
             </div>
           </ActionContextMenu>
         )}
@@ -142,7 +230,12 @@ export default function NextUpStrip() {
           {anchor.target === "A" ? cardsHalf("A") : controlHalf("A")}
           <div className="flex w-[132px] shrink-0 items-center justify-center gap-1 text-2xs font-medium text-cm-muted" style={deckVar(anchor.target)}>
             {anchor.target === "A" && <ArrowRight aria-hidden className="size-3.5 rotate-180 text-[var(--deck)]" />}
-            <span>Επόμενο στο Deck <span className="font-bold text-[var(--deck)] light:brightness-[0.62]">{anchor.target}</span></span>
+            {held ? <Tip text={nextUpTimingText(held, anchor.target)}>
+              <span tabIndex={0} data-next-up-launch className="flex flex-col items-center whitespace-nowrap font-medium focus-visible:outline-2 focus-visible:outline-cm-cyan">
+                <span className="font-semibold text-cm-text">{launchText(held)}</span>
+                <span>Deck {anchor.target} · Sync</span>
+              </span>
+            </Tip> : <span>Επόμενο στο Deck <span className="font-bold text-[var(--deck)] light:brightness-[0.62]">{anchor.target}</span></span>}
             {anchor.target === "B" && <ArrowRight aria-hidden className="size-3.5 text-[var(--deck)]" />}
           </div>
           {anchor.target === "B" ? cardsHalf("B") : controlHalf("B")}
@@ -151,4 +244,9 @@ export default function NextUpStrip() {
       </div>
     </div>
   );
+}
+
+function launchText(entry: NextUpEntry): string {
+  const launch = countdown(entry.beatsToPress);
+  return [launch.lead, launch.count, launch.unit].filter(Boolean).join(" ");
 }

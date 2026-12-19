@@ -8,6 +8,14 @@ const mood: Facet = { id: 2, key: "mood", label: "Διάθεση", multi: true, 
 const track = (id: number): Track => ({ id, file_name: `${id}.mp3`, absolute_path: `/${id}.mp3`, extension: "mp3", play_count: 0, missing: false });
 
 describe("queue filters", () => {
+  test("the DJ can audition recent imports, including rated tracks, within a folder", () => {
+    const recent = queueFilters([], "dj").find(f => f.q === "added:7d");
+    expect(recent?.label).toBe("Προσθήκες 7 ημερών");
+    expect(queueFilters([], "dj")[0].q).toBe("");
+    expect(queueFilters([], "therapy").some(f => f.q === "added:7d")).toBe(false);
+    expect(queueQuery(recent!.q, "New tracks")).toBe('added:7d folder:"New tracks/"');
+  });
+
   test("therapy filters are built from the vocabularies", () => {
     expect(queueFilters([purpose, mood], "therapy")).toEqual([
       { label: "Όλα", q: "" },

@@ -16,6 +16,8 @@ export interface DeckTransport {
   /** The current track's source is loaded: decoded on the engine, metadata on the element. */
   ready: boolean;
   playing: boolean;
+  /** A paused scrub or its deferred seek is still under the DJ's control. */
+  scrubbing?: boolean;
   /** Engine playback rate; an element deck is pinned at 1. */
   rate: number;
   position(): number;
@@ -42,6 +44,7 @@ export interface TransportRefs {
   bpm: () => number | null;
   play: () => void;
   seek: (s: number) => void;
+  scrubbing?: () => boolean;
 }
 
 /** Pure adapter over a deck's refs; `ready` mirrors MiniPlayer's hasCurrentSource, plus decoded on the engine. */
@@ -62,6 +65,7 @@ export function createDeckTransportGetter(refs: TransportRefs): () => DeckTransp
       onEngine,
       ready,
       playing: media != null && !media.paused,
+      scrubbing: refs.scrubbing?.() ?? false,
       rate: onEngine ? media.playbackRate : 1,
       position: () => refs.media()?.currentTime ?? 0,
       duration: media && Number.isFinite(media.duration) ? media.duration : 0,
@@ -84,5 +88,18 @@ export function registerDeckTransport(deck: DeckId, getter: () => DeckTransport)
 export const deckTransportOf = (deck: DeckId): DeckTransport | null => getters[deck]?.() ?? null;
 
 const owners: Record<DeckId, string | null> = { A: null, B: null };
-export function setTransportOwner(deck: DeckId, owner: string | null): void { owners[deck] = owner; }
+const ownershipVersions: Record<DeckId, number> = { A: 0, B: 0 };
+const ownershipListeners = new Set<() => void>();
+export function subscribeTransportOwnership(listener: () => void): () => void {
+  ownershipListeners.add(listener);
+  return () => { ownershipListeners.delete(listener); };
+}
+export function setTransportOwner(deck: DeckId, owner: string | null): void {
+  if (owners[deck] === owner) return;
+  owners[deck] = owner;
+  ownershipVersions[deck]++;
+  ownershipListeners.forEach(listener => listener());
+}
 export const transportOwnerOf = (deck: DeckId): string | null => owners[deck];
+/** Detect an ownership change even if the current owner is the same after awaited work. */
+export const transportOwnershipVersionOf = (deck: DeckId): number => ownershipVersions[deck];

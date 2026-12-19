@@ -15,6 +15,8 @@ export type MixDeck = {
   bpm: number | null;
   position: number;
   duration: number;
+  /** Explicit saved exit, when the caller chooses to use it as the only target. */
+  exitCue?: number | null;
   /** undefined while it loads, null when the track has none. */
   structure: Pick<TrackStructure, "quality" | "sections" | "anchors" | "phrases"> | null | undefined;
 };
@@ -112,11 +114,11 @@ export function incomingDrop(structure: Structure, grid: BeatGrid, position = 0)
 export type MixExit = "break" | "drop16" | "drop32" | "outro";
 /** «Έξοδος του deck που παίζει»: a stored exit, else "break" (the default). */
 export const mixExitOf = (value: unknown): MixExit => (value === "drop16" || value === "drop32" || value === "outro" ? value : "break");
-export type TargetKind = MixExit | "phrase";
+export type TargetKind = MixExit | "phrase" | "cue";
 export type MixTarget = { time: number; kind: TargetKind };
 export const TARGET_TEXT: Record<TargetKind, string> = {
   break: SECTION_LABELS.break, drop16: "16 bars μέσα στο Drop", drop32: "32 bars μέσα στο Drop",
-  outro: SECTION_LABELS.outro, phrase: "γραμμή φράσης",
+  outro: SECTION_LABELS.outro, phrase: "γραμμή φράσης", cue: "αποθηκευμένο cue εξόδου",
 };
 const DROP_EXITS = [[64, "drop16"], [128, "drop32"]] as const;
 const sameTarget = (a: MixTarget, b: MixTarget) => a.kind === b.kind && Math.abs(a.time - b.time) <= EPS;
@@ -164,7 +166,9 @@ function prepare(out: MixDeck, inc: MixDeck, first: MixExit): Ready | MixPointWh
   if (!sure(out.structure)) return "structure-out";
   if (!sure(inc.structure)) return "structure-in";
   if (!Number.isFinite(out.position) || !Number.isFinite(inc.position)) return "loading";
-  return { og, ig, incoming: inc.structure!, targets: outgoingTargets(out.structure!, og, out.position, out.duration, first), now: beatPosition(og, out.position) };
+  const targets = out.exitCue == null ? outgoingTargets(out.structure!, og, out.position, out.duration, first)
+    : out.exitCue >= 0 && out.exitCue < out.duration - END_MARGIN_S ? [{ kind: "cue" as const, time: out.exitCue }] : [];
+  return { og, ig, incoming: inc.structure!, targets, now: beatPosition(og, out.position) };
 }
 
 function missingEntry(structure: Structure, grid: BeatGrid): MixPointWhy {
@@ -193,7 +197,10 @@ export const heldMixAim = (aim: MixAim | null | undefined, position: number): Mi
  * When to press play on the paused deck. A held aim keeps both points. When stepping, try later exits in time order,
  * with phrase lines last, so the preference cannot send a manual step back to an earlier target.
  */
-export function mixPlan(out: MixDeck, inc: MixDeck, fold: SyncFold, aim?: MixAim | null, first: MixExit = "outro", stepFrom?: MixTarget): MixPlan | MixPointWhy {
+export function mixPlan(
+  out: MixDeck, inc: MixDeck, fold: SyncFold, aim?: MixAim | null, first: MixExit = "outro", stepFrom?: MixTarget,
+  accept?: (plan: MixPlan) => boolean,
+): MixPlan | MixPointWhy {
   const ready = prepare(out, inc, first);
   if (typeof ready === "string") return ready;
   const { og, ig, incoming, now } = ready;
@@ -213,7 +220,9 @@ export function mixPlan(out: MixDeck, inc: MixDeck, fold: SyncFold, aim?: MixAim
   }
   for (const target of targets) {
     const press = beatPosition(og, target.time) - leadBeats;
-    if (press - now >= -LATE_BEATS - EPS) return { target, drop, pressAt: timeAtBeat(og, press), beatsToPress: press - now, leadBeats };
+    if (!(press - now >= -LATE_BEATS - EPS)) continue;
+    const plan = { target, drop, pressAt: timeAtBeat(og, press), beatsToPress: press - now, leadBeats };
+    if (!accept || accept(plan)) return plan;
   }
   return "no-target";
 }
@@ -223,7 +232,10 @@ export type CuePlacement = MixAim & { placed: true; leadBars: number; pressAt: n
  * «Cue για drop»: the first target that leaves time to press play from the cue. The opening placement tries whole phrases;
  * later drops use the chosen lead-in measured on the incoming grid. Pressing again from a placed cue advances the entry.
  */
-export function cueForDrop(out: MixDeck, inc: MixDeck, fold: SyncFold, aim?: MixAim | null, first: MixExit = "outro", preDropBars = DEFAULT_CUE_RULES.preDropBars): CuePlacement | MixPointWhy {
+export function cueForDrop(
+  out: MixDeck, inc: MixDeck, fold: SyncFold, aim?: MixAim | null, first: MixExit = "outro", preDropBars = DEFAULT_CUE_RULES.preDropBars,
+  accept?: (placement: CuePlacement) => boolean,
+): CuePlacement | MixPointWhy {
   const ready = prepare(out, inc, first);
   if (typeof ready === "string") return ready;
   const { og, ig, incoming, targets, now } = ready;
@@ -245,14 +257,18 @@ export function cueForDrop(out: MixDeck, inc: MixDeck, fold: SyncFold, aim?: Mix
       if (press - now < PREP_BEATS - EPS) continue;
       const cue = timeAtBeat(ig, dropBeat - 4 * ownBars);
       if (!(cue >= -EPS)) continue;
-      return { cue: Math.max(0, cue), drop, target, placed: true, leadBars: ownBars * fold, pressAt: timeAtBeat(og, press) };
+      const placement: CuePlacement = { cue: Math.max(0, cue), drop, target, placed: true, leadBars: ownBars * fold, pressAt: timeAtBeat(og, press) };
+      if (!accept || accept(placement)) return placement;
     }
   }
   return "no-target";
 }
 
 /** Later measured bass returns, with the selected lead-in on the incoming grid and a reachable structural exit. */
-export function bassReturnCues(out: MixDeck, inc: MixDeck, fold: SyncFold, aim?: MixAim | null, first: MixExit = "outro", preDropBars = DEFAULT_CUE_RULES.preDropBars): CuePlacement[] | MixPointWhy {
+export function bassReturnCues(
+  out: MixDeck, inc: MixDeck, fold: SyncFold, aim?: MixAim | null, first: MixExit = "outro", preDropBars = DEFAULT_CUE_RULES.preDropBars,
+  accept?: (placement: CuePlacement) => boolean,
+): CuePlacement[] | MixPointWhy {
   const ready = prepare(out, inc, first);
   if (typeof ready === "string") return ready;
   const { og, ig, incoming: { sections }, targets, now } = ready;
@@ -283,10 +299,17 @@ export function bassReturnCues(out: MixDeck, inc: MixDeck, fold: SyncFold, aim?:
     const pressAt = timeAtBeat(og, press);
     return Number.isFinite(pressAt) && pressAt >= 0 ? [{ target, pressAt }] : [];
   });
-  const exit = (held && exits.find(({ target }) => sameTarget(target, held.target))) ?? exits[0];
-  if (!exit) return "no-target";
+  if (!exits.length) return "no-target";
+  const aimed = held && exits.find(({ target }) => sameTarget(target, held.target));
+  const ordered = aimed ? [aimed, ...exits.filter(exit => exit !== aimed)] : exits;
   return entries.sort((a, b) => a.drop.time - b.drop.time)
-    .map(entry => ({ ...entry, ...exit, placed: true, leadBars: preDropBars * fold }));
+    .flatMap(entry => {
+      for (const exit of ordered) {
+        const placement: CuePlacement = { ...entry, ...exit, placed: true, leadBars: preDropBars * fold };
+        if (!accept || accept(placement)) return [placement];
+      }
+      return [];
+    });
 }
 
 export type Countdown = { lead: string; count: string; unit: string; tone: "plain" | "soon" | "now" };

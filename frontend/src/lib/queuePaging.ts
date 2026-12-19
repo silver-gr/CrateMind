@@ -25,6 +25,7 @@ export function queueFilters(facets: readonly Facet[], profile: LibraryProfile =
       { label: "Παιγμένα χωρίς ενέργεια", q: "no_energy -never_played" },
       // The one fix a DJ makes by hand for a mix: CrateMind's own grid is guessing the bar line and no downbeat is set.
       { label: "Χρειάζονται downbeat", q: "needs_downbeat" },
+      { label: "Προσθήκες 7 ημερών", q: "added:7d" },
     ]),
     ...facets.map(facet => ({ label: `Χωρίς ${facet.label}`, q: `-${facet.key}:*` })),
   ];

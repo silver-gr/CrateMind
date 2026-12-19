@@ -253,6 +253,7 @@ export default function MiniPlayer({
     bpm: () => deckBpmRef.current,
     play: () => cueOps.current.play(),
     seek: seconds => cueOps.current.seek(seconds),
+    scrubbing: () => jogRef.current !== null || jogHeldRef.current,
   })), [deck]);
   // A preview must not outlive the controller that started it.
   const midiConnected = useMidiConnected();

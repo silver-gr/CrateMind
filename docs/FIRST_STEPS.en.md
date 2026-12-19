@@ -76,6 +76,8 @@ Hover over the ⓘ before a field name to see what it means, or click it to keep
 
 Open «Λεπτομέρειες» (Details) for «Προαιρετικά» (Optional), including «Φωνή» (Voice), «Ρίσκο για το floor» (Floor risk), tags and notes, and «Στοιχεία αρχείου» (File information). If the track has a SoundCloud match, the card below shows the link and availability. Expand «Στοιχεία πηγής» (Source details) to see statistics and how the match was made. Details starts closed and remembers your choice on this device.
 
+**To audition a new track quickly**, stop the decks, open «Αποσπάσματα» (Excerpts) in the «Track» column or «Αξιολόγηση» (Rating), and click a timestamp. «Ακρόαση σειράς» (Play sequence) plays up to three passages found during analysis. «Προσθήκες 7 ημερών» (Added in the last 7 days) groups recent imports.
+
 **Fast, with the keyboard:** «Χαρακτηρισμός tracks» (Track tagging; «Αξιολόγηση», Rating, in the navigation bar) hands you tracks one at a time, in queues such as «Χωρίς χαρακτηρισμό» (Untagged) and «Παιγμένα χωρίς ενέργεια» (Played without energy). Open the same queue with «Χαρακτηρισμός tracks δίπλα στα Αρχεία» (Tag tracks beside Files) in the vertical bar. While the queue is visible beside the table, J / K and the controller browse knob move through the queue, the pads rate as on the standalone page, and plays are excluded from «Ιστορικό» (History). Logging resumes when the split is too narrow to show or is closed.
 
 | Key | What it writes |
@@ -103,6 +105,8 @@ In «Αρχεία», click «Sets» in the vertical bar to open the set column b
 ## 6. Two decks and a controller
 
 **Load a track** with «→ A» or «→ B» in the «Track» column, or with the same buttons in the right-click menu. The first track on Deck B opens the two decks and the mixer.
+
+In «Ρυθμίσεις» (Settings) › Decks turn on «Προτάσεις επόμενου track στα decks» (Next-track suggestions on the decks). With one deck playing and enough space in the window, you can load a suggestion on the other deck. For example, «Cue 1:12» replaces any paused track there and leaves the new one paused at 1:12. To follow the countdown, enable Sync on the incoming deck and press Play yourself.
 
 - **At the top**, the two waveforms scroll with their beatgrid. Under them, a row shows for each deck the time, tempo, key, how many bars are left until the next part, a small overview you click to move through the track, «LOOP» with «÷2» and «×2», and in the middle «Q» (quantize).
 - **At the bottom**, each deck has the effects row (effect, FX, BEATS, WET), the 8 pads, the cover with play and Sync, and the pitch fader with «KEY» (key lock) above it. Between the decks is the mixer: TRIM, HIGH, MID, LOW, FILTER, the faders and the crossfader.

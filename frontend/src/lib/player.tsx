@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Track } from "./types";
 import { api } from "./api";
 import { ANALYSIS_FINISHED, BPM_UPDATED, applyBpmFields, type BpmUpdatedDetail } from "./bpmUpdates";
@@ -63,6 +63,8 @@ interface PlayerState {
   /** monotonic token — bumps on every load so re-playing the same track works */
   token: number;
   slots: DeckSlots;
+  /** Recheck a pending placement after an await, even before React renders the next load. */
+  getSlots: () => DeckSlots;
   /** Same as `playRouted`: every UI "play this track" goes through deck routing. */
   play: (track: Track) => void;
   playRouted: (track: Track) => void;
@@ -151,6 +153,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const playback = useSyncExternalStore(subscribePlayback, getPlaybackSnapshot, () => idlePlayback);
   const [slots, setSlots] = useState(emptySlots);
   const slotsRef = useRef(slots);
+  const getSlots = useCallback(() => slotsRef.current, []);
   const commit = (next: DeckSlots) => { slotsRef.current = next; setSlots(next); };
 
   // Deck B's first track turns the single deck into two. Deck A was loaded on the plain <audio> element, which has no Sync,
@@ -220,7 +223,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const clear = () => { setDeckKeyShift("A", 0); setDeckKeyShift("B", 0); commit(clearSlots(slotsRef.current)); };
 
   return (
-    <PlayerCtx.Provider value={{ current: slots.A.track, token: slots.A.token, slots, play: playRouted, playRouted, load, eject, deckIsPlaying, clear, ...playback }}>
+    <PlayerCtx.Provider value={{ current: slots.A.track, token: slots.A.token, slots, getSlots, play: playRouted, playRouted, load, eject, deckIsPlaying, clear, ...playback }}>
       {children}
     </PlayerCtx.Provider>
   );

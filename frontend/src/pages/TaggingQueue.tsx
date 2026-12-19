@@ -48,6 +48,7 @@ import { measuredRailRows } from "../lib/measuredFacts";
 import { useMeasuredFacts } from "../lib/useMeasuredFacts";
 import { SmartChip } from "../components/ui/SmartChip";
 import { TrackWaveform } from "../components/ui/TrackWaveform";
+import { TrackExcerpts } from "../components/TrackExcerpts";
 import { Button } from "../components/ui/button";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
@@ -59,6 +60,7 @@ import { ResizeHandle } from "../components/ui/ResizeHandle";
 import {
   Activity,
   AudioWaveform,
+  Calendar,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -101,6 +103,7 @@ const RATING_ICONS: Partial<Record<keyof Profile, ComponentType<{ className?: st
 const FILTER_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   "": Layers,
   untagged: Tags,
+  "added:7d": Calendar,
   testing: Headphones,
   "status:unknown": Eye,
   "role:bridge": GitBranch,
@@ -230,6 +233,7 @@ type TaggingQueueProps = { embedded?: false; shown?: never } | { embedded: true;
 
 export default function TaggingQueue({ embedded = false, shown: splitVisible }: TaggingQueueProps = {}) {
   const [keyFormat] = usePref("keyFormat");
+  const [excerptsOpen, setExcerptsOpen] = useState(false);
   // The queue the page opens on is Settings › «Προεπιλεγμένη ουρά» («Χωρίς χαρακτηρισμό» unless changed).
   // The page opens as it was left (the owner, 2026-12-05): the queue, the folder and the order are a preference, kept
   // per profile. Before any choice, the queue is the Settings default.
@@ -929,6 +933,9 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
                 <div data-tagging-waveform className="mx-auto mt-5 h-12 w-full max-w-[800px]">
                   <TrackWaveform trackId={current.id} sourceRevision={current.modified_time} className="h-full" />
                 </div>
+                {!therapy && (!embedded || splitVisible) && (
+                  <TrackExcerpts track={current} open={excerptsOpen} onOpenChange={setExcerptsOpen} />
+                )}
               </GlassPanel>
               </div>
               </ActionContextMenu>

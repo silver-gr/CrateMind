@@ -1,6 +1,10 @@
 ---
 paths:
   - "frontend/src/lib/sectionLoop.ts"
+  - "frontend/src/lib/nextUpEntry.ts"
+  - "frontend/src/lib/entryTiming.ts"
+  - "frontend/tests/nextUpEntry.test.ts"
+  - "frontend/tests/entryTiming.test.ts"
   - "frontend/tests/sectionLoop.test.ts"
   - "frontend/tests/loops.test.ts"
   - "frontend/tests/deckMenus.test.tsx"
@@ -30,6 +34,8 @@ paths:
 ---
 
 # Phrase tools: section loop, phrase sync, end-of-part actions, mix point, phrase meter
+
+- **Suggested entrances** (19 December 2026). `nextUpEntry` uses the mix-point planner's optional target and candidate checks to find an entry with a long measured bass run. An authored incoming entry and outgoing exit constrain the plan. The run is measured in effective incoming bars from the bass, through adjacent main sections, to the next part or measured end. `entryTimingFits` checks the planned lead using Sync's existing lock limits, including folded tempos and changing grid intervals. An incompatible generated exit may yield to another valid target. A saved exit is never silently replaced. The deck-panel rule covers the timed action and handover to the helper.
 
 - **«Loop στο μέρος»** (lane P of the djay Pro 6 batch; `lib/sectionLoop.ts`, the `loop-section` deck command, `loopCommand` in `MiniPlayer.tsx`, the deck menu's «Loop» submenu; `tests/sectionLoop.test.ts`, `tests/loops.test.ts`, `tests/deckMenus.test.tsx`): a loop over one measured part of the track. `sectionLoop(sections, grid, position, duration, exact)` takes the last section that starts at or before the position. With `exact` false (the playhead), a section that starts within `PART_NEAR_S` (0.5 s) after it counts, as for the part jump pads; with `exact` true (an explicit place) the position is taken as it is. The loop runs from that section's start to the next section's start; the last section ends `0.05 s` before the track's end. On the grid Sync trusts (`quantizeGrid`; `sectionLoopOf` reads the cached structure), both ends are whole beats: each section start goes through `onGrid` (its bar line within half a beat, else its own beat), the last section's end snaps down to a bar line, and a start bar line just before 0:00 is replaced by the next one, so `loopKeepsBeats` holds. Without a grid the raw times and the section's own beats are used. There is no loop under 4 beats on a grid, or under 1 s without one, and no quality gate. The command's value is 0 for the part at the playhead, or a track time in seconds for the part there. It replaces a running loop, never touches the stored next-loop length, toasts «Loop στο μέρος: Break · 16 bars», and is dropped while a transition owns the deck. A playhead past the loop's end wraps at once. The deck menu reads the part when it opens: «Loop στο μέρος: Break · 16 bars», or disabled with «χωρίς μετρημένο μέρος εδώ». No controller note is mapped. `planLoop`'s ÷2 / ×2 now resize an active loop that is more than `SAME_LENGTH` (5%) off the stored length from its own span (in grid beats on a grid, by the BPM without one), keep the stored length, and are limited only by the track and the 1/8-beat floor. So a loop made with loop in / out no longer moves the stored length when halved or doubled. Known and left: the lit LOOP chip still reads the next loop's length («LOOP 4»). Not seen in the app, not heard, never on the controller; a loop of 64 bars or more and whether an immediate wrap clicks are untried.
 

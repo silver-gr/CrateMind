@@ -204,6 +204,7 @@ export default function Library() {
   selectedIdRef.current = selected?.track.id ?? null;
   const selectionStep = useRef<number | null>(null);
   const [selectionLoading, setSelectionLoading] = useState(false);
+  const [excerptsOpen, setExcerptsOpen] = useState(false);
   const [profileFooter, setProfileFooter] = useState<HTMLDivElement | null>(null);
   const selectionRequest = useRef(0);
   const [loading, setLoading] = useState(() => blankList(appliedQuery) === null);
@@ -1624,6 +1625,9 @@ export default function Library() {
               <ProfileEditor
                 key={selected.track.id}
                 detail={selected}
+                shown={trackShown}
+                excerptsOpen={excerptsOpen}
+                onExcerptsOpenChange={setExcerptsOpen}
                 footerTarget={isDj ? null : profileFooter}
                 onSaved={async () => {
                   const id = selected.track.id;

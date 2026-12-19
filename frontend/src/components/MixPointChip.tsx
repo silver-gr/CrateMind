@@ -1,11 +1,12 @@
 // «Βοηθός σημείου μίξης» on the facts row: count down to the press that lands the incoming entry on the playing deck's exit.
-import { useReducer, type MouseEvent, type ReactNode } from "react";
+import { useReducer, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import type { BeatGrid } from "../lib/beatGrid";
 import { cn } from "../lib/cn";
 import { useDeckClock } from "../lib/deckFacts";
 import { planSync, syncSourceOf } from "../lib/deckSync";
 import { deckTransportOf, transportOwnerOf } from "../lib/mix/deckTransport";
 import { bassReturnCues, countdown, cueForDrop, heldMixAim, mixExitOf, mixPlan, mixPointWhyText, planTitle, TARGET_TEXT, type Countdown, type CuePlacement, type MixAim, type MixDeck, type MixTarget } from "../lib/mixPoint";
+import { getPublishedNextUpEntry, preparedNextUpEntry, releaseNextUpAim, subscribePublishedNextUpEntry } from "../lib/nextUpPlacement";
 import { getPref, usePref } from "../lib/prefs";
 import { cueRulesFrom, sectionKinds, type TrackStructure } from "../lib/trackStructure";
 import type { DeckId } from "../lib/player";
@@ -118,6 +119,7 @@ export function pressBassReturn(deck: DeckId, trackId: number, outTrackId: numbe
   const row = options.find(r => r.drop.time === choice.drop.time && r.cue === choice.cue
     && r.target.kind === choice.target.kind && r.target.time === choice.target.time);
   if (!row) return false;
+  releaseNextUpAim(deck);
   aims[deck] = { cue: row.cue, drop: row.drop, target: row.target, placed: true, trackId, outTrackId, manual: true };
   now.seekTo(row.cue);
   return true;
@@ -128,10 +130,11 @@ export function pressCue(...args: DeckArgs): boolean {
   const live = readMixDecks(...args);
   if (!live) return false;
   const { now, outDeck, inDeck, fold } = live;
-  const aim = aimOf(deck, trackId, outTrackId);
+  const aim = preparedNextUpEntry(deck, trackId, outTrackId)?.placement ?? aimOf(deck, trackId, outTrackId);
   const bars = cueRulesFrom({ cuePreDrop: getPref("cuePreDrop") }).preDropBars;
   const placement = cueForDrop(outDeck, inDeck, fold, aim, mixExitOf(getPref("mixExits")), bars);
   if (typeof placement === "string") return false;
+  releaseNextUpAim(deck);
   const { cue, drop, target, placed } = placement;
   aims[deck] = { cue, drop, target, placed, trackId, outTrackId };
   now.seekTo(cue);
@@ -143,9 +146,10 @@ export function pressMixTarget(from: MixTarget, ...args: DeckArgs): boolean {
   const live = readMixDecks(...args);
   if (!live) return false;
   const { outDeck, inDeck, fold } = live;
-  const aim = heldMixAim(aimOf(deck, trackId, outTrackId), inDeck.position);
+  const aim = heldMixAim(preparedNextUpEntry(deck, trackId, outTrackId)?.placement ?? aimOf(deck, trackId, outTrackId), inDeck.position);
   const next = mixPlan(outDeck, inDeck, fold, aim, mixExitOf(getPref("mixExits")), from);
   if (typeof next === "string") return false;
+  releaseNextUpAim(deck);
   aims[deck] = { cue: aim?.cue ?? inDeck.position, target: next.target, drop: next.drop, placed: aim?.placed, trackId, outTrackId, manual: aim ? aims[deck]?.manual : undefined };
   return true;
 }
@@ -157,6 +161,7 @@ export function pressMixTarget(from: MixTarget, ...args: DeckArgs): boolean {
 export function MixPointChip({ deck, trackId, time, duration, grid, display = false }: { deck: DeckId; trackId: number; time: number; duration: number; grid: BeatGrid | null; display?: boolean }) {
   const outId = other(deck);
   useDeckClock(outId);
+  useSyncExternalStore(subscribePublishedNextUpEntry, getPublishedNextUpEntry, () => null);
   const first = mixExitOf(usePref("mixExits")[0]);
   const [cuePreDrop] = usePref("cuePreDrop");
   const [, redraw] = useReducer((version: number) => version + 1, 0);
@@ -179,8 +184,11 @@ export function MixPointChip({ deck, trackId, time, duration, grid, display = fa
   const sync = own && ref && inT.onEngine ? planSync(own, ref) : null;
   if (!sync?.ok) return <MixPointView deck={deck} display={display} state={{ why: why("sync") }} cue={{ title: why("sync"), onCue: null }} />;
 
-  const aim = heldMixAim(aimOf(deck, trackId, outTrackId), time);
-  const plan = mixPlan(outDeck, inDeck, sync.fold, aim, first);
+  const prepared = preparedNextUpEntry(deck, trackId, outTrackId);
+  const aim = heldMixAim(prepared?.placement ?? aimOf(deck, trackId, outTrackId), time);
+  const plan = prepared && prepared.fold === sync.fold
+    ? { ...prepared.placement, beatsToPress: prepared.beatsToPress, leadBeats: 4 * prepared.placement.leadBars }
+    : mixPlan(outDeck, inDeck, sync.fold, aim, first);
   if (plan === "loading") return null;
   const state: MixPointState = typeof plan === "string" ? { why: why(plan) } : { count: countdown(plan.beatsToPress), title: planTitle(plan, outId, deck) };
   const args = [deck, trackId, outTrackId, grid, duration, inStructure, outStructure] as const;

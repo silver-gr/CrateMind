@@ -420,6 +420,13 @@ export function setPlaybackTrim(audio: MediaLike, trimDb: number): void {
   if (state.source && context && state.connected) setGain(state);
 }
 
+/** The current fader even when the element is pinned at unity inside a playback graph. */
+export function playbackVolume(audio: MediaLike): number {
+  const graph = graphs.get(audio);
+  const fader = graph?.source ? graph.master?.gain.value : undefined;
+  return audio.muted ? 0 : fader ?? audio.volume;
+}
+
 export function setPlaybackVolume(audio: MediaLike, volume: number): void {
   const value = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0;
   const state = graphs.get(audio);

@@ -24,6 +24,7 @@ import { InspectorSection } from "./InspectorSection";
 import { SoundCloudCard } from "./SoundCloudCard";
 import CanonicalTrackCard from "./CanonicalTrackCard";
 import { TrackFileFacts } from "./TrackFileFacts";
+import { TrackExcerpts } from "./TrackExcerpts";
 import { TrackNotes } from "./TrackNotes";
 import { DjOptionalPanel, DjRatingPanel } from "./DjRatingPanel";
 import { MeasuredFactChips } from "./MeasuredFacts";
@@ -104,6 +105,9 @@ const BPM_TOOLS = `${KB_BASE} group-has-[[data-kb-bpm]:hover]/kb:pointer-events-
 
 export default function ProfileEditor({
   detail,
+  shown = true,
+  excerptsOpen,
+  onExcerptsOpenChange,
   onSaved,
   onLoadDeck,
   onReviewSoundCloud,
@@ -113,6 +117,10 @@ export default function ProfileEditor({
   onSoundFamily,
 }: {
   detail: SoundCloudTrackDetail;
+  /** The Track column keeps the editor mounted while folded. */
+  shown?: boolean;
+  excerptsOpen: boolean;
+  onExcerptsOpenChange(open: boolean): void;
   onSaved: () => void | Promise<void>;
   /** Add the current track to the Library's active set. Undefined when no set is selected. */
   onLoadDeck?: (deck: "A" | "B") => void;
@@ -430,6 +438,7 @@ export default function ProfileEditor({
             </div>
           );
         })()}
+        {!therapy && shown && <TrackExcerpts track={detail.track} open={excerptsOpen} onOpenChange={onExcerptsOpenChange} />}
       </GlassPanel>
 
       {/* The DJ profile rates in its own panel, whose rows save at once (no draft, no save button); therapy keeps the

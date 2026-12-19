@@ -189,7 +189,7 @@ export const BAR_LINE_CONFIDENCE_MIN = 0.5;
 export const BAR_LINE_GUESS_HINT = "Η αρχή του bar είναι εκτίμηση: το CrateMind δεν είναι σίγουρο ποιο beat είναι το 1. Αν η αρίθμηση δεν πέφτει σωστά, όρισε το downbeat.";
 
 /** The deck marks the bar numbers «?» and the DOWNBEAT tool says the bar line is a guess: CrateMind's own stored grid, no
- * downbeat from the user, and a bar-line confidence below BAR_LINE_CONFIDENCE_MIN. Display only: nothing that counts bars reads it. */
+ * downbeat from the user, and a bar-line confidence below BAR_LINE_CONFIDENCE_MIN. */
 export function barLineUncertain(grid: BeatGrid | null): boolean {
   return grid != null && !grid.estimated && !grid.overridden && grid.source === "cratemind"
     && grid.barConfidence != null && grid.barConfidence < BAR_LINE_CONFIDENCE_MIN;
@@ -203,6 +203,12 @@ export function barLineUnscored(grid: BeatGrid | null): boolean {
 
 /** A grid whose beats can be trusted: stored, or an estimate the user gave a downbeat. */
 const trusted = (grid: BeatGrid) => !grid.estimated || grid.overridden;
+
+/** Suggested cuts need a bar origin in addition to the beat timing that Sync uses. */
+export function trustedBarLine(grid: BeatGrid | null): grid is BeatGrid {
+  return grid !== null && trusted(grid) && !barLineUncertain(grid) && !barLineUnscored(grid)
+    && (grid.overridden || grid.barConfidence == null || Number.isFinite(grid.barConfidence));
+}
 
 /** The tempo of a stored grid that has one (a steady grid, or a list at one tempo), when it agrees with the deck's resolved
  * BPM (after `buildBeatGrid`'s octave fold); null otherwise, so a manual BPM that contradicts the grid keeps winning. */
@@ -281,34 +287,63 @@ export function barIndexAt(grid: BeatGrid, t: number): number {
   return x < 0 ? 0 : Math.floor(x) + 1;
 }
 
-const dtoCache = new Map<number, BeatGridDto | null>();
+const dtoCache = new Map<number, BeatGridDto>();
+const pendingGrids = new Map<number, Promise<BeatGridDto | null | undefined>>();
 
 /** Forget cached grids so decks pick up an import/removal on their next load. */
-export function clearBeatGridCache(): void { dtoCache.clear(); }
+export function clearBeatGridCache(): void {
+  dtoCache.clear();
+  pendingGrids.clear();
+}
+if (typeof window !== "undefined") window.addEventListener(ANALYSIS_FINISHED, clearBeatGridCache);
 /** Tracks left the library: only their grids go (a loaded deck's grid stays), since their ids can be given out again. */
-export function forgetBeatGrids(trackIds: readonly number[]): void { for (const id of trackIds) dtoCache.delete(id); }
+export function forgetBeatGrids(trackIds: readonly number[]): void {
+  for (const id of trackIds) {
+    dtoCache.delete(id);
+    pendingGrids.delete(id);
+  }
+}
+
+/** The inspector and the excerpt control can ask together. Undefined means this read was invalidated. */
+export function readBeatGrid(id: number): Promise<BeatGridDto | null | undefined> {
+  const cached = dtoCache.get(id);
+  if (cached) return Promise.resolve(cached);
+  const pending = pendingGrids.get(id);
+  if (pending) return pending;
+  const request = api.getBeatGrid(id).catch(() => null).then(dto => {
+    if (pendingGrids.get(id) !== request) return undefined;
+    pendingGrids.delete(id);
+    if (dto) dtoCache.set(id, dto);
+    return dto;
+  });
+  pendingGrids.set(id, request);
+  return request;
+}
 
 /** The stored beat grid for a track: undefined while loading, null when it has none. Found grids are cached per track id; a failed request counts as none. */
-export function useBeatGridDtoState(trackId: number | null): BeatGridDto | null | undefined {
-  const [state, setState] = useState<{ id: number; dto: BeatGridDto | null } | null>(null);
+export function useBeatGridDtoState(trackId: number | null, options?: { freshOnly: boolean }): BeatGridDto | null | undefined {
+  const [state, setState] = useState<{ id: number; dto: BeatGridDto | null; revision: number } | null>(null);
   // An analysis builds or replaces grids: a deck that stays loaded asks again when one finishes.
   const [stale, setStale] = useState(0);
   useEffect(() => {
-    const refresh = () => { dtoCache.clear(); setStale(n => n + 1); };
+    const refresh = () => setStale(n => n + 1);
     window.addEventListener(ANALYSIS_FINISHED, refresh);
     return () => window.removeEventListener(ANALYSIS_FINISHED, refresh);
   }, []);
   useEffect(() => {
     if (trackId == null || dtoCache.has(trackId)) return;
     let active = true;
-    api.getBeatGrid(trackId).catch(() => null).then(dto => {
-      if (dto) dtoCache.set(trackId, dto); // a missing grid is re-asked on the next load (an import may add it)
-      if (active) setState({ id: trackId, dto });
+    readBeatGrid(trackId).then(dto => {
+      if (!active) return;
+      if (dto === undefined) setStale(n => n + 1);
+      else setState({ id: trackId, dto, revision: stale });
     });
     return () => { active = false; };
   }, [trackId, stale]);
   if (trackId == null) return null;
-  return dtoCache.get(trackId) ?? (state?.id === trackId ? state.dto : undefined);
+  // An existing deck may keep its last grid during refresh. New clip ranges need current evidence.
+  const usable = state?.id === trackId && (!options?.freshOnly || state.revision === stale);
+  return dtoCache.get(trackId) ?? (usable ? state.dto : undefined);
 }
 
 /** The same for the decks: null while loading too. */
