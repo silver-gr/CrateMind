@@ -12,7 +12,7 @@
         #startup-detail.hidden = true and #startup-retry.hidden = false;
       - the retry link's navigation to index.html?retry=1 is intercepted and never loaded.
       The CSP (tauri.conf.json) allows no script, font or data: image of the page's own, so every state here is CSS.
-      The symbol is the app's colour logo (logo.png, from frontend/public/logo-color.png) on the turning record the
+      The symbol is the app icon's own drawing (logo.png, the owner's since 2026-12-20; 200 px here, 300 px in the large splash) on the turning record the
       «Σχετικά με το CrateMind» window draws (frontend/src/styles/about.css). The version beside the wordmark is
       written by scripts/version.py.
     -->
@@ -126,11 +126,15 @@
         animation: rise 360ms var(--ease-out) both, orbit 6s linear infinite;
       }
       @keyframes orbit { to { --ring-angle: 360deg; } }
-      .stage { position: relative; isolation: isolate; overflow: hidden; border-radius: 23px 23px 0 0; padding: 36px 36px 30px; }
+      /* 31 px at the bottom, not 30: the card is then an even 512 px, so its centring in the 640 px window lands on whole pixels. */
+      .stage { position: relative; isolation: isolate; overflow: hidden; border-radius: 23px 23px 0 0; padding: 36px 36px 31px; }
 
-      /* ── The symbol: the colour logo at the About window's size, on its turning record ── */
-      .mark { position: relative; width: 144px; height: 144px; margin: 0 auto 18px; animation: mark-in 720ms var(--ease-out) both; }
-      .mark img { position: absolute; left: 50%; top: 50%; width: 92%; height: 92%; transform: translate(-50%, -50%); -webkit-user-drag: none; }
+      /* ── The symbol: the emblem on its turning record ── */
+      .mark { position: relative; width: 218px; height: 218px; margin: 0 auto 18px; animation: mark-in 720ms var(--ease-out) both; }
+      /* Whole pixels, and no transform: on a 1x display a half pixel of offset or of size blurs the picture (seen in the
+         app on 2026-12-20: 299.9 px at y 165.5). */
+      .mark img { position: absolute; inset: 0; margin: auto; -webkit-user-drag: none; }
+      .mark > img { width: 200px; height: 200px; }
       /* Its glow, as the app draws it: a blurred copy in a larger box, faded out before that box's edge. */
       .glow {
         position: absolute;
@@ -141,7 +145,7 @@
       .mark .glow img { width: 71%; height: 71%; filter: blur(8px); opacity: var(--glow); }
       /* The record: fine grooves around the symbol, fading with distance and before they reach the texts below. */
       .disc {
-        --m: 144px;
+        --m: 218px;
         position: absolute;
         left: 50%;
         top: 50%;
@@ -158,7 +162,7 @@
             transparent calc(var(--m) * 1.34), oklch(from var(--contrast) l c h / 0.12) calc(var(--m) * 1.34 + 1px), transparent calc(var(--m) * 1.34 + 2.5px)),
           repeating-radial-gradient(circle at center, transparent 0 3px, oklch(from var(--contrast) l c h / 0.085) 3px 4px);
         --disc-mask: radial-gradient(circle at center, transparent 0 calc(var(--m) * 0.54), #000 calc(var(--m) * 0.6), oklch(0 0 0 / 0.5) calc(var(--m) * 1.0), transparent calc(var(--m) * 1.5));
-        --disc-floor: linear-gradient(to bottom, #000 calc(50% + 120px), transparent calc(50% + 200px));
+        --disc-floor: linear-gradient(to bottom, #000 calc(50% + 182px), transparent calc(50% + 303px));
         -webkit-mask-image: var(--disc-mask), var(--disc-floor);
         -webkit-mask-composite: source-in;
         mask-image: var(--disc-mask), var(--disc-floor);
@@ -254,6 +258,7 @@
       /* The record stops and the lip turns amber and rests at the top; the symbol steps back and the message and the way out lead. */
       [data-state="error"] .card { --ring-1: var(--amber); --ring-2: var(--amber); animation: none; }
       [data-state="error"] .mark { width: 88px; height: 88px; margin-bottom: 12px; opacity: .45; }
+      [data-state="error"] .mark > img { width: 80px; height: 80px; }
       [data-state="error"] .disc, [data-state="error"] .glow, [data-state="error"] .foot { display: none; }
       [data-state="error"] .wordmark { font-size: 30px; }
       [data-state="error"] .stage { padding-bottom: 32px; }
@@ -306,14 +311,16 @@
       /* ── The large splash ──
          The shell opens an 880 x 930 window when the screen's work area has room for it (SPLASH_SIZE_LARGE in
          native/src-tauri/src/lib.rs), else the 520 x 640 one, which keeps every size above. Here the card is
-         800 x 850 and the symbol, wordmark, version and tagline are 1.5 times their size; the status texts grow a
+         800 x 850 and the symbol, wordmark, version and tagline are 1.5 times their size (the symbol 300 px); the status texts grow a
          little with them. A failed start keeps the small card, centred in the larger window. */
       @media (min-width: 860px) and (min-height: 900px) {
         body:not([data-state="error"]) .card { max-width: 800px; min-height: 850px; display: flex; flex-direction: column; }
-        body:not([data-state="error"]) .stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 56px 40px; }
-        body:not([data-state="error"]) .mark { width: 216px; height: 216px; margin: 0 0 27px; }
+        /* From the top, not centred: centring put the symbol on a half pixel (see `.mark img`), and it moved with the texts. */
+        body:not([data-state="error"]) .stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 112px 56px 40px; }
+        body:not([data-state="error"]) .mark { width: 326px; height: 326px; margin: 0 0 27px; }
+        body:not([data-state="error"]) .mark > img { width: 300px; height: 300px; }
         body:not([data-state="error"]) .mark .glow img { filter: blur(12px); }
-        body:not([data-state="error"]) .disc { --m: 216px; --disc-floor: linear-gradient(to bottom, #000 calc(50% + 180px), transparent calc(50% + 300px)); }
+        body:not([data-state="error"]) .disc { --m: 326px; --disc-floor: linear-gradient(to bottom, #000 calc(50% + 272px), transparent calc(50% + 453px)); }
         body:not([data-state="error"]) .heading { gap: 6px 15px; }
         body:not([data-state="error"]) .wordmark { font-size: 69px; }
         body:not([data-state="error"]) .version { font-size: 18px; }
@@ -344,7 +351,7 @@
         </div>
         <p class="heading"><span class="wordmark">CrateMind</span><span class="version">v1.2.0</span></p>
         <p class="tagline">DJ INTELLIGENCE</p>
-        <h1 id="startup-title">Η βιβλιοθήκη σου ετοιμάζεται</h1>
+        <h1 id="startup-title">Η συλλογή σου ετοιμάζεται</h1>
         <p id="startup-message" data-tauri-drag-region="false" role="status" aria-live="polite">Ανοίγουμε τον χώρο για τη μουσική σου…</p>
         <div id="startup-retry" hidden>
           <a class="retry-link" href="index.html?retry=1"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg>Επανάληψη εκκίνησης</a>
@@ -353,7 +360,7 @@
       </div>
       <div class="foot">
         <p id="startup-detail">Το CrateMind θα ανοίξει αυτόματα μόλις είναι έτοιμο.</p>
-        <p class="later later-1">Μία φορά τη μέρα, και μετά από ενημέρωση, η εκκίνηση αργεί λίγο: πρώτα κρατάμε αντίγραφο ασφαλείας της βιβλιοθήκης σου.</p>
+        <p class="later later-1">Μία φορά τη μέρα, και μετά από ενημέρωση, η εκκίνηση αργεί λίγο: πρώτα κρατάμε αντίγραφο ασφαλείας της συλλογής σου.</p>
         <p class="later later-2">Παίρνει περισσότερο από συνήθως, αλλά συνεχίζει. Αν η εκκίνηση αποτύχει, θα το δεις εδώ, με επιλογή επανάληψης.</p>
       </div>
     </main>

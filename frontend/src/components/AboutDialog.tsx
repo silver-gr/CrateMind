@@ -4,7 +4,6 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { useReducedMotionConfig } from "motion/react";
 import { Dialog, DialogOverlay, DialogPortal, DialogSurface, DIALOG_CLOSE_CLASS } from "./ui/dialog";
 import { AnimatedNumber } from "./ui/AnimatedNumber";
-import { BrandMark } from "./layout/Sidebar";
 import { api } from "../lib/api";
 import { APP_COMMIT, APP_VERSION, CHANGELOG_TITLE, onAboutRequest, openReleaseHistory, REPOSITORY, runtimeLabel } from "../lib/appInfo";
 import { MAXIMIZER_BUILT } from "../lib/audio/maximizer";
@@ -222,8 +221,9 @@ function AboutBody() {
       <header className="cm-about-stage">
         <div className="cm-about-logo">
           <span aria-hidden="true" className="cm-about-disc" />
-          {/* Full Retina resolution: at 144 px the default 1.5 cap would still be upscaled. */}
-          <BrandMark dpr={2} />
+          {/* The app icon's own drawing (the owner's, 2026-12-20), over a blurred copy of itself as its glow. */}
+          <img src="/about-emblem.webp" alt="" aria-hidden="true" draggable={false} className="cm-about-emblem-glow" />
+          <img src="/about-emblem.webp" alt="" aria-hidden="true" draggable={false} className="cm-about-emblem" />
         </div>
         <div className="min-w-0">
           <DialogPrimitive.Title className="cm-about-heading cm-about-rise" style={rise(0)}>

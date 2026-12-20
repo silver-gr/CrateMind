@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
 import { DialogTitle } from "../components/ui/dialog";
-import { BrandMark } from "../components/layout/Sidebar";
 import { ReadingContents } from "../components/ReadingContents";
 import { CHANGELOG_TITLE, openReleaseHistory, REPOSITORY } from "../lib/appInfo";
 import { ArrowUpRight, Waypoints } from "../lib/icons";
@@ -83,7 +82,8 @@ export function ReleaseHistoryBody({ version }: { version?: string }) {
       <header className="cm-about-stage cm-release-stage">
         <div className="cm-about-logo" aria-hidden="true">
           <span className="cm-about-disc" />
-          <BrandMark dpr={2} />
+          <img src="/about-emblem.webp" alt="" draggable={false} className="cm-about-emblem-glow" />
+          <img src="/about-emblem.webp" alt="" draggable={false} className="cm-about-emblem" />
         </div>
         <div className="cm-about-rise min-w-0">
           <span className="cm-about-name">CrateMind</span>

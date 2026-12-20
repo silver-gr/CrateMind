@@ -19,6 +19,7 @@
  *   the compositor at every page update, drawn or not, so at rest the canvas is out of the layout (`display`), and a
  *   pointer that moves elsewhere in the window wakes no frame. The unlit ink is cut closer to the shape (the shader's
  *   `grey`, 155 and 55 for upstream's 70 and 45), so its lines keep the plain mark's width at the swap.
+ * - `data-lit` on the root while the canvas shows (2026-12-20), so a caller's CSS can follow the light.
  * - Nothing in it is positioned (upstream: a relative box with an absolute canvas): a positioned box paints over its
  *   unpositioned siblings, and the page mark must stay under the page that shares its grid cell.
  * - `tourEvery` / `tourSeconds` (2026-12-09, the owner's: "every 20 seconds simulate the hover effect moving around the
@@ -590,6 +591,9 @@ const NeonLogo = ({
       if (!plainRef.current) return;
       canvas.style.display = lit ? '' : 'none';
       plainRef.current.style.display = lit ? 'none' : '';
+      // For the caller's CSS (the page mark's picture is stronger for as long as its glow shows).
+      if (lit) containerRef.current?.setAttribute('data-lit', '');
+      else containerRef.current?.removeAttribute('data-lit');
     };
 
     const toRgb = (value: string, fallback: number[]): number[] => {

@@ -22,9 +22,9 @@ describe("the navigation bar is the only navigation", () => {
   test("the full sidebar is gone: no wide column, no resize, no logo block, no sub-list", () => {
     expect(sidebar).not.toMatch(/SIDEBAR_WIDTH|useResizable|ResizeHandle|BrandWordmark|NavItem|collectionsExpanded|motion\/react/);
     expect(sidebar).not.toMatch(/IslandItem|IslandButton|RAIL_WIDTH|ISLAND_ENTER|collapseStyle/);
-    // The mark itself stays for the About window.
+    // The mark itself stays for the start of the horizontal bar; the About window shows its own picture since 2026-12-20.
     expect(sidebar).toContain("export function BrandMark(");
-    expect(read("../src/components/AboutDialog.tsx")).toContain('import { BrandMark } from "./layout/Sidebar";');
+    expect(read("../src/components/AboutDialog.tsx")).toContain('src="/about-emblem.webp"');
   });
 
   test("Settings offers the bar's position and auto-hide in Greek", () => {

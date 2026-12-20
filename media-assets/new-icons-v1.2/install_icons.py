@@ -17,24 +17,48 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PIL import Image, ImageFilter
+from PIL import Image, ImageEnhance, ImageFilter
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 TILES = {"dark": "Gemini_Generated_Image_990980617e9eb1bf.png", "light": "Gemini_Generated_Image_9dc62ecae2e244a1.png"}
 SHIP = "dark"  # the tile that goes into the app
 SHADOW = {"dark": 0.45, "light": 0.28}  # icon_build.py's values
+EMBLEM = "Gemini_Generated_Image_d89a69361aff4c95.png"  # the drawing alone, transparent round it
 C = 1024
 
 
+def cut(path):
+    """A picture cut to its own edge."""
+    im = Image.open(path).convert("RGBA")
+    return im.crop(im.getchannel("A").point(lambda a: 255 if a > 127 else 0).getbbox())
+
+
+def tone(im, colour=1.0, contrast=1.0, brightness=1.0):
+    rgb = im.convert("RGB")
+    for kind, k in ((ImageEnhance.Brightness, brightness), (ImageEnhance.Color, colour), (ImageEnhance.Contrast, contrast)):
+        rgb = kind(rgb).enhance(k)
+    return Image.merge("RGBA", (*rgb.split(), im.getchannel("A")))
+
+
 def tile(name):
-    """The tile cut to its own edge, as a square."""
-    im = Image.open(HERE / TILES[name]).convert("RGBA")
-    box = im.getchannel("A").point(lambda a: 255 if a > 127 else 0).getbbox()
-    im = im.crop(box)
+    """The tile cut to its own edge, as a square.
+
+    The dark tile is made stronger for the Dock (the owner, 2026-12-20: "icon not looking good at 64x64"): as drawn, the
+    emblem covers 80 % of a mid-grey navy tile and its thin neon lines fade when the icon is small. Here the tile is
+    darkened to half, and the emblem is laid over it again at 90 % of the tile with more colour and contrast (it covers
+    the drawn one). The light tile is as drawn.
+    """
+    im = cut(HERE / TILES[name])
     side = max(im.size)
     sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     sq.paste(im, ((side - im.size[0]) // 2, (side - im.size[1]) // 2))
+    if name == "dark":
+        sq = tone(sq, brightness=0.5)
+        emblem = cut(HERE / EMBLEM)
+        w = round(side * 0.9)
+        emblem = tone(emblem.resize((w, round(w * emblem.size[1] / emblem.size[0])), Image.LANCZOS), colour=1.6, contrast=1.25)
+        sq.alpha_composite(emblem, ((side - emblem.size[0]) // 2, (side - emblem.size[1]) // 2 + round(side * 0.002)))
     return sq
 
 

@@ -679,10 +679,12 @@ html, body, #root { height: 100%; }
   backdrop-filter: blur(5px);
 }
 
-.cm-page-mark {
-  -webkit-mask: url("/logo-mark.svg") center / contain no-repeat;
-  mask: url("/logo-mark.svg") center / contain no-repeat;
-}
+/* The page mark's picture (layout/PageMark.tsx): 40% at rest and 50% while its glow, the layer before it, is lit
+   (10% and 30% in the light theme). NeonLogo marks its root `data-lit` for as long as its canvas shows. */
+.cm-page-mark-picture { opacity: 0.4; transition: opacity 600ms ease; }
+:is(.light, [data-theme="light"]) .cm-page-mark-picture { opacity: 0.1; }
+.cm-page-mark-glow:has([data-lit]) + div > .cm-page-mark-picture { opacity: 0.5; }
+:is(.light, [data-theme="light"]) .cm-page-mark-glow:has([data-lit]) + div > .cm-page-mark-picture { opacity: 0.3; }
 /* The page's own tint over the mixer and over the bit outside each deck's inner top corner (left of the mixer first). */
 .cm-mixer-ground, .cm-mixer-wedge { display: none; }
 :root[data-see-through] .cm-mixer-ground { display: block; }

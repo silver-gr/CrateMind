@@ -15,7 +15,8 @@
    library numbers and every engine show above the roll's bottom fade without scrolling (measured 2026-11-27). */
 .cm-about {
   --about-pad: 1.75rem;
-  --about-mark: 9rem;
+  /* 268 px: the emblem, 112% of it, is 300 px (the owner, 2026-12-20; 9rem and a 132 px mark before). */
+  --about-mark: 16.75rem;
   --about-floor: 13rem;
   position: fixed;
   z-index: 50;
@@ -66,6 +67,19 @@
   height: var(--about-mark);
   animation: cm-about-mark-in 720ms var(--ease-out) both;
 }
+/* The emblem fills the mark's box and a little more (its own soft halo is part of the picture). */
+.cm-about-emblem, .cm-about-emblem-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 112%;
+  height: 112%;
+  max-width: none;
+  translate: -50% -50%;
+  pointer-events: none;
+  user-select: none;
+}
+.cm-about-emblem-glow { filter: blur(14px); opacity: 0.45; }
 /* The record: fine grooves around the mark, fading out with distance… */
 .cm-about-disc {
   position: absolute;
