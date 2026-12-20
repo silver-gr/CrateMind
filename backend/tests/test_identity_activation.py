@@ -105,8 +105,8 @@ def test_a_fresh_dataset_activates_and_the_sources_routes_answer(tmp_path, monke
     manifest = verify_backup(root / "backups" / result["backup"])
     assert manifest["origin"] == "activation" and set(manifest["databases"]) == {"catalog"}
     with closing(sqlite3.connect(after.identity_path)) as db:
-        # What the offline builder writes for a library without remote archives: its policy row byte for byte,
-        # one current local record and one recording per track, no candidate, no collection.
+        # The offline builder's policy row byte for byte; one current local record and one recording per track, no
+        # candidate, no collection.
         assert db.execute("SELECT value FROM metadata WHERE key='policy'").fetchone()[0] == json.dumps(
             POLICY, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         assert db.execute("SELECT count(*), count(DISTINCT recording_id) FROM entities WHERE service='local'").fetchone() == (3, 3)
@@ -179,6 +179,47 @@ def test_a_rejection_made_before_the_activation_stays_rejected(client, tmp_path,
         assert "previously_rejected" in json.loads(candidate["evidence_json"])["conflicts"]
         preview = manual_identity.comparison(db, left, remote)
         assert any(block.endswith("historical_rejection") for block in preview["hard_blocks"])
+
+
+def test_the_build_writes_what_the_scans_sync_writes(client, tmp_path):
+    """The local records are the scan's (`sync_local_rows`), not the offline builder's: an artist profile's aliases,
+    which `build_identity.identity_items` adds to every local item, do not enter them."""
+    from app.models import ArtistProfile
+    from app.services import canonical_library
+    from app.services.identity_matching import normalized_item
+    from app.services.identity_schema import SCHEMA
+    from app.services.identity_sync import sync_local_rows
+    from app.services.schema_contract import initialize_known_identity_schema
+
+    with Session(dbmod.get_engine()) as session:
+        session.add(Track(absolute_path="/made-up/music/smith.mp3", file_name="smith.mp3", artist="A. Smith",
+                          artist_normalized="a smith", title="Made Up Title", duration=320.0))
+        session.add(ArtistProfile(normalized_name="a smith", canonical_name="Alice Smith", aliases_json='["Ali Smith"]'))
+        session.commit()
+    catalog, activated, scanned = tmp_path / "test.sqlite", tmp_path / "activated.sqlite", tmp_path / "scanned.sqlite"
+    identity_activation.build(activated, catalog)
+    with closing(sqlite3.connect(scanned)) as db:
+        db.executescript(SCHEMA)
+        initialize_known_identity_schema(db)
+        db.commit()
+    with closing(sqlite3.connect(catalog)) as source, canonical_library.connect(scanned) as db:
+        source.row_factory = sqlite3.Row
+        db.execute("BEGIN IMMEDIATE")
+        sync_local_rows(db, source.execute("SELECT * FROM tracks").fetchall(), full_snapshot=True)
+
+    def local(path: Path) -> list[tuple]:
+        with closing(sqlite3.connect(path)) as db:
+            return db.execute("SELECT id,recording_id,title,artist,duration_ms,local_track_id,metadata_json,normalized_json "
+                              "FROM entities WHERE service='local' ORDER BY id").fetchall()
+    rows = local(activated)
+    assert len(rows) == 1 and rows == local(scanned)
+    assert json.loads(rows[0][6])["catalog_current"] is True
+    variants = json.loads(rows[0][7])["artist_variants"]
+    assert variants and all(variant["basis"] != "artist_profile_alias" for variant in variants)
+    assert "artist_aliases" not in json.loads(rows[0][7])
+    # The builder's item for the same track would score the alias as an artist.
+    builder = normalized_item({"artist": "A. Smith", "artist_aliases": ["Alice Smith"]})["artist_variants"]
+    assert {"text": "alice smith", "basis": "artist_profile_alias"} in builder
 
 
 def test_the_activation_is_refused_while_work_is_running(tmp_path, monkeypatch, requested):

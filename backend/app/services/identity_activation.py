@@ -6,12 +6,15 @@ operation reservation and cannot enter maintenance. Under maintenance this modul
 checks and fsyncs it, moves it into place and, for a managed dataset, points `active.json` at it last. Stopped at any
 step before the pointer moves, the library has no identity library, as before, and the activation can start again.
 
-What it builds is what `reconciliation/build_identity.py` writes for a library with no remote archives (the base
-schema, the policy row, one record and recording per catalog track), plus the catalog's own SoundCloud decisions:
-every `track_soundcloud_matches` row (its SoundCloud record; a confirmed one linked as the scan's legacy import links
-it) and every rejected `soundcloud_match_candidates` row as a `historical_rejection` block, so a pair rejected before
-the activation is never proposed again. Candidates are scored only for those SoundCloud records and linked records.
-Nothing is fetched, no audio file is opened and the catalog is only read.
+What it builds is what the scan's sync writes for these rows, run once over the whole catalog, in the base schema
+with the offline builder's policy row: `sync_local_rows` writes one record and recording per catalog track,
+`ensure_soundcloud` the SoundCloud record of every `track_soundcloud_matches` row and `reconcile_confirmed_links` links
+the confirmed ones. Every rejected `soundcloud_match_candidates` row becomes a `historical_rejection` block, so a pair
+rejected before the activation is never proposed again. Candidates are scored only for those SoundCloud records and
+linked records. It is not what `reconciliation/build_identity.py` writes for the same catalog: the local records carry
+no `artist_profiles` aliases, the runtime shortlist (`shortlist_prune`) keeps the candidates instead of the builder's
+relevance filter, and the SoundCloud records and local metadata are the runtime observations (`catalog_current`, the
+whole catalog row). Nothing is fetched, no audio file is opened and the catalog is only read.
 """
 from __future__ import annotations
 
