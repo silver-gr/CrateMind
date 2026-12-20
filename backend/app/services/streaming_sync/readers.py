@@ -90,6 +90,16 @@ def _kind(title: str | None, duration_ms) -> str:
     return "long_form" if (duration_ms or 0) >= 1200000 or _LONG.search(title or "") else "track"
 
 
+def _link(service: str, url: str | None) -> str | None:
+    """A record link a file gives, only on https and on one of the service's hosts (the provider registry's, as
+    lib/providers.ts isProviderLink opens them); else None, and the stored link stays as it is."""
+    try:
+        parts = urlsplit(url or "")
+    except ValueError:
+        return None
+    return url if parts.scheme == "https" and parts.netloc in PROVIDERS[service]["hosts"] else None
+
+
 # --- Spotify: Exportify -----------------------------------------------------------------------------------------------
 
 def _spotify_entry(row: dict) -> RemoteEntry | None:
@@ -136,21 +146,26 @@ def _exportify_csv(name: str, body: bytes) -> RemoteList:
     stem = _COLLISION.sub("", base[:-4] if base.casefold().endswith(".csv") else base)
     likes = stem.casefold() in LIKES_FILES   # also 'Liked_Songs (1).csv', a browser's name for a second download
     stem = stem.replace("_", " ").strip()
-    result = RemoteList("likes" if likes else "playlist", "Likes" if likes else (stem or "Λίστα"), None,
-                        ["liked_tracks" if likes else "saved_playlist_ownership_unknown"])
+    result = RemoteList("playlist", stem or "Λίστα", None, ["saved_playlist_ownership_unknown"])
+    added_by = False
     try:
         for raw in reader:
             if _cut(raw):
                 result.broken = True
                 result.skipped += 1
                 continue
-            entry = _spotify_entry({EXPORTIFY_HEADERS.get(k, k): v for k, v in raw.items()})
+            row = {EXPORTIFY_HEADERS.get(k, k): v for k, v in raw.items()}
+            added_by = added_by or bool(_text(row.get("added_by")))
+            entry = _spotify_entry(row)
             if entry is None:   # a local file or anything else that is not a Spotify track or episode
                 result.skipped += 1
             else:
                 result.entries.append(entry)
     except csv.Error:
         result.broken = True
+    # Liked Songs have no "Added By"; a Likes-named file that has one is a playlist the user named so.
+    if likes and not added_by:
+        result.kind, result.name, result.relationships = "likes", "Likes", ["liked_tracks"]
     return result
 
 
@@ -219,7 +234,7 @@ def _soundcloud_entry(track, added_at) -> RemoteEntry | None:
         "uploader": values["uploader_username"], "uploader_id": values["uploader_id"],
         "uploader_permalink_url": values["uploader_permalink_url"], "duration_ms": duration,
         "isrc": _text(publisher.get("isrc")), "created_at": values["created_at"], "release_date": values["release_date"],
-        "genre": values["genre"], "label_name": values["label_name"], "service_url": values["permalink_url"],
+        "genre": values["genre"], "label_name": values["label_name"], "service_url": _link("soundcloud", values["permalink_url"]),
         "raw_metadata": slim_soundcloud_raw({k: v for k, v in {
             "artwork_url": values["artwork_url"], "publisher_metadata": publisher or None,
             "description": values["description"], "tag_list": values["tag_list"], "waveform_url": values["waveform_url"],

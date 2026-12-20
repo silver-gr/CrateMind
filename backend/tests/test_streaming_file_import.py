@@ -31,7 +31,7 @@ from app.services import (canonical_library, collection_consolidation, collectio
                           library_collections, library_completeness, library_stamp, manual_identity, names_store,
                           provider_resolution)
 from app.services.backup import verify_backup
-from app.services.streaming_sync import accounts, imports, readers
+from app.services.streaming_sync import accounts, imports, ingest, readers
 
 HEAD = ["Track URI", "Track Name", "Artist Name(s)", "Album Name", "Duration (ms)", "Added At", "ISRC"]
 
@@ -456,8 +456,10 @@ def test_a_superseded_likes_list_no_longer_makes_a_track_liked(library, tmp_path
     # Another account's imported Likes are its current Likes, not an older snapshot: never offered, refused if named.
     _import(library, "liked.csv", _csv([_row(2, "2026-12-01T00:00:00Z")]), new_label="Δεύτερος")
     other = next(iter(_file_lists(tmp_path)))
-    snapshots = library.get("/api/streaming/likes-snapshots", params={"service": "spotify"}).json()["items"]
-    assert snapshots == [{"id": "spotify:made-up:old-likes", "name": "liked.csv", "positions": 1, "account": "account1", "date": "2026-01-01"}]
+    snapshots = library.get("/api/streaming/likes-snapshots", params={"service": "spotify"})
+    assert snapshots.json()["items"] == [{"id": "spotify:made-up:old-likes", "name": "liked.csv", "positions": 1,
+                                          "account": "Παλιότερος λογαριασμός 1", "date": "2026-01-01"}]
+    assert "account1" not in snapshots.text   # an older list's stored account string is never shown
     refused = _check(library, "liked.csv", _csv([_row(1, "2026-12-01T00:00:00Z")]), new_label="Κύριος", supersedes=[other])
     assert refused.status_code == 422 and refused.json()["code"] == "bad_snapshot"
     _import(library, "liked.csv", _csv([_row(1, "2026-12-01T00:00:00Z")]), new_label="Κύριος", supersedes=["spotify:made-up:old-likes"])
@@ -787,6 +789,186 @@ def test_the_check_shows_how_much_of_the_file_each_account_already_holds_by_labe
         {"label": "Κύριος", "older": False, "held": 2, "percent": 66},
         {"label": "Δεύτερος", "older": False, "held": 1, "percent": 33},
         {"label": "Τρίτος", "older": False, "held": 0, "percent": 0},
-        {"label": "account-old", "older": True, "held": 1, "percent": 33}]}
+        {"label": "Παλιότερος λογαριασμός 1", "older": True, "held": 1, "percent": 33}]}
     ids = [a["id"] for a in library.get("/api/streaming/accounts").json()["accounts"]]
-    assert not any(account in json.dumps(response.json(), ensure_ascii=False) for account in ids)
+    assert not any(account in json.dumps(response.json(), ensure_ascii=False) for account in [*ids, "account-old"])
+
+
+# --- one account's lists across formats, the Exportify Likes file and the rehearsal's follow-ups ---------------------
+
+ADDED_BY = HEAD + ["Added By"]
+
+
+def _added(n: int, by: str = "") -> list[str]:
+    return _row(n) + [by]
+
+
+def test_a_list_name_is_compared_without_case_punctuation_or_spacing():
+    key = ingest.name_key
+    assert key("Rock & Roll: Best Of!") == key("Rock_Roll_Best_Of") == key("  rock roll   best of ") == "rock roll best of"
+    assert key("Ψυχ-Βραδιά (2026)") == key("ψυχ_βραδιά_2026") == "ψυχ βραδιά 2026"   # Greek letters are letters
+    assert key("🔥") == "🔥" and key("🔥") != key("🌙")   # a name with no letter or digit is compared as it is
+
+
+def test_an_exportify_archive_then_a_tunemymusic_file_asks_only_where_a_name_is_ambiguous(library, tmp_path, requested):
+    # Exportify writes each list's name into a file name: punctuation dropped, spaces as underscores.
+    archive = _zip({"liked.csv": _csv([_row(1), _row(2)]), "Rock_Roll_Best_Of.csv": _csv([_row(3), _row(4)]),
+                    "Ψυχ_Βραδιά.csv": _csv([_row(5)]), "Night_Drive.csv": _csv([_row(6), _row(7)]),
+                    "Chill.csv": _csv([_row(8)]), "chill.csv": _csv([_row(9)])})
+    _import(library, "export.zip", archive, new_label="Κύριος")
+    stored = {v["name"]: cid for cid, v in _file_lists(tmp_path).items()}
+    assert set(stored) == {"Likes", "Rock Roll Best Of", "Ψυχ Βραδιά", "Night Drive", "Chill", "chill"}
+    account = library.get("/api/streaming/accounts").json()["accounts"][0]["id"]
+    # TuneMyMusic writes the same lists under their original names.
+    tmm = _tmm([_tmm_row(1), _tmm_row(2), _tmm_row(3, "Playlist", "Rock & Roll: Best Of!"),
+                _tmm_row(4, "Playlist", "Rock & Roll: Best Of!"), _tmm_row(5, "Playlist", "Ψυχ-Βραδιά"),
+                _tmm_row(6, "Playlist", "Night Drive"), _tmm_row(8, "Playlist", "CHILL"), _tmm_row(10, "Playlist", "Brand New")])
+    checked = _check(library, "tunemymusic.csv", tmm, account_id=account).json()
+    assert [(l["name"], l["action"]) for l in checked["lists"]] == [
+        ("Likes", "rewrite"), ("Rock & Roll: Best Of!", "rewrite"), ("Ψυχ-Βραδιά", "rewrite"), ("Night Drive", "rewrite"),
+        ("CHILL", "ask"), ("Brand New", "create")]
+    chill = checked["lists"][4]
+    assert sorted(o["value"] for o in chill["options"]) == sorted([stored["Chill"], stored["chill"]])
+    assert _apply(library, checked, answers={"4": stored["Chill"]}, confirm_older=True).status_code == 200
+    after = {cid: v["name"] for cid, v in _file_lists(tmp_path).items()}
+    # The stored names follow the file; a rename is not a new list.
+    assert after == {stored["Likes"]: "Likes", stored["Rock Roll Best Of"]: "Rock & Roll: Best Of!",
+                     stored["Ψυχ Βραδιά"]: "Ψυχ-Βραδιά", stored["Night Drive"]: "Night Drive", stored["Chill"]: "CHILL",
+                     stored["chill"]: "chill", next(cid for cid, name in after.items() if name == "Brand New"): "Brand New"}
+
+
+def test_a_soundcloud_export_with_list_ids_then_a_tunemymusic_file_without_them_asks_only_for_twin_names(
+        library, tmp_path, requested):
+    track = lambda n: {"id": 100000 + n, "title": f"Song {n}"}  # noqa: E731
+    export = lambda *playlists: json.dumps({"format": "cratemind-soundcloud-export", "version": 1, "playlists": [  # noqa: E731
+        {"id": remote, "title": title, "tracks": [track(n) for n in tracks]} for remote, title, tracks in playlists]}).encode()
+    original = export((900, "Set Ideas", [1, 2]), (901, "Warm-Up / Peak Time", [3]), (902, "Twins", [4]), (903, "Twins", [5]))
+    _import(library, "export.json", original, service="soundcloud", new_label="SC", likes=False)
+    stored = {v["provenance"]["source_remote_id"]: cid for cid, v in _file_lists(tmp_path).items()}
+    account = library.get("/api/streaming/accounts").json()["accounts"][0]["id"]
+    # TuneMyMusic writes no list ids, and one list for the two playlists named alike.
+    tmm = _tmm([_tmm_row(1, "Playlist", "Set Ideas", "soundcloud"), _tmm_row(2, "Playlist", "Set Ideas", "soundcloud"),
+                _tmm_row(6, "Playlist", "warm up peak time", "soundcloud"), _tmm_row(4, "Playlist", "Twins", "soundcloud")],
+               "soundcloud")
+    checked = _check(library, "tunemymusic.csv", tmm, service="soundcloud", account_id=account, likes=False).json()
+    assert [(l["name"], l["action"]) for l in checked["lists"]] == [
+        ("Set Ideas", "unchanged"), ("warm up peak time", "rewrite"), ("Twins", "ask")]
+    assert sorted(o["value"] for o in checked["lists"][2]["options"]) == sorted([stored["902"], stored["903"]])
+    assert _apply(library, checked, answers={"2": stored["902"]}).status_code == 200
+    lists = _file_lists(tmp_path)
+    # A file without list ids leaves each list its own id, so the next export with ids still finds every list.
+    assert {cid: v["provenance"]["source_remote_id"] for cid, v in lists.items()} == {cid: remote for remote, cid in stored.items()}
+    assert lists[stored["901"]]["name"] == "warm up peak time"
+    checked, _ = _import(library, "export.json", original, service="soundcloud", account_id=account, likes=False)
+    assert [(l["name"], l["action"]) for l in checked["lists"]] == [
+        ("Set Ideas", "unchanged"), ("Warm-Up / Peak Time", "rewrite"), ("Twins", "unchanged"), ("Twins", "unchanged")]
+
+    # The other way round: a list without an id takes the id of the playlist its name matches; a playlist with
+    # another id is another playlist, whatever its name.
+    _import(library, "tunemymusic.csv", _tmm([_tmm_row(1, "Playlist", "Set Ideas", "soundcloud")], "soundcloud"),
+            service="soundcloud", new_label="SC 2", likes=False)
+    second = library.get("/api/streaming/accounts").json()["accounts"][1]["id"]
+    named, = (cid for cid, v in _file_lists(tmp_path).items() if v["provenance"]["account"] == second)
+    checked, _ = _import(library, "export.json", export((900, "Set Ideas", [1])), service="soundcloud", account_id=second, likes=False)
+    assert [l["action"] for l in checked["lists"]] == ["unchanged"]
+    assert _file_lists(tmp_path)[named]["provenance"]["source_remote_id"] == "900"
+    checked, _ = _import(library, "export.json", export((900, "Set Ideas", [1]), (905, "Set Ideas", [7, 8])), service="soundcloud",
+                         account_id=second, likes=False)
+    assert [l["action"] for l in checked["lists"]] == ["unchanged", "create"]
+    mine = {v["provenance"]["source_remote_id"]: cid for cid, v in _file_lists(tmp_path).items() if v["provenance"]["account"] == second}
+    assert mine["900"] == named and set(mine) == {"900", "905"}
+
+
+def test_a_likes_named_exportify_file_with_added_by_filled_is_an_ordinary_playlist():
+    archive = _zip({"liked.csv": _csv([_added(1), _added(2)], head=ADDED_BY),
+                    "Liked_Songs.csv": _csv([_added(3, "madeupuser"), _added(4, "madeupuser")], head=ADDED_BY)})
+    likes, playlist = readers.read_exportify("export.zip", archive)
+    assert (likes.kind, likes.name, likes.relationships) == ("likes", "Likes", ["liked_tracks"])
+    assert (playlist.kind, playlist.name, playlist.relationships) == ("playlist", "Liked Songs", ["saved_playlist_ownership_unknown"])
+    greek = ["URI κομματιού", "Όνομα κομματιού", "Όνομα/τα καλλιτέχνη", "Όνομα άλμπουμ", "Διάρκεια κομματιού (ms)",
+             "Προστέθηκε στις", "ISRC", "Προστέθηκε από"]
+    mine, = readers.read_exportify("Liked_Songs (1).csv", _csv([_added(5), _added(6, "madeupuser")], head=greek))
+    assert (mine.kind, mine.name) == ("playlist", "Liked Songs")
+    # A newer archive holds only Liked_Songs.csv, with Added By empty: that one is the Likes.
+    newer, = readers.read_exportify("export.zip", _zip({"Liked_Songs.csv": _csv([_added(7), _added(8)], head=ADDED_BY)}))
+    assert (newer.kind, newer.name) == ("likes", "Likes")
+
+
+def test_a_likes_list_that_asks_reports_the_older_likes_yes_with_its_question(library, tmp_path, requested):
+    # An older archive's two Likes-named files, neither with Added By, make two Likes lists of one account.
+    _import(library, "export.zip", _zip({"liked.csv": _csv([_row(1, "2026-12-10T00:00:00Z")]),
+                                         "Liked_Songs.csv": _csv([_row(2, "2026-12-11T00:00:00Z")])}),
+            new_label="Κύριος", lists=False)
+    first, = (cid for cid, v in _file_lists(tmp_path).items() if v["members"][0][0] == _uri(1))
+    account = library.get("/api/streaming/accounts").json()["accounts"][0]["id"]
+    checked = _check(library, "tunemymusic.csv", _tmm([_tmm_row(1), _tmm_row(3)]), account_id=account, lists=False).json()
+    # Undated, and it could replace either list: the yes is asked together with the question, not after an apply.
+    assert checked["lists"][0]["action"] == "ask" and checked["older_likes"] is True
+    assert _apply(library, checked, answers={"0": first}, confirm_older=True).status_code == 200
+    assert [m[0] for m in _file_lists(tmp_path)[first]["members"]] == [_uri(1), _uri(3)]
+
+
+def test_the_backup_before_an_import_is_its_own_even_when_nothing_changed_since_the_last_one(library, tmp_path, requested):
+    from app.services.backup import create_backup
+    settings = cfg.get_settings()
+    launch = create_backup(settings.db_file, settings.backup_path, identity_path=_identity_path(tmp_path), origin="launch",
+                           migration_revision=dbmod.STARTUP_MIGRATION_REVISION)
+    _, report = _import(library, "liked.csv", _csv([_row(1)]), new_label="Κύριος")
+    assert report["backup"] != launch.name
+    assert verify_backup(tmp_path / "bk" / report["backup"])["origin"] == "file_import"
+
+
+def test_older_accounts_are_numbered_per_service_in_a_stable_order(library, tmp_path, requested):
+    with canonical_library.connect(_identity_path(tmp_path)) as db:
+        db.execute("BEGIN IMMEDIATE")
+        _import_free_record(db, _uri(4))
+        for cid, service, account in (("spotify:made-up:a", "spotify", "zz-made-up-account"),
+                                      ("spotify:made-up:b", "spotify", "aa-made-up-account"),
+                                      ("soundcloud:made-up:c", "soundcloud", "made-up-soundcloud-account")):
+            db.execute("INSERT INTO collections VALUES (?,?,?,?,?,?)", (cid, "Likes", service, "likes", 1, json.dumps({"account": account})))
+            db.execute("INSERT INTO memberships VALUES (?,?,?,?,?)", (cid, 0, _uri(4), "2026-01-01T00:00:00Z", "{}"))
+    spotify = library.get("/api/streaming/likes-snapshots", params={"service": "spotify"})
+    assert [(s["id"], s["account"]) for s in spotify.json()["items"]] == [
+        ("spotify:made-up:a", "Παλιότερος λογαριασμός 2"), ("spotify:made-up:b", "Παλιότερος λογαριασμός 1")]
+    soundcloud = library.get("/api/streaming/likes-snapshots", params={"service": "soundcloud"})
+    assert [s["account"] for s in soundcloud.json()["items"]] == ["Παλιότερος λογαριασμός 1"]
+    assert "made-up-account" not in spotify.text and "made-up-soundcloud-account" not in soundcloud.text
+
+
+def test_a_soundcloud_link_is_taken_only_from_https_on_soundcloud(library, tmp_path, requested):
+    def export(*tracks):
+        return json.dumps({"format": "cratemind-soundcloud-export", "version": 1, "likes": [
+            {"liked_at": "2026-12-01T00:00:00Z", "track": {"id": n, "title": f"Song {n}", "permalink_url": link}} for n, link in tracks]}).encode()
+    good = "https://soundcloud.com/made-up/song-71"
+    _import(library, "export.json", export((71, good)), service="soundcloud", new_label="SC")
+    account = library.get("/api/streaming/accounts").json()["accounts"][0]["id"]
+    _import(library, "export.json", export((71, "http://soundcloud.com/made-up/song-71"), (72, "http://soundcloud.com/made-up/song-72"),
+                                           (73, "https://soundcloud.com.made-up.example/song-73"), (74, "javascript:alert(1)//soundcloud.com"),
+                                           (75, "https://made-up.example/song-75")), service="soundcloud", account_id=account)
+    with _db(tmp_path) as db:
+        rows = {r["id"]: (r["permalink"], json.loads(r["metadata_json"])) for r in db.execute(
+            "SELECT * FROM entities WHERE id LIKE 'soundcloud:tracks:7_'")}
+    assert rows["soundcloud:tracks:71"][0] == good and rows["soundcloud:tracks:71"][1]["service_url"] == good
+    assert "alternatives" not in rows["soundcloud:tracks:71"][1]   # the stored link stays as it was
+    for n in (72, 73, 74, 75):
+        assert rows[f"soundcloud:tracks:{n}"][0] is None and "service_url" not in rows[f"soundcloud:tracks:{n}"][1], n
+
+
+def test_a_new_soundcloud_record_names_its_artist_as_the_runtime_path_does(library, tmp_path, requested):
+    """The file import and identity_sync.ensure_soundcloud store the publisher's artist alone, none without one."""
+    from app.services.identity_sync import ensure_soundcloud
+    from app.services.soundcloud import track_fields
+    track = lambda n, **extra: {"id": n, "title": f"Song {n}", "user": {"username": "Made Up Channel"}, "duration": 300000, **extra}  # noqa: E731
+    publisher = {"publisher_metadata": {"artist": "Made Up Artist"}}
+    with canonical_library.connect(_identity_path(tmp_path)) as db:
+        db.execute("BEGIN IMMEDIATE")
+        ensure_soundcloud(db, track_fields(track(81)))
+        ensure_soundcloud(db, track_fields(track(82, **publisher)))
+    export = {"format": "cratemind-soundcloud-export", "version": 1, "likes": [
+        {"liked_at": "2026-12-01T00:00:00Z", "track": track(91)}, {"liked_at": "2026-12-01T00:00:00Z", "track": track(92, **publisher)}]}
+    _import(library, "export.json", json.dumps(export).encode(), service="soundcloud", new_label="SC")
+    with _db(tmp_path) as db:
+        stored = {r["id"]: (r["artist"], json.loads(r["normalized_json"]).get("artist"), json.loads(r["normalized_json"]).get("uploader"))
+                  for r in db.execute("SELECT * FROM entities WHERE id LIKE 'soundcloud:tracks:%'")}
+    assert stored["soundcloud:tracks:81"] == stored["soundcloud:tracks:91"] == (None, None, "Made Up Channel")
+    assert stored["soundcloud:tracks:82"] == stored["soundcloud:tracks:92"] == ("Made Up Artist", "Made Up Artist", "Made Up Channel")

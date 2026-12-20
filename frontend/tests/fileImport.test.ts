@@ -2,8 +2,8 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, NEW_ACCOUNT, canApply, canCheck, checkForm, countLines, optionLabel, overlapLabel,
-  snapshotLabel, type ImportPreview,
+  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, MAX_FILE_BYTES, NEW_ACCOUNT, TOO_LARGE, canApply, canCheck, checkForm, countLines,
+  optionLabel, overlapLabel, snapshotLabel, type ImportPreview,
 } from "../src/lib/fileImport";
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
@@ -75,10 +75,22 @@ test("a TuneMyMusic file's album and artist rows are counted, and each account's
   expect(countLines(counts)).toEqual(["1.200 νέα κομμάτια", "0 με νέα στοιχεία", "0 χωρίς αλλαγή",
                                       "Γραμμές άλμπουμ (δεν εισάγονται): 12", "Γραμμές καλλιτεχνών (δεν εισάγονται): 3"]);
   expect(overlapLabel({ label: "Κύριος", older: false, held: 950, percent: 95 }, 1000)).toBe("Κύριος: 950 από 1.000 (95%)");
-  expect(overlapLabel({ label: "account1", older: true, held: 0, percent: 0 }, 3)).toBe("account1 (παλιότερες λίστες): 0 από 3 (0%)");
+  // An older list's account comes with its neutral label from the backend, never its stored string.
+  expect(overlapLabel({ label: "Παλιότερος λογαριασμός 1", older: true, held: 0, percent: 0 }, 3))
+    .toBe("Παλιότερος λογαριασμός 1: 0 από 3 (0%)");
   // Both services take a TuneMyMusic CSV beside their own format.
   expect(FILE_SERVICES.every(s => s.format.includes("TuneMyMusic (CSV)") && s.accept.split(",").includes(".csv"))).toBe(true);
   const dialog = read("components/collections/ImportFileDialog.tsx");
   expect(dialog).toContain("overlapLabel(entry, preview.overlap.total)");
   expect(dialog).not.toMatch(/overlap[^\n]*\.id\b/);
+});
+
+test("a file over the backend's cap is refused in the dialog, in Greek, before any request", () => {
+  // The twin of readers.MAX_UPLOAD: the same number of bytes on both sides.
+  const readers = readFileSync(new URL("../../backend/app/services/streaming_sync/readers.py", import.meta.url), "utf8");
+  const cap = /^MAX_UPLOAD = (\d+) \* (\d+) \* (\d+)/m.exec(readers)!;
+  expect(MAX_FILE_BYTES).toBe(Number(cap[1]) * Number(cap[2]) * Number(cap[3]));
+  expect(TOO_LARGE).toContain(`${MAX_FILE_BYTES / 1024 / 1024} MB`);
+  const dialog = read("components/collections/ImportFileDialog.tsx");
+  expect(dialog).toContain("if (picked.size > MAX_FILE_BYTES) { setFile(null); setError(TOO_LARGE); } else setFile(picked);");
 });

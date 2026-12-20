@@ -106,7 +106,7 @@ def _account(request: Request) -> dict:
 
 def _survey(db, path, request: Request, account: dict, lists, file_sha256: str) -> dict:
     resolution = ingest.resolve(db, request.service, account["id"], lists)
-    offered = {s["id"] for s in ingest.likes_snapshots(db, request.service, {})}
+    offered = {s["id"] for s in ingest.likes_snapshots(db, request.service)}
     supersedes = sorted(request.supersedes) if request.likes else []
     if not set(supersedes) <= offered:
         raise ImportError_("bad_snapshot")
@@ -132,9 +132,10 @@ def check(request: Request, name: str, data: bytes) -> dict:
     with identity_library.connect(path) as db:
         survey = _survey(db, path, request, account, lists, file_sha256)
         plan = ingest.entity_plan(db, request.service, lists)
-        # A list that asks has no target yet; until the answer it reads as a new list, which replaces nothing.
+        # A list that asks has no target yet; until the answer it reads as a new list, which replaces nothing, but the
+        # older-Likes yes is reported for any list the answer could name.
         actions = ingest.list_actions(db, lists, survey["resolution"])
-        older = ingest.older_likes(db, lists, survey["resolution"], actions, survey["supersedes"])
+        older = ingest.older_likes_possible(db, lists, survey["resolution"], survey["supersedes"])
         overlap = ingest.account_overlap(db, request.service, {e.entity_id for l in every for e in l.entries}, accounts.read())
     preview_id = secrets.token_urlsafe(16)
     with _previews_lock:
@@ -197,8 +198,9 @@ def _backup(path):
     from ..backup import create_backup, verify_backup
     settings = get_settings()
     try:
+        # Never reuse an unchanged bundle: the dialog and the docs name this copy «Πριν από εισαγωγή αρχείου υπηρεσίας».
         bundle = create_backup(settings.db_file, settings.backup_path, identity_path=path, keep=settings.backup_keep,
-                               reuse=True, migration_revision=dbmod.STARTUP_MIGRATION_REVISION, origin="file_import")
+                               reuse=False, migration_revision=dbmod.STARTUP_MIGRATION_REVISION, origin="file_import")
         manifest = verify_backup(bundle)
     except (OSError, ValueError, sqlite3.Error) as exc:
         raise ImportError_("backup") from exc
@@ -256,4 +258,4 @@ def snapshots(service: str) -> list[dict]:
     """«Συνεχίζει τα παλιότερα στοιχεία;»: the older Likes lists of `service`."""
     path = _library()
     with identity_library.connect(path) as db:
-        return ingest.likes_snapshots(db, service, accounts.labels())
+        return ingest.likes_snapshots(db, service)

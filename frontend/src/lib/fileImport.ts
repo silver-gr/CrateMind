@@ -46,6 +46,9 @@ export type ImportCheck = {
 /** The words that describe a file, kept apart from those of a live connection. */
 export const FILE_ROUTE = "Αντίγραφο που κατέβασες εσύ· μένει όσο θέλεις.";
 export const NEW_ACCOUNT = "new";
+/** The backend's cap on the uploaded file (readers.MAX_UPLOAD); a larger file is refused here, before any request. */
+export const MAX_FILE_BYTES = 64 * 1024 * 1024;
+export const TOO_LARGE = "Το αρχείο είναι πολύ μεγάλο για εισαγωγή (έως 64 MB).";
 
 export const FILE_SERVICES: { value: FileService; label: string; format: string; accept: string }[] = [
   { value: "spotify", label: "Spotify", format: "Exportify (CSV ή ZIP) ή TuneMyMusic (CSV)", accept: ".csv,.zip" },
@@ -94,10 +97,10 @@ export function countLines(counts: ImportCounts): string[] {
   return lines;
 }
 
-/** One account's line in the check: «Κύριος: 950 από 1.000 (95%)», an older list's account marked as such. */
+/** One account's line in the check: «Κύριος: 950 από 1.000 (95%)»; an older list's account comes labelled
+ * «Παλιότερος λογαριασμός N» by the backend. */
 export function overlapLabel(entry: AccountOverlap, total: number) {
-  const name = entry.older ? `${entry.label} (παλιότερες λίστες)` : entry.label;
-  return `${name}: ${number(entry.held)} από ${number(total)} (${entry.percent}%)`;
+  return `${entry.label}: ${number(entry.held)} από ${number(total)} (${entry.percent}%)`;
 }
 
 export function checkForm(check: ImportCheck): FormData {

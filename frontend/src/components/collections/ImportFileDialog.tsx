@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
 import {
-  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, NEW_ACCOUNT, canApply, canCheck, countLines, optionLabel, overlapLabel, positions,
-  snapshotLabel, type FileService, type ImportPreview, type ImportReport, type LikesSnapshot, type StreamingAccount,
+  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, MAX_FILE_BYTES, NEW_ACCOUNT, TOO_LARGE, canApply, canCheck, countLines, optionLabel,
+  overlapLabel, positions, snapshotLabel, type FileService, type ImportPreview, type ImportReport, type LikesSnapshot, type StreamingAccount,
 } from "../../lib/fileImport";
 import { FileAudio, Loader2, Upload } from "../../lib/icons";
 import { cn } from "../../lib/cn";
@@ -159,7 +159,14 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
                   <p className="text-xs leading-4 text-cm-muted">{format.format}</p>
                 </div>
                 <input ref={fileInput} type="file" accept={format.accept} hidden disabled={busy}
-                  onChange={event => { const picked = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (picked) { setFile(picked); changed(); } }} />
+                  onChange={event => {
+                    const picked = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (!picked) return;
+                    changed();
+                    // Refused here, before the upload spools a file the backend would refuse anyway.
+                    if (picked.size > MAX_FILE_BYTES) { setFile(null); setError(TOO_LARGE); } else setFile(picked);
+                  }} />
                 <Button type="button" variant="outline" size="sm" className="w-44 shrink-0 justify-start" disabled={busy} onClick={() => fileInput.current?.click()}>
                   <Upload aria-hidden="true" />{file ? "Αλλαγή" : "Επιλογή αρχείου…"}
                 </Button>

@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import unicodedata
 import uuid
 from datetime import datetime, timezone
 
@@ -30,6 +32,7 @@ SYSTEM_KINDS = ("likes", "reposts", "library")
 _DERIVED = {"title_variants", "artist_variants", "uploader_key", "versions", "isrc_key", "normalization_version"}
 OVERLAP = 0.8   # a new playlist name whose records are this much of an existing list's (and it of them) asks
 FIELDS = {"spotify": spotify_fields, "soundcloud": soundcloud_fields}
+_NOT_LETTER_OR_DIGIT = re.compile(r"[\W_]+")
 
 
 class AnswerError(ValueError):
@@ -90,21 +93,32 @@ def _date(value) -> str | None:
     return moment.date().isoformat() if moment else None
 
 
+def name_key(name: str) -> str:
+    """A list name as matching compares it: case-folded, every run of characters that are not letters or digits (any
+    script) one space, trimmed, since Exportify writes a list's name into a file name and changes its punctuation and
+    spacing. A name with no letter or digit is compared as it is, so two different symbol-only names never meet."""
+    return _NOT_LETTER_OR_DIGIT.sub(" ", unicodedata.normalize("NFC", name).casefold()).strip() or name
+
+
 def resolve(db, service: str, account_id: str | None, lists: list[RemoteList]) -> list[dict]:
-    """Which existing list each incoming list updates: system kinds by service, account and kind; playlists by their
-    remote id, else by exact name (Exportify's `(N)` suffix already stripped). Two candidates, a list two incoming
-    lists claim, or a new name whose records overlap heavily with a list of this account that the file leaves out,
-    make the dialog ask «Ποια λίστα ενημερώνεται;». It never guesses."""
+    """Which existing list of the account each incoming list updates: system kinds by kind; a playlist by its remote
+    id when both sides have one, else by name among the account's playlists (the exact name first, then `name_key`),
+    leaving out a stored playlist whose remote id differs from the incoming one's, which is another playlist. Two
+    candidates, a list two incoming lists claim, or a new name whose records overlap heavily with a list of this
+    account that the file leaves out, make the dialog ask «Ποια λίστα ενημερώνεται;». It never guesses."""
     existing = file_lists(db, service, account_id)
+    playlists = {cid: v for cid, v in existing.items() if _kind_of(v["provenance"], v["row"]) == "playlist"}
     found = []
     for incoming in lists:
         if incoming.kind in SYSTEM_KINDS:
             candidates = [cid for cid, v in existing.items() if _kind_of(v["provenance"], v["row"]) == incoming.kind]
-        elif incoming.remote_id:
-            candidates = [cid for cid, v in existing.items() if v["provenance"].get("source_remote_id") == incoming.remote_id]
         else:
-            candidates = [cid for cid, v in existing.items() if _kind_of(v["provenance"], v["row"]) == "playlist"
-                          and not v["provenance"].get("source_remote_id") and v["row"]["name"] == incoming.name]
+            candidates = [cid for cid, v in playlists.items()
+                          if incoming.remote_id and v["provenance"].get("source_remote_id") == incoming.remote_id]
+            named = {cid: v["row"]["name"] for cid, v in playlists.items()
+                     if not (incoming.remote_id and v["provenance"].get("source_remote_id"))}
+            candidates = candidates or [cid for cid, name in named.items() if name == incoming.name] \
+                or [cid for cid, name in named.items() if name_key(name) == name_key(incoming.name)]
         found.append(candidates)
     claimed = [cid for candidates in found for cid in candidates]
     result = []
@@ -179,11 +193,20 @@ def digest(material: dict) -> str:
     return hashlib.sha256(json.dumps(material, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
 
 
-def likes_snapshots(db, service: str, names: dict[str, str]) -> list[dict]:
+def older_accounts(db, service: str) -> dict[str, str]:
+    """The account string of each older list of `service` (one no file import wrote) -> the label a response shows,
+    «Παλιότερος λογαριασμός N», numbered in the order of the strings. The string itself is never shown: for the
+    offline builder's SoundCloud lists it is a real account id."""
+    found = {str(p["account"]) for p in (json.loads(r[0]) for r in db.execute(
+        "SELECT provenance_json FROM collections WHERE service=?", (service,))) if p.get("route") != "file-import" and p.get("account")}
+    return {account: f"Παλιότερος λογαριασμός {n}" for n, account in enumerate(sorted(found), 1)}
+
+
+def likes_snapshots(db, service: str) -> list[dict]:
     """The older Likes snapshots of `service` a new Likes import may supersede, by service, account label, date and
     count (never by id). A file import's Likes list is left out: its own account's next import updates it, and another
     account's is that account's current Likes, not an older snapshot."""
-    from .accounts import shown
+    labels = older_accounts(db, service)
     result = []
     for row in db.execute("SELECT * FROM collections WHERE service=? AND kind='likes' ORDER BY id", (service,)):
         provenance = json.loads(row["provenance_json"])
@@ -192,18 +215,19 @@ def likes_snapshots(db, service: str, names: dict[str, str]) -> list[dict]:
         dates = [r[0] for r in db.execute("SELECT added_at FROM memberships WHERE collection_id=?", (row["id"],))]
         moment = newest(dates) or _when(provenance.get("imported_at")) or _when(provenance.get("observed_at"))
         result.append({"id": row["id"], "name": row["name"], "positions": row["track_count"],
-                       "account": str(shown(provenance, names).get("account") or ""),
+                       "account": labels.get(str(provenance.get("account") or ""), ""),
                        "date": moment.date().isoformat() if moment else None})
     return result
 
 
 def account_overlap(db, service: str, ids: set[str], mine: list[dict]) -> dict:
     """No file names its account, so this tells which one a file belongs to: for each account of `service` (the
-    file-import accounts in the order they were added, then the accounts older lists name), how many of the file's
-    records its lists already hold. Each is shown by its label (a file import's current one, else the label stored
-    with its lists; an older list's account as it stands), never by an id."""
+    file-import accounts in the order they were added, then the accounts older lists name, in their numbered order),
+    how many of the file's records its lists already hold. Each is shown by its label (a file import's current one,
+    else the label stored with its lists; an older list's account by `older_accounts`), never by an id."""
     from .accounts import shown
     names = {a["id"]: a["label"] for a in mine if a["service"] == service}
+    older = older_accounts(db, service)
     held: dict[tuple[bool, str], set[str]] = {(False, a): set() for a in names}
     labels = {(False, a): label for a, label in names.items()}
     for row in db.execute("SELECT id, provenance_json FROM collections WHERE service=? ORDER BY id", (service,)):
@@ -211,13 +235,14 @@ def account_overlap(db, service: str, ids: set[str], mine: list[dict]) -> dict:
         if not provenance.get("account"):
             continue
         key = (provenance.get("route") != "file-import", str(provenance["account"]))
-        labels.setdefault(key, str(shown(provenance, names).get("account") or ""))
+        labels.setdefault(key, older[key[1]] if key[0] else str(shown(provenance, names).get("account") or ""))
         held.setdefault(key, set()).update(r[0] for r in db.execute(
             "SELECT entity_id FROM memberships WHERE collection_id=?", (row["id"],)) if r[0] in ids)
     total = len(ids)
+    order = list(older)
     return {"total": total, "accounts": [
         {"label": labels[key], "older": key[0], "held": len(found), "percent": len(found) * 100 // total if total else 0}
-        for key, found in sorted(held.items(), key=lambda item: item[0][0])]}
+        for key, found in sorted(held.items(), key=lambda item: (item[0][0], order.index(item[0][1]) if item[0][0] else 0))]}
 
 
 def decide(resolution: list[dict], answers: dict[str, str]) -> list[dict]:
@@ -269,6 +294,17 @@ def older_likes(db, lists: list[RemoteList], decided: list[dict], actions: list[
     return False
 
 
+def older_likes_possible(db, lists: list[RemoteList], resolution: list[dict], supersedes: list[str]) -> bool:
+    """`older_likes` as the check reports it: for each list as resolved and, for a list that asks, for every list its
+    answer could name, so the dialog asks for the yes with the question instead of after a refused apply."""
+    for incoming, entry in zip(lists, resolution):
+        for target in entry["candidates"] if entry["ask"] else [entry["target"]]:
+            one = [{**entry, "target": target}]
+            if older_likes(db, [incoming], one, list_actions(db, [incoming], one), supersedes):
+                return True
+    return False
+
+
 def write(db, service: str, account: dict, lists: list[RemoteList], decided: list[dict], actions: list[str],
           supersedes: list[str], file_sha256: str) -> dict:
     """Store the records and lists; the caller holds BEGIN IMMEDIATE. Returns the counts and the lists written."""
@@ -303,8 +339,8 @@ def write(db, service: str, account: dict, lists: list[RemoteList], decided: lis
                       "account_label": account["label"], "kind": incoming.kind, "name": incoming.name,
                       "relationships": incoming.relationships, "file_sha256": file_sha256, "imported_at": now,
                       "complete": incoming.complete}
-        if incoming.remote_id:
-            provenance["source_remote_id"] = incoming.remote_id
+        if incoming.remote_id or old.get("source_remote_id"):   # a file without list ids leaves a list its own
+            provenance["source_remote_id"] = incoming.remote_id or old["source_remote_id"]
         if superseded:
             provenance["supersedes_collection_ids"] = superseded
         kind = "likes" if incoming.kind == "likes" else "source_snapshot"
