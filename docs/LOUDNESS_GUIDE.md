@@ -53,7 +53,7 @@ Find «Στόχος Auto Gain» (Auto Gain target) under «Ένταση ακρό
 The Maximizer («MAX») has a separate setting for the master.
 
 Gain stays between −24 dB and +12 dB. A higher target uses the available headroom up to **−1 dBTP** before trim and EQ.
-Additional boost above 0 dB requires a trusted peak measurement. A quiet track with high peaks may stay below the target.
+Any gain beyond what the −18 LUFS target would give needs a trusted peak measurement. A quiet track with high peaks may stay below the target.
 
 The table uses the previous version's target of −18 LUFS.
 
