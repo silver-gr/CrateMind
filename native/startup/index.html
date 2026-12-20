@@ -103,18 +103,22 @@
       .card {
         --ring-1: var(--cyan);
         --ring-2: var(--violet);
+        /* The second lip, opposite the first (the owner, 2026-12-20: "a 2nd rotating border like the current one, opposing
+           the current one - mirroring it in size/motion"): the same two colours, half a turn away. */
+        --lip-b1: oklch(from var(--ring-1) l c h / 0.8);
+        --lip-b2: oklch(from var(--ring-2) l c h / 0.8);
         position: relative;
         width: 100%;
         max-width: 440px;
         /* The border is drawn by the background: the card's own layers stop at the padding edge, and under the 1 px
-           border run a conic gradient (the app's hairline all round, the lit lip of the brand's two accents travelling
-           along it) and the card's base colour. No mask and no rotating layer: a square larger than the card, turned
+           border run a conic gradient (the app's hairline all round, two lit lips of the brand's two accents travelling
+           along it, opposite each other) and the card's base colour. No mask and no rotating layer: a square larger than the card, turned
            under a mask, flashed in WebKit once the large splash made it wider than a layer tile (2026-11-29). */
         border: 1px solid transparent;
         border-radius: 24px;
         background-image:
           var(--card),
-          conic-gradient(from calc(65deg + var(--ring-angle)), var(--border) 0 64%, oklch(from var(--ring-1) l c h / 0.8) 77%, oklch(from var(--ring-2) l c h / 0.8) 87%, var(--border) 100%),
+          conic-gradient(from calc(65deg + var(--ring-angle)), var(--border) 0 14%, var(--lip-b1) 27%, var(--lip-b2) 37%, var(--border) 50% 64%, oklch(from var(--ring-1) l c h / 0.8) 77%, oklch(from var(--ring-2) l c h / 0.8) 87%, var(--border) 100%),
           var(--card-floor);
         background-origin: padding-box, padding-box, padding-box, padding-box, border-box, border-box;
         background-clip: padding-box, padding-box, padding-box, padding-box, border-box, border-box;
@@ -122,11 +126,11 @@
         text-align: center;
         -webkit-user-select: none;
         user-select: none;
-        /* The lip starts at the top, where it rests under reduced motion and where @property is not supported. */
+        /* The first lip starts at the top, where it rests under reduced motion and where @property is not supported. */
         animation: rise 360ms var(--ease-out) both, orbit 6s linear infinite;
       }
       @keyframes orbit { to { --ring-angle: 360deg; } }
-      /* 31 px at the bottom, not 30: the card is then an even 512 px, so its centring in the 640 px window lands on whole pixels. */
+      /* 31 px at the bottom, not 30: the card is then an even 514 px, so its centring in the 640 px window lands on whole pixels. */
       .stage { position: relative; isolation: isolate; overflow: hidden; border-radius: 23px 23px 0 0; padding: 36px 36px 31px; }
 
       /* ── The symbol: the emblem on its turning record ── */
@@ -256,7 +260,7 @@
 
       /* ── Failure ── */
       /* The record stops and the lip turns amber and rests at the top; the symbol steps back and the message and the way out lead. */
-      [data-state="error"] .card { --ring-1: var(--amber); --ring-2: var(--amber); animation: none; }
+      [data-state="error"] .card { --ring-1: var(--amber); --ring-2: var(--amber); --lip-b1: var(--border); --lip-b2: var(--border); animation: none; }
       [data-state="error"] .mark { width: 88px; height: 88px; margin-bottom: 12px; opacity: .45; }
       [data-state="error"] .mark > img { width: 80px; height: 80px; }
       [data-state="error"] .disc, [data-state="error"] .glow, [data-state="error"] .foot { display: none; }
