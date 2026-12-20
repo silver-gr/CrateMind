@@ -1,6 +1,8 @@
 ---
 paths:
   - "backend/app/services/identity_activation.py"
+  - "backend/app/api/identity.py"
+  - "backend/app/app_factory.py"
   - "backend/app/services/identity_schema.py"
   - "backend/tests/test_identity_activation.py"
   - "reconciliation/build_identity.py"

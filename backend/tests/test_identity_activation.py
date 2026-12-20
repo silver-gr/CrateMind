@@ -180,6 +180,18 @@ def test_a_rejection_made_before_the_activation_stays_rejected(client, tmp_path,
         preview = manual_identity.comparison(db, left, remote)
         assert any(block.endswith("historical_rejection") for block in preview["hard_blocks"])
 
+    # The next scan's sync over the activated library keeps the rejection: the pair stays apart and blocked.
+    from app.services.identity_sync import sync_catalog
+    sync_catalog(tmp_path / "test.sqlite", path)
+    with canonical_library.connect(path) as db:
+        assert db.execute("SELECT reason FROM canonical_blocks WHERE left_id=? AND right_id=?",
+                          (left, "soundcloud:tracks:5")).fetchone()[0] == "historical_rejection"
+        assert db.execute("SELECT count(DISTINCT recording_id) FROM entities WHERE id IN (?,?)",
+                          (left, "soundcloud:tracks:5")).fetchone()[0] == 2
+        candidate = db.execute("SELECT class FROM candidates WHERE (left_id=? AND right_id=?) OR (left_id=? AND right_id=?)",
+                               (left, "soundcloud:tracks:5", "soundcloud:tracks:5", left)).fetchone()
+        assert candidate is not None and candidate["class"] == "CONFLICT"
+
 
 def test_the_build_writes_what_the_scans_sync_writes(client, tmp_path):
     """The local records are the scan's (`sync_local_rows`), not the offline builder's: an artist profile's aliases,

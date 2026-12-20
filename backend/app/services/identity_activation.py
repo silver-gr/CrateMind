@@ -115,7 +115,7 @@ def _backup(settings, catalog: Path) -> Path:
     from .backup import create_backup, verify_backup
 
     try:
-        bundle = create_backup(catalog, settings.backup_path, identity_path=None, keep=settings.backup_keep, reuse=True,
+        bundle = create_backup(catalog, settings.backup_path, identity_path=None, keep=settings.backup_keep, reuse=False,
                                migration_revision=STARTUP_MIGRATION_REVISION, origin="activation")
         verify_backup(bundle)
     except (OSError, ValueError, sqlite3.Error) as error:
