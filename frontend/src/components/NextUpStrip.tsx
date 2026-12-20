@@ -154,12 +154,12 @@ export default function NextUpStrip() {
     pendingPlacement.current = abort;
     const seq = ++loadSeq.current;
     const preDrop = getPref("cuePreDrop");
-    const exit = getPref("mixExits")[0];
+    const exit = getPref("mixExits");
     const gap = getPref("dropGapBars");
     const current = (beforeLoad: boolean) => {
       if (abort.signal.aborted || seq !== loadSeq.current || version.current !== renderedVersion || document.hidden
         || !getPref("deckNextUp") || getPref("libraryProfile") !== "dj"
-        || preDrop !== getPref("cuePreDrop") || exit !== getPref("mixExits")[0] || gap !== getPref("dropGapBars")) return false;
+        || preDrop !== getPref("cuePreDrop") || exit !== getPref("mixExits") || gap !== getPref("dropGapBars")) return false;
       const live = getSlots();
       const active = liveAnchor(getDeckPlayState(), { A: live.A.track?.id ?? null, B: live.B.track?.id ?? null });
       return nextUpKey(active, keptDirection(), "dj") === key && (!beforeLoad || (shortlist.current.key === key && shortlist.current.idsKey === idsKey));

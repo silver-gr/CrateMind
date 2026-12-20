@@ -85,7 +85,7 @@ export function nextUpPlan(source: NextUpSource, candidate: NextUpCandidate, tar
   if (!sync.ok) return null;
   const result = planNextUpEntry(source.deck, candidate.deck, {
     fold: sync.fold,
-    exit: mixExitOf(getPref("mixExits")[0]),
+    exit: mixExitOf(getPref("mixExits")),
     preDropBars: cueRulesFrom({ cuePreDrop: getPref("cuePreDrop") }).preDropBars,
   });
   return typeof result === "string" ? null : result;
@@ -191,7 +191,7 @@ async function applyUninterruptedEntry(request: PlacementRequest, io: PlacementI
       if (sameBeatGeometry(t.grid, candidate.deck.grid) && t.bpm === candidate.deck.bpm
         && cachedTrackCues(trackId) && savedCue(t.cues, "entry") === candidate.deck.entryCue) {
         const observed = { ...candidate.deck, grid: t.grid, bpm: t.bpm, duration: t.duration };
-        const first = mixExitOf(getPref("mixExits")[0]);
+        const first = mixExitOf(getPref("mixExits"));
         const exact = reachableNextUpEntry(live.deck, observed, entry, first);
         if (!exact || !sameNextUpEntry(entry, exact) || !checkedSource(false)) break;
         // An engine seek is synchronous. Only one is issued, with a read-back before reporting success.
@@ -215,7 +215,7 @@ export function placedNextUpEntry(placed: NextUpPlaced, source: NextUpSource, sl
   if (!t?.ready || !t.onEngine || t.trackId !== trackId || t.playing || t.scrubbing || t.engine?.loop
     || !(Math.abs(t.position() - entry.placement.cue) <= LANDED_S) || !sameBeatGeometry(t.grid, candidate.deck.grid) || t.bpm !== candidate.deck.bpm
     || savedCue(t.cues, "entry") !== candidate.deck.entryCue) return null;
-  return reachableNextUpEntry(source.deck, { ...candidate.deck, grid: t.grid, bpm: t.bpm, duration: t.duration }, entry, mixExitOf(getPref("mixExits")[0]));
+  return reachableNextUpEntry(source.deck, { ...candidate.deck, grid: t.grid, bpm: t.bpm, duration: t.duration }, entry, mixExitOf(getPref("mixExits")));
 }
 
 /** The optional mix-point chip must use the same prepared entry while it remains valid. */

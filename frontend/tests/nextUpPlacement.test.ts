@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { api } from "../src/lib/api";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import type { MediaLike } from "../src/lib/media";
@@ -105,6 +106,21 @@ describe("timed Next Up placement", () => {
     expect(placedNextUpEntry(result.value, h.source, h.io.slots())).toMatchObject({ beatsToPress: 32, placement: { pressAt: 120 } });
     h.state.pos = 72.5;
     expect(placedNextUpEntry(result.value, h.source, h.io.slots())).toBeNull();
+  });
+
+  test("plans with the stored «Έξοδος του deck που παίζει», which is one word and never a list", () => {
+    // A break of 16 bars comes before the outro: the preferred exit wins when both leave the same bass run.
+    const out = { ...a.deck, duration: 260, structure: map(9001, [section(0, 96, true), section(144, 16, false), section(168, 32, true), section(216, 24, false)]) };
+    const kind = (exit: "outro" | "break") => {
+      const planned = planNextUpEntry(out, b.deck, { fold: 1, exit, preDropBars: 16 });
+      return typeof planned === "string" ? planned : planned.placement.target.kind;
+    };
+    expect([kind("outro"), kind("break")]).toEqual(["outro", "break"]);
+    // `getPref("mixExits")[0]` is the word's first letter, which mixExitOf reads as "break" for every choice.
+    for (const file of ["lib/nextUpPlacement.ts", "components/NextUpStrip.tsx"]) {
+      const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+      expect([file, source.includes('getPref("mixExits")'), source.includes('getPref("mixExits")[')]).toEqual([file, true, false]);
+    }
   });
 
   test("discards a response for a stale click, changed target, same-ID reload, movement or ownership handoff", async () => {
