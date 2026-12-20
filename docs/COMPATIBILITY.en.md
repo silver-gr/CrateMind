@@ -22,7 +22,7 @@ This applies from 1.0.0 to every 1.x version (1.0, 1.1, 1.2 …). A 2.0 may chan
 ## Settings
 
 - The device's settings (`preferences.json`, `desktop-config.json`) and the connection to the AI provider (`llm-settings.json`) carry over to every later 1.x.
-- Whatever you have chosen stays. A new default reaches only an install that has never saved its settings.
+- Whatever you have chosen stays. A changed default reaches only an install that has never saved its settings. A setting that is new in a version starts at its default on every install, and when that changes what you hear or see, the release notes say so.
 - A setting that no longer exists is ignored; it does not stop the app from starting.
 
 ## What is not covered
