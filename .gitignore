@@ -51,6 +51,12 @@ desktop/CrateMind.app/
 !.claude/rules/
 .agents/
 .codex/
+# ai-devkit and `npx skills` setup: links into the home folder, lockfiles, blank doc templates
+/.agent/
+/.opencode/
+/.ai-devkit.json
+/skills-lock.json
+/docs/ai/
 .ccb/*
 .code-review-graph/
 .repowise/
