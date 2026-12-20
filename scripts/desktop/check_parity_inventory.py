@@ -404,6 +404,7 @@ FOLLOWUP_ROUTES = [{
     "oracle": "backend/tests/test_mix_debrief.py::" + oracle,
 } for method, path, oracle in (
     ("POST", "/samples", "test_append_and_loss"),
+    ("GET", "/report/{play_id}", "test_report_matches_members_and_reads_only_measured_reviews"),
 )] + [{
     # Deck rescue: one JSON file in CrateMind's own cache folder; never the
     # catalog, audio, tags or djay files.

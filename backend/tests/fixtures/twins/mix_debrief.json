@@ -1,0 +1,5 @@
+[
+  {"a": 8, "b": 7.99, "bpmB": 120, "foldA": 1, "lateMs": 10, "key": "Am", "shift": 1, "played": "3A"},
+  {"a": 8, "b": 8.02, "bpmB": 120, "foldA": 1, "lateMs": -20, "key": "G", "shift": -1, "played": "2B"},
+  {"a": 8, "b": 7.98, "bpmB": 240, "foldA": 2, "lateMs": 20, "key": "11B", "shift": 2, "played": "1B"}
+]

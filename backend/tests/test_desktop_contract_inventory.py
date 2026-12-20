@@ -210,7 +210,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "GET /api/sets/{str}/transitions", "POST /api/sets/{str}/transitions",
                               "DELETE /api/sets/{str}/transitions/{str}/{str}",
                               "GET /api/sets/{str}/transitions/elsewhere", "POST /api/transitions/auto",
-                              "POST /api/mix-debrief/samples",
+                              "POST /api/mix-debrief/samples", "GET /api/mix-debrief/report/{str}",
                               "GET /api/history", "GET /api/history/stats", "POST /api/history/plays", "POST /api/history/plays/{str}",
                               "POST /api/history/delete", "POST /api/history/save-set",
                               "POST /api/recordings/start", "POST /api/recordings/{str}/chunk",

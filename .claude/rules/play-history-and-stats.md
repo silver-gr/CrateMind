@@ -1,6 +1,10 @@
 ---
 paths:
   - "backend/app/api/mix_debrief.py"
+  - "backend/app/services/mix_score.py"
+  - "backend/app/services/mix_reports.py"
+  - "frontend/tests/mixMetrics.test.ts"
+  - "backend/tests/fixtures/twins/mix_debrief.json"
   - "backend/app/services/mix_log.py"
   - "backend/app/services/mix_backup.py"
   - "backend/tests/test_mix_debrief.py"
@@ -39,3 +43,5 @@ Play history: `lib/usePlayHistory.ts` (mounted in AppShell) records a play once 
 **Since 2026-12-14** «Πλήρης σελίδα» in the Library's «Ιστορικό» tab and the session menu's «Άνοιγμα στη σελίδα «Ιστορικό»» open the page's body in the set pane (`PlayHistoryBody embedded`), not `/history`; the page itself is unchanged. See «Full «Καλλιτέχνες» and «Ιστορικό» in the set pane» in `library-split.md`.
 
 **Mix logging (20 December 2026).** «Καταγραφή μίξης» is off by default. The loaded preference and existing main-window dispatch arm a capture host alongside History. No new subscription, timer or write when off. Read the actual engine anchors on one clock, observe scheduled controls in the transition runner and retain the original PlayRecord identity for each load token. Do not send file names, paths, cues, audio or raw inputs. The primary file is versioned samples.jsonl under the dataset's mix-debrief folder, scoped by lineage, or a per-catalog sibling directory on web. Acknowledgements follow fsync. Durable sequence holes and incomplete tails remain visible. Never repair missing observations by holding the last value. Local backups include stable prefixes. Exchange and metadata export omit them.
+
+**Mix measurements.** Rejoin the immutable records through acknowledged play ID, track, deck and UTC start, never through an earliest-page key. Session grouping uses actual History ends. One overlap requires both effective channel gains at or above 0.01 for at least 100 ms. Invalid positions, gaps, uncertain grids and unsupported timing paths retain their Greek reason. The digital timing gate uses independent stereo fixtures recorded through the master tap, with conservative 10 ms output bins. Recalibrate before widening timing eligibility. Only a current cached recording review on a uniquely matched pair can supply a LU value. No media read, job or probe.
