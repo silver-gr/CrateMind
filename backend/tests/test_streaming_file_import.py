@@ -1,9 +1,11 @@
-"""«Εισαγωγή αρχείου…» (plan 2026-12-20, slice 3): accounts, the two file readers, the additive writer, the liked-flag
-rule with supersession, label resolution, and the lineage and consolidation predicate.
+"""«Εισαγωγή αρχείου…» (plan 2026-12-20, slices 3 and 3b): accounts, the file readers (Exportify, the SoundCloud JSON,
+TuneMyMusic), the additive writer, the liked-flag rule with supersession, label resolution, the account overlap, and the
+lineage and consolidation predicate.
 
 Every library and every file here is made up under tmp_path: the catalog through the app's own models, the identity
 library through the activation (`identity_activation.build`, the scan's sync path), the export files written from the
-public shapes (Exportify's CSV headers, the plan's SoundCloud JSON). No real export, account or library is read.
+public shapes (Exportify's CSV headers, the plan's SoundCloud JSON, TuneMyMusic's two CSV headers with made-up values).
+No real export, account or library is read.
 """
 from __future__ import annotations
 
@@ -205,15 +207,25 @@ def test_the_desktop_app_imports_a_file_and_keeps_its_accounts_outside_the_datas
 
 # --- the readers ------------------------------------------------------------------------------------------------------
 
-def test_exportify_reads_a_zip_and_skips_a_row_with_no_usable_id():
+LOCAL = ["spotify:local:Made+Up:Album:Local+Song:301", "Local Song", "", "", "", "", ""]  # a local file: not a track
+
+
+def test_exportify_reads_a_zip_and_skips_a_row_that_is_not_a_track():
     data = _zip({"liked.csv": _csv([_row(1), _row(2)]),
-                 "Night_Drive (1).csv": _csv([_row(3), ["spotify:local:x:y:z:1", "Local", "", "", "", "", ""], _row(4)]),
+                 "Night_Drive (1).csv": _csv([_row(3), LOCAL, ["", "No Id", "", "", "", "", ""], _row(4)]),
                  "__MACOSX/._liked.csv": b"resource fork", ".DS_Store": b""})
     likes, playlist = readers.read_exportify("export.zip", data)
     assert (likes.kind, likes.name, likes.complete, [e.entity_id for e in likes.entries]) == ("likes", "Likes", True, [_uri(1), _uri(2)])
     assert likes.entries[0].added_at == "2026-12-01T10:00:00Z"
     assert likes.entries[0].metadata["service_url"] == "https://open.spotify.com/track/madeup0000000000000001"
-    assert (playlist.kind, playlist.name, playlist.skipped, playlist.complete) == ("playlist", "Night Drive", 1, False)
+    # Rows that were read but are not Spotify tracks are left out and counted; the list is still read in full.
+    assert (playlist.kind, playlist.name, playlist.skipped, playlist.complete) == ("playlist", "Night Drive", 2, True)
+    assert [e.entity_id for e in playlist.entries] == [_uri(3), _uri(4)]
+    # Only a row that cannot be read makes a list incomplete: one cut short, or malformed quoting.
+    cut, = readers.read_exportify("Mix.csv", _csv([_row(1), [_uri(2), "Song 2"]]))
+    assert (cut.skipped, cut.complete, [e.entity_id for e in cut.entries]) == (1, False, [_uri(1)])
+    quoted, = readers.read_exportify("Mix.csv", _csv([_row(1)]) + b'"Bad"quote,x,,,,,\n')
+    assert (quoted.complete, [e.entity_id for e in quoted.entries]) == (False, [_uri(1)])
     greek = _csv([_row(5)], head=["URI κομματιού", "Όνομα κομματιού", "Όνομα/τα καλλιτέχνη", "Όνομα άλμπουμ",
                                   "Διάρκεια κομματιού (ms)", "Προστέθηκε στις", "ISRC"])
     assert readers.read_exportify("Mine.csv", greek)[0].entries[0].metadata["title"] == "Song 5"
@@ -228,16 +240,20 @@ def test_the_soundcloud_export_reads_wrapper_dates_playlists_and_reposts():
     data = json.dumps({"format": "cratemind-soundcloud-export", "version": 1,
                        "likes": [{"liked_at": "2026-11-02T09:00:00Z", "track": track(11, publisher_metadata={"artist": "Made Up 11"})},
                                  {"liked_at": "2026-11-01T09:00:00Z", "track": {"id": 12}}],
-                       "playlists": [{"id": 900, "title": "Set Ideas", "sharing": "private", "tracks": [track(13), None]}],
+                       "playlists": [{"id": 900, "title": "Set Ideas", "sharing": "private", "tracks": [track(13), None]},
+                                     {"id": 901, "title": "Odd", "tracks": [track(15), "not a track"]}],
                        "reposts": [{"reposted_at": "2026-10-01T00:00:00Z", "track": track(14)}]}).encode()
-    likes, reposts, playlist = readers.read_soundcloud(data)
+    likes, reposts, playlist, odd = readers.read_soundcloud(data)
     assert [e.entity_id for e in likes.entries] == ["soundcloud:tracks:11", "soundcloud:tracks:12"] and likes.complete
     assert likes.entries[0].added_at == "2026-11-02T09:00:00Z"
     assert likes.entries[0].metadata["performer"] == "Made Up 11" and likes.entries[0].metadata["uploader"] == "Made Up Uploads"
     assert likes.entries[1].metadata == {"source_item_id": "soundcloud:tracks:12", "service": "soundcloud",
                                          "remote_id": "12", "type": "track"}  # an id alone is still a record
     assert (reposts.kind, reposts.entries[0].added_at) == ("reposts", "2026-10-01T00:00:00Z")
-    assert (playlist.remote_id, playlist.relationships, playlist.skipped, playlist.complete) == ("900", ["private"], 1, False)
+    # A missing (deleted) track is left out and counted, and the list is still complete; an entry that is not a JSON
+    # object cannot be read, so its list is incomplete.
+    assert (playlist.remote_id, playlist.relationships, playlist.skipped, playlist.complete) == ("900", ["private"], 1, True)
+    assert (odd.skipped, odd.complete, [e.entity_id for e in odd.entries]) == (1, False, ["soundcloud:tracks:15"])
     with pytest.raises(readers.FileError):
         readers.read_soundcloud(b'{"format": "something-else", "version": 1}')
 
@@ -272,7 +288,8 @@ def test_a_file_imports_once_and_the_same_file_again_changes_only_imported_at(li
     assert _check(library, "export.zip", data, new_label="Κύριος").status_code == 200
     assert _tables(tmp_path) == untouched and library.get("/api/streaming/accounts").json() == {"accounts": []}  # a check writes nothing
     checked, report = _import(library, "export.zip", data, new_label="Κύριος")
-    assert checked["counts"] == {"records_added": 4, "records_updated": 0, "records_unchanged": 0, "rows_skipped": 0}
+    assert checked["counts"] == {"records_added": 4, "records_updated": 0, "records_unchanged": 0, "rows_skipped": 0,
+                                 "album_rows": 0, "artist_rows": 0}
     assert [(l["name"], l["action"]) for l in checked["lists"]] == [("Likes", "create"), ("Night Drive", "create")]
     assert report["counts"]["lists_create"] == 2 and requested == ["links"]
     assert library_stamp.library_stamp() != before_stamp
@@ -378,11 +395,12 @@ def test_an_incomplete_file_removes_nothing_and_never_unlikes(library, tmp_path,
             new_label="Κύριος")
     before = {cid: v["members"] for cid, v in _file_lists(tmp_path).items()}
     account = library.get("/api/streaming/accounts").json()["accounts"][0]["id"]
-    broken = ["", "No Id", "", "", "", "2026-12-02T00:00:00Z", ""]
-    checked, report = _import(library, "export.zip", _zip({"liked.csv": _csv([_row(1), broken]), "Mix.csv": _csv([_row(4), broken])}),
+    cut = [_uri(5), "Song 5"]   # a row cut short, as a truncated file leaves it
+    malformed = b'"Song"6,x,,,,,\n'
+    checked, report = _import(library, "export.zip", _zip({"liked.csv": _csv([_row(1), cut]), "Mix.csv": _csv([_row(4)]) + malformed}),
                               account_id=account)
     assert [l["action"] for l in checked["lists"]] == ["kept_incomplete", "kept_incomplete"]
-    assert checked["counts"]["rows_skipped"] == 2 and report["counts"]["lists_kept_incomplete"] == 2
+    assert checked["counts"]["rows_skipped"] == 1 and report["counts"]["lists_kept_incomplete"] == 2
     assert {cid: v["members"] for cid, v in _file_lists(tmp_path).items()} == before
     with _db(tmp_path) as db:
         rows = library_completeness.index(db)
@@ -534,3 +552,190 @@ def test_a_library_without_sources_is_told_to_activate_them(client):
     response = _check(client, "liked.csv", _csv([_row(1)]), new_label="Κύριος")
     assert response.status_code == 409 and response.json()["code"] == "no_library"
     assert not os.path.exists(Path(cfg.get_settings().db_file).with_name(accounts.FILE_NAME))
+
+
+# --- TuneMyMusic (slice 3b) and the completeness of a list -------------------------------------------------------------
+
+TMM_HEAD = ["Track name", "Artist name", "Album", "Playlist name", "Type", "ISRC"]
+TMM_ID = {"spotify": "Spotify - id", "soundcloud": "Soundcloud - id"}
+LIKED_HEAD = ["title", "artist", "album", "duration_ms", "isrc", "year"]
+
+
+def _remote(n: int, service: str = "spotify") -> str:
+    return _uri(n).rsplit(":", 1)[1] if service == "spotify" else str(100000 + n)
+
+
+def _tmm(rows, service: str | None = "spotify") -> bytes:
+    """A TuneMyMusic library export: no dates, no durations; a SoundCloud file leaves the artist empty."""
+    return _csv(rows, head=TMM_HEAD + ([TMM_ID[service]] if service else []))
+
+
+def _tmm_row(n: int, kind: str = "Favorite", playlist: str = "", service: str = "spotify", remote: str | None = None) -> list[str]:
+    artist = f"Made Up {n}" if service == "spotify" else ""
+    return [f"Song {n}", artist, "", playlist, kind, "", _remote(n, service) if remote is None else remote]
+
+
+def _sid(n: int) -> str:
+    return f"soundcloud:tracks:{100000 + n}"
+
+
+def test_a_tunemymusic_library_file_gives_the_likes_and_each_playlist_in_row_order(library, tmp_path, requested):
+    rows = [_tmm_row(1), _tmm_row(5, "Playlist", "Night Drive"), _tmm_row(2), _tmm_row(6, "Album"),
+            _tmm_row(3, "Playlist", "Night Drive"), _tmm_row(7, "Artist"), _tmm_row(8, remote="madeup21characters000"),
+            _tmm_row(4, "Playlist", "Warm Up"), _tmm_row(3), _tmm_row(9, "Album")]
+    checked, report = _import(library, "tunemymusic.csv", _tmm(rows), new_label="Κύριος")
+    assert checked["counts"] == {"records_added": 5, "records_updated": 0, "records_unchanged": 0, "rows_skipped": 1,
+                                 "album_rows": 2, "artist_rows": 1}
+    assert [(l["kind"], l["name"], l["positions"], l["complete"], l["action"]) for l in checked["lists"]] == [
+        ("likes", "Likes", 3, True, "create"), ("playlist", "Night Drive", 2, True, "create"), ("playlist", "Warm Up", 1, True, "create")]
+    assert {k: report["counts"][k] for k in ("album_rows", "artist_rows", "lists_create")} == {"album_rows": 2, "artist_rows": 1, "lists_create": 3}
+    lists = {v["name"]: v for v in _file_lists(tmp_path).values()}
+    assert lists["Likes"]["kind"] == "likes" and [m for m in lists["Likes"]["members"]] == [(_uri(1), None), (_uri(2), None), (_uri(3), None)]
+    assert [m[0] for m in lists["Night Drive"]["members"]] == [_uri(5), _uri(3)]
+    assert lists["Night Drive"]["provenance"]["relationships"] == ["saved_playlist_ownership_unknown"]
+    with _db(tmp_path) as db:
+        stored = {r[0] for r in db.execute("SELECT id FROM entities WHERE service='spotify'")}
+        record = json.loads(db.execute("SELECT metadata_json FROM entities WHERE id=?", (_uri(1),)).fetchone()[0])
+    assert not {_uri(6), _uri(7), _uri(9)} & stored   # album and artist rows are counted, never imported
+    assert record == {"source_item_id": _uri(1), "service": "spotify", "remote_id": _uri(1), "type": "track", "title": "Song 1",
+                      "performer": "Made Up 1", "availability": "unknown", "service_url": f"https://open.spotify.com/track/{_remote(1)}"}
+
+    # The "liked songs only" export of the same account: one Likes list, ids from the track links, durations kept.
+    account = library.get("/api/streaming/accounts").json()["accounts"][0]["id"]
+    liked = _csv([["Song 3", "Made Up 3", "Album 3", "303000", "XX0000000003", "2020", f"https://open.spotify.com/track/{_remote(3)}"],
+                  ["Song 10", "Made Up 10", "", "310000", "", "2021", f"https://open.spotify.com/track/{_remote(10)}"],
+                  ["Local", "", "", "1000", "", "", ""]], head=LIKED_HEAD + ["track_url"])
+    checked = _check(library, "liked.csv", liked, account_id=account, lists=False).json()
+    assert [(l["name"], l["positions"], l["skipped"], l["complete"], l["action"]) for l in checked["lists"]] == [("Likes", 2, 1, True, "rewrite")]
+    assert checked["older_likes"] is True   # an undated Likes file replaces the stored one only with the yes
+    assert _apply(library, checked).json()["code"] == "older_likes"
+    checked = _check(library, "liked.csv", liked, account_id=account, lists=False).json()
+    assert _apply(library, checked, confirm_older=True).status_code == 200
+    assert [m[0] for m in _file_lists(tmp_path)[lists["Likes"]["id"]]["members"]] == [_uri(3), _uri(10)]
+    with _db(tmp_path) as db:
+        record = json.loads(db.execute("SELECT metadata_json FROM entities WHERE id=?", (_uri(10),)).fetchone()[0])
+    assert record["duration_ms"] == 310000
+
+
+def test_a_tunemymusic_soundcloud_file_reads_its_ids_and_names_no_artist(library, tmp_path, requested):
+    rows = [_tmm_row(1, service="soundcloud"), _tmm_row(2, "Playlist", "Set Ideas", service="soundcloud"),
+            _tmm_row(3, service="soundcloud"), _tmm_row(4, "Artist", service="soundcloud")]
+    checked, _ = _import(library, "tunemymusic.csv", _tmm(rows, "soundcloud"), service="soundcloud", new_label="SC")
+    assert [(l["name"], l["positions"]) for l in checked["lists"]] == [("Likes", 2), ("Set Ideas", 1)]
+    assert (checked["counts"]["records_added"], checked["counts"]["artist_rows"]) == (3, 1)
+    likes = next(v for v in _file_lists(tmp_path).values() if v["kind"] == "likes")
+    assert [m[0] for m in likes["members"]] == [_sid(1), _sid(3)]
+    with _db(tmp_path) as db:
+        record = json.loads(db.execute("SELECT metadata_json FROM entities WHERE id=?", (_sid(1),)).fetchone()[0])
+    assert record == {"source_item_id": _sid(1), "service": "soundcloud", "remote_id": "100001", "title": "Song 1"}
+    # The SoundCloud "liked songs only" export has no track links, so no ids: it asks for the library export.
+    response = _check(library, "liked.csv", _csv([["Song 1", "Made Up", "", "300000", "", "2020"]], head=LIKED_HEAD),
+                      service="soundcloud", new_label="SC 2")
+    assert response.status_code == 422 and response.json() == {"detail": readers.LIKED_ONLY.args[0], "code": "tmm_liked_only"}
+    assert "ολόκληρη τη βιβλιοθήκη" in response.json()["detail"]
+
+
+def test_a_tunemymusic_file_without_ids_or_of_the_other_service_is_refused(library, tmp_path, requested):
+    youtube = _check(library, "tunemymusic.csv", _tmm([_tmm_row(1)[:-1]], service=None), new_label="Κύριος")
+    assert youtube.status_code == 422 and youtube.json()["code"] == "tmm_no_ids"
+    assert "YouTube Music" in youtube.json()["detail"] and "Google Takeout" in youtube.json()["detail"]
+    soundcloud = _tmm([_tmm_row(1, service="soundcloud")], "soundcloud")
+    mismatch = _check(library, "tunemymusic.csv", soundcloud, service="spotify", new_label="Κύριος")
+    assert mismatch.status_code == 422 and mismatch.json() == {
+        "detail": "Το αρχείο είναι εξαγωγή SoundCloud από το TuneMyMusic, ενώ διάλεξες Spotify· διάλεξε SoundCloud και κάνε ξανά έλεγχο.",
+        "code": "service_mismatch"}
+    liked = _csv([["Song 1", "Made Up 1", "", "301000", "", "2020", f"https://open.spotify.com/track/{_remote(1)}"]],
+                 head=LIKED_HEAD + ["track_url"])
+    assert _check(library, "liked.csv", liked, service="soundcloud", new_label="SC").json()["code"] == "service_mismatch"
+    assert not _file_lists(tmp_path) and library.get("/api/streaming/accounts").json() == {"accounts": []}
+
+
+def test_a_thin_tunemymusic_row_never_blanks_or_replaces_a_richer_record(library, tmp_path, requested):
+    _import(library, "liked.csv", _csv([_row(1), _row(2)]), new_label="Κύριος")
+    track = {"id": 100021, "title": "Song 21", "user": {"username": "Made Up Uploads"}, "duration": 3600000, "genre": "Made Up Genre",
+             "permalink_url": "https://soundcloud.com/made-up/song-21", "publisher_metadata": {"artist": "Made Up 21", "isrc": "XX0000000021"}}
+    rich = {"format": "cratemind-soundcloud-export", "version": 1, "likes": [{"liked_at": "2026-12-01T00:00:00Z", "track": track}]}
+    _import(library, "export.json", json.dumps(rich).encode(), service="soundcloud", new_label="SC")
+
+    def records():
+        with _db(tmp_path) as db:
+            return {r["id"]: (json.loads(r["metadata_json"]), json.loads(r["normalized_json"]), r["permalink"])
+                    for r in db.execute("SELECT * FROM entities WHERE id IN (?,?,?)", (_uri(1), _uri(2), _sid(21)))}
+    before = records()
+    # Same ids, thinner rows (a new account, so its Likes list is new): no artist, album, ISRC, duration or date.
+    thin = [["Song 1", "", "", "", "Favorite", "", _remote(1)], ["Song 2 (Made Up Mix)", "", "", "", "Favorite", "", _remote(2)]]
+    checked, _ = _import(library, "tunemymusic.csv", _tmm(thin), new_label="Δεύτερος")
+    assert (checked["counts"]["records_unchanged"], checked["counts"]["records_updated"]) == (1, 1)
+    checked, _ = _import(library, "tunemymusic.csv", _tmm([["Song 21", "", "", "", "Favorite", "", "100021"]], "soundcloud"),
+                         service="soundcloud", new_label="SC 2")
+    assert checked["counts"]["records_unchanged"] == 1
+    after = records()
+    assert after[_uri(1)] == before[_uri(1)] and after[_sid(21)] == before[_sid(21)]   # nothing new, nothing written
+    assert after[_sid(21)][1]["kind"] == "long_form"   # no guess from the title alone over the stored kind
+    metadata, normalized, permalink = after[_uri(2)]
+    for key, value in before[_uri(2)][0].items():
+        assert metadata[key] == value, key   # every richer field kept
+    assert metadata["alternatives"] == {"title": ["Song 2 (Made Up Mix)"]}   # the differing title kept beside it
+    assert (normalized["artist"], normalized["duration_ms"], normalized["isrc"], permalink) == (
+        before[_uri(2)][1]["artist"], before[_uri(2)][1]["duration_ms"], before[_uri(2)][1]["isrc"], before[_uri(2)][2])
+
+
+def _sc_export(*tracks) -> bytes:
+    return json.dumps({"format": "cratemind-soundcloud-export", "version": 1, "playlists": [
+        {"id": 900, "title": "Set Ideas", "tracks": [{"id": n, "title": f"Song {n}"} if n else None for n in tracks]}]}).encode()
+
+
+@pytest.mark.parametrize("service,name,first,second,expected", [
+    ("spotify", "Mix.csv", _csv([_row(1), LOCAL, _row(2)]), _csv([_row(2), LOCAL, _row(3)]), [_uri(2), _uri(3)]),
+    ("soundcloud", "export.json", _sc_export(31, None, 32), _sc_export(32, None, 33),
+     ["soundcloud:tracks:32", "soundcloud:tracks:33"]),
+    ("spotify", "tunemymusic.csv", _tmm([_tmm_row(1, "Playlist", "Mix"), _tmm_row(9, "Playlist", "Mix", remote="tooshort"), _tmm_row(2, "Playlist", "Mix")]),
+     _tmm([_tmm_row(2, "Playlist", "Mix"), _tmm_row(9, "Playlist", "Mix", remote="tooshort"), _tmm_row(3, "Playlist", "Mix")]), [_uri(2), _uri(3)]),
+])
+def test_a_row_that_is_not_a_track_leaves_the_list_complete_and_a_reimport_updates_it(library, tmp_path, requested,
+                                                                                     service, name, first, second, expected):
+    checked, _ = _import(library, name, first, service=service, new_label="Κύριος", likes=False)
+    assert [(l["skipped"], l["complete"], l["action"]) for l in checked["lists"]] == [(1, True, "create")]
+    account = library.get("/api/streaming/accounts").json()["accounts"][0]["id"]
+    checked, report = _import(library, name, second, service=service, account_id=account, likes=False)
+    assert [(l["skipped"], l["complete"], l["action"]) for l in checked["lists"]] == [(1, True, "rewrite")]
+    stored, = _file_lists(tmp_path).values()
+    assert [m[0] for m in stored["members"]] == expected and stored["provenance"]["complete"] is True
+
+
+def test_a_tunemymusic_row_that_cannot_be_read_leaves_every_list_as_it_was(library, tmp_path, requested):
+    rows = [_tmm_row(1), _tmm_row(2, "Playlist", "Mix")]
+    _import(library, "tunemymusic.csv", _tmm(rows), new_label="Κύριος")
+    before = {cid: v["members"] for cid, v in _file_lists(tmp_path).items()}
+    account = library.get("/api/streaming/accounts").json()["accounts"][0]["id"]
+    for broken in (_tmm([_tmm_row(1), _tmm_row(3, "Playlist", "Mix"), ["Song 4", "Made Up 4", ""]]),   # a cut row
+                   _tmm([_tmm_row(1), _tmm_row(3, "Playlist", "Mix"), _tmm_row(4, "Made Up Type")])):   # an unknown type
+        checked, _ = _import(library, "tunemymusic.csv", broken, account_id=account)
+        assert [(l["name"], l["complete"], l["action"]) for l in checked["lists"]] == [
+            ("Likes", False, "kept_incomplete"), ("Mix", False, "kept_incomplete")]
+        assert {cid: v["members"] for cid, v in _file_lists(tmp_path).items()} == before
+
+
+def test_the_check_shows_how_much_of_the_file_each_account_already_holds_by_label(library, tmp_path, requested):
+    _import(library, "liked.csv", _csv([_row(1), _row(2), _row(4)]), new_label="Κύριος")
+    _import(library, "Mix.csv", _csv([_row(2)]), new_label="Δεύτερος", likes=False)
+    third = _account(library, "Τρίτος")
+    _account(library, "Άλλη υπηρεσία", service="soundcloud")
+    # An older Likes snapshot, as the offline build left one (no route, a plain account name).
+    with canonical_library.connect(_identity_path(tmp_path)) as db:
+        db.execute("BEGIN IMMEDIATE")
+        _import_free_record(db, _uri(6))
+        db.execute("INSERT INTO collections VALUES (?,?,?,?,?,?)", ("spotify:made-up:old-likes", "liked.csv", "spotify", "likes", 1,
+                                                                    json.dumps({"account": "account-old", "relationships": ["liked_tracks"]})))
+        db.execute("INSERT INTO memberships VALUES (?,?,?,?,?)", ("spotify:made-up:old-likes", 0, _uri(6), None, "{}"))
+    response = _check(library, "tunemymusic.csv", _tmm([_tmm_row(1), _tmm_row(2), _tmm_row(6, "Playlist", "Mix")]),
+                      account_id=third, lists=False)
+    assert response.status_code == 200, response.text
+    overlap = response.json()["overlap"]
+    assert overlap == {"total": 3, "accounts": [
+        {"label": "Κύριος", "older": False, "held": 2, "percent": 66},
+        {"label": "Δεύτερος", "older": False, "held": 1, "percent": 33},
+        {"label": "Τρίτος", "older": False, "held": 0, "percent": 0},
+        {"label": "account-old", "older": True, "held": 1, "percent": 33}]}
+    ids = [a["id"] for a in library.get("/api/streaming/accounts").json()["accounts"]]
+    assert not any(account in json.dumps(response.json(), ensure_ascii=False) for account in ids)

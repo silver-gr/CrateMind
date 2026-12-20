@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
 import {
-  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, NEW_ACCOUNT, canApply, canCheck, countLines, optionLabel, positions,
+  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, NEW_ACCOUNT, canApply, canCheck, countLines, optionLabel, overlapLabel, positions,
   snapshotLabel, type FileService, type ImportPreview, type ImportReport, type LikesSnapshot, type StreamingAccount,
 } from "../../lib/fileImport";
 import { FileAudio, Loader2, Upload } from "../../lib/icons";
@@ -198,6 +198,17 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
               {error && <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-sm leading-5 text-destructive">{error}</p>}
               {preview && (
                 <section aria-label="Τι θα γίνει" className="space-y-3 text-sm leading-5" data-import-preview>
+                  {preview.overlap.accounts.length > 0 && (
+                    <div className="space-y-2" data-import-overlap>
+                      <p className={LABEL}>Πόσα από τα κομμάτια του αρχείου έχει ήδη κάθε λογαριασμός {format.label}</p>
+                      <ul className="divide-y divide-cm-border rounded-lg border border-cm-border">
+                        {preview.overlap.accounts.map((entry, index) => (
+                          <li key={index} className="truncate px-3 py-2">{overlapLabel(entry, preview.overlap.total)}</li>
+                        ))}
+                      </ul>
+                      <p className="text-xs leading-4 text-cm-muted">Το αρχείο δεν λέει σε ποιον λογαριασμό ανήκει· αυτός με τα περισσότερα κοινά είναι μάλλον ο σωστός.</p>
+                    </div>
+                  )}
                   <ul className="space-y-1 text-cm-muted">{countLines(preview.counts).map(line => <li key={line}>{line}</li>)}</ul>
                   <ul className="divide-y divide-cm-border rounded-lg border border-cm-border">
                     {preview.lists.map(list => (

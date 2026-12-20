@@ -2,7 +2,9 @@
 
 `check` reads the file and the library and writes nothing in the library. Its preview is kept in memory, is single-use,
 expires after 15 minutes and carries a digest of what it was computed from: the active library, the service, the
-account, the switches, the file's sha256 and the lists each incoming list resolves to. `apply` recomputes that digest
+account, the switches, the file's sha256 and the lists each incoming list resolves to. No file names its account, so
+the preview also says, by label, how many of the file's records each account of the service already holds in its
+lists (`ingest.account_overlap`). `apply` recomputes that digest
 inside its write transaction and refuses with «Κάτι άλλαξε από τον έλεγχο — κάνε ξανά έλεγχο.» when it differs. It is
 refused while a job (scan, analysis and the rest) or another import runs; no job can start between that check and the
 commit (`worker.submission_lock`, as «Αφαίρεση από τη συλλογή» holds it). It takes a deep-verified paired backup
@@ -37,6 +39,7 @@ MESSAGES = {
     "no_library": (409, "Οι «Πηγές» δεν έχουν ενεργοποιηθεί ακόμη· πάτησε πρώτα «Ενεργοποίηση»."),
     "nothing_chosen": (422, "Διάλεξε τι θα πάρεις από το αρχείο: Likes, λίστες ή και τα δύο."),
     "unsupported": (422, "Για αυτή την υπηρεσία δεν υπάρχει ακόμη εισαγωγή αρχείου."),
+    "service_mismatch": (422, "Το αρχείο είναι από άλλη υπηρεσία από αυτή που διάλεξες· διάλεξε την υπηρεσία του αρχείου."),
     "unknown_account": (404, "Ο λογαριασμός δεν βρέθηκε· διάλεξέ τον ξανά."),
     "bad_snapshot": (422, "Μια από τις παλιότερες λίστες Likes που διάλεξες δεν βρέθηκε· κάνε ξανά έλεγχο."),
     "expired": (409, "Ο έλεγχος έληξε ή χρησιμοποιήθηκε ήδη — κάνε ξανά έλεγχο."),
@@ -75,14 +78,20 @@ def _library():
     return path
 
 
-def _read(request: Request, name: str, data: bytes) -> list[readers.RemoteList]:
-    if request.service == "spotify":
-        lists = readers.read_exportify(name, data)
-    elif request.service == "soundcloud":
-        lists = readers.read_soundcloud(data)
-    else:
+def _read(request: Request, name: str, data: bytes) -> tuple[list[readers.RemoteList], dict]:
+    """Every list of the file, and the rows it counts without importing them (a TuneMyMusic file's albums and artists).
+    A TuneMyMusic CSV says its service itself, and it must be the one chosen."""
+    if request.service not in ("spotify", "soundcloud"):
         raise ImportError_("unsupported")
-    return [l for l in lists if (request.likes if l.kind == "likes" else request.lists)]
+    found = readers.read_tunemymusic(data)
+    if found is not None:
+        if found.service != request.service:
+            mine, chosen = (identity_library.PROVIDERS[s]["label"] for s in (found.service, request.service))
+            raise ImportError_("service_mismatch", f"Το αρχείο είναι εξαγωγή {mine} από το TuneMyMusic, ενώ διάλεξες "
+                                                   f"{chosen}· διάλεξε {mine} και κάνε ξανά έλεγχο.")
+        return found.lists, {"album_rows": found.albums, "artist_rows": found.artists}
+    lists = readers.read_exportify(name, data) if request.service == "spotify" else readers.read_soundcloud(data)
+    return lists, {"album_rows": 0, "artist_rows": 0}
 
 
 def _account(request: Request) -> dict:
@@ -113,7 +122,8 @@ def check(request: Request, name: str, data: bytes) -> dict:
         raise ImportError_("nothing_chosen")
     path = _library()
     account = _account(request)
-    lists = _read(request, name, data)
+    every, other = _read(request, name, data)
+    lists = [l for l in every if (request.likes if l.kind == "likes" else request.lists)]
     file_sha256 = hashlib.sha256(data).hexdigest()
     with identity_library.connect(path) as db:
         survey = _survey(db, path, request, account, lists, file_sha256)
@@ -121,6 +131,7 @@ def check(request: Request, name: str, data: bytes) -> dict:
         # A list that asks has no target yet; until the answer it reads as a new list, which replaces nothing.
         actions = ingest.list_actions(db, lists, survey["resolution"])
         older = ingest.older_likes(db, lists, survey["resolution"], actions, survey["supersedes"])
+        overlap = ingest.account_overlap(db, request.service, {e.entity_id for l in every for e in l.entries}, accounts.read())
     preview_id = secrets.token_urlsafe(16)
     with _previews_lock:
         now = time.monotonic()
@@ -129,20 +140,21 @@ def check(request: Request, name: str, data: bytes) -> dict:
         while len(_previews) >= MAX_PREVIEWS:
             del _previews[min(_previews, key=lambda k: _previews[k]["expires"])]
         _previews[preview_id] = {"expires": now + PREVIEW_SECONDS, "request": request, "account": account, "lists": lists,
-                                 "file": file_sha256, "digest": survey["digest"]}
+                                 "file": file_sha256, "digest": survey["digest"], "other": other}
     likes_incomplete = any(l.kind == "likes" and not l.complete for l in lists)
     return {
         "preview_id": preview_id, "expires_in": PREVIEW_SECONDS, "service": request.service, "account": account["label"],
         "counts": {"records_added": sum(s["action"] == "add" for s in plan.values()),
                    "records_updated": sum(s["action"] == "merge" for s in plan.values()),
                    "records_unchanged": sum(s["action"] == "same" for s in plan.values()),
-                   "rows_skipped": sum(l.skipped for l in lists)},
+                   "rows_skipped": sum(l.skipped for l in lists), **other},
         "lists": [{"index": r["index"], "kind": l.kind, "name": l.name, "positions": len(l.entries), "skipped": l.skipped,
                    "complete": l.complete, "action": "ask" if r["ask"] else action, "options": r["options"]}
                   for r, l, action in zip(survey["resolution"], lists, actions)],
         "older_likes": older,
         "supersedes": len(survey["supersedes"]) if not likes_incomplete else 0,
         "supersedes_kept": bool(survey["supersedes"]) and likes_incomplete,
+        "overlap": overlap,
     }
 
 
@@ -224,7 +236,8 @@ def apply(session, preview_id: str, answers: dict[str, str], confirm_older: bool
     finally:
         _importing.release()
     names_store.request_run("links")
-    report = {**report, "service": preview["request"].service, "account": account["label"], "backup": bundle.name}
+    report = {**report, "counts": {**report["counts"], **preview["other"]}, "service": preview["request"].service,
+              "account": account["label"], "backup": bundle.name}
     try:
         session.add(AuditLog(action="file_import", entity_type="streaming_file",
                              after_json=json.dumps({k: v for k, v in report.items() if k != "account"}, ensure_ascii=False)))

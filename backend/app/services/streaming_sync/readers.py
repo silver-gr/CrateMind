@@ -1,8 +1,11 @@
-"""The two file formats of the file import: an Exportify CSV (one file, or a ZIP of them) for Spotify, and the SoundCloud
-export JSON whose shape the plan defines. Pure: bytes in, lists out; nothing is written and nothing is fetched.
+"""The file formats of the file import: an Exportify CSV (one file, or a ZIP of them) for Spotify, the SoundCloud export
+JSON whose shape the plan defines, and a TuneMyMusic CSV for either service. Pure: bytes in, lists out; nothing is
+written and nothing is fetched.
 
-A row with no usable service id is skipped and counted, and its list is then incomplete (an incomplete list never
-removes anything when it is imported again). Identity is never inferred from a position.
+A row that was read but is not a track of the service (a local file, a link to something else, a deleted track, an id
+of another shape) is skipped and counted, and its list stays complete. Only a row that cannot be read (malformed CSV, a
+row with fields missing or extra, as a cut file leaves it, an entry of the wrong JSON type) makes its list incomplete,
+and an incomplete list never removes anything when it is imported again. Identity is never inferred from a position.
 """
 from __future__ import annotations
 
@@ -13,8 +16,10 @@ import re
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
+from urllib.parse import urlsplit
 
 from ..identity_compaction import EXPORTIFY_HEADERS, slim_soundcloud_raw
+from ..identity_library import PROVIDERS
 from ..soundcloud import track_fields
 
 MAX_UPLOAD = 64 * 1024 * 1024          # the file as uploaded
@@ -35,8 +40,10 @@ class FileError(ValueError):
         self.code = code
 
 
-NOT_EXPORTIFY = FileError("not_exportify", "Το αρχείο δεν είναι λίστα του Exportify (CSV με στήλες Track URI και Track Name).")
-NOT_SOUNDCLOUD = FileError("not_soundcloud", "Το αρχείο δεν είναι εξαγωγή SoundCloud για το CrateMind (cratemind-soundcloud-export, έκδοση 1).")
+NOT_EXPORTIFY = FileError("not_exportify", "Το αρχείο δεν είναι λίστα του Exportify (CSV με στήλες Track URI και Track Name) "
+                                           "ούτε CSV του TuneMyMusic.")
+NOT_SOUNDCLOUD = FileError("not_soundcloud", "Το αρχείο δεν είναι εξαγωγή SoundCloud για το CrateMind (cratemind-soundcloud-export, "
+                                             "έκδοση 1) ούτε CSV του TuneMyMusic.")
 BAD_ARCHIVE = FileError("bad_archive", "Το ZIP δεν διαβάζεται ή περιέχει κάτι άλλο εκτός από λίστες Exportify.")
 TOO_LARGE = FileError("too_large", "Το αρχείο είναι πολύ μεγάλο για εισαγωγή.")
 
@@ -56,12 +63,12 @@ class RemoteList:
     remote_id: str | None
     relationships: list[str]
     entries: list[RemoteEntry] = field(default_factory=list)
-    skipped: int = 0        # rows with no usable service id
-    broken: bool = False    # the rows could not all be read
+    skipped: int = 0        # rows left out: not a track of the service, or not readable
+    broken: bool = False    # a row could not be read, so the list may lack some
 
     @property
     def complete(self) -> bool:
-        return not self.skipped and not self.broken
+        return not self.broken
 
 
 def _empty(value) -> bool:
@@ -118,7 +125,7 @@ def _exportify_csv(name: str, body: bytes) -> RemoteList:
         text = body.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise NOT_EXPORTIFY from exc
-    reader = csv.DictReader(io.StringIO(text, newline=""))
+    reader = csv.DictReader(io.StringIO(text, newline=""), strict=True)
     try:
         headers = reader.fieldnames or []
     except csv.Error as exc:
@@ -132,14 +139,23 @@ def _exportify_csv(name: str, body: bytes) -> RemoteList:
                         ["liked_tracks" if likes else "saved_playlist_ownership_unknown"])
     try:
         for raw in reader:
-            entry = _spotify_entry({EXPORTIFY_HEADERS.get(k, k): v for k, v in raw.items() if isinstance(k, str)})
-            if entry is None:
+            if _cut(raw):
+                result.broken = True
+                result.skipped += 1
+                continue
+            entry = _spotify_entry({EXPORTIFY_HEADERS.get(k, k): v for k, v in raw.items()})
+            if entry is None:   # a local file or anything else that is not a Spotify track or episode
                 result.skipped += 1
             else:
                 result.entries.append(entry)
     except csv.Error:
         result.broken = True
     return result
+
+
+def _cut(row: dict) -> bool:
+    """A CSV row with fields missing or extra: cut short, as a truncated file leaves its last row, or not a row."""
+    return None in row or None in row.values()
 
 
 def _zip_members(data: bytes) -> list[tuple[str, bytes]]:
@@ -219,13 +235,20 @@ def soundcloud_fields(sid: str, metadata: dict) -> dict:
 
 
 def _soundcloud_list(result: RemoteList, rows, date_key: str | None) -> RemoteList:
-    """Likes and reposts wrap each track with its date (`liked_at`, `reposted_at`); a playlist lists bare tracks."""
+    """Likes and reposts wrap each track with its date (`liked_at`, `reposted_at`); a playlist lists bare tracks. A
+    missing track (a deleted one, or a liked playlist) or one with no usable id is left out; a wrapper or track that is
+    not a JSON object cannot be read."""
     if not isinstance(rows, list):
         result.broken = True
         return result
     for row in rows:
-        wrapper = row if date_key and isinstance(row, dict) else {}
-        entry = _soundcloud_entry(wrapper.get("track") if date_key else row, wrapper.get(date_key) if date_key else None)
+        wrapper = row if date_key else {"track": row}
+        track = wrapper.get("track") if isinstance(wrapper, dict) else None
+        if not isinstance(wrapper, dict) or not (track is None or isinstance(track, dict)):
+            result.broken = True
+            result.skipped += 1
+            continue
+        entry = _soundcloud_entry(track, wrapper.get(date_key) if date_key else None)
         if entry is None:
             result.skipped += 1
         else:
@@ -257,3 +280,138 @@ def read_soundcloud(data: bytes) -> list[RemoteList]:
                             [sharing] if sharing in ("private", "public") else [])
         lists.append(_soundcloud_list(result, playlist.get("tracks"), None))
     return lists
+
+
+# --- TuneMyMusic: the library CSV and the "liked songs only" CSV --------------------------------------------------------
+
+TMM_LIBRARY = ("Track name", "Artist name", "Album", "Playlist name", "Type", "ISRC")   # plus one "<Service> - id"
+TMM_IDS = {"Spotify - id": "spotify", "Soundcloud - id": "soundcloud"}
+TMM_LIKED = ("title", "artist", "album", "duration_ms", "isrc", "year")                # plus track_url for Spotify
+_SPOTIFY_ID = re.compile(r"[A-Za-z0-9]{22}")
+_SOUNDCLOUD_ID = re.compile(r"[1-9][0-9]{0,18}")
+_SPOTIFY_TRACK_PATH = re.compile(r"/track/([A-Za-z0-9]{22})")
+
+NO_TRACK_IDS = FileError("tmm_no_ids", "Το αρχείο του TuneMyMusic δεν έχει στήλη με αναγνωριστικά κομματιών, οπότε δεν μπαίνει "
+                                       "τίποτα. Έτσι βγαίνει η εξαγωγή YouTube Music από το TuneMyMusic· για το YouTube Music "
+                                       "χρειάζεται η εξαγωγή του Google Takeout, που δεν εισάγεται ακόμη.")
+LIKED_ONLY = FileError("tmm_liked_only", "Η εξαγωγή «μόνο αγαπημένα» του TuneMyMusic δεν έχει αναγνωριστικά κομματιών. Κατέβασε "
+                                         "από το TuneMyMusic ολόκληρη τη βιβλιοθήκη (αγαπημένα και λίστες) και εισήγαγε εκείνο το αρχείο.")
+OTHER_SERVICE = FileError("tmm_other_service", "Το αρχείο του TuneMyMusic είναι από υπηρεσία που το CrateMind δεν εισάγει· "
+                                               "εισάγονται αρχεία Spotify και SoundCloud.")
+
+
+@dataclass
+class TuneMyMusic:
+    service: str            # read from the file: the id column, or the host of its track links
+    lists: list[RemoteList]
+    albums: int = 0         # rows of type Album: counted, not imported
+    artists: int = 0        # rows of type Artist: counted, not imported
+
+
+def _tmm_entry(service: str, remote: str, row: dict, duration=None) -> RemoteEntry | None:
+    """A thin record: title, artist (Spotify only; a SoundCloud file leaves it empty), album, ISRC, no date."""
+    title, artist, album, isrc = (_text(row.get(k)) for k in ("title", "artist", "album", "isrc"))
+    if service == "spotify":
+        if not _SPOTIFY_ID.fullmatch(remote):
+            return None
+        uri = f"spotify:track:{remote}"
+        metadata = {k: v for k, v in {
+            "source_item_id": uri, "service": "spotify", "remote_id": uri, "type": "track", "title": title,
+            "performer": artist, "duration_ms": duration, "isrc": isrc, "album": album, "availability": "unknown",
+            "service_url": f"https://open.spotify.com/track/{remote}"}.items() if not _empty(v)}
+        return RemoteEntry(uri, metadata, spotify_fields(uri, metadata), None)
+    if not _SOUNDCLOUD_ID.fullmatch(remote):
+        return None
+    sid = f"soundcloud:tracks:{remote}"
+    # No duration, so no kind: a record's stored kind is never contradicted by a guess from the title alone.
+    metadata = {k: v for k, v in {"source_item_id": sid, "service": "soundcloud", "remote_id": remote, "title": title,
+                                  "isrc": isrc}.items() if not _empty(v)}
+    return RemoteEntry(sid, metadata, soundcloud_fields(sid, metadata), None)
+
+
+def _tmm_library(reader: csv.DictReader, headers: list[str]) -> TuneMyMusic:
+    """Favorite rows are the Likes list and Playlist rows one list per playlist name, each in row order. A row that
+    cannot be read, or of an unknown type, belongs to no list it can be given to, so every list is then incomplete."""
+    column = next((h for h in headers if h in TMM_IDS), None)
+    if column is None:
+        raise OTHER_SERVICE if any(h.endswith(" - id") for h in headers) else NO_TRACK_IDS
+    found = TuneMyMusic(TMM_IDS[column], [])
+    likes = RemoteList("likes", "Likes", None, ["liked_tracks"])
+    playlists: dict[str, RemoteList] = {}
+    unread = False
+    try:
+        for raw in reader:
+            kind = raw.get("Type")
+            if _cut(raw) or kind not in ("Favorite", "Playlist", "Album", "Artist"):
+                unread = True
+                continue
+            if kind in ("Album", "Artist"):
+                found.albums += kind == "Album"
+                found.artists += kind == "Artist"
+                continue
+            if kind == "Favorite":
+                target = likes
+            else:
+                name = _text(raw["Playlist name"]) or "Λίστα"
+                target = playlists.setdefault(name, RemoteList("playlist", name, None, ["saved_playlist_ownership_unknown"]))
+            row = {"title": raw["Track name"], "artist": raw["Artist name"], "album": raw["Album"], "isrc": raw["ISRC"]}
+            entry = _tmm_entry(found.service, raw[column].strip(), row)
+            if entry is None:   # an id of another shape is not a track id
+                target.skipped += 1
+            else:
+                target.entries.append(entry)
+    except csv.Error:
+        unread = True
+    found.lists = ([likes] if likes.entries or likes.skipped else []) + list(playlists.values())
+    for incoming in found.lists:
+        incoming.broken = incoming.broken or unread
+    return found
+
+
+def _tmm_liked(reader: csv.DictReader, headers: list[str]) -> TuneMyMusic:
+    """One Likes list in row order, each id taken from its Spotify track link; the SoundCloud variant has no link."""
+    if "track_url" not in headers:
+        raise LIKED_ONLY
+    likes = RemoteList("likes", "Likes", None, ["liked_tracks"])
+    services = set()
+    try:
+        for raw in reader:
+            if _cut(raw):
+                likes.broken = True
+                likes.skipped += 1
+                continue
+            try:
+                link = urlsplit(raw["track_url"].strip())
+            except ValueError:   # not a link at all
+                likes.skipped += 1
+                continue
+            services |= {s for s, v in PROVIDERS.items() if link.hostname in v["hosts"]}
+            path = _SPOTIFY_TRACK_PATH.fullmatch(link.path) if link.hostname in PROVIDERS["spotify"]["hosts"] else None
+            entry = _tmm_entry("spotify", path.group(1), raw, _number(raw["duration_ms"])) if path else None
+            if entry is None:
+                likes.skipped += 1
+            else:
+                likes.entries.append(entry)
+    except csv.Error:
+        likes.broken = True
+    if services != {"spotify"}:   # only a Spotify track link carries an id
+        raise LIKED_ONLY
+    return TuneMyMusic("spotify", [likes])
+
+
+def read_tunemymusic(data: bytes) -> TuneMyMusic | None:
+    """A TuneMyMusic CSV of either layout, or None when the file is not one (its header decides)."""
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return None
+    reader = csv.DictReader(io.StringIO(text, newline=""), strict=True)
+    try:
+        headers = reader.fieldnames or []
+    except csv.Error:
+        return None
+    if set(TMM_LIBRARY) <= set(headers):
+        return _tmm_library(reader, headers)
+    if set(TMM_LIKED) <= set(headers):
+        return _tmm_liked(reader, headers)
+    return None

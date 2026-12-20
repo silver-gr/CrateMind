@@ -27,7 +27,7 @@ A recording's «Πακέτο για YouTube» (YouTube package: the tracklist wi
 
 **Now playing for streams: nothing leaves.** The switch in «Ρυθμίσεις» › «Σύστημα» › «Now playing για streams» (Now playing for streams; off by default) writes the artist, title, BPM, key, deck and start time of the track being heard into two files in the export folder (`now-playing.txt`, `now-playing.json`). The app sends them nowhere; they are read by whatever program on your computer you point at them (OBS, for example), and what that program does with them is up to it.
 
-**Music-service files: nothing leaves.** «Εισαγωγή αρχείου…» (Import a file) in «Πηγές» reads a file you downloaded yourself (an Exportify CSV or ZIP, a SoundCloud export JSON) on your computer and adds its tracks and lists to the sources catalogue. Nothing is downloaded and nothing is sent. The names you give the accounts stay in `streaming-settings.json` in the app's data folder, outside every backup and transfer; the catalogue also keeps each list's account name, so that name goes into backups with it.
+**Music-service files: nothing leaves.** «Εισαγωγή αρχείου…» (Import a file) in «Πηγές» reads a file you downloaded yourself (an Exportify CSV or ZIP, a SoundCloud export JSON, a TuneMyMusic CSV) on your computer and adds its tracks and lists to the sources catalogue. Nothing is downloaded and nothing is sent. The names you give the accounts stay in `streaming-settings.json` in the app's data folder, outside every backup and transfer; the catalogue also keeps each list's account name, so that name goes into backups with it.
 
 **Mix logging.** Deck and mixer actions, artists, titles, keys, beatgrids and links to play history stay in the app data folder. Logging and the numerical report work locally.
 

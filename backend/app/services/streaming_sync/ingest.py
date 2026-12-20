@@ -197,6 +197,29 @@ def likes_snapshots(db, service: str, account_id: str | None, names: dict[str, s
     return result
 
 
+def account_overlap(db, service: str, ids: set[str], mine: list[dict]) -> dict:
+    """No file names its account, so this tells which one a file belongs to: for each account of `service` (the
+    file-import accounts in the order they were added, then the accounts older lists name), how many of the file's
+    records its lists already hold. Each is shown by its label (a file import's current one, else the label stored
+    with its lists; an older list's account as it stands), never by an id."""
+    from .accounts import shown
+    names = {a["id"]: a["label"] for a in mine if a["service"] == service}
+    held: dict[tuple[bool, str], set[str]] = {(False, a): set() for a in names}
+    labels = {(False, a): label for a, label in names.items()}
+    for row in db.execute("SELECT id, provenance_json FROM collections WHERE service=? ORDER BY id", (service,)):
+        provenance = json.loads(row["provenance_json"])
+        if not provenance.get("account"):
+            continue
+        key = (provenance.get("route") != "file-import", str(provenance["account"]))
+        labels.setdefault(key, str(shown(provenance, names).get("account") or ""))
+        held.setdefault(key, set()).update(r[0] for r in db.execute(
+            "SELECT entity_id FROM memberships WHERE collection_id=?", (row["id"],)) if r[0] in ids)
+    total = len(ids)
+    return {"total": total, "accounts": [
+        {"label": labels[key], "older": key[0], "held": len(found), "percent": len(found) * 100 // total if total else 0}
+        for key, found in sorted(held.items(), key=lambda item: item[0][0])]}
+
+
 def decide(resolution: list[dict], answers: dict[str, str]) -> list[dict]:
     """Each list's target after the user's answers: an existing list id, or None for a new list."""
     decided = []

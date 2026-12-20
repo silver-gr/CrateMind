@@ -6,7 +6,12 @@ export type StreamingAccount = { id: string; service: string; label: string };
 export type LikesSnapshot = { id: string; name: string; positions: number; account: string; date: string | null };
 export type ImportOption = { value: string; name: string; positions: number; date: string | null };
 export type ImportAction = "create" | "rewrite" | "unchanged" | "kept_incomplete" | "ask";
-export type ImportCounts = { records_added: number; records_updated: number; records_unchanged: number; rows_skipped: number };
+export type ImportCounts = {
+  records_added: number; records_updated: number; records_unchanged: number; rows_skipped: number;
+  album_rows: number; artist_rows: number;   // a TuneMyMusic file's album and artist rows: counted, never imported
+};
+/** How many of the file's tracks an account's lists already hold; an account is named by its label, never its id. */
+export type AccountOverlap = { label: string; older: boolean; held: number; percent: number };
 export type ImportPreview = {
   preview_id: string;
   expires_in: number;
@@ -18,6 +23,7 @@ export type ImportPreview = {
   older_likes: boolean;
   supersedes: number;
   supersedes_kept: boolean;
+  overlap: { total: number; accounts: AccountOverlap[] };
 };
 export type ImportReport = {
   service: FileService;
@@ -42,8 +48,8 @@ export const FILE_ROUTE = "Αντίγραφο που κατέβασες εσύ·
 export const NEW_ACCOUNT = "new";
 
 export const FILE_SERVICES: { value: FileService; label: string; format: string; accept: string }[] = [
-  { value: "spotify", label: "Spotify", format: "CSV ή ZIP από το Exportify", accept: ".csv,.zip" },
-  { value: "soundcloud", label: "SoundCloud", format: "Εξαγωγή JSON για το CrateMind", accept: ".json" },
+  { value: "spotify", label: "Spotify", format: "Exportify (CSV ή ZIP) ή TuneMyMusic (CSV)", accept: ".csv,.zip" },
+  { value: "soundcloud", label: "SoundCloud", format: "JSON για το CrateMind ή TuneMyMusic (CSV)", accept: ".json,.csv" },
 ];
 
 export const ACTION_LABEL: Record<ImportAction, string> = {
@@ -82,8 +88,16 @@ export function optionLabel(option: ImportOption) {
 export function countLines(counts: ImportCounts): string[] {
   const lines = [`${number(counts.records_added)} νέα κομμάτια`, `${number(counts.records_updated)} με νέα στοιχεία`,
                  `${number(counts.records_unchanged)} χωρίς αλλαγή`];
-  if (counts.rows_skipped) lines.push(`${number(counts.rows_skipped)} γραμμές χωρίς αναγνωριστικό δεν μπήκαν`);
+  if (counts.rows_skipped) lines.push(`Γραμμές που δεν είναι κομμάτια ή δεν διαβάστηκαν: ${number(counts.rows_skipped)}`);
+  if (counts.album_rows) lines.push(`Γραμμές άλμπουμ (δεν εισάγονται): ${number(counts.album_rows)}`);
+  if (counts.artist_rows) lines.push(`Γραμμές καλλιτεχνών (δεν εισάγονται): ${number(counts.artist_rows)}`);
   return lines;
+}
+
+/** One account's line in the check: «Κύριος: 950 από 1.000 (95%)», an older list's account marked as such. */
+export function overlapLabel(entry: AccountOverlap, total: number) {
+  const name = entry.older ? `${entry.label} (παλιότερες λίστες)` : entry.label;
+  return `${name}: ${number(entry.held)} από ${number(total)} (${entry.percent}%)`;
 }
 
 export function checkForm(check: ImportCheck): FormData {
