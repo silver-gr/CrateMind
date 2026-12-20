@@ -72,10 +72,10 @@ def _phase(frame, info, reference):
         d, grid = frame[side], info[side]["grid"]
         if not (.96 <= d["rate"] <= 1.043):
             return None, UNCALIBRATED
-        if not d["phase_ok"]:
-            return None, NO_PHASE
         if not grid or d["beat"] is None or not d["period"] or d["period"] <= 0:
             return None, NO_PHASE
+        if not d["phase_ok"]:
+            return None, "μη επιβεβαιωμένος χρονισμός ή ενεργό εφέ"
         if grid["source"] != "djay" and not (grid["source"] == "cratemind"
                 and (grid["confidence"] or 0) >= beatgrid_detect.MIN_CONFIDENCE):
             return None, NO_PHASE
@@ -288,7 +288,9 @@ def summary(rows):
         if value is not None and key in ("offset", "drift"):
             value = _bin(value)
         medians[key] = {"value": value, "n": len(values)}
+    reasons = {k: list(dict.fromkeys(r["missing"][k] for r in rows if k in r["missing"]))
+               for k, median in medians.items() if not median["n"]}
     counts = Counter(k for r in rows for k in r["relations"])
     movement = Counter(f"{s}_{kind}_{band}" for r in rows for s in SIDES
                        for kind in ("manual", "auto") for band in r["decks"][s][kind])
-    return {"count": len(rows), "medians": medians, "keys": counts, "movement": movement}
+    return {"count": len(rows), "medians": medians, "keys": counts, "movement": movement, "missing": reasons}

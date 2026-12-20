@@ -223,6 +223,8 @@ def records(path: Path, size: int):
                 if line.endswith(b"\n"):
                     record = json.loads(line)
                     if isinstance(record, dict) and record.get("v") == 1 and isinstance(record.get("run"), str):
+                        if record.get("kind") == "directory":
+                            continue
                         if record.get("kind") == "sample":
                             for side in ("a", "b"):
                                 if isinstance(record.get(side), list):
@@ -234,12 +236,48 @@ def records(path: Path, size: int):
             yield {"kind": "gap", "reason": "damaged"}
 
 
+# A normal close ends in a compact directory of the session's runs. Cold History reads only
+# that tail. Interrupted closes and unusually large directories still replay the journal.
+TAIL = 128 * 1024
+
+
+def _directory(idx: Index):
+    runs = {run: {"next": s.next_seq, "first": s.first, "last": s.last, "digest": s.digest,
+                  "links": [{k: link[k] for k in Link.model_fields} for link in s.links]}
+            for run, s in idx.runs.items()}
+    row = encode({"kind": "directory", "v": 1, "runs": runs, "run": next(iter(runs))})
+    return row if len(row) < TAIL else b""
+
+
+def _read_directory(path: Path, size: int):
+    with path.open("rb") as f:
+        f.seek(max(0, size - TAIL))
+        tail = f.read(TAIL)
+    if not tail.endswith(b"\n"):
+        return None
+    try:
+        row = json.loads(tail.splitlines()[-1])
+        if row.get("v") != 1 or row.get("kind") != "directory":
+            return None
+        return {key: Stream(next_seq=int(r["next"]), first=int(r["first"]), last=int(r["last"]),
+                            digest=r["digest"], closed=True,
+                            links=[Link.model_validate(link).model_dump() for link in r["links"]])
+                for key, r in row["runs"].items() if UID.fullmatch(key)}
+    except (KeyError, AttributeError, IndexError, TypeError, ValueError, RecursionError):
+        return None
+
+
 def index(path: Path) -> Index:
     stat = path.stat()
     old = _cache.get(path)
     if old and (old.size, old.modified) == (stat.st_size, stat.st_mtime_ns):
         return old
     result = Index(size=stat.st_size, modified=stat.st_mtime_ns)
+    directory = _read_directory(path, result.size)
+    if directory:
+        result.runs = directory
+        _cache[path] = result
+        return result
     for record in records(path, result.size):
         if "run" in record:
             try:
@@ -369,6 +407,15 @@ def append(session, folder: Path, batch: Batch):
         if max(map(len, lines)) > MAX_LINE:
             raise ValueError("Oversized observation")
         path.parent.mkdir(exist_ok=True)
+        if batch.closed:
+            # Build the optional restart index against the prospective state. Do not advance
+            # the cached high-water mark until the entire append is durable.
+            from copy import deepcopy
+            closing = deepcopy(idx)
+            for row in rows:
+                closing.accept(row)
+            if all(stream.closed for stream in closing.runs.values()):
+                lines.append(_directory(closing))
         with path.open("ab") as f:
             if idx.torn:
                 f.write(b"\n")
@@ -381,3 +428,16 @@ def append(session, folder: Path, batch: Batch):
         idx.size, idx.modified, idx.torn = stat.st_size, stat.st_mtime_ns, False
         _cache[path] = idx
         return {"log": path.parent.name, "next": idx.runs[batch.run].next_seq}
+
+
+def retire(path: Path, idx: Index):
+    """Caller holds the writer lock. Late posts must not recreate a removed journal."""
+    folder = path.parent.parent
+    path.unlink()
+    _retired.update((folder, run) for run in idx.runs)
+    _cache.pop(path, None)
+    # Never remove any unrelated contents. A nonempty directory is harmless.
+    try:
+        path.parent.rmdir()
+    except OSError:
+        pass

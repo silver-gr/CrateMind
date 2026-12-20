@@ -23,16 +23,14 @@ def linked_sessions(session, folder):
             return [], {}
         snapshots = copy.deepcopy(entries)
     groups, identities = mix_log.history(session)
-    result = []
-    for group in reversed(groups):
-        view = SessionLogs(round(1000 * group[0].start), round(1000 * max(p.end for p in group)), {p.id for p in group})
-        for key, idx in snapshots.items():
-            if any(link["play"] in view.members for run in idx.runs.values()
-                   for link in mix_log.verified_links(run, identities)):
-                view.logs[key] = idx
-        if view.logs:
-            result.append(view)
-    return result, identities
+    views = [SessionLogs(round(1000 * group[0].start), round(1000 * max(p.end for p in group)),
+                         {p.id for p in group}) for group in reversed(groups)]
+    owners = {play_id: view for view in views for play_id in view.members}
+    for key, idx in snapshots.items():
+        for stream in idx.runs.values():
+            for link in mix_log.verified_links(stream, identities):
+                owners[link["play"]].logs[key] = idx
+    return [view for view in views if view.logs], identities
 
 
 def _pairs(session, views):
@@ -151,3 +149,35 @@ def report(session, folder, play_id):
     results = [_one(folder, v, views, identities, pairs) for v in recent]
     return {**results[recent.index(selected)], "recent": [{"start": r["start"], **r["summary"]} for r in results],
             "precision_ms": mix_score.PRECISION_MS, "noise_ms": mix_score.NOISE_P95_MS}
+
+
+def mark_available(session, folder, plays):
+    """Project links into the existing History response. Never write an index on a read."""
+    if not plays or not folder.is_dir():
+        return
+    views, _ = linked_sessions(session, folder)
+    by_play = {play_id: list(view.logs) for view in views for play_id in view.members}
+    for play in plays:
+        if play["id"] in by_play:
+            play["mix_logs"] = by_play[play["id"]]
+
+
+def orphaned(session, folder):
+    views, _ = linked_sessions(session, folder)
+    with mix_log.guard:
+        return [file_info(key, idx, views) for key, idx in mix_log.entries(folder).items()
+                if not affected(views, key)]
+
+
+def delete_log(session, folder, key, revision, sessions):
+    """Delete exactly one confirmed physical log, even after History membership changes."""
+    path = mix_log.log_path(folder, key)
+    if not path.is_file():
+        raise FileNotFoundError
+    with mix_log.writing(folder):
+        views, _ = linked_sessions(session, folder)
+        idx = mix_log.index(path)
+        if revision != idx.revision or affected(views, key) != sessions:
+            raise ValueError("Log changed")
+        mix_log.retire(path, idx)
+    _measure.cache_clear()

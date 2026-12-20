@@ -71,6 +71,12 @@ def list_history(before_id: int | None = None, limit: int = Query(500, ge=1, le=
     from ..services.canonical_library import overlay
     overlay(list(tracks.values()), session)
     plays = [{**_play(event), "track": tracks[track.id]} for event, track in rows[:limit]]
+    from ..config import get_settings
+    from ..services import mix_log, mix_reports
+    try:
+        mix_reports.mark_available(session, mix_log.home(get_settings().db_file), plays)
+    except (OSError, KeyError, TypeError, ValueError):
+        pass  # An unreadable optional log can never hide play history.
     return {"plays": plays, "has_more": len(rows) > limit}
 
 

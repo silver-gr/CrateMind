@@ -271,3 +271,61 @@ def test_offsets_and_keys_match_the_decks():
         assert score(frames)[0][0]["metrics"]["offset"] == vec["lateMs"]
         info = context("A", 1, key=vec["key"])
         assert sounding_key(info, channel(1, 0, lock=True, shift=vec["shift"]))["code"] == vec["played"]
+
+
+def test_history_availability_and_confirmed_delete(client):
+    folder = mix_log.home(get_settings().db_file)
+    assert client.get("/api/history").json()["plays"] == []
+    assert client.get(URL+"/unlinked").json() == []
+    assert not folder.exists()
+    record_session(client)
+    mix_log._cache.clear()  # cold launch reads the closed session's directory
+    plays = client.get("/api/history?limit=1").json()["plays"]
+    assert plays[0]["mix_logs"] == [RUN]
+    original = client.get(URL+"/report/1").json()["logs"][0]
+    target = URL + "/logs/" + RUN
+    def remove(info):
+        return client.request("DELETE", target, json={k:info[k] for k in ("revision", "sessions")})
+    assert remove(original | {"revision":"stale"}).status_code == 409
+    assert client.get(URL+"/unlinked").json() == []
+    assert client.post("/api/history/delete", json={"ids":[1,2]}).is_success
+    assert remove(original).status_code == 409
+    detached, = client.get(URL+"/unlinked").json()
+    assert detached["sessions"] == [] and detached["size"] > 0
+    assert remove(detached).is_success
+    assert not mix_log.log_path(folder, RUN).exists()
+    assert client.post(URL+"/samples", json=batch()).status_code == 409
+
+
+def test_removing_a_log_preserves_every_play(client):
+    record_session(client)
+    info = client.get(URL+"/report/2").json()["logs"][0]
+    deletion = {k: info[k] for k in ("revision", "sessions")}
+    assert client.request("DELETE", URL+"/logs/"+RUN, json=deletion).is_success
+    plays = client.get("/api/history").json()["plays"]
+    assert {p["id"] for p in plays} == {1, 2}
+    assert not any("mix_logs" in p for p in plays)
+    assert client.get(URL+"/report/1").status_code == 404
+
+
+def test_linked_reports_split_and_share_delete_scope(client):
+    from datetime import UTC, datetime, timedelta
+    from sqlmodel import Session
+    from app.db import get_engine
+    from app.models import PlayEvent
+    record_session(client)
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    with Session(get_engine()) as s:
+        # A manual entry bridges the two groups. History includes it even without a deck.
+        s.add(PlayEvent(id=3, track_id=1, played_at=start+timedelta(minutes=30)))
+        s.add(PlayEvent(id=4, track_id=2, deck="B", played_at=start+timedelta(minutes=59)))
+        s.commit()
+    second = batch(t=int(start.timestamp()*1000)+59*60000, closed=True)
+    second.update(run="2"*32, links=[dict(deck="B", token=1, track=2, play=4, start=second["frames"][0]["t"])])
+    assert client.post(URL+"/samples", json=second).json()["log"] == RUN
+    mix_log._cache.clear()
+    assert len(client.get(URL+"/report/1").json()["recent"]) == 1
+    assert client.post("/api/history/delete", json={"ids":[3]}).is_success
+    other = client.get(URL+"/report/4").json()
+    assert other["rows"] == [] and len(other["logs"][0]["sessions"]) == 2
+    assert client.get(URL+"/report/1").json()["summary"]["count"] == 1

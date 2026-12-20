@@ -6,7 +6,10 @@ export type Automation = [number, number, number, number, number];
 const flat: Automation = [1, 0, 0, 0, 0];
 type Action = { at: number; plan?: DeckAutomation; neutral?: boolean; failed?: boolean; held?: Automation | null };
 type Stage = { source: string; actions: Action[] };
-const stages = new WeakMap<StretchDeck, Stage>();
+let stages: WeakMap<StretchDeck, Stage> | undefined;
+export function observeAutomation(on: boolean) {
+  stages = on ? new WeakMap() : undefined;
+}
 
 function valueAt(values: Float32Array | undefined, t: number, fallback: number, db = false) {
   if (!values) return fallback;
@@ -15,9 +18,9 @@ function valueAt(values: Float32Array | undefined, t: number, fallback: number, 
   return a + (b - a) * (x - i);
 }
 
-export function automationAt(engine: StretchDeck, time: number): Automation | null {
-  const stage = stages.get(engine);
-  if (!stage || stage.source !== engine.currentSrc) return flat;
+export function automationAt(engine: StretchDeck, time: number, owned = false): Automation | null {
+  const stage = stages?.get(engine);
+  if (!stage || stage.source !== engine.currentSrc) return owned ? null : flat;
   let state: Automation | null = flat;
   for (const { at, plan, neutral, failed, held } of stage.actions) {
     if (time < at) continue;
@@ -37,6 +40,7 @@ export function automationAt(engine: StretchDeck, time: number): Automation | nu
 }
 
 function remember(engine: StretchDeck, action: Action) {
+  if (!stages) return;
   const old = stages.get(engine);
   const actions = old?.source === engine.currentSrc ? old.actions.filter(a => a.at < action.at).slice(-5) : [];
   stages.set(engine, { source: engine.currentSrc, actions: [...actions, action] });
@@ -45,10 +49,10 @@ function remember(engine: StretchDeck, action: Action) {
 /** These two wrappers issue the identical calls, with the original arguments, even if an observation fails. */
 export function scheduleObserved(engine: StretchDeck, plan: DeckAutomation) {
   const accepted = engine.scheduleAutomation(plan);
-  remember(engine, { at: plan.at, plan, failed: !accepted });
+  if (stages) remember(engine, { at: plan.at, plan, failed: !accepted });
 }
 
 export function cancelObserved(engine: StretchDeck, mode: "neutral" | "hold", now: number, at?: number) {
   engine.cancelAutomation(mode, at);
-  remember(engine, { at: at ?? now, neutral: mode === "neutral", held: mode === "hold" ? automationAt(engine, at ?? now) : null });
+  if (stages) remember(engine, { at: at ?? now, neutral: mode === "neutral", held: mode === "hold" ? automationAt(engine, at ?? now, true) : null });
 }

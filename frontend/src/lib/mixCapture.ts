@@ -1,7 +1,8 @@
 import { toast } from "sonner";
 import { api } from "./api";
 import { getDeckPlayState, subscribeDeckPlayState } from "./lastPlayingDeck";
-import { isTaggingScreen } from "./playHistory";
+import { isTaggingScreen, PLAY_LOGGED } from "./playHistory";
+import { observeAutomation } from "./mixObservation";
 import { sampleReader, type Association, type Frame, type Load, type SampleBatch } from "./mixSamples";
 import type { DeckId, DeckSlots } from "./player";
 import type { PlayRecord } from "./types";
@@ -30,6 +31,7 @@ export function sampleQueue(send: SendBatch, warn: () => void, run = newId()) {
       log = result.log;
       for (const ctx of contexts) { acknowledged.add(ctx.ref); definitions.delete(ctx.ref); }
       for (const l of batch.links) links.delete(l.deck + l.token);
+      if (batch.links.length && typeof window !== "undefined") window.dispatchEvent(new Event(PLAY_LOGGED));
     }).catch(() => {
       if (disposed) return;
       lost = "post";
@@ -128,10 +130,11 @@ export function startCapture(source: Host, send: SendBatch, warn: () => void) {
     if (playing.A || playing.B) timer ??= setInterval(tick, 50);
     else { clearInterval(timer); timer = undefined; }
   }
+  observeAutomation(true);
   const off = subscribeDeckPlayState(tick);
   tick();
   return { link, get log() { return writer?.id; }, cancel() {
-    off(); clearInterval(timer); writers.forEach(w => w.cancel()); owners.clear(); writers.clear();
+    off(); observeAutomation(false); clearInterval(timer); writers.forEach(w => w.cancel()); owners.clear(); writers.clear();
   } };
 }
 

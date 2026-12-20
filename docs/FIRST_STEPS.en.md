@@ -140,6 +140,8 @@ With a single deck, recording does not start while the track plays «εκτός 
 
 In «Ρυθμίσεις» › «Ήχος» › «Εγγραφή» (Settings › Audio › Recording), «Καταγραφή μίξης» (Mix logging) is off by default. Turn it on to save deck positions, speed, settings and mixer movements locally at 20 samples per second. It works independently of REC and records no audio.
 
+Open «Απολογισμός μίξης» (Mix debrief) in «Ιστορικό» (History) for transitions, gaps and storage use. «Διαγραφή καταγραφής» (Delete log) leaves your play history and recordings intact. Manage detached logs under «Ρυθμίσεις» › «Ήχος» › «Καταγραφές χωρίς session» (Settings › Audio › Logs without a session).
+
 ## 8. Backups
 
 - **Automatic:** every day you open the app, it keeps a copy of its collection (ratings, cues, sets, history), and always one before a database upgrade. It keeps the last three; you change that, from 1 to 7, in Settings › «Σύστημα» › «Αντίγραφα ασφαλείας» (Backups) › «Αντίγραφα ασφαλείας που κρατιούνται» (Backups kept). The change takes effect the next time you open the app.

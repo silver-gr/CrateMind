@@ -4,7 +4,7 @@ import { masterHostInUse } from "./masterHost";
 import { isPurePlaying } from "./audio/purePlayState";
 import { resolveKey } from "./camelot";
 import { gridFits, LOCK_SPAN } from "./deckSync";
-import { deckTransportOf, type DeckTransport } from "./mix/deckTransport";
+import { deckTransportOf, transportOwnerOf, type DeckTransport } from "./mix/deckTransport";
 import { automationAt, type Automation } from "./mixObservation";
 import { eqDb, getCrossfaderCurve, getMixer } from "./mixer";
 import { existingPlaybackContext, playbackLatency, playbackVolume } from "./playbackAudio";
@@ -80,7 +80,8 @@ export function sampleReader() {
       const raw = d.gridEvidence?.();
       if (deck === mixer.syncLock && raw && raw.otherTrack === slots[deck === "A" ? "B" : "A"].track?.id) fold = raw.fold;
       const a = engine?.clock.anchor, loop = engine?.loop;
-      const pending = a && clock != null && a.output > clock;
+      // halt() retains the final stop position on an inactive anchor a few ms into the future.
+      const pending = a?.active && clock != null && a.output > clock;
       const was = live.get(deck);
       let playing: boolean | null = d.playing && !media.ended && !media.muted;
       if (playing && (!d.ready || d.scrubbing || (engine ? clock == null || !a?.active : media.readyState < 3))) playing = null;
@@ -104,7 +105,7 @@ export function sampleReader() {
         loop: loop ? [loop.start, loop.end] : null, landing: pending ? a.output : null,
         latency: playbackLatency(media), gain: rounded(playbackVolume(media)), volume: mixer.volume[deck],
         trim: fx.trim, pitch: fx.pitch, eq: [eqDb(fx.eq.lo), eqDb(fx.eq.mid), eqDb(fx.eq.hi)], filter: fx.filter,
-        auto: engine && clock != null ? (automationAt(engine, clock)?.map(rounded) as Automation | undefined) ?? null : [1, 0, 0, 0, 0] };
+        auto: engine && clock != null ? (automationAt(engine, clock, transportOwnerOf(deck) === "mix")?.map(rounded) as Automation | undefined) ?? null : [1, 0, 0, 0, 0] };
     }
     const a = channel("A"), b = channel("B");
     const frame: Frame = { t, mono: Math.round(performance.now()), webkit, hz: ctx?.sampleRate, clock, sync: mixer.syncLock, fold, a, b, master: mixer.master,

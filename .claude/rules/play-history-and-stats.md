@@ -12,6 +12,9 @@ paths:
   - "frontend/src/lib/mixObservation.ts"
   - "frontend/src/lib/mixSamples.ts"
   - "frontend/src/components/MixRecordSetting.tsx"
+  - "frontend/src/components/MixDebriefDialog.tsx"
+  - "frontend/src/lib/mixDebrief.ts"
+  - "frontend/tests/mixDebrief.test.tsx"
   - "frontend/tests/mixCapture.test.ts"
   - "backend/app/api/history.py"
   - "backend/app/api/deck_rescue.py"
@@ -45,3 +48,5 @@ Play history: `lib/usePlayHistory.ts` (mounted in AppShell) records a play once 
 **Mix logging (20 December 2026).** «Καταγραφή μίξης» is off by default. The loaded preference and existing main-window dispatch arm a capture host alongside History. No new subscription, timer or write when off. Read the actual engine anchors on one clock, observe scheduled controls in the transition runner and retain the original PlayRecord identity for each load token. Do not send file names, paths, cues, audio or raw inputs. The primary file is versioned samples.jsonl under the dataset's mix-debrief folder, scoped by lineage, or a per-catalog sibling directory on web. Acknowledgements follow fsync. Durable sequence holes and incomplete tails remain visible. Never repair missing observations by holding the last value. Local backups include stable prefixes. Exchange and metadata export omit them.
 
 **Mix measurements.** Rejoin the immutable records through acknowledged play ID, track, deck and UTC start, never through an earliest-page key. Session grouping uses actual History ends. One overlap requires both effective channel gains at or above 0.01 for at least 100 ms. Invalid positions, gaps, uncertain grids and unsupported timing paths retain their Greek reason. The digital timing gate uses independent stereo fixtures recorded through the master tap, with conservative 10 ms output bins. Recalibrate before widening timing eligibility. Only a current cached recording review on a uniquely matched pair can supply a LU value. No media read, job or probe.
+
+**«Απολογισμός μίξης».** Both History layouts use the optional mix_logs projection from GET /history. It must not cause another background request. Resolve through a surviving member, group the complete History even on partial pages, and reuse the small closing directory of a log on a cold launch. Never delete logs when plays are deleted. The report names every affected group when confirming a physical file deletion, checks the revision again and preserves the plays. Detached logs can be removed under Settings › «Ήχος». Keep the per-session medians descriptive and expose missing reasons. The first release is local only.

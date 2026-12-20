@@ -405,6 +405,8 @@ FOLLOWUP_ROUTES = [{
 } for method, path, oracle in (
     ("POST", "/samples", "test_append_and_loss"),
     ("GET", "/report/{play_id}", "test_report_matches_members_and_reads_only_measured_reviews"),
+    ("GET", "/unlinked", "test_history_availability_and_confirmed_delete"),
+    ("DELETE", "/logs/{log_id}", "test_history_availability_and_confirmed_delete"),
 )] + [{
     # Deck rescue: one JSON file in CrateMind's own cache folder; never the
     # catalog, audio, tags or djay files.

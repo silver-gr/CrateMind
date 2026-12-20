@@ -593,6 +593,11 @@ export const api = {
 
   // play history
   /** Newest first; `beforeId` is a keyset cursor (a play id; 404 when that play is gone). */
+  mixDebrief: (play: number, signal?: AbortSignal) =>
+    req<import("./mixDebrief").Debrief>(`/mix-debrief/report/${play}`, { signal }),
+  unlinkedMixLogs: (signal?: AbortSignal) => req<import("./mixDebrief").Journal[]>("/mix-debrief/unlinked", { signal }),
+  deleteMixLog: ({ id, revision, sessions }: import("./mixDebrief").Journal) =>
+    req<{ ok: boolean }>(`/mix-debrief/logs/${id}`, { method: "DELETE", body: JSON.stringify({ revision, sessions }) }),
   mixSamples: (batch: import("./mixSamples").SampleBatch, signal: AbortSignal) =>
     req<{ log: string; next: number }>("/mix-debrief/samples", { method: "POST", body: JSON.stringify(batch), signal }),
   historyList: (beforeId?: number) =>

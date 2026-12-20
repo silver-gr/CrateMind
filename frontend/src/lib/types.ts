@@ -677,6 +677,7 @@ export interface PlayRecord {
   context: string | null;
 }
 export interface PlayHistoryEntry extends PlayRecord {
+  mix_logs?: string[];
   track: Track;
 }
 

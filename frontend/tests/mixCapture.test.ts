@@ -1,12 +1,14 @@
-import { expect, spyOn, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { api } from "../src/lib/api";
 import { attachMixHost, enableMixCapture, sampleQueue } from "../src/lib/mixCapture";
-import { automationAt, cancelObserved, scheduleObserved } from "../src/lib/mixObservation";
+import { automationAt, cancelObserved, observeAutomation, scheduleObserved } from "../src/lib/mixObservation";
 import type { Frame, Load, SampleBatch } from "../src/lib/mixSamples";
 import type { StretchDeck } from "../src/lib/audio/stretchDeck";
 import * as play from "../src/lib/lastPlayingDeck";
 import { emptySlots } from "../src/lib/player";
 import { DEFAULT_PREFS } from "../src/lib/prefs";
+
+afterEach(() => observeAutomation(false));
 
 const frame = (t: number): Frame => ({ t, clock: t / 1000, sync: null, fold: null, master: 1,
   cross: 0, curve: "smooth", a: null, b: null, gap: false });
@@ -71,6 +73,9 @@ test("slow POST bounds the backlog, cancellation never drains queued work", asyn
 
 test("an abort holds before the glide, and a delayed reset never invents neutral EQ", () => {
   const engine = { currentSrc: "fixture", scheduleAutomation: () => true, cancelAutomation: () => {} } as unknown as StretchDeck;
+  scheduleObserved(engine, { at: 1, duration: 2, volume: Float32Array.of(0, 1) });
+  expect(automationAt(engine, 2, true)).toBeNull(); // capture enabled only after a mix was armed
+  observeAutomation(true);
   scheduleObserved(engine, { at: 1, duration: 2, volume: Float32Array.of(0, 1), eq: { lo: Float32Array.of(-1, 0) } });
   cancelObserved(engine, "hold", 2);
   scheduleObserved(engine, { at: 2.1, duration: 1, volume: Float32Array.of(0.5, 1) });

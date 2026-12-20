@@ -9,6 +9,8 @@ import { formatKey, shownKey, keyColor } from "../lib/camelot";
 import { cn } from "../lib/cn";
 import { HistoryIcon, ListMusic, Movie, Play, RecordingReport, Trash2 } from "../lib/icons";
 import { openSetVideo } from "../lib/setVideo";
+import MixDebriefDialog from "../components/MixDebriefDialog";
+import { linkedPlay } from "../lib/mixDebrief";
 import RecordingReviewDialog from "../components/RecordingReviewDialog";
 import { api } from "../lib/api";
 import { overlapping, type RecordingReviewFile } from "../lib/recordingReview";
@@ -43,6 +45,8 @@ export function PlayHistoryBody({ embedded, onSetSaved }: { embedded: boolean; o
   const deleteButton = useRef<HTMLButtonElement>(null);
   // «Αναφορά ηχογράφησης»: the recordings of the export folder, read once per visit; a failed read offers none.
   const [recordings, setRecordings] = useState<RecordingReviewFile[]>([]);
+  const [debrief, setDebrief] = useState<number | null>(null);
+  const [deletedLogs, setDeletedLogs] = useState<Set<string>>(() => new Set());
   const [reviewOpen, setReviewOpen] = useState(false);
   // Read again each time the window closes, so a review made meanwhile shows on the next open.
   useEffect(() => {
@@ -88,19 +92,23 @@ export function PlayHistoryBody({ embedded, onSetSaved }: { embedded: boolean; o
     }),
   };
 
+  const loggedPlay = linkedPlay(selected, deletedLogs);
   const recordingReview = <>{sessionRecordings.length > 0 && (
-    <Button type="button" size="sm" variant="soft" data-recording-review onClick={() => setReviewOpen(true)}>
+    <Button type="button" size="sm" variant="soft" className={loggedPlay != null ? "w-56 shrink-0" : undefined} data-recording-review onClick={() => setReviewOpen(true)}>
       <RecordingReport />Αναφορά ηχογράφησης
     </Button>
-  )}</>;
+  )}{loggedPlay != null && <Button type="button" className="w-48 shrink-0" variant="soft" size="sm" data-mix-debrief
+    onClick={() => setDebrief(loggedPlay)}>Απολογισμός μίξης</Button>}</>;
 
   return (
-    <div className={embedded ? "@container/history flex h-full min-h-0 min-w-0 flex-col" : "flex h-full min-h-0 flex-col"}>
+    <div className={embedded ? "@container/history flex h-full w-full min-h-0 min-w-0 flex-col" : "flex h-full min-h-0 flex-col"}>
       {trackMenuDialogs}
+      {debrief != null && <MixDebriefDialog playId={debrief} onClose={() => setDebrief(null)}
+        onDelete={id => setDeletedLogs(current => new Set(current).add(id))}/>}
       <RecordingReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} files={sessionRecordings} />
       {embedded ? (
         <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-2.5">
-          <Button size="sm" variant="outline" onClick={() => openSetVideo()}><Movie aria-hidden="true" /> Πακέτο για YouTube…</Button>
+          <Button size="sm" variant="outline" className={loggedPlay != null ? "w-48 shrink-0" : undefined} onClick={() => openSetVideo()}><Movie aria-hidden="true" /> Πακέτο για YouTube…</Button>
           {recordingReview}
         </div>
       ) : <PageHeader icon={HistoryIcon} title="Ιστορικό" count={plays ? playsLabel(plays.length, hasMore) : null}
@@ -149,22 +157,25 @@ export function PlayHistoryBody({ embedded, onSetSaved }: { embedded: boolean; o
               : "flex min-w-0 flex-1 flex-col lg:min-h-0"}>
               <div className={embedded ? "panel-head-edge flex shrink-0 flex-wrap items-center gap-3 px-4 py-2.5"
                 : "panel-head-edge flex shrink-0 flex-wrap items-center gap-3 px-4 py-2.5 sm:px-6"}>
-                <div className="min-w-0 flex-1">
+                <div className={loggedPlay != null ? "min-w-0 flex-[1_1_248px]" : "min-w-0 flex-1"}>
                   <h2 className="text-base font-semibold text-cm-text">{dayLabel(selected.startMs)}</h2>
                   <p className="text-sm text-cm-muted tabular-nums">
                     {clock(selected.startMs)}–{clock(selected.endMs)} · {tracksLabel(selected.plays.length)} · {formatSetDuration((selected.endMs - selected.startMs) / 1000)}
                   </p>
                 </div>
                 {partial && <span className="w-full text-xs text-cm-muted">Φόρτωσε παλιότερα για όλο το session.</span>}
-                {!embedded && recordingReview}
-                <Button type="button" size="sm" variant="soft" disabled={busy || partial} onClick={() => void saveSession(selected)}>
+                {!embedded && loggedPlay != null ? <div data-mix-actions className="flex flex-wrap gap-2">{recordingReview}</div>
+                  : !embedded && recordingReview}
+                <div className={loggedPlay != null ? "flex flex-wrap gap-2" : "contents"}>
+                <Button type="button" size="sm" variant="soft" className={loggedPlay != null ? "w-48 shrink-0" : undefined} disabled={busy || partial} onClick={() => void saveSession(selected)}>
                   <ListMusic />Αποθήκευση ως set
                 </Button>
-                <HoldButton key={selected.key} ref={deleteButton} size="sm" variant="ghost" disabled={busy || partial}
+                <HoldButton key={selected.key} ref={deleteButton} size="sm" variant="ghost" className={loggedPlay != null ? "w-44 shrink-0" : undefined} disabled={busy || partial}
                   hint={SESSION_DELETE_HINT} armedText="Πάτησε ξανά για διαγραφή όλου του session"
                   onConfirm={() => void remove(selected.plays.map(play => play.id), "Το session διαγράφηκε")}>
                   <Trash2 />Διαγραφή session
                 </HoldButton>
+                </div>
               </div>
 
               <HistoryTrackScroll embedded={embedded}>
