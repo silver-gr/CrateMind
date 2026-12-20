@@ -331,7 +331,7 @@ describe("the bar over the title strip", () => {
     expect(automix).toBeLessThan(rec);
     expect(bar).toContain('export const AUTOMIX_WORD = "@max-[1250px]/topbar:hidden";');
     // It gives way to the wordmark in the bar's left half: the name first, then the chip (measured widths, TopBar.tsx).
-    expect(bar).toContain('const CONTROLLER_TIERS = { chip: "@max-[900px]/topbar:hidden", name: "@max-[1765px]/topbar:sr-only", full: "@max-[1805px]/topbar:sr-only" } as const;');
+    expect(bar).toContain('const CONTROLLER_TIERS = { chip: "@max-[900px]/topbar:hidden", name: "@max-[1765px]/topbar:sr-only", full: "@max-[1820px]/topbar:sr-only" } as const;');
     const right = row.slice(row.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.indexOf('{right.panelRight && <PagePanelBarToggle side="right" />}')).toBeGreaterThan(-1);
     expect(right.indexOf('{right.panelRight && <PagePanelBarToggle side="right" />}')).toBeGreaterThan(right.indexOf("<BackgroundSettingsButton"));

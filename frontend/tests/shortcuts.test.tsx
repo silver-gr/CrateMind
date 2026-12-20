@@ -165,8 +165,8 @@ test("the shell keeps one instant dialog and the shortcuts window participates i
 test("the handwritten global and panel shortcuts still match their handlers", () => {
   const [hereMac, globalMac] = sectionsFor({ panels });
   const [hereOther, globalOther] = sectionsFor({ panels, mac: false });
-  expect(keys(globalMac)).toEqual([["⌘", "K"], ["⌘", ","], ["⌘", "⇧", "O"], ["?"], ["Esc"]]);
-  expect(keys(globalOther)).toEqual([["Ctrl", "K"], ["Ctrl", ","], ["Ctrl", "Shift", "O"], ["?"], ["Esc"]]);
+  expect(keys(globalMac)).toEqual([["⌘", "K"], ["⌘", ","], ["⌘", "["], ["⌘", "]"], ["⌘", "⇧", "O"], ["?"], ["Esc"]]);
+  expect(keys(globalOther)).toEqual([["Ctrl", "K"], ["Ctrl", ","], ["Alt", "←"], ["Alt", "→"], ["Ctrl", "Shift", "O"], ["?"], ["Esc"]]);
   expect(keys(hereMac).slice(-3)).toEqual([["⌘", "B"], ["⌘", "."], ["⌘", "\\"]]);
   expect(keys(hereOther).slice(-3)).toEqual([["Ctrl", "B"], ["Ctrl", "."], ["Ctrl", "\\"]]);
   expect(source("components/CommandPalette.tsx")).toContain('(e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k"');

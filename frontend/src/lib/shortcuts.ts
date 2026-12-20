@@ -2,6 +2,7 @@ import { shortcutKeys } from "../components/ui/KeyboardHint";
 import { SPLIT_PARTS, type LibrarySplitPart } from "./librarySplit";
 import { libraryView, libraryViews } from "./libraryViews";
 import { leftPanelShortcutText, rightPanelShortcutText, splitShortcutText, type PagePanels } from "./pagePanels";
+import { HISTORY_KEYS, HISTORY_LABELS } from "./pageHistory";
 import { PREP_KEYS, type PrepAction } from "./prepQueue";
 import type { LibraryProfile } from "./prefs";
 import { cuePadKeysEnabled, queueShortcuts, type ShortcutSection } from "./tagKeys";
@@ -135,6 +136,8 @@ export function shortcutSections(context: ShortcutsContext): ShortcutsSection[] 
       { section: "Αναζήτηση και πλοήγηση", rows: [
         combo(`${command}K`, "Παλέτα εντολών"),
         combo(`${command},`, "Ρυθμίσεις"),
+        combo(HISTORY_KEYS(mac).back, HISTORY_LABELS.back),
+        combo(HISTORY_KEYS(mac).forward, HISTORY_LABELS.forward),
       ] },
       { section: "Παράθυρα", rows: [
         combo(visualsShortcutText(mac), "Οπτικά σε όλο το παράθυρο"),

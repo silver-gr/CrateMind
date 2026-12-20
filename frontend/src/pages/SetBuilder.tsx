@@ -285,7 +285,7 @@ export default function SetBuilder() {
       setSets(remaining);
       void loadSets();
       const newest = remaining.reduce<DJSet | null>((a, b) => (a && a.id > b.id ? a : b), null);
-      setParams(newest ? { id: String(newest.id) } : {});
+      setParams(newest ? { id: String(newest.id) } : {}, { replace: true });
       toast.success(`Διαγράφηκε το set «${title}»`);
     } catch (e) {
       toast.error("Δεν ήταν δυνατή η διαγραφή του set", { description: apiMessage(e) });
@@ -303,7 +303,7 @@ export default function SetBuilder() {
     const remaining = await loadSets() ?? knownRemaining;
     if (!openGone) return;
     const newest = remaining.reduce<DJSet | null>((a, b) => (a && a.id > b.id ? a : b), null);
-    setParams(newest ? { id: String(newest.id) } : {});
+    setParams(newest ? { id: String(newest.id) } : {}, { replace: true });
   }
 
   /** «A» / «B» on a suggestion: the track goes on that deck paused, never over a playing deck or a running set mix. */

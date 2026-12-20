@@ -24,6 +24,7 @@ import { StatusMark } from "../ui/StatusMark";
 import { BackgroundSettingsButton, HelpBarButton, LoudnessBarButton, SearchBarButton } from "./AppearanceControls";
 import { BarIcon, useIconPlay } from "./BarIcons";
 import { DeckViewToggles } from "./DeckViewToggles";
+import { HistoryButtons } from "./HistoryButtons";
 import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
 import { visualsOpen } from "../../lib/visuals";
@@ -171,8 +172,8 @@ function useClock(): string {
 }
 
 /**
- * Where the wordmark and the controller status give way. Since 2026-12-04 (the owner's layout) the wordmark is the
- * first thing after the bar's corner and the controller status stands left of the meter, so the two meet in the bar's
+ * Where the wordmark and the controller status give way. Since 2026-12-04 (the owner's layout) the wordmark stands
+ * after the buttons beside the bar's corner and the controller status stands left of the meter, so the two meet in the bar's
  * left half: the left group must end 12 px before the status, which ends 15 px before the meter's chip.
  *
  * Measured in a test page that mounts this bar (headless Chromium, the Mac's 94 px corner, 2026-12-04): the large
@@ -182,11 +183,13 @@ function useClock(): string {
  * button and chip present, the window must be 1,906 px for the large wordmark beside the full name, 1,864 beside
  * «Κανένα controller», 1,620 beside the icon; the small wordmark beside the icon needs 1,146, and the icon alone 959.
  * The classes are container widths: the bar's content box, which on the Mac is the window less 109 px (the corner and
- * the right padding). Each piece gives way once and never comes back in a narrower window. The other hosts have more
+ * the right padding). Back and forward (2026-12-20) took 64 px of the left group, where the nav bar's button had freed
+ * 38; with both, the points that kept under 18 px were moved up (measured again in Chromium with every button, «MAX» and
+ * the full name; on Windows at least 50 px are left). Each piece gives way once and never comes back in a narrower window. The other hosts have more
  * room on the left and use the same points.
  */
-export const WORDMARK_TIERS = { large: "@max-[1515px]/topbar:hidden", small: "hidden text-base @max-[1515px]/topbar:block", any: "@max-[1040px]/topbar:hidden" } as const;
-const CONTROLLER_TIERS = { chip: "@max-[900px]/topbar:hidden", name: "@max-[1765px]/topbar:sr-only", full: "@max-[1805px]/topbar:sr-only" } as const;
+export const WORDMARK_TIERS = { large: "@max-[1530px]/topbar:hidden", small: "hidden text-base @max-[1530px]/topbar:block", any: "@max-[1040px]/topbar:hidden" } as const;
+const CONTROLLER_TIERS = { chip: "@max-[900px]/topbar:hidden", name: "@max-[1765px]/topbar:sr-only", full: "@max-[1820px]/topbar:sr-only" } as const;
 /** While the update chip shows, the controller status is its icon alone, and goes under a 1,040 px bar (the plan's rule). */
 const CONTROLLER_TIERS_UPDATE = { chip: "@max-[1040px]/topbar:hidden", name: "sr-only", full: "sr-only" } as const;
 /**
@@ -200,7 +203,7 @@ export const WAITING_TIERS = {
   wordmark: { large: "@max-[1610px]/topbar:hidden", small: "hidden text-base @max-[1610px]/topbar:block", any: "@max-[1040px]/topbar:hidden" },
   controller: { chip: "@max-[900px]/topbar:hidden", name: "@max-[1860px]/topbar:sr-only", full: "@max-[1900px]/topbar:sr-only" },
   /** « · μόνο νέα», then «Ανάλυση». */
-  more: "@max-[1270px]/topbar:hidden",
+  more: "@max-[1300px]/topbar:hidden",
   word: "@max-[1120px]/topbar:hidden",
 } as const;
 
@@ -211,7 +214,7 @@ export const WAITING_TIERS = {
  */
 export const UPDATE_TIERS = {
   mac: {
-    available: { full: "@max-[1170px]/topbar:hidden", short: "hidden @max-[1170px]/topbar:inline" },
+    available: { full: "@max-[1200px]/topbar:hidden", short: "hidden @max-[1200px]/topbar:inline" },
     downloading: { full: "@max-[1100px]/topbar:hidden", short: "hidden @max-[1100px]/topbar:inline" },
   },
   windows: {
@@ -493,7 +496,7 @@ export function watchWordmarkGlint(word: HTMLElement | null): (() => void) | und
 /**
  * The top bar, in every host: a layer drawn over the 40 px title strip, which stays bare, drag-only and hidden from assistive
  * tech. The layer ignores the pointer except on its buttons, so every empty stretch still drags the window and a double-click
- * still zooms it. Left: the nav bar's show/hide button and, on a page with a left panel, that panel's; then the wordmark (or
+ * still zooms it. Left: back and forward and, on a page with a left panel, that panel's button; then the wordmark (or
  * the update chip) and a running analysis or scan, or «Ανάλυση · μόνο νέα» while tracks wait for one. Centre, on the window's centre line: «Ένταση ακρόασης» with the master
  * meter, the controller status to its left, and REC to its right. Right: the update chip when a job shows, «Προβολή decks»,
  * «Αναζήτηση», «Βοήθεια και Ρυθμίσεις», «Επιλογή φόντου», the clock
@@ -557,6 +560,8 @@ export default function TopBar() {
           (fixed 2026-12-02). This box is the size container; its width is the window's less the padding, so every breakpoint
           below is in window pixels. The corner paddings are the macOS traffic lights (94) and the Windows caption buttons (150). */}
       <div data-top-bar-content className={cn("@container/topbar relative flex h-full w-full items-center gap-1.5 [--spacing:0.3125rem]", mac ? "pl-[94px] pr-3" : host === "custom" ? "pl-3 pr-[150px]" : "px-3")} ref={content}>
+        {/* First, so they stand still while the page's own panel button comes and goes. */}
+        <HistoryButtons />
         <PagePanelBarToggle side="left" />
         {/* Windows, when the right panel's button would reach REC on the right (between the 150 px caption corner and the
             centre; a press there would arm REC's stop): it stands here instead (`rightGroup`). */}
