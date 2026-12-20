@@ -226,6 +226,9 @@ def test_exportify_reads_a_zip_and_skips_a_row_that_is_not_a_track():
     assert (cut.skipped, cut.complete, [e.entity_id for e in cut.entries]) == (1, False, [_uri(1)])
     quoted, = readers.read_exportify("Mix.csv", _csv([_row(1)]) + b'"Bad"quote,x,,,,,\n')
     assert (quoted.complete, [e.entity_id for e in quoted.entries]) == (False, [_uri(1)])
+    # A browser's name for a second download of the Likes file is still the Likes list.
+    again, = readers.read_exportify("Liked_Songs (1).csv", _csv([_row(1)]))
+    assert (again.kind, again.name, again.relationships) == ("likes", "Likes", ["liked_tracks"])
     greek = _csv([_row(5)], head=["URI κομματιού", "Όνομα κομματιού", "Όνομα/τα καλλιτέχνη", "Όνομα άλμπουμ",
                                   "Διάρκεια κομματιού (ms)", "Προστέθηκε στις", "ISRC"])
     assert readers.read_exportify("Mine.csv", greek)[0].entries[0].metadata["title"] == "Song 5"
@@ -450,14 +453,19 @@ def test_a_superseded_likes_list_no_longer_makes_a_track_liked(library, tmp_path
         db.execute("INSERT INTO collections VALUES (?,?,?,?,?,?)", ("spotify:made-up:old-likes", "liked.csv", "spotify", "likes", 1,
                                                                     json.dumps({"account": "account1", "relationships": ["liked_tracks"]})))
         db.execute("INSERT INTO memberships VALUES (?,?,?,?,?)", ("spotify:made-up:old-likes", 0, _uri(4), "2026-01-01T00:00:00Z", "{}"))
+    # Another account's imported Likes are its current Likes, not an older snapshot: never offered, refused if named.
+    _import(library, "liked.csv", _csv([_row(2, "2026-12-01T00:00:00Z")]), new_label="Δεύτερος")
+    other = next(iter(_file_lists(tmp_path)))
     snapshots = library.get("/api/streaming/likes-snapshots", params={"service": "spotify"}).json()["items"]
     assert snapshots == [{"id": "spotify:made-up:old-likes", "name": "liked.csv", "positions": 1, "account": "account1", "date": "2026-01-01"}]
+    refused = _check(library, "liked.csv", _csv([_row(1, "2026-12-01T00:00:00Z")]), new_label="Κύριος", supersedes=[other])
+    assert refused.status_code == 422 and refused.json()["code"] == "bad_snapshot"
     _import(library, "liked.csv", _csv([_row(1, "2026-12-01T00:00:00Z")]), new_label="Κύριος", supersedes=["spotify:made-up:old-likes"])
     with _db(tmp_path) as db:
         rows = library_completeness.index(db)
         old = provider_resolution.recording(db, _uri(4))
     assert not rows[_uri(4)]["spotify_like"] and rows[_uri(4)]["collection_count"] == 1  # still a list, no longer a like
-    assert rows[_uri(1)]["spotify_like"]
+    assert rows[_uri(1)]["spotify_like"] and rows[_uri(2)]["spotify_like"]
     assert old["providers"][0]["liked_in"] == []
 
 
@@ -546,6 +554,49 @@ def test_an_import_is_refused_while_a_job_runs_and_with_every_switch_off(library
     assert refused.status_code == 409 and refused.json()["code"] == "busy_job"
     assert requested == [] and not _file_lists(tmp_path)
     assert _apply(library, preview).status_code == 200  # a refusal for a job leaves the preview usable
+
+
+def test_a_file_with_nothing_the_switches_take_is_refused(library, tmp_path, requested):
+    """An empty choice would back up, write nothing and still report «Η εισαγωγή έγινε»."""
+    cases = [("Night_Drive.csv", _csv([_row(1)]), "spotify", True, False, "Το αρχείο δεν έχει Likes, οπότε δεν μπαίνει τίποτα."),
+             ("liked.csv", _csv([_row(1)]), "spotify", False, True, "Το αρχείο δεν έχει λίστες, οπότε δεν μπαίνει τίποτα."),
+             ("tunemymusic.csv", _tmm([_tmm_row(1, "Playlist", "Mix", service="soundcloud"), _tmm_row(2, "Album", service="soundcloud")],
+                                      "soundcloud"), "soundcloud", True, False, "Το αρχείο δεν έχει Likes, οπότε δεν μπαίνει τίποτα."),
+             ("tunemymusic.csv", _tmm([_tmm_row(3, "Artist")]), "spotify", True, True,
+              "Το αρχείο δεν έχει ούτε Likes ούτε λίστες, οπότε δεν μπαίνει τίποτα.")]
+    for name, data, service, likes, lists, detail in cases:
+        response = _check(library, name, data, service=service, new_label="Κύριος", likes=likes, lists=lists)
+        assert response.status_code == 422 and response.json() == {"detail": detail, "code": "nothing_in_file"}, name
+    assert not _file_lists(tmp_path) and library.get("/api/streaming/accounts").json() == {"accounts": []} and requested == []
+
+
+def test_a_merge_keeps_the_uploader_the_offline_builder_wrote_as_the_artist(library, tmp_path, requested):
+    from app.services.identity_matching import normalized_item
+    from app.services.identity_sync import _store_observation
+    sid, link = "soundcloud:tracks:4242", "https://soundcloud.com/made-up-channel/song-4242"
+    # A SoundCloud record shaped as the offline builder writes one: no performer, so the artist column holds the uploader
+    # (`item.artist or item.uploader`) while the normalized artist is empty, and the whole provider payload is kept.
+    with canonical_library.connect(_identity_path(tmp_path)) as db:
+        db.execute("BEGIN IMMEDIATE")
+        _store_observation(db, normalized_item({"id": sid, "service": "soundcloud", "title": "Song 4242", "uploader": "Made Up Channel",
+                                                "duration_ms": 300000, "kind": "track", "permalink": link}),
+                           {"source_item_id": sid, "service": "soundcloud", "remote_id": 4242, "type": "track", "title": "Song 4242",
+                            "uploader": "Made Up Channel", "duration_ms": 300000, "service_url": link, "popularity": {"playback_count": 12},
+                            "raw_metadata": {"id": 4242, "title": "Song 4242", "playback_count": 12, "user": {"username": "Made Up Channel"},
+                                             "artwork_url": "https://i1.sndcdn.com/artworks-made-up-old.jpg"}})
+        db.execute("UPDATE entities SET artist='Made Up Channel' WHERE id=?", (sid,))
+
+    def artist():
+        with _db(tmp_path) as db:
+            return db.execute("SELECT artist FROM entities WHERE id=?", (sid,)).fetchone()[0]
+    track = {"id": 4242, "title": "Song 4242", "user": {"username": "Made Up Channel"}, "duration": 300000, "permalink_url": link,
+             "artwork_url": "https://i1.sndcdn.com/artworks-made-up-new.jpg"}
+    export = {"format": "cratemind-soundcloud-export", "version": 1, "likes": [{"liked_at": "2026-12-01T00:00:00Z", "track": track}]}
+    checked, _ = _import(library, "export.json", json.dumps(export).encode(), service="soundcloud", new_label="SC")
+    assert checked["counts"]["records_updated"] == 1 and artist() == "Made Up Channel"
+    checked, _ = _import(library, "tunemymusic.csv", _tmm([["Song 4242 (Made Up Edit)", "", "", "", "Favorite", "", "4242"]], "soundcloud"),
+                         service="soundcloud", new_label="SC 2")
+    assert checked["counts"]["records_updated"] == 1 and artist() == "Made Up Channel"
 
 
 def test_a_library_without_sources_is_told_to_activate_them(client):

@@ -38,6 +38,7 @@ _importing = threading.Lock()
 MESSAGES = {
     "no_library": (409, "Οι «Πηγές» δεν έχουν ενεργοποιηθεί ακόμη· πάτησε πρώτα «Ενεργοποίηση»."),
     "nothing_chosen": (422, "Διάλεξε τι θα πάρεις από το αρχείο: Likes, λίστες ή και τα δύο."),
+    "nothing_in_file": (422, "Το αρχείο δεν έχει ούτε Likes ούτε λίστες, οπότε δεν μπαίνει τίποτα."),
     "unsupported": (422, "Για αυτή την υπηρεσία δεν υπάρχει ακόμη εισαγωγή αρχείου."),
     "service_mismatch": (422, "Το αρχείο είναι από άλλη υπηρεσία από αυτή που διάλεξες· διάλεξε την υπηρεσία του αρχείου."),
     "unknown_account": (404, "Ο λογαριασμός δεν βρέθηκε· διάλεξέ τον ξανά."),
@@ -105,7 +106,7 @@ def _account(request: Request) -> dict:
 
 def _survey(db, path, request: Request, account: dict, lists, file_sha256: str) -> dict:
     resolution = ingest.resolve(db, request.service, account["id"], lists)
-    offered = {s["id"] for s in ingest.likes_snapshots(db, request.service, account["id"], {})}
+    offered = {s["id"] for s in ingest.likes_snapshots(db, request.service, {})}
     supersedes = sorted(request.supersedes) if request.likes else []
     if not set(supersedes) <= offered:
         raise ImportError_("bad_snapshot")
@@ -124,6 +125,9 @@ def check(request: Request, name: str, data: bytes) -> dict:
     account = _account(request)
     every, other = _read(request, name, data)
     lists = [l for l in every if (request.likes if l.kind == "likes" else request.lists)]
+    if not lists:   # an apply would back up, write nothing and report success
+        raise ImportError_("nothing_in_file", None if request.likes and request.lists else
+                           f"Το αρχείο δεν έχει {'Likes' if request.likes else 'λίστες'}, οπότε δεν μπαίνει τίποτα.")
     file_sha256 = hashlib.sha256(data).hexdigest()
     with identity_library.connect(path) as db:
         survey = _survey(db, path, request, account, lists, file_sha256)
@@ -248,8 +252,8 @@ def apply(session, preview_id: str, answers: dict[str, str], confirm_older: bool
     return report
 
 
-def snapshots(service: str, account_id: str | None) -> list[dict]:
+def snapshots(service: str) -> list[dict]:
     """«Συνεχίζει τα παλιότερα στοιχεία;»: the older Likes lists of `service`."""
     path = _library()
     with identity_library.connect(path) as db:
-        return ingest.likes_snapshots(db, service, account_id, accounts.labels())
+        return ingest.likes_snapshots(db, service, accounts.labels())

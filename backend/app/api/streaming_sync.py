@@ -73,8 +73,8 @@ def rename_account(account_id: str, req: AccountLabel):
 
 
 @router.get("/likes-snapshots")
-def likes_snapshots(service: str, account: str = ""):
-    return _answer(lambda: {"items": imports.snapshots(service, account or None)})
+def likes_snapshots(service: str):
+    return _answer(lambda: {"items": imports.snapshots(service)})
 
 
 def _upload(file: UploadFile) -> bytes:

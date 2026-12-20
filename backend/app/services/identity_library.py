@@ -141,7 +141,9 @@ def summary(db):
     for service in listed:
         counts = Counter(total=0)
         for r in rows:
-            if r['service'] != service or service != 'local' and not r['id'].startswith(PROVIDERS[service]['songs']):
+            # A service with episodes counts its songs only; every other record of a service counts (`unknown:` too).
+            if r['service'] != service or service != 'local' and PROVIDERS[service]['episodes'] \
+                    and not r['id'].startswith(PROVIDERS[service]['songs']):
                 continue
             others = services[r['recording_id']] - {service}
             counts['total'] += 1

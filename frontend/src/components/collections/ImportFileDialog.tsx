@@ -63,7 +63,7 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
     if (!open || !accountId) return;
     let live = true;
     setSupersedes([]);
-    api.likesSnapshots(service, accountId === NEW_ACCOUNT ? "" : accountId)
+    api.likesSnapshots(service)
       .then(r => { if (live) setSnapshots(r.items); })
       .catch(() => { if (live) setSnapshots([]); });
     return () => { live = false; };

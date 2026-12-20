@@ -26,7 +26,7 @@ MAX_UPLOAD = 64 * 1024 * 1024          # the file as uploaded
 MAX_MEMBER = 32 * 1024 * 1024          # one CSV inside a ZIP, uncompressed
 MAX_UNPACKED = 256 * 1024 * 1024       # all CSVs of a ZIP, uncompressed
 MAX_MEMBERS = 5000
-LIKES_FILES = {"liked.csv", "liked_songs.csv"}  # Exportify's names for the Liked Songs list
+LIKES_FILES = {"liked", "liked_songs"}  # Exportify's names for the Liked Songs list, without '.csv'
 _LONG = re.compile(r"\bdj\s*(?:mix|set)\b", re.I)
 _SPOTIFY = re.compile(r"spotify:(track|episode):([A-Za-z0-9]+)")
 _COLLISION = re.compile(r"\s*\(\d{1,3}\)$")
@@ -133,8 +133,9 @@ def _exportify_csv(name: str, body: bytes) -> RemoteList:
     if not {"uri", "title"} <= {EXPORTIFY_HEADERS.get(h, h) for h in headers}:
         raise NOT_EXPORTIFY
     base = PurePosixPath(name).name
-    likes = base.casefold() in LIKES_FILES
-    stem = _COLLISION.sub("", base[:-4] if base.casefold().endswith(".csv") else base).replace("_", " ").strip()
+    stem = _COLLISION.sub("", base[:-4] if base.casefold().endswith(".csv") else base)
+    likes = stem.casefold() in LIKES_FILES   # also 'Liked_Songs (1).csv', a browser's name for a second download
+    stem = stem.replace("_", " ").strip()
     result = RemoteList("likes" if likes else "playlist", "Likes" if likes else (stem or "Λίστα"), None,
                         ["liked_tracks" if likes else "saved_playlist_ownership_unknown"])
     try:

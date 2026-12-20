@@ -179,16 +179,16 @@ def digest(material: dict) -> str:
     return hashlib.sha256(json.dumps(material, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
 
 
-def likes_snapshots(db, service: str, account_id: str | None, names: dict[str, str]) -> list[dict]:
-    """The Likes lists of `service` a new Likes import may supersede, by service, account label, date and count (never
-    by id); the account's own imported Likes list is the one an import updates, so it is left out."""
-    own = {cid for cid, v in file_lists(db, service, account_id).items() if _kind_of(v["provenance"], v["row"]) == "likes"}
+def likes_snapshots(db, service: str, names: dict[str, str]) -> list[dict]:
+    """The older Likes snapshots of `service` a new Likes import may supersede, by service, account label, date and
+    count (never by id). A file import's Likes list is left out: its own account's next import updates it, and another
+    account's is that account's current Likes, not an older snapshot."""
     from .accounts import shown
     result = []
     for row in db.execute("SELECT * FROM collections WHERE service=? AND kind='likes' ORDER BY id", (service,)):
-        if row["id"] in own:
-            continue
         provenance = json.loads(row["provenance_json"])
+        if provenance.get("route") == "file-import":
+            continue
         dates = [r[0] for r in db.execute("SELECT added_at FROM memberships WHERE collection_id=?", (row["id"],))]
         moment = newest(dates) or _when(provenance.get("imported_at")) or _when(provenance.get("observed_at"))
         result.append({"id": row["id"], "name": row["name"], "positions": row["track_count"],
@@ -283,6 +283,9 @@ def write(db, service: str, account: dict, lists: list[RemoteList], decided: lis
         _store_observation(db, normalized_item(step["item"]), step["metadata"], existing)
         if existing is not None and step["permalink"] and existing["permalink"] != step["permalink"]:
             db.execute("UPDATE entities SET permalink=? WHERE id=?", (step["permalink"], sid))
+        # The offline builder filled a SoundCloud record's artist column with the uploader; no performer keeps it.
+        if existing is not None and existing["artist"] and not step["item"].get("artist"):
+            db.execute("UPDATE entities SET artist=? WHERE id=?", (existing["artist"], sid))
         changed.append(sid)
     now = datetime.now(timezone.utc).isoformat()
     written = []

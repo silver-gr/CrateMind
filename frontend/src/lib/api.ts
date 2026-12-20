@@ -722,8 +722,8 @@ export const api = {
   // «Εισαγωγή αρχείου…» of «Πηγές» (backend api/streaming_sync.py): the accounts, the older Likes lists an import may
   // supersede, a check that writes nothing (its preview lives 15 minutes, once) and the apply.
   streamingAccounts: () => req<{ accounts: StreamingAccount[] }>("/streaming/accounts"),
-  likesSnapshots: (service: FileService, account: string) =>
-    req<{ items: LikesSnapshot[] }>(`/streaming/likes-snapshots?${new URLSearchParams({ service, account })}`),
+  likesSnapshots: (service: FileService) =>
+    req<{ items: LikesSnapshot[] }>(`/streaming/likes-snapshots?${new URLSearchParams({ service })}`),
   checkFileImport: (check: ImportCheck) => req<ImportPreview>("/streaming/imports/check", { method: "POST", body: checkForm(check) }),
   applyFileImport: (previewId: string, answers: Record<string, string>, confirmOlder: boolean) =>
     req<ImportReport>("/streaming/imports/apply", { method: "POST", body: JSON.stringify({

@@ -30,7 +30,9 @@ VECTORS = json.loads((Path(__file__).parent / "fixtures/twins/provider_vectors.j
 
 def _two_service_library(session, tmp_path):
     """Four made-up tracks (one with a missing file and a placeholder artist), SoundCloud records from the catalog's
-    match rows, Spotify tracks, an episode and an id-only reference, Likes of two Spotify accounts and of SoundCloud."""
+    match rows, Spotify tracks, an episode and an id-only reference, Likes of two Spotify accounts and of SoundCloud, and
+    a SoundCloud list holding a deleted track, as the offline builder keeps one (an `unknown:` id of the SoundCloud
+    service)."""
     lib = tmp_path / "lib"
     lib.mkdir(exist_ok=True)
 
@@ -75,6 +77,8 @@ def _two_service_library(session, tmp_path):
                                 "uploader": "Made Up Uploads", "duration_ms": 306000, "kind": "track",
                                 "permalink": "https://soundcloud.com/made-up/103"})
         _store_observation(db, item, {"availability": "available"})
+        _store_observation(db, normalized_item({"id": "unknown:sc01", "service": "soundcloud", "title": "", "kind": "unknown"}),
+                           {"source_item_id": "unknown:sc01", "service": "soundcloud", "type": "unknown", "availability": "unknown"})
         for left, right in (("local:2", "spotify:track:two"), ("local:3", "spotify:track:three"),
                             ("spotify:track:both", "soundcloud:tracks:103")):
             _link(db, left, right)
@@ -86,7 +90,9 @@ def _two_service_library(session, tmp_path):
                         ["spotify:track:two"]),
                        ("spotify:made-up:list", "A Made Up List", "spotify", "source_snapshot",
                         {"account": "account1", "relationships": ["saved_playlist_ownership_unknown"]},
-                        ["spotify:track:three", "spotify:episode:ep1"]))
+                        ["spotify:track:three", "spotify:episode:ep1"]),
+                       ("sc:made-up:set", "A Made Up Set", "soundcloud", "source_snapshot",
+                        {"account": "sc-made-up", "relationships": ["private"]}, ["unknown:sc01"]))
         for collection in collections:
             _collection(db, *collection)
     return path
@@ -131,16 +137,17 @@ def _snapshot(db):
 BEFORE = {
     'artists': {'local:1': 'Made Up One', 'local:2': 'Made Up Two', 'local:3': 'Made Up Three', 'local:4': 'Made Up Four',
                 'soundcloud:tracks:102': 'Made Up Four', 'spotify:episode:ep1': 'Made Up Show', 'spotify:track:both': 'Made Up Six',
-                'spotify:track:only': 'Made Up Five', 'unknown:0001': ''},
+                'spotify:track:only': 'Made Up Five', 'unknown:0001': '', 'unknown:sc01': ''},
     'browse': {'account1': 3, 'accounts': ['account1', 'account2'], 'soundcloud': 3, 'spotify': 5},
     'collections': {'sc:made-up:likes': {'local_unavailable': 0, 'playable_local': 1, 'remote_only': 1, 'unresolved': 0},
+                    'sc:made-up:set': {'local_unavailable': 0, 'playable_local': 0, 'remote_only': 0, 'unresolved': 1},
                     'spotify:made-up:likes:1': {'local_unavailable': 0, 'playable_local': 0, 'remote_only': 2, 'unresolved': 1},
                     'spotify:made-up:likes:2': {'local_unavailable': 0, 'playable_local': 1, 'remote_only': 0, 'unresolved': 0},
                     'spotify:made-up:list': {'local_unavailable': 1, 'playable_local': 0, 'remote_only': 1, 'unresolved': 0}},
     'coverage': {'local': {'no_accepted_cross_source_link': 1, 'resolved_to_both': 0, 'resolved_to_soundcloud': 1, 'resolved_to_spotify': 2,
                            'status_ACCEPTED': 3, 'status_HIGH_CONFIDENCE': 1, 'total': 4},
-                 'soundcloud': {'no_accepted_cross_source_link': 1, 'resolved_to_both': 0, 'resolved_to_local': 1, 'resolved_to_spotify': 1,
-                                'status_ACCEPTED': 2, 'status_HIGH_CONFIDENCE': 1, 'total': 3},
+                 'soundcloud': {'no_accepted_cross_source_link': 2, 'resolved_to_both': 0, 'resolved_to_local': 1, 'resolved_to_spotify': 1,
+                                'status_ACCEPTED': 2, 'status_HIGH_CONFIDENCE': 1, 'status_NO_CANDIDATE': 1, 'total': 4},
                  'spotify': {'no_accepted_cross_source_link': 1, 'resolved_to_both': 0, 'resolved_to_local': 2, 'resolved_to_soundcloud': 1,
                              'status_ACCEPTED': 3, 'status_NO_CANDIDATE': 1, 'total': 4}},
     'headline': {'linked_local_tracks': 3, 'local_tracks': 4, 'remote_only': 4, 'remote_recordings': 6, 'remote_records': 7},
@@ -152,14 +159,16 @@ BEFORE = {
               'spotify:episode:ep1': ['REMOTE_ONLY_SPOTIFY', ['spotify'], True, False, False, False, False, True, 1],
               'spotify:track:both': ['REMOTE_ONLY_BOTH', ['soundcloud', 'spotify'], True, False, False, True, True, False, 2],
               'spotify:track:only': ['REMOTE_ONLY_SPOTIFY', ['spotify'], True, False, False, False, True, False, 1],
-              'unknown:0001': ['REMOTE_UNRESOLVED', [], False, True, False, False, True, False, 1]},
+              'unknown:0001': ['REMOTE_UNRESOLVED', [], False, True, False, False, True, False, 1],
+              'unknown:sc01': ['REMOTE_UNRESOLVED', [], False, True, False, False, False, False, 1]},
     'metrics': {'in_recovery_queue': 0, 'known_recordings': 8, 'local_missing_files': 1, 'locally_playable': 3, 'remote_only': 4,
-                'soundcloud_likes_not_local': 1, 'spotify_likes_not_local': 2, 'unresolved': 1},
-    'order': ['sc:made-up:likes', 'spotify:made-up:list', 'spotify:made-up:likes:1', 'spotify:made-up:likes:2'],
+                'soundcloud_likes_not_local': 1, 'spotify_likes_not_local': 2, 'unresolved': 2},
+    'order': ['sc:made-up:set', 'sc:made-up:likes', 'spotify:made-up:list', 'spotify:made-up:likes:1', 'spotify:made-up:likes:2'],
     'presets': {'cross_provider': 1, 'favourites': 2},
     'resolution': {'local:1': 'LOCAL_AND_REMOTE', 'local:2': 'LOCAL_AND_REMOTE', 'local:3': 'LOCAL_MISSING_FILE', 'local:4': 'LOCAL_PLAYABLE',
                    'soundcloud:tracks:102': 'REMOTE_ONLY_SOUNDCLOUD', 'spotify:episode:ep1': 'REMOTE_ONLY_SPOTIFY',
-                   'spotify:track:both': 'REMOTE_ONLY_BOTH', 'spotify:track:only': 'REMOTE_ONLY_SPOTIFY', 'unknown:0001': 'REMOTE_UNRESOLVED'},
+                   'spotify:track:both': 'REMOTE_ONLY_BOTH', 'spotify:track:only': 'REMOTE_ONLY_SPOTIFY', 'unknown:0001': 'REMOTE_UNRESOLVED',
+                   'unknown:sc01': 'REMOTE_UNRESOLVED'},
     'tokens': {'local_playable': ['local:1', 'local:2', 'local:4'], 'missing_file': ['local:3'],
                'remote_only': ['soundcloud:tracks:102', 'spotify:episode:ep1', 'spotify:track:both', 'spotify:track:only'],
                'soundcloud_like': ['local:1', 'spotify:track:both'],
