@@ -39,7 +39,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "audio",
     label: "Ήχος",
-    keywords: "ένταση ακρόασης auto gain audio limiter maximizer οροφή lufs plugin vst3 master εγγραφή set wav aac",
+    keywords: "ένταση ακρόασης auto gain audio limiter maximizer οροφή lufs plugin vst3 master εγγραφή set wav aac καταγραφή μίξης απολογισμός ιστορικό decks",
   },
   {
     id: "library",

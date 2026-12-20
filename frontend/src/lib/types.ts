@@ -108,6 +108,7 @@ export interface TrackCue {
 
 /** GET /api/tracks/{id}/beatgrid (Lane J). `anchor_s` is a downbeat time; `beats` is set when the grid is not straight. */
 export interface BeatGridDto {
+  confidence?: number | null;
   bpm: number;
   straight: boolean;
   anchor_s: number | null;

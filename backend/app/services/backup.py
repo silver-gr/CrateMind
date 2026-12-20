@@ -20,6 +20,7 @@ from typing import Any
 
 from sqlmodel import Session, create_engine, select
 
+from . import mix_backup
 from ..models import (
     ArtistProfile,
     DJSet,
@@ -200,6 +201,8 @@ def verify_backup(bundle: Path, *, deep: bool = True) -> dict:
             raise ValueError("Backup contains unaccounted SQLite sidecar data")
         if deep:
             _integrity(path)
+    if mix_backup.MEMBER in manifest:
+        mix_backup.verify(bundle, manifest[mix_backup.MEMBER], deep)
     return manifest
 
 
@@ -284,6 +287,9 @@ def _prune(root: Path, keep: int, protected: Path | None = None) -> None:
     protected = Path(protected).resolve() if protected is not None else None
     pinned = set(pinned_bundles(root))
     complete = []
+    # Never displace the last good companion during retention.
+    if protected and verify_backup(protected, deep=False).get("mix_incomplete"):
+        return
     for bundle in sorted(root.glob("cratemind-*")):
         if not bundle.is_dir() or bundle.is_symlink() or bundle.name in pinned:
             continue
@@ -333,6 +339,11 @@ def create_backup(
             signatures = {name: _signature(path) for name, path in sources.items()}
             previous_bundles = []
             result = None
+            # Compare actual log prefixes after staging for explicit backups with logs.
+            try:
+                has_logs = origin in mix_backup.LOCAL and any(mix_backup.mix_log.files(mix_backup.mix_log.home(sources["catalog"])))
+            except (OSError, ValueError, KeyError):
+                has_logs = True
             if reuse:
                 mark = time.perf_counter()
                 for previous in sorted(root.glob("cratemind-*"), reverse=True):
@@ -340,7 +351,8 @@ def create_backup(
                         continue
                     try:
                         manifest = verify_backup(previous, deep=False)
-                        if manifest.get("source_signatures") == signatures:
+                        if (not has_logs and mix_backup.MEMBER not in manifest and not manifest.get("mix_incomplete")
+                                and manifest.get("source_signatures") == signatures):
                             verify_backup(previous)
                             result = previous
                             break
@@ -390,6 +402,17 @@ def _snapshot(root, sources, signatures, previous_bundles, migration_revision, s
             manifest["migration_revision"] = migration_revision
         if origin is not None:
             manifest["origin"] = origin
+        if origin in mix_backup.LOCAL:
+            try:
+                companion = mix_backup.snapshot(sources["catalog"], staging)
+                if companion:
+                    manifest[mix_backup.MEMBER] = companion
+            except (OSError, ValueError, KeyError):
+                if origin not in ("launch", "upgrade"):
+                    raise
+                shutil.rmtree(staging / mix_backup.MEMBER, ignore_errors=True)
+                manifest["mix_incomplete"] = True
+                spent["backup_warning"] = mix_backup.WARNING
         manifest_path = staging / "manifest.json"
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         _fsync(manifest_path)
@@ -404,7 +427,9 @@ def _snapshot(root, sources, signatures, previous_bundles, migration_revision, s
         # path. The old bundle is deep-verified before it is returned; if that
         # fails, the new verified snapshot is published instead.
         for previous, previous_manifest in previous_bundles:
-            if previous_manifest["databases"] == databases:
+            if (previous_manifest["databases"] == databases and not previous_manifest.get("mix_incomplete")
+                    and not manifest.get("mix_incomplete")
+                    and previous_manifest.get(mix_backup.MEMBER) == manifest.get(mix_backup.MEMBER)):
                 try:
                     verify_backup(previous)
                 except (OSError, ValueError, sqlite3.Error):
@@ -422,7 +447,7 @@ def _snapshot(root, sources, signatures, previous_bundles, migration_revision, s
             shutil.rmtree(staging)
 
 
-def restore_backup(bundle: Path, destination: Path) -> Path:
+def restore_backup(bundle: Path, destination: Path, *, local_logs: bool = False) -> Path:
     """Restore into an empty/new isolated directory. Never replace active files."""
     bundle = Path(bundle).resolve()
     destination = Path(destination).expanduser().absolute()
@@ -430,13 +455,17 @@ def restore_backup(bundle: Path, destination: Path) -> Path:
                                     (not destination.is_dir() or any(destination.iterdir()))):
         raise FileExistsError("Restore destination must be a new or empty directory")
     manifest = verify_backup(bundle)
+    if mix_backup.MEMBER in manifest and not local_logs:
+        raise ValueError("Local mix logs cannot be included in an exchange")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    _check_space(destination.parent, sum(record["size"] for record in manifest["databases"].values()))
+    _check_space(destination.parent, sum(record["size"] for record in manifest["databases"].values()) + mix_backup.size(manifest))
     staging = Path(tempfile.mkdtemp(prefix=".cratemind-restore-", dir=destination.parent))
     try:
         for record in manifest["databases"].values():
             shutil.copyfile(bundle / record["file"], staging / record["file"])
             _fsync(staging / record["file"])
+        if mix_backup.MEMBER in manifest:
+            mix_backup.stage(bundle, staging, manifest[mix_backup.MEMBER])
         shutil.copyfile(bundle / "manifest.json", staging / "manifest.json")
         _fsync(staging / "manifest.json")
         verify_backup(staging)

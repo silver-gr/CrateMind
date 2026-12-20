@@ -296,6 +296,9 @@ def _launch_skip_reason(root: Path, catalog: Path) -> tuple[str, Path | None]:
                 return "token", None
     except (OSError, ValueError, KeyError, TypeError, sqlite3.Error):
         return "unverified", None
+    if manifest.get("mix_incomplete"):
+        from .services.mix_backup import WARNING
+        launch_phase["backup_warning"] = WARNING
     return "reused", newest
 
 
@@ -341,6 +344,8 @@ def backup_on_launch() -> Path | None:
         except Exception as exc:
             raise LaunchBackupFailed(reason, exc) from exc
         reason = f"new:{reason}"
+    if "backup_warning" in timings:
+        launch_phase["backup_warning"] = timings["backup_warning"]
     launch_phase.update(backup=reason, **{k: timings.get(k, 0.0) for k in ("copy", "verify", "prune")})
     return bundle
 

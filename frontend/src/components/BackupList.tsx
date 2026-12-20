@@ -98,8 +98,8 @@ export function RestoreDialog({ bundle, libraryHasIdentity, busy, onCancel, onCo
           {text?.warning && <p className="text-cm-amber">{text.warning}</p>}
         </div>
         <DialogFooter>
-          <Button ref={cancel} variant="outline" disabled={busy} onClick={onCancel}>Ακύρωση</Button>
-          <Button variant="soft" disabled={busy} onClick={onConfirm}>
+          <Button ref={cancel} className="sm:w-28" variant="outline" disabled={busy} onClick={onCancel}>Ακύρωση</Button>
+          <Button className="sm:w-64" variant="soft" disabled={busy} onClick={onConfirm}>
             {busy ? "Έλεγχος και αντίγραφο της σημερινής…" : text?.button}
           </Button>
         </DialogFooter>

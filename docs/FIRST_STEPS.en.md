@@ -138,11 +138,14 @@ Recordings and exports go to the export folder. At first this is the app's own f
 
 With a single deck, recording does not start while the track plays «εκτός master» (outside the master). The message tells you what to do: open the second deck, or turn on Auto Gain or the Limiter and load the track again.
 
+In «Ρυθμίσεις» › «Ήχος» › «Εγγραφή» (Settings › Audio › Recording), «Καταγραφή μίξης» (Mix logging) is off by default. Turn it on to save deck positions, speed, settings and mixer movements locally at 20 samples per second. It works independently of REC and records no audio.
+
 ## 8. Backups
 
 - **Automatic:** every day you open the app, it keeps a copy of its collection (ratings, cues, sets, history), and always one before a database upgrade. It keeps the last three; you change that, from 1 to 7, in Settings › «Σύστημα» › «Αντίγραφα ασφαλείας» (Backups) › «Αντίγραφα ασφαλείας που κρατιούνται» (Backups kept). The change takes effect the next time you open the app.
 - **Restore:** Settings › «Σύστημα» › «Αντίγραφα ασφαλείας» lists the copies with their date and number of tracks. «Επαναφορά…» (Restore…) brings the collection back to how it was then. It first keeps a copy of the present one, then the app closes and reopens. It cannot be done while a scan, an analysis or a recording is running.
 - **On another computer:** «Μεταφορά πλήρους συλλογής» (Transfer full collection; Settings › «Σύστημα») makes a file that opens in another CrateMind installation. The audio files are moved separately.
+- Local backups include mix logs. Restore can bring back missing logs, including deleted ones, and keeps current versions. Collection transfers and metadata exports exclude logs.
 - «Εξαγωγή metadata (JSON)» (Export metadata) **is not** a backup: it has no cues, downbeats, beatgrids or crates. Where available, «Εισαγωγή metadata από JSON» (Import metadata from JSON) is next to the export in Settings › «Σύστημα» (System) › «Αντίγραφα ασφαλείας».
 - **Your music is not inside the backups.** For the audio files you need your own copy, on another drive.
 

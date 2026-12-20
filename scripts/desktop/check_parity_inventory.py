@@ -396,6 +396,15 @@ FOLLOWUP_ROUTES = [{
     ("DELETE", "/api/recordings/review-job",
      "backend/tests/test_recording_review.py::test_the_stop_route_ends_a_review_under_way_and_keeps_nothing"),
 )] + [{
+    "method": method,
+    "path": "/api/mix-debrief" + path,
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "mix_debrief",
+    "oracle": "backend/tests/test_mix_debrief.py::" + oracle,
+} for method, path, oracle in (
+    ("POST", "/samples", "test_append_and_loss"),
+)] + [{
     # Deck rescue: one JSON file in CrateMind's own cache folder; never the
     # catalog, audio, tags or djay files.
     "method": method,

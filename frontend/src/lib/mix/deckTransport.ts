@@ -5,9 +5,11 @@ import type { BeatGrid } from "../beatGrid";
 import type { MediaLike } from "../media";
 import type { DeckId } from "../player";
 import { effectiveBpm } from "../tempo";
-import type { Track, TrackCue } from "../types";
+import type { BeatGridDto, Track, TrackCue } from "../types";
 
+type GridEvidence = () => { dto: BeatGridDto | null; override: number | null; fold: number | null; otherTrack: number | null };
 export interface DeckTransport {
+  gridEvidence?: GridEvidence;
   trackId: number | null;
   engine: StretchDeck | null;
   media: MediaLike | null;
@@ -34,6 +36,7 @@ export interface DeckTransport {
 }
 
 export interface TransportRefs {
+  gridEvidence?: GridEvidence;
   engine: () => StretchDeck | null;
   media: () => MediaLike | null;
   loadedTrackId: () => number | null;
@@ -70,6 +73,7 @@ export function createDeckTransportGetter(refs: TransportRefs): () => DeckTransp
       position: () => refs.media()?.currentTime ?? 0,
       duration: media && Number.isFinite(media.duration) ? media.duration : 0,
       grid: refs.grid(),
+      gridEvidence: refs.gridEvidence,
       cues: refs.cues(),
       bpm: refs.bpm(),
       trackBpm: effectiveBpm(current),

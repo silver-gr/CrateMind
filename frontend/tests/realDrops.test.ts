@@ -215,5 +215,5 @@ test("the Settings row and the preference: 4 or 8 bars, read when names are comp
   expect(settings).toContain('options={[{ value: "4", label: "4 bars" }, { value: "8", label: "8 bars" }]}');
   const main = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
   expect(main).toContain('setDropGapBeats(dropGapBeatsFrom(getPref("dropGapBars")));');
-  expect(main).toContain("subscribePrefs(prefs => setDropGapBeats(dropGapBeatsFrom(prefs.dropGapBars)));");
+  expect(main).toMatch(/subscribePrefs\(prefs => \{\s*setDropGapBeats\(dropGapBeatsFrom\(prefs\.dropGapBars\)\);/);
 });

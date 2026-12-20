@@ -16,7 +16,7 @@ from ..config import get_settings
 from ..db import get_session
 from ..jobs import worker
 from ..runtime_profile import RuntimeProfile, get_runtime_profile
-from ..services import gig_copy, milkdrop_presets, music_mirror, names_store, recorder, restore, set_video
+from ..services import gig_copy, milkdrop_presets, mix_log, music_mirror, names_store, recorder, restore, set_video
 from ..services.active_dataset import resolve_active_dataset
 from .scan import _active_job
 
@@ -36,6 +36,8 @@ def work_a_restart_cuts() -> str | None:
     """Why the service must not restart now, in Greek: a set recording, or a file job that has no `jobs` row and would
     be cut short. Asked by the restore here, a music-folder change (desktop_runtime/server.py) and an import of a whole
     library (desktop_runtime/exchange_control.py)."""
+    if mix_log.busy():
+        return "Αποθηκεύεται καταγραφή μίξης. Δοκίμασε ξανά σε λίγο."
     if recorder.active() or recorder.finishing():  # the restart would cut its file's close short
         return BUSY_RECORDING
     if set_video.rendering():

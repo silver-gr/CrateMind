@@ -2,7 +2,7 @@
 
 A bundle holds the catalog and, when the library had one, the identity library: the two are a pair, and a restore
 brings back exactly the pair the bundle holds (a bundle without an identity library leaves the restored library
-without one). Nothing else is in a bundle, so nothing else goes back in time: the files beside the catalog
+without one). Local bundles can recover missing mix logs, without replacing current ones. Otherwise, the files beside the catalog
 (waveform and artwork caches, exports and set recordings) are moved over as they are, and the settings, the music
 folders and the AI connection live outside the dataset generation and are not touched. Audio files are never read.
 
@@ -35,6 +35,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
+from . import mix_backup
 from .active_dataset import ActiveDataset, DatasetConfigurationError, resolve_active_dataset
 from .backup import (
     PIN_FILE,
@@ -131,7 +132,7 @@ def list_bundles(root: Path) -> list[dict]:
         try:
             manifest = verify_backup(bundle, deep=False)
             created = datetime.fromisoformat(manifest["created_at"])
-            size = sum(record["size"] for record in manifest["databases"].values())
+            size = sum(record["size"] for record in manifest["databases"].values()) + mix_backup.size(manifest)
         except (OSError, ValueError, KeyError, TypeError):
             continue
         origin = manifest.get("origin")
@@ -157,7 +158,7 @@ def outcome(root: Path) -> dict | None:
     value = _read(Path(root) / OUTCOME)
     if value is None or type(value.get("ok")) is not bool:
         return None
-    return {key: value.get(key) for key in ("ok", "at", "bundle", "bundle_created_at", "kept", "reason", "left", "old_folder")}
+    return {key: value.get(key) for key in ("ok", "at", "bundle", "bundle_created_at", "kept", "reason", "left", "old_folder", "mix_notice")}
 
 
 def clear_outcome(root: Path) -> None:
@@ -219,7 +220,7 @@ def _verified(bundle: Path) -> dict:
 
 def _room(root: Path, manifest: dict) -> None:
     try:
-        _check_space(root / "datasets", sum(record["size"] for record in manifest["databases"].values()))
+        _check_space(root / "datasets", sum(record["size"] for record in manifest["databases"].values()) + mix_backup.size(manifest))
     except OSError as error:
         raise RestoreError(507, NO_SPACE) from error
 
@@ -231,6 +232,8 @@ def request(root: Path, name: str) -> dict:
     if (root / INTENT).exists():
         raise RestoreError(409, ALREADY_PENDING)
     dataset = resolve_active_dataset(root)
+    if (dataset.generation_dir / mix_backup.MARKER).exists():
+        raise RestoreError(409, ALREADY_PENDING)
     manifest = _verified(bundle)
     _room(root, manifest)
     previous = _pinned(_backups(root))
@@ -252,7 +255,8 @@ def _carry_files(old: Path, new: Path) -> list[str]:
     """Move what stood beside the old databases into the restored generation. Returns the names left behind."""
     left = []
     for entry in sorted(old.iterdir()):
-        if _NOT_CARRIED.fullmatch(entry.name) or (new / entry.name).exists():
+        if (entry.name in (mix_backup.MEMBER, mix_backup.MARKER) or _NOT_CARRIED.fullmatch(entry.name)
+                or (new / entry.name).exists()):
             continue
         try:
             os.replace(entry, new / entry.name)
@@ -266,11 +270,19 @@ def _carry_files(old: Path, new: Path) -> list[str]:
     return left
 
 
+def _recover_mix(dataset: ActiveDataset) -> tuple[str | None, bool]:
+    try:
+        return mix_backup.recover(dataset), True
+    except (OSError, ValueError, TypeError, KeyError):
+        return "Εκκρεμεί η επαναφορά καταγραφών μίξης. Θα συνεχιστεί στο επόμενο άνοιγμα.", False
+
+
 def _finish(root: Path, intent: dict, dataset: ActiveDataset) -> dict:
     """After the pointer moved: carry the other files over, then remove the old databases the pinned bundle holds."""
     old = root / "datasets" / str(intent.get("generation"))
+    notice, recovered = _recover_mix(dataset)
     try:
-        if isinstance(intent.get("kept"), str):
+        if recovered and isinstance(intent.get("kept"), str):
             _pin(_backups(root), intent["kept"])  # the restore is made: nothing else is held any more
     except OSError:
         pass  # the held names stay protected, which deletes nothing
@@ -300,7 +312,7 @@ def _finish(root: Path, intent: dict, dataset: ActiveDataset) -> dict:
         whole = False
     return {"version": 1, "ok": True, "at": datetime.now(UTC).isoformat(), "bundle": intent.get("bundle"),
             "bundle_created_at": intent.get("bundle_created_at"), "kept": intent.get("kept"),
-            "left": left, "old_folder": str(old) if left or (not whole and old.is_dir() and not _only_databases(old)) else None}
+            "mix_notice": notice, "left": left, "old_folder": str(old) if left or (not whole and old.is_dir() and not _only_databases(old)) else None}
 
 
 def _only_databases(folder: Path) -> bool:
@@ -341,7 +353,12 @@ def _carry_out(root: Path, intent: dict) -> dict:
     _atomic_json(marker, intent)
     try:
         try:
-            restore_backup(bundle, directory)
+            if mix_backup.MEMBER in manifest:
+                restore_backup(bundle, directory, local_logs=True)
+                _atomic_json(directory / mix_backup.MARKER, {"version": 1, "generation": generation, "bundle": bundle.name,
+                             "member": manifest[mix_backup.MEMBER], "kept": kept.name})
+            else:
+                restore_backup(bundle, directory)
         except OSError as error:
             raise RestoreError(507 if str(error).startswith("Insufficient free space") else 500,
                                NO_SPACE if str(error).startswith("Insufficient free space") else FAILED) from error
@@ -381,6 +398,18 @@ def carry_out_pending(root: Path | str) -> dict | None:
     root = Path(root).resolve()
     marker = root / INTENT
     if not marker.exists():
+        try:
+            active = resolve_active_dataset(root)
+            record = _read(active.generation_dir / mix_backup.MARKER)
+            if record and record.get("generation") == active.generation:
+                notice, recovered = _recover_mix(active)
+                if recovered and BUNDLE_NAME.fullmatch(str(record.get("kept"))):
+                    _pin(_backups(root), record["kept"])
+                result = {"version": 1, "ok": True, "bundle": record["bundle"], "mix_notice": notice, "kept": record["kept"]}
+                _atomic_json(root / OUTCOME, result)
+                return result
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
         return None
     intent = _read(marker) or {}
     try:

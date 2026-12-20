@@ -168,6 +168,8 @@ export default function MiniPlayer({
   const grid = useMemo(() => buildBeatGrid(gridDto, bpm, entryCueS != null ? entryCueS / 1000 : null, userDownbeat), [gridDto, bpm, entryCueS, userDownbeat]);
   const gridRef = useRef(grid);
   gridRef.current = grid;
+  const gridEvidence = useRef({ dto: gridDto, override: userDownbeat });
+  gridEvidence.current = { dto: gridDto, override: userDownbeat };
   // One tempo per deck: a stored steady grid's measured BPM when it agrees with the resolved BPM, else the resolved BPM.
   const deckBpm = gridBpm(grid, bpm) ?? bpm;
   const deckBpmRef = useRef(deckBpm);
@@ -249,6 +251,11 @@ export default function MiniPlayer({
     loadedSourceUrl: () => loadedSourceUrlRef.current,
     current: () => telemetryRef.current.current,
     grid: () => gridRef.current,
+    gridEvidence: () => {
+      const held = lockRef.current;
+      return { ...gridEvidence.current, fold: held && held.ownTrack === loadedTrackIdRef.current ? held.fold : null,
+        otherTrack: held?.refTrack ?? null };
+    },
     cues: () => telemetryRef.current.cues,
     bpm: () => deckBpmRef.current,
     play: () => cueOps.current.play(),

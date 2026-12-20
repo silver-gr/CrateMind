@@ -9,6 +9,7 @@ import { isDesktopRuntime, interceptExternalLinks } from "./lib/desktopRuntime";
 import { loadPreferences, preferenceStorage } from "./lib/preferenceStorage";
 import { applyTheme, followSystemTheme, getTheme } from "./lib/theme";
 import { restoreColorPalette } from "./lib/colorPalette";
+import { enableMixCapture } from "./lib/mixCapture";
 import { getPref, moveOldDefaultBackground, subscribePrefs } from "./lib/prefs";
 import { dropGapBeatsFrom, setDropGapBeats } from "./lib/trackStructure";
 import { followLearnedDrops } from "./lib/learnedDrops";
@@ -70,7 +71,11 @@ async function bootstrap() {
     setPurePlay(getPref("purePlay")); // «Καθαρή αναπαραγωγή στο 0%»: before any deck engine exists
     // «Drop μετά από παύση μπάσου»: read when a track's names are computed; a change (Settings, a reset) applies from then on.
     setDropGapBeats(dropGapBeatsFrom(getPref("dropGapBars")));
-    subscribePrefs(prefs => setDropGapBeats(dropGapBeatsFrom(prefs.dropGapBars)));
+    enableMixCapture(getPref("mixDebrief"));
+    subscribePrefs(prefs => {
+      setDropGapBeats(dropGapBeatsFrom(prefs.dropGapBars));
+      enableMixCapture(prefs.mixDebrief);
+    });
     followLearnedDrops();
     if (isDesktopRuntime()) {
       interceptExternalLinks(message => toast.error(message));

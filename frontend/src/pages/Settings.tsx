@@ -9,6 +9,7 @@ import { controllerCardText, showsFxButtons } from "../lib/controllerUi";
 import { MasterHostSection } from "../components/MasterHostSection";
 import { TestToolsSettings } from "../components/TestToolsSettings";
 import { NowPlayingSettings } from "../components/NowPlayingSettings";
+import { MixRecordSetting } from "../components/MixRecordSetting";
 import { OscOutSettings } from "../components/OscOutSettings";
 import BackgroundPicker from "../components/backgrounds/BackgroundPicker";
 import { FactsPartSetting, WaveformStructureSettings } from "../components/WaveformStructureSettings";
@@ -754,6 +755,7 @@ export default function Settings() {
               </div>
             </SettingsCard>
             <SettingsCard id={anchorDomId("recording")} title="Εγγραφή">
+              <MixRecordSetting />
               <SettingRow label="Μορφή εγγραφής set" help={RECORDING_FORMAT_HELP}>
                 <ChoiceGroup
                   ariaLabel="Μορφή εγγραφής set"

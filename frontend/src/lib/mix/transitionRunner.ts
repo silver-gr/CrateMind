@@ -2,6 +2,7 @@
 // every callback re-reads `now()` (audio time) and acts on it. Only owned actions touch the decks; any other pause or
 // seek on either deck, or an outgoing rate change, is the user taking over and aborts the transition.
 import type { StretchDeck } from "../audio/stretchDeck";
+import { cancelObserved, scheduleObserved } from "../mixObservation";
 import { barSeconds } from "../beatGrid";
 import type { MediaLike } from "../media";
 import { planRate, type MixerState } from "../mixer";
@@ -133,14 +134,14 @@ export function armTransition(outDeck: DeckId, inDeck: DeckId, plan: TransitionP
     moveInPitch();
     if (inEngine!.playAt(t0, plan.inStartS, rateIn ?? 1) == null) { restoreInPitch(); return { error: "too-late" }; }
     inStarted = true;
-    outEngine!.scheduleAutomation(automation(t0, plan.windowAudioS, plan.curves!.out));
-    inEngine!.scheduleAutomation(automation(t0, plan.windowAudioS, plan.curves!.in));
+    scheduleObserved(outEngine!, automation(t0, plan.windowAudioS, plan.curves!.out));
+    scheduleObserved(inEngine!, automation(t0, plan.windowAudioS, plan.curves!.in));
     if (plan.loop) outEngine!.setLoop(plan.loop.start, plan.loop.end);
   } else if (outEngine && inEngine) {
     moveInPitch();
     if (inEngine.playAt(t0, plan.inStartS, 1) == null) { restoreInPitch(); return { error: "too-late" }; }
     inStarted = true;
-    outEngine.scheduleAutomation({ at: t0, duration: 0.01, volume: Float32Array.of(1, 0) }); // sample-accurate cut
+    scheduleObserved(outEngine, { at: t0, duration: 0.01, volume: Float32Array.of(1, 0) }); // sample-accurate cut
   } else if (!inEngine) {
     seekIn(plan.inStartS);
   }
@@ -212,8 +213,8 @@ export function armTransition(outDeck: DeckId, inDeck: DeckId, plan: TransitionP
     started = true;
     owned(() => out.pause());
     outEngine!.clearLoop();
-    inEngine!.cancelAutomation("neutral");
-    outEngine!.cancelAutomation("neutral", now + AFTER_HALT);
+    cancelObserved(inEngine!, "neutral", now);
+    cancelObserved(outEngine!, "neutral", now, now + AFTER_HALT);
     endEcho();
     releaseOwners();
     settle("completed");
@@ -231,7 +232,7 @@ export function armTransition(outDeck: DeckId, inDeck: DeckId, plan: TransitionP
     started = true;
     if (!inEngine) owned(() => inn.play());
     owned(() => out.pause());
-    if (outEngine) outEngine.cancelAutomation("neutral", now + AFTER_HALT);
+    if (outEngine) cancelObserved(outEngine, "neutral", now, now + AFTER_HALT);
     releaseOwners();
     settle("cut");
   };
@@ -256,11 +257,11 @@ export function armTransition(outDeck: DeckId, inDeck: DeckId, plan: TransitionP
       // Jump to the end state: the outgoing deck stops, the incoming glides to neutral over one bar at its current rate.
       owned(() => out.pause());
       outEngine!.clearLoop();
-      outEngine!.cancelAutomation("neutral", now + AFTER_HALT);
+      cancelObserved(outEngine!, "neutral", now, now + AFTER_HALT);
       const c = plan.curves!.in;
       const i = Math.round(Math.min(1, Math.max(0, (now - t0) / plan.windowAudioS)) * (c.volume.length - 1));
-      inEngine!.cancelAutomation("hold", now);
-      inEngine!.scheduleAutomation({
+      cancelObserved(inEngine!, "hold", now, now);
+      scheduleObserved(inEngine!, {
         at: now + 0.01, duration: plan.windowAudioS / plan.bars, volume: neutralEnd(c.volume, i, 1),
         eq: { lo: neutralEnd(c.eqLo, i, 0), mid: neutralEnd(c.eqMid, i, 0), hi: neutralEnd(c.eqHi, i, 0) }, filter: neutralEnd(c.filter, i, 0),
       });
@@ -272,7 +273,7 @@ export function armTransition(outDeck: DeckId, inDeck: DeckId, plan: TransitionP
     } else {
       if (inStarted) owned(() => inn.pause());
       if (mix && plan.loop) outEngine!.clearLoop();
-      outEngine?.cancelAutomation("neutral");
+      if (outEngine) cancelObserved(outEngine, "neutral", now);
       if (mix) inEngine?.cancelAutomation("neutral");
       restoreInPitch();
     }

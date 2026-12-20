@@ -155,6 +155,7 @@ export interface Prefs {
   cueSuggestMode: "mix" | "parts"; // «Τι προτείνουν τα pads»: the empty pads suggest the mix points of pads 5–8, or each part's start on every empty pad (anything else stored reads as "mix")
   filterFxA: "none" | "echo" | "reverb"; // «FILTER με εφέ», Deck A: the FILTER knob also brings in this effect (lib/filterFx.ts)
   filterFxB: "none" | "echo" | "reverb"; // the same for Deck B
+  mixDebrief: boolean;
   oscOut: boolean; // Settings › «Σύστημα» › «Έξοδος OSC»: the decks' state goes out as OSC over UDP to this computer only (lib/useOscOut.ts)
   oscPort: number; // its UDP port, 1024..65535
   analyzeOnLoad: boolean; // «Ανάλυση στη φόρτωση»: a track never analysed is analysed when it is loaded on a deck (lib/useAnalyzeOnLoad.ts)
@@ -282,6 +283,7 @@ export const DEFAULT_PREFS: Prefs = {
   cueSuggestMode: "mix",
   filterFxA: "none",
   filterFxB: "none",
+  mixDebrief: false,
   oscOut: false,
   oscPort: 9000,
   analyzeOnLoad: false,

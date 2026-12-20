@@ -593,6 +593,8 @@ export const api = {
 
   // play history
   /** Newest first; `beforeId` is a keyset cursor (a play id; 404 when that play is gone). */
+  mixSamples: (batch: import("./mixSamples").SampleBatch, signal: AbortSignal) =>
+    req<{ log: string; next: number }>("/mix-debrief/samples", { method: "POST", body: JSON.stringify(batch), signal }),
   historyList: (beforeId?: number) =>
     req<{ plays: PlayHistoryEntry[]; has_more: boolean }>(`/history${beforeId != null ? `?before_id=${beforeId}` : ""}`),
   historyCreatePlay: (body: { track_id: number; deck: "A" | "B"; started_at: string; ended_at: string; played_seconds: number }) =>

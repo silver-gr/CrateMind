@@ -30,6 +30,7 @@ export type RestoreOutcome = {
   /** Folders or files that could not be moved beside the restored library, and where they stayed. */
   left: string[] | null;
   old_folder: string | null;
+  mix_notice?: string | null;
 };
 
 export type BackupsOverview = {
@@ -111,6 +112,7 @@ export function restoreConfirm(bundle: BackupBundle, libraryHasIdentity: boolean
         + `beatgrids, τα sets με τις μεταβάσεις τους, τα crates, το ιστορικό και οι αποφάσεις για ονόματα και καλλιτέχνες.${identity}`,
       "Δεν αλλάζουν: τα αρχεία μουσικής, οι φάκελοι μουσικής, οι εξαγωγές, οι εγγραφές σου και οι ρυθμίσεις (εκτός από τον "
         + "διακόπτη «Καθαρά ονόματα», που γυρίζει μαζί με τη συλλογή).",
+      "Καταγραφές μίξης που λείπουν μπορεί να επανέλθουν από το αντίγραφο. Οι σημερινές παραμένουν.",
       "Πρώτα ελέγχεται το αντίγραφο και κρατιέται αντίγραφο της σημερινής συλλογής, που δεν σβήνεται όσα αντίγραφα κι αν "
         + "έχεις ορίσει να κρατιούνται, μέχρι την επόμενη επαναφορά: από εκεί γυρίζεις πίσω, αν το μετανιώσεις. Μετά το CrateMind κλείνει και ανοίγει ξανά, "
         + "και τα decks σταματούν.",
@@ -139,6 +141,7 @@ export function outcomeText(outcome: RestoreOutcome, backups: readonly BackupBun
   const parts = [kept
     ? `Η συλλογή που είχες πριν είναι στο αντίγραφο με ημερομηνία ${backupDate(kept.created_at)}, στις Ρυθμίσεις › «Σύστημα».`
     : "Η συλλογή που είχες πριν κρατήθηκε σε αντίγραφο, στις Ρυθμίσεις › «Σύστημα»."];
+  if (outcome.mix_notice) parts.push(outcome.mix_notice);
   if (outcome.left?.length && outcome.old_folder) {
     parts.push(`Δεν μεταφέρθηκαν και έμειναν στον φάκελο ${outcome.old_folder}: ${outcome.left.join(", ")}.`);
   } else if (outcome.old_folder) {
