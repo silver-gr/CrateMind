@@ -662,7 +662,7 @@ def test_the_89_minute_plan_covers_every_frame_with_exact_recurrences(every):
 
 
 @pytest.mark.parametrize("ground,corner,total,every,expected", [
-    (0, 0, 631, 300, [("S", 300), ("S", 300), ("S", 31)]),
+    (0, 0, 3631, 300, [("S", 1800), ("S", 1800), ("S", 31)]),
     (0, 72, 741, 120, [("S", 360), ("S", 360), ("S", 21)]),
     (288, 0, 185, 300, [("A", 185)]),
     (288, 72, 9017, 300, [("A", 17)]),
@@ -685,16 +685,21 @@ def test_the_piece_and_mux_commands_use_the_stream_copy_recipe(monkeypatch, tmp_
     assert codec == ["-c:v", "libx264"]
     target = tmp_path / "S.mp4"
     still = tmp_path / "still.png"
-    command = set_video.piece_command("ffmpeg", target, codec, 300, still=still)
+    command = set_video.piece_command("ffmpeg", target, codec, 1800, still=still)
     pairs = dict(zip(command, command[1:]))
     for flag, value in {
-        "-framerate": "30", "-frames:v": "300", "-preset": "slow", "-profile:v": "high", "-level:v": "5.1",
+        "-framerate": "30", "-frames:v": "1800", "-preset": "slow", "-profile:v": "high", "-level:v": "5.1",
         "-pix_fmt": "yuv420p", "-bf": "0", "-r": "30", "-fps_mode": "cfr", "-video_track_timescale": "15360",
-        "-tune": "stillimage", "-crf": "20", "-g": "300", "-progress": "pipe:1", "-f": "mp4",
+        "-tune": "stillimage", "-crf": "20", "-g": "1800", "-progress": "pipe:1", "-f": "mp4",
     }.items():
         assert pairs[flag] == value
     assert "psy-rd=1.0,0.0" in pairs["-x264-params"]
     assert "-an" in command
+    corner = set_video_art.LoopArt(tmp_path / "corner.mp4", tmp_path / "poster.png",
+                                   seconds=2.4, width=320, height=320, frames=72, fps=30, alpha=False)
+    moving = set_video.piece_command("ffmpeg", target, codec, 360, back=still, front=still, box=corner,
+                                     box_rect=(100, 200, 320, 240))
+    assert moving[moving.index("-g") + 1] == "300" and "-tune" not in moving  # a corner loop moves: its piece is not a still
     timeline, source = tmp_path / "timeline.ffconcat", tmp_path / "source.M4A"
     for copy_audio in (True, False):
         mux = set_video.mux_command("ffmpeg", timeline, source, target, copy_audio)
@@ -875,7 +880,7 @@ def test_the_route_stops_a_running_render(client, tmp_path, monkeypatch):
         return running if running["done_seconds"] else None
 
     running = _wait_for(status_when_progress)
-    assert running["phase"] == "pieces" and running["share"] == pytest.approx(0.1)
+    assert running["phase"] == "pieces" and running["share"] == pytest.approx(set_video.FRAMERATE / set_video.STILL_FRAMES)
     assert not list(folder.glob("*.part.mp4"))
     stopped = client.delete("/api/recordings/video")
     assert stopped.status_code == 200 and stopped.json()["state"] == "stopped"
