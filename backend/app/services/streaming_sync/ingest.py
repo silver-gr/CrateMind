@@ -262,6 +262,23 @@ def decide(resolution: list[dict], answers: dict[str, str]) -> list[dict]:
     return decided
 
 
+UNKNOWN_OWNER = ["saved_playlist_ownership_unknown"]
+
+
+def dated_entries(db, cid: str, incoming: RemoteList) -> list[tuple]:
+    """The incoming entries as (record, date added). A file with no dates (TuneMyMusic) keeps the date each record already
+    has in the stored list, the n-th time it appears there; a date from the file always wins."""
+    kept: dict[str, list] = {}
+    for record, added in db.execute("SELECT entity_id,added_at FROM memberships WHERE collection_id=? ORDER BY position", (cid,)):
+        kept.setdefault(record, []).append(added)
+    out = []
+    for entry in incoming.entries:
+        earlier = kept.get(entry.entity_id)
+        stored = earlier.pop(0) if earlier else None
+        out.append((entry.entity_id, entry.added_at or stored))
+    return out
+
+
 def list_actions(db, lists: list[RemoteList], decided: list[dict]) -> list[str]:
     """create | rewrite | unchanged | kept_incomplete for each incoming list."""
     actions = []
@@ -273,7 +290,7 @@ def list_actions(db, lists: list[RemoteList], decided: list[dict]) -> list[str]:
         else:
             stored = [tuple(r) for r in db.execute(
                 "SELECT entity_id,added_at FROM memberships WHERE collection_id=? ORDER BY position", (entry["target"],))]
-            actions.append("unchanged" if stored == [(e.entity_id, e.added_at) for e in incoming.entries] else "rewrite")
+            actions.append("unchanged" if stored == dated_entries(db, entry["target"], incoming) else "rewrite")
     return actions
 
 
@@ -337,7 +354,10 @@ def write(db, service: str, account: dict, lists: list[RemoteList], decided: lis
                             | (set(supersedes) if incoming.kind == "likes" and incoming.complete else set()))
         provenance = {"route": "file-import", "service": service, "account": account["id"],
                       "account_label": account["label"], "kind": incoming.kind, "name": incoming.name,
-                      "relationships": incoming.relationships, "file_sha256": file_sha256, "imported_at": now,
+                      # A file that cannot say whose list it is (TuneMyMusic, Exportify) keeps what an earlier file said.
+                      "relationships": (old.get("relationships") if incoming.relationships == UNKNOWN_OWNER else None)
+                                       or incoming.relationships,
+                      "file_sha256": file_sha256, "imported_at": now,
                       "complete": incoming.complete}
         if incoming.remote_id or old.get("source_remote_id"):   # a file without list ids leaves a list its own
             provenance["source_remote_id"] = incoming.remote_id or old["source_remote_id"]
@@ -350,9 +370,10 @@ def write(db, service: str, account: dict, lists: list[RemoteList], decided: lis
         else:
             db.execute("UPDATE collections SET name=?,provenance_json=? WHERE id=?", (incoming.name, canonical.dump(provenance), cid))
         if action in ("create", "rewrite"):
+            entries = dated_entries(db, cid, incoming)
             db.execute("DELETE FROM memberships WHERE collection_id=?", (cid,))
             db.executemany("INSERT INTO memberships VALUES (?,?,?,?,?)",
-                           [(cid, position, e.entity_id, e.added_at, "{}") for position, e in enumerate(incoming.entries)])
+                           [(cid, position, record, added, "{}") for position, (record, added) in enumerate(entries)])
             db.execute("UPDATE collections SET track_count=? WHERE id=?", (len(incoming.entries), cid))
         written.append({"collection_id": cid, "name": incoming.name, "kind": incoming.kind, "action": action,
                         "positions": len(incoming.entries) if action != "unchanged" else row["track_count"],

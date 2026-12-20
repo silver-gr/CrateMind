@@ -825,7 +825,8 @@ def test_an_exportify_archive_then_a_tunemymusic_file_asks_only_where_a_name_is_
                 _tmm_row(6, "Playlist", "Night Drive"), _tmm_row(8, "Playlist", "CHILL"), _tmm_row(10, "Playlist", "Brand New")])
     checked = _check(library, "tunemymusic.csv", tmm, account_id=account).json()
     assert [(l["name"], l["action"]) for l in checked["lists"]] == [
-        ("Likes", "rewrite"), ("Rock & Roll: Best Of!", "rewrite"), ("Ψυχ-Βραδιά", "rewrite"), ("Night Drive", "rewrite"),
+        # The same records in the same order are unchanged, although the file has no dates: the stored dates stay.
+        ("Likes", "unchanged"), ("Rock & Roll: Best Of!", "unchanged"), ("Ψυχ-Βραδιά", "unchanged"), ("Night Drive", "rewrite"),
         ("CHILL", "ask"), ("Brand New", "create")]
     chill = checked["lists"][4]
     assert sorted(o["value"] for o in chill["options"]) == sorted([stored["Chill"], stored["chill"]])
@@ -835,6 +836,41 @@ def test_an_exportify_archive_then_a_tunemymusic_file_asks_only_where_a_name_is_
     assert after == {stored["Likes"]: "Likes", stored["Rock Roll Best Of"]: "Rock & Roll: Best Of!",
                      stored["Ψυχ Βραδιά"]: "Ψυχ-Βραδιά", stored["Night Drive"]: "Night Drive", stored["Chill"]: "CHILL",
                      stored["chill"]: "chill", next(cid for cid, name in after.items() if name == "Brand New"): "Brand New"}
+
+
+def test_a_file_without_dates_keeps_the_dates_and_the_ownership_an_earlier_file_gave(library, tmp_path, requested):
+    """TuneMyMusic writes no «date added» and cannot say whose list it is: updating a list from it must not erase them."""
+    archive = _zip({"liked.csv": _csv([_row(1, "2026-10-01T10:00:00Z"), _row(2, "2026-11-01T10:00:00Z")]),
+                    "Night_Drive.csv": _csv([_row(3, "2026-09-01T10:00:00Z"), _row(4, "2026-09-02T10:00:00Z"),
+                                             _row(3, "2026-09-03T10:00:00Z")])})
+    _import(library, "export.zip", archive, new_label="Κύριος")
+    account = library.get("/api/streaming/accounts").json()["accounts"][0]["id"]
+    lists = {v["name"]: cid for cid, v in _file_lists(tmp_path).items()}
+    tmm = _tmm([_tmm_row(2), _tmm_row(1), _tmm_row(9),
+                _tmm_row(3, "Playlist", "Night Drive"), _tmm_row(5, "Playlist", "Night Drive"), _tmm_row(3, "Playlist", "Night Drive")])
+    checked = _check(library, "tunemymusic.csv", tmm, account_id=account).json()
+    assert [l["action"] for l in checked["lists"]] == ["rewrite", "rewrite"] and checked["older_likes"] is True
+    assert _apply(library, checked, confirm_older=True).status_code == 200
+    with closing(sqlite3.connect(_identity_path(tmp_path))) as db:
+        stored = lambda cid: db.execute(  # noqa: E731
+            "SELECT entity_id,added_at FROM memberships WHERE collection_id=? ORDER BY position", (cid,)).fetchall()
+        # The file's order, each record with the date it already had; a record new to the list has none.
+        assert stored(lists["Likes"]) == [(_uri(2), "2026-11-01T10:00:00Z"), (_uri(1), "2026-10-01T10:00:00Z"), (_uri(9), None)]
+        # A record that appears twice keeps its two dates in order.
+        assert stored(lists["Night Drive"]) == [(_uri(3), "2026-09-01T10:00:00Z"), (_uri(5), None), (_uri(3), "2026-09-03T10:00:00Z")]
+    # The same undated file again changes nothing.
+    again = _check(library, "tunemymusic.csv", tmm, account_id=account).json()
+    assert [l["action"] for l in again["lists"]] == ["unchanged", "unchanged"]
+
+    # A SoundCloud export says a list is private; a TuneMyMusic file that updates it cannot, so the word stays.
+    export = json.dumps({"format": "cratemind-soundcloud-export", "version": 1, "playlists": [
+        {"id": 900, "title": "Set Ideas", "sharing": "private", "tracks": [{"id": 100001, "title": "Song 1"}]}]}).encode()
+    _import(library, "export.json", export, service="soundcloud", new_label="SC", likes=False)
+    sc = next(a["id"] for a in library.get("/api/streaming/accounts").json()["accounts"] if a["service"] == "soundcloud")
+    update = _tmm([_tmm_row(1, "Playlist", "Set Ideas", "soundcloud"), _tmm_row(2, "Playlist", "Set Ideas", "soundcloud")], "soundcloud")
+    assert _import(library, "tunemymusic.csv", update, service="soundcloud", account_id=sc, likes=False)
+    private = next(v for v in _file_lists(tmp_path).values() if v["name"] == "Set Ideas")
+    assert private["provenance"]["relationships"] == ["private"] and private["provenance"]["source_remote_id"] == "900"
 
 
 def test_a_soundcloud_export_with_list_ids_then_a_tunemymusic_file_without_them_asks_only_for_twin_names(
