@@ -225,6 +225,15 @@ In the Mac app, under «Ρυθμίσεις» › «Εμφάνιση» › «Δι
 | BPM/key calculation | Yes, locally and without online services | Yes (needs `ffmpeg`) |
 | Provider jobs (SoundCloud/Spotify) | No; stored results stay available. A local file can be linked by hand to a SoundCloud or Spotify record that is already stored | Yes, where enabled |
 
+**App updates, in detail:**
+
+- About ten seconds after each start, and then once a day while it stays open, the app asks GitHub whether a newer version exists. The top bar shows «v1.0.1 διαθέσιμη · αναβάθμιση;» (v1.0.1 available · upgrade?) when the version is found and once the download finishes, and «v1.0.1 · λήψη 42%» (v1.0.1 · downloading 42%) during the download. When an analysis or scan is shown, the update moves to the left of Search and shows the version or percentage.
+- A downloaded update installs when you close CrateMind. Click the update in the top bar or «Εγκατάσταση τώρα» (Install now) to close, install and reopen the app. If REC is recording, the install action waits for another click. If a deck holds a track or a scan or analysis is running, the app asks before closing.
+- Settings › «Σύστημα» (System) › «Ενημερώσεις» (Updates) shows the time and result of the last check. Both «Αυτόματος έλεγχος για ενημερώσεις» (Automatically check for updates) and «Αυτόματη λήψη ενημερώσεων» (Automatically download updates) are on by default. «Έλεγχος τώρα» (Check now) works with automatic checks off. With automatic downloads off, the new version waits. Click it in the top bar or choose «Λήψη και εγκατάσταση» (Download and install) to download, close, install and restart. Changes to automatic downloads apply from the next check.
+- Mac: the app does not update while you run it straight from the DMG, or from the temporary place macOS runs a downloaded app from until you move it; Settings then tells you to move it to Applications.
+- Mac: if installing needs the Mac's administrator password (for example, another user put the app in Applications), the update stays available after an ordinary close. The password prompt appears when you start the install from the top bar or with «Λήψη και εγκατάσταση» (Download and install) or «Εγκατάσταση τώρα» (Install now) in Settings.
+- Test versions (with «rc» in the name) never arrive by themselves, on the Mac or on Windows: you install them by hand.
+
 The pages about identity and lists («Πηγές» (Sources), «Προέλευση λιστών» (List origin), «Πληρότητα & ανάκτηση» (Completeness & recovery), «Μεταδεδομένα & καλλιτέχνες» (Metadata & artists), «Ενοποιημένη συλλογή» (Unified collection)) show only when the backend declares the matching capability at startup. The old «Έξυπνοι φάκελοι» (Smart folders) page was replaced by «Ομαδοποίηση» (Grouping) in the «Αρχεία» list. More in [`TAURI_DESKTOP_OPERATIONS.md`](TAURI_DESKTOP_OPERATIONS.md).
 
 For the web and desktop apps to share the same collection, set `CRATEMIND_DATASET_ROOT` in the web app's `.env` to the desktop app's data folder. Then only one app at a time can open it.
