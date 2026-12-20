@@ -142,6 +142,8 @@ In «Ρυθμίσεις» › «Ήχος» › «Εγγραφή» (Settings › 
 
 Open «Απολογισμός μίξης» (Mix debrief) in «Ιστορικό» (History) for transitions, gaps and storage use. «Διαγραφή καταγραφής» (Delete log) leaves your play history and recordings intact. Manage detached logs under «Ρυθμίσεις» › «Ήχος» › «Καταγραφές χωρίς session» (Settings › Audio › Logs without a session).
 
+If you have configured a provider, you can enable «Γραπτός απολογισμός» (Written debrief) under Settings › «Ανάλυση» (Analysis) › «Μοντέλο AI» (AI model). In the mix debrief, click «Γραπτός απολογισμός» to see what the provider will receive. Click «Αποστολή στο μοντέλο» (Send to model) to request two or three exercises based on your measurements. The text is saved locally and deleted with the log.
+
 ## 8. Backups
 
 - **Automatic:** every day you open the app, it keeps a copy of its collection (ratings, cues, sets, history), and always one before a database upgrade. It keeps the last three; you change that, from 1 to 7, in Settings › «Σύστημα» › «Αντίγραφα ασφαλείας» (Backups) › «Αντίγραφα ασφαλείας που κρατιούνται» (Backups kept). The change takes effect the next time you open the app.

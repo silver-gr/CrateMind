@@ -143,7 +143,7 @@ The app's terms in plain Greek: «Λεξικό όρων» (Glossary), inside the
 - **Something does not work?** Open an [issue on GitHub](https://github.com/silver-gr/CrateMind/issues/new/choose) with the “Problem (English)” template. Write the version (in «Σχετικά με το CrateMind» (About CrateMind)), your system and what happened.
 - **The log files help a lot:** Settings › «Σύστημα» (System) › «Άνοιγμα φακέλου logs» (Open logs folder). Look through them before you attach them, because they may contain paths of your files.
 - **A security problem?** Do not open a public issue: see [`SECURITY.en.md`](SECURITY.en.md).
-- **What the app sends off your computer:** checking for and downloading updates from GitHub, and artist research only if you set up an AI provider yourself. In full in [Privacy](docs/PRIVACY.en.md).
+- **Privacy.** The app checks GitHub for updates. If you configure an AI provider, you can request artist research or separately approve a written mix debrief. See [what leaves your computer and when](docs/PRIVACY.en.md).
 
 CrateMind is made by one person: answers come as quickly as possible, with no guaranteed time.
 

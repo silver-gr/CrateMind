@@ -49,7 +49,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "analysis",
     label: "Ανάλυση",
-    keywords: "ανάλυση επανανάλυση bpm key τονικότητα εύρος ffmpeg ffprobe consensus διαφορές beatgrid djay traktor import εισαγωγή αφαίρεση llm ai τεχνητή νοημοσύνη μοντέλο endpoint διεύθυνση κλειδί api key effort σκέψη openai έρευνα καλλιτεχνών δοκιμή σύνδεσης",
+    keywords: "ανάλυση επανανάλυση bpm key τονικότητα εύρος ffmpeg ffprobe consensus διαφορές beatgrid djay traktor import εισαγωγή αφαίρεση llm ai τεχνητή νοημοσύνη μοντέλο endpoint διεύθυνση κλειδί api key effort σκέψη openai έρευνα καλλιτεχνών δοκιμή σύνδεσης γραπτός απολογισμός μίξης ασκήσεις",
   },
   {
     id: "metadata",

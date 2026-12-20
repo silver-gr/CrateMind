@@ -17,7 +17,7 @@ import {
   type LlmTestResult,
 } from "../lib/llmSettings";
 import { cn } from "../lib/cn";
-import { SettingRow, SettingsCard } from "./settings/SettingRow";
+import { SettingRow, SettingsCard, SettingToggle } from "./settings/SettingRow";
 import { LoadingLine } from "./ui/LoadingLine";
 import { Button } from "@/components/ui/button";
 import { HoldButton } from "@/components/ui/HoldButton";
@@ -33,7 +33,7 @@ export function LlmSettings() {
   const [form, setForm] = useState<LlmForm | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editingKey, setEditingKey] = useState(false);
-  const [busy, setBusy] = useState<"save" | "delete" | "test" | null>(null);
+  const [busy, setBusy] = useState<"save" | "delete" | "test" | "debrief" | null>(null);
   const [test, setTest] = useState<LlmTestResult | null>(null);
 
   useEffect(() => {
@@ -68,7 +68,20 @@ export function LlmSettings() {
     setBusy("save");
     try {
       apply(await api.saveLlmSettings(patch));
-      toast.success("Οι ρυθμίσεις του μοντέλου αποθηκεύτηκαν· ισχύουν από την επόμενη έρευνα.");
+      toast.success("Οι ρυθμίσεις του μοντέλου αποθηκεύτηκαν.");
+    } catch (error) {
+      toast.error(apiMessage(error));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function toggleWriting(on: boolean) {
+    setBusy("debrief");
+    try {
+      // The switch takes effect immediately. Leave unsaved edits in the connection form alone.
+      const next = await api.saveLlmSettings({ mix_written: on });
+      setView(next);
     } catch (error) {
       toast.error(apiMessage(error));
     } finally {
@@ -109,11 +122,13 @@ export function LlmSettings() {
 
   return (
     <form
-      className="flex flex-col gap-2"
+      className="relative flex flex-col gap-2 [&_h2]:flex-1 [&_.sr-only]:top-0 [&_.sr-only]:left-0
+        [&_[data-setting-row]>.flex>div:first-child]:flex-[1_1_160px]
+        [&_[data-setting-row]>.leading-relaxed]:leading-5"
       autoComplete="off"
       onSubmit={event => { event.preventDefault(); void save(); }}
     >
-      <SettingsCard title="Μοντέλο AI" description="Το μοντέλο που κάνει την έρευνα καλλιτεχνών: διεύθυνση, όνομα, επίπεδο σκέψης και κλειδί API.">
+      <SettingsCard title="Μοντέλο AI" description="Σύνδεση για την έρευνα καλλιτεχνών και τον προαιρετικό γραπτό απολογισμό μίξης." className="[&>p]:leading-5">
         <SettingRow
           label="Διεύθυνση (endpoint)"
           help={<>Πάροχος συμβατός με OpenAI, π.χ. https://api.openai.com/v1. Η έρευνα καλλιτεχνών χρησιμοποιεί το /responses με αναζήτηση στο web.{note("base_url")}</>}
@@ -143,7 +158,7 @@ export function LlmSettings() {
           help={<>Στέλνεται ως reasoning effort. Αν ο πάροχος δεν το δέχεται, διάλεξε «Χωρίς».{note("effort")}</>}
         >
           <Select value={form.effort} onValueChange={value => set("effort", value)} disabled={fromEnv("effort")}>
-            <SelectTrigger size="sm" className="w-[190px] max-w-full text-xs" aria-label="Επίπεδο σκέψης (effort)">
+            <SelectTrigger size="sm" className="w-[190px] max-w-full text-xs [&>span]:flex-1" aria-label="Επίπεδο σκέψης (effort)">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -177,15 +192,15 @@ export function LlmSettings() {
                 onChange={event => set("api_key", event.target.value)}
               />
               {view.api_key.stored && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => { setEditingKey(false); set("api_key", ""); }}>
+                <Button type="button" className="w-20" variant="ghost" size="sm" onClick={() => { setEditingKey(false); set("api_key", ""); }}>
                   Άκυρο
                 </Button>
               )}
             </>
           ) : !fromEnv("api_key") && (
             <>
-              <Button type="button" variant="outline" size="sm" onClick={() => setEditingKey(true)}>Αλλαγή</Button>
-              <HoldButton variant="outline" size="sm" busy={busy === "delete"} disabled={busy !== null && busy !== "delete"}
+              <Button type="button" className="w-20" variant="outline" size="sm" onClick={() => setEditingKey(true)}>Αλλαγή</Button>
+              <HoldButton className="w-24" variant="outline" size="sm" busy={busy === "delete"} disabled={busy !== null && busy !== "delete"}
                 aria-label="Διαγραφή του κλειδιού API" hint={KEY_DELETE_HINT} armedText="Πάτησε ξανά για διαγραφή του κλειδιού"
                 onConfirm={() => void removeKey()}>
                 Διαγραφή
@@ -199,10 +214,10 @@ export function LlmSettings() {
           label="Αποθήκευση και δοκιμή"
           help="Η δοκιμή κάνει ένα αίτημα για τη λίστα μοντέλων του παρόχου (χωρίς χρέωση tokens), με όριο 10 δευτερόλεπτα. Δοκιμάζει ό,τι γράφεις στη φόρμα, ακόμη κι αν δεν το έχεις αποθηκεύσει."
         >
-          <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => void runTest()}>
+          <Button type="button" className="w-36" variant="outline" size="sm" disabled={busy !== null} onClick={() => void runTest()}>
             {busy === "test" ? "Δοκιμή…" : "Δοκιμή σύνδεσης"}
           </Button>
-          <Button type="submit" size="sm" disabled={busy !== null}>
+          <Button type="submit" className="w-32" size="sm" disabled={busy !== null}>
             {busy === "save" ? "Αποθήκευση…" : "Αποθήκευση"}
           </Button>
         </SettingRow>
@@ -211,6 +226,13 @@ export function LlmSettings() {
             {test.message}
           </p>
         )}
+        {view.configured && <SettingToggle
+          className="mix-written-setting [&>div]:flex-1 [&_label]:block [&_label+div]:leading-5"
+          label="Γραπτός απολογισμός"
+          help="Στο Ιστορικό μπορείς να ζητήσεις ασκήσεις για τη μίξη σου. Πριν από κάθε αποστολή βλέπεις τις μετρήσεις, τους καλλιτέχνες και τους τίτλους που θα λάβει ο πάροχος. Στέλνονται μόνο με την επιβεβαίωσή σου."
+          checked={view.mix_written === true} disabled={busy !== null}
+          onCheckedChange={on => void toggleWriting(on)}
+        />}
       </SettingsCard>
     </form>
   );

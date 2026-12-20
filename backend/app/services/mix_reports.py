@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -97,9 +99,9 @@ def file_info(key, idx, views):
             "sessions": affected(views, key)}
 
 
-def _one(folder, view, views, identities, pairs):
+def _one(folder, view, views, identities, pairs, tracks=None):
     rows, logs, gaps, unclosed = [], [], [], 0
-    for key, idx in view.logs.items():
+    for key, idx in sorted(view.logs.items()):
         item = file_info(key, idx, views)
         logs.append(item)
         shared = len(item["sessions"]) > 1
@@ -131,17 +133,29 @@ def _one(folder, view, views, identities, pairs):
                 row["missing"].pop("level", None)
             row["metrics"]["start"] = (row["start"] - view.start) / 1000
             row["metrics"]["end"] = (row["end"] - view.start) / 1000
+            if tracks is not None:
+                # Only a verified play can establish provenance for an outbound label.
+                row["_tracks"] = {side: identities[i][1] for side, i in ids.items() if i is not None}
             rows.append(row)
     rows.sort(key=lambda r: r["start"])
+    if tracks is not None:
+        tracks.extend(row.pop("_tracks") for row in rows)
+    # Restoring identical files changes their mtime. Keep a portable scorecard identity
+    # and a stricter, live revision for confirmations made in the current process.
+    basis = [view.start, view.end, sorted(view.members), [(f["id"], f["size"]) for f in logs], rows]
+    scorecard = hashlib.sha256(json.dumps(basis, sort_keys=True).encode()).hexdigest()
+    revision = hashlib.sha256(json.dumps([scorecard, logs], sort_keys=True).encode()).hexdigest()
     return {"start": view.start, "end": view.end, "logs": logs, "rows": rows, "gaps": gaps, "unclosed": unclosed,
-            "summary": mix_score.summary(rows)}
+            "summary": mix_score.summary(rows), "scorecard": scorecard, "revision": revision}
 
 
-def report(session, folder, play_id):
+def report(session, folder, play_id, *, tracks=None):
     views, identities = linked_sessions(session, folder)
     selected = next((v for v in views if play_id in v.members), None)
     if selected is None:
         return None
+    if tracks is not None:
+        return _one(folder, selected, views, identities, _pairs(session, [selected]), tracks)
     recent = views[:5]
     if selected not in recent:
         recent.append(selected)
@@ -179,5 +193,7 @@ def delete_log(session, folder, key, revision, sessions):
         idx = mix_log.index(path)
         if revision != idx.revision or affected(views, key) != sessions:
             raise ValueError("Log changed")
+        from . import mix_notes
         mix_log.retire(path, idx)
+        mix_notes.remove(folder, key)
     _measure.cache_clear()

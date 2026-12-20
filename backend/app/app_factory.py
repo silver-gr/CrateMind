@@ -149,7 +149,9 @@ class RuntimeBoundary:
         mutation |= path == "/api/scan/status" or path.startswith("/api/identity/")
         with runtime_profile(self.profile), ExitStack() as stack:
             try:
-                if mutation and not exchange:
+                # The written debrief admits its own two short operations around the provider wait.
+                split_admission = scope.get("method") == "POST" and path == "/api/mix-debrief/write"
+                if mutation and not exchange and not split_admission:
                     stack.enter_context(maintenance_coordinator.operation(path))
             except DatasetBusyError:
                 return await JSONResponse(status_code=409, content={

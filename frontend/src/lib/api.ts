@@ -202,7 +202,7 @@ export const api = {
   health: () => req<Record<string, unknown>>("/health"),
   settings: () => req<Record<string, unknown>>("/settings"),
   llmSettings: () => req<LlmSettingsView>("/llm-settings"),
-  saveLlmSettings: (patch: Record<string, string>) =>
+  saveLlmSettings: (patch: Record<string, string> | { mix_written: boolean }) =>
     req<LlmSettingsView>("/llm-settings", { method: "POST", body: JSON.stringify(patch) }),
   deleteLlmApiKey: () => req<LlmSettingsView>("/llm-settings/api-key", { method: "DELETE" }),
   testLlmConnection: (draft: Record<string, string>) =>
@@ -595,6 +595,12 @@ export const api = {
   /** Newest first; `beforeId` is a keyset cursor (a play id; 404 when that play is gone). */
   mixDebrief: (play: number, signal?: AbortSignal) =>
     req<import("./mixDebrief").Debrief>(`/mix-debrief/report/${play}`, { signal }),
+  previewMixWriting: (play: number, revision: string) =>
+    req<import("./mixDebrief").WritingPreview>(`/mix-debrief/preview/${play}`,
+      { method: "POST", body: JSON.stringify({ revision }) }),
+  writeMixDebrief: (token: string) =>
+    req<{ written: import("./mixDebrief").PracticeItem[] }>("/mix-debrief/write",
+      { method: "POST", body: JSON.stringify({ token }) }),
   unlinkedMixLogs: (signal?: AbortSignal) => req<import("./mixDebrief").Journal[]>("/mix-debrief/unlinked", { signal }),
   deleteMixLog: ({ id, revision, sessions }: import("./mixDebrief").Journal) =>
     req<{ ok: boolean }>(`/mix-debrief/logs/${id}`, { method: "DELETE", body: JSON.stringify({ revision, sessions }) }),

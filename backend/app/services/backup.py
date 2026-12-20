@@ -407,6 +407,9 @@ def _snapshot(root, sources, signatures, previous_bundles, migration_revision, s
                 companion = mix_backup.snapshot(sources["catalog"], staging)
                 if companion:
                     manifest[mix_backup.MEMBER] = companion
+                    if companion.get("notes_incomplete"):
+                        manifest["mix_incomplete"] = True
+                        spent["backup_warning"] = "Δεν αντιγράφηκαν όλοι οι γραπτοί απολογισμοί. Οι καταγραφές μίξης διατηρήθηκαν."
             except (OSError, ValueError, KeyError):
                 if origin not in ("launch", "upgrade"):
                     raise

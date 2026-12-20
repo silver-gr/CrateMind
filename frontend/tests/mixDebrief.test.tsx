@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MixWritten, OutgoingRequest, PracticeNotes } from "../src/components/MixWritten";
 import { ReportBody } from "../src/components/MixDebriefDialog";
 import { elapsed, linkedPlay, metricText, playedKey, type Debrief, type MixedDeck } from "../src/lib/mixDebrief";
 import type { PlaySession } from "../src/lib/playHistory";
@@ -8,6 +9,7 @@ const deck: MixedDeck = {
   title: "Κύμα", artist: "Σχήμα", keys: [null, null], rates: [1, 1], manual: [], auto: [],
 };
 const session: Debrief = {
+  revision: "synthetic", can_write: false, written: null,
   start: 10000, end: 50000, precision_ms: 10, noise_ms: 2, logs: [], unclosed: 0,
   gaps: [{ reason: "post", count: 15, start: 12000, end: 12750 }],
   rows: [{ start: 21000, end: 25000, reference: "a", partial: false, decks: { a: deck, b: { ...deck, title: "Τροχιά" } },
@@ -37,4 +39,30 @@ test("signed short distances, elapsed hours and a rate-transposed key retain the
   expect(metricText("offset", 10)).toBe("+10 ms");
   expect(elapsed(3661.1)).toBe("1:01:01,1");
   expect(playedKey({ code: "8B", cents: -18, lock: false, shift: 0, rate: .99 })).toContain("−18 cents");
+});
+
+test("practice is a separate opt-in dialog and an existing note stays readable offline", () => {
+  const hidden = renderToStaticMarkup(<MixWritten data={session} playId={2}/>);
+  expect(hidden).toBe("");
+  const enabled = renderToStaticMarkup(<MixWritten data={{ ...session, can_write: true }} playId={2}/>);
+  expect(enabled).toContain("Γραπτός απολογισμός");
+  expect(enabled).not.toContain("Αποστολή στο μοντέλο");
+  const items = [{ transition: 1, metric: "low" as const, value: 0, exercise: "Σύγκρινε τις αλλαγές των LOW." }];
+  const saved = { ...session, written: items };
+  expect(renderToStaticMarkup(<MixWritten data={saved} playId={2}/>)).toContain("Γραπτός απολογισμός");
+  const reading = renderToStaticMarkup(<PracticeNotes data={saved} items={items}/>);
+  for (const phrase of ["Κείμενο από γλωσσικό μοντέλο", "Μαζί τα LOW", "0 bars", "00:11,0", items[0].exercise])
+    expect(reading).toContain(phrase);
+  expect(renderToStaticMarkup(<ReportBody data={saved}/>)).not.toContain(items[0].exercise);
+});
+
+test("preview displays the full provider body as inert text and keeps its approval token private", () => {
+  const preview = { destination: "https://provider.invalid/v1/chat/completions", model: "fixture",
+    transitions: [{ transition: 1, a: { artist: "Σχήμα", title: "Κύμα" }, metrics: { sync: 0 } }],
+    token: "local-only", body: 'Οδηγίες\n{"title":"<script>synthetic</script>","sync":0}' };
+  const html = renderToStaticMarkup(<OutgoingRequest preview={preview}/>);
+  for (const value of [preview.model, preview.destination, "Οδηγίες", "&lt;script&gt;synthetic", "sync", "Σχήμα — Κύμα", "Sync 0%"])
+    expect(html).toContain(value);
+  expect(html).not.toContain(preview.token);
+  expect(html).not.toContain("<script>");
 });

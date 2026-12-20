@@ -1,14 +1,15 @@
-"""Tiny OpenAI-compatible client for artist research (Responses API; Chat Completions kept as legacy)."""
+"""OpenAI-compatible client for artist research and written mix debriefs."""
 from __future__ import annotations
 
 import ipaddress
 import json
 import re
 import socket
+from dataclasses import dataclass, field
 from typing import Any
 from urllib import error, parse, request
 
-from .llm_config import current as current_config
+from .llm_config import LLMConfig, current as current_config
 
 
 class LLMClientError(RuntimeError):
@@ -51,13 +52,18 @@ def _urlopen(req: request.Request, *, timeout: float):
 CONNECTION_REFUSED = "LLM provider refused the connection (not running?)."
 CONNECTION_FAILED = "LLM request failed; check the configured provider connection."
 TIMED_OUT = "LLM request timed out."
+CHAT_ENDPOINT = "chat/completions"
 
 
-def _post_json(endpoint: str, payload: dict, settings, *, timeout: int) -> dict:
+def _destination(settings, endpoint: str) -> str:
+    return f"{settings.llm1_base_url.rstrip('/')}/{endpoint}"
+
+
+def _post_json(endpoint: str, payload: dict | bytes, settings, *, timeout: int) -> dict:
     try:
         req = request.Request(
-            f"{settings.llm1_base_url.rstrip('/')}/{endpoint}",
-            data=json.dumps(payload).encode("utf-8"),
+            _destination(settings, endpoint),
+            data=payload if isinstance(payload, bytes) else json.dumps(payload).encode("utf-8"),
             headers={
                 "Authorization": f"Bearer {settings.llm1_api_key}",
                 "Content-Type": "application/json",
@@ -65,7 +71,10 @@ def _post_json(endpoint: str, payload: dict, settings, *, timeout: int) -> dict:
             method="POST",
         )
         with _urlopen(req, timeout=timeout) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
+            raw = resp.read(1_048_577) if isinstance(payload, bytes) else resp.read()
+            if isinstance(payload, bytes) and len(raw) > 1_048_576:
+                raise ValueError("Oversized response")
+            body = json.loads(raw.decode("utf-8"))
     except error.HTTPError as exc:
         raise LLMClientError(f"LLM request failed (HTTP {exc.code}{_provider_code(exc, settings.llm1_api_key)}).") from None
     except (json.JSONDecodeError, UnicodeDecodeError):
@@ -218,9 +227,19 @@ def _research_response(body: dict, settings) -> dict[str, Any]:
             "reasoning_effort": settings.llm1_model_effort, "search_calls": search_calls}
 
 
-def chat_json(system: str, user: str) -> dict[str, Any]:
-    settings = current_config()
-    if not is_configured():
+@dataclass(frozen=True)
+class PreparedChat:
+    settings: LLMConfig = field(repr=False)
+    body: bytes = field(repr=False)
+
+    @property
+    def destination(self) -> str:
+        return _destination(self.settings, CHAT_ENDPOINT)
+
+
+def prepare_chat(system: str, user: str, settings: LLMConfig) -> PreparedChat:
+    """Freeze the final body before asking the user to confirm it."""
+    if not (settings.llm1_base_url and settings.llm1_api_key and settings.llm1_model):
         raise LLMClientError("LLM1 is not configured.")
 
     payload = {
@@ -235,7 +254,12 @@ def chat_json(system: str, user: str) -> dict[str, Any]:
     if settings.llm1_model_effort:
         payload["reasoning_effort"] = settings.llm1_model_effort
 
-    body = _post_json("chat/completions", payload, settings, timeout=120)
+    return PreparedChat(settings, json.dumps(payload, ensure_ascii=False, allow_nan=False, indent=2).encode())
+
+
+def chat_json(system: str | PreparedChat, user: str = "") -> dict[str, Any]:
+    chat = system if isinstance(system, PreparedChat) else prepare_chat(system, user, current_config())
+    body = _post_json(CHAT_ENDPOINT, chat.body, chat.settings, timeout=120)
 
     try:
         content = body["choices"][0]["message"]["content"]
@@ -243,7 +267,8 @@ def chat_json(system: str, user: str) -> dict[str, Any]:
         raise LLMClientError("Malformed LLM response: missing answer content.") from None
 
     if isinstance(content, list):
-        content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+        content = "".join(part["text"] for part in content if isinstance(part, dict)
+                          and isinstance(part.get("text"), str))
     if not isinstance(content, str):
         raise LLMClientError(f"Unexpected content type: {type(content)!r}")
     content = _strip_code_fences(content)

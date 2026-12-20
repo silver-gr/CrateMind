@@ -1,4 +1,4 @@
-"""The LLM connection used by artist research: endpoint, model, reasoning effort and API key.
+"""The LLM connection shared by artist research and optional written mix debriefs.
 
 Settings saves them in one small file, `llm-settings.json`, in CrateMind's per-user data
 folder (the desktop app-data folder, or the folder of the web runner's database), never
@@ -17,6 +17,8 @@ import os
 import re
 import tempfile
 import threading
+import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -70,7 +72,11 @@ def read_file(path: Path) -> dict[str, str]:
         return {}
     if not isinstance(value, dict):
         return {}
-    return {name: cleaned for name in FIELDS if (cleaned := _clean(name, value.get(name))) is not None}
+    stored = {name: cleaned for name in FIELDS if (cleaned := _clean(name, value.get(name))) is not None}
+    revision = value.get("mix_written_revision")
+    if isinstance(revision, str) and re.fullmatch("[0-9a-f]{32}", revision):
+        stored["mix_written_revision"] = revision
+    return stored
 
 
 def write_file(path: Path, values: dict[str, str]) -> None:
@@ -98,6 +104,11 @@ class LLMConfig:
     llm1_model_effort: str  # "" sends no effort
     llm1_api_key: str = field(repr=False)
     sources: dict[str, str] = field(default_factory=dict)  # UI name -> "env" | "file" | "default"
+    mix_written_revision: str | None = None  # absent until explicitly enabled
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.llm1_base_url and self.llm1_api_key and self.llm1_model)
 
 
 def current(settings=None) -> LLMConfig:
@@ -115,11 +126,21 @@ def current(settings=None) -> LLMConfig:
         else:
             values[name], sources[name] = Settings.model_fields[attr].default, "default"
     effort = "" if values["effort"] == NO_EFFORT else values["effort"]
-    return LLMConfig(values["base_url"], values["model"], effort, values["api_key"], sources)
+    return LLMConfig(values["base_url"], values["model"], effort, values["api_key"], sources,
+                     stored.get("mix_written_revision"))
 
 
 class LLMSettingsError(ValueError):
     """A Greek message that never contains the submitted values."""
+
+
+@contextmanager
+def unchanged(expected: LLMConfig):
+    """Serialize a short local commit against connection edits. Never use over HTTP."""
+    with _lock:
+        if current() != expected:
+            raise LLMSettingsError("Οι ρυθμίσεις του μοντέλου άλλαξαν.")
+        yield
 
 
 def validate_patch(patch: dict) -> dict[str, str]:
@@ -152,11 +173,19 @@ def validate_patch(patch: dict) -> dict[str, str]:
 
 def save(patch: dict, settings=None) -> None:
     """Merge validated values into the file."""
-    values = validate_patch(patch)
+    toggle = isinstance(patch, dict) and set(patch) == {"mix_written"} and type(patch["mix_written"]) is bool
+    values = {} if toggle else validate_patch(patch)
     path = file_path(settings)
     with _lock:
         stored = read_file(path)
         stored.update(values)
+        # A new revision even on A → B → A. Switching off invalidates every preview.
+        if toggle and not patch["mix_written"]:
+            stored.pop("mix_written_revision", None)
+        elif toggle or "mix_written_revision" in stored:
+            if toggle and not current(settings).configured:
+                raise LLMSettingsError("Ρύθμισε πρώτα τη σύνδεση με το μοντέλο AI.")
+            stored["mix_written_revision"] = uuid.uuid4().hex
         write_file(path, stored)
 
 
@@ -166,6 +195,7 @@ def delete_key(settings=None) -> None:
         stored = read_file(path)
         if "api_key" in stored or path.exists():
             stored.pop("api_key", None)
+            stored.pop("mix_written_revision", None)
             write_file(path, stored)
 
 

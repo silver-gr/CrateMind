@@ -21,13 +21,19 @@ The requests have no content and do not say which version you have: GitHub sees 
 
 **Installation on Windows.** If Microsoft WebView2 is missing from the computer, the installer downloads it from Microsoft.
 
-Nothing else leaves: no audio, no file paths, no ratings or history.
+The desktop app never sends audio, file paths, ratings or your play history file.
 
 A recording's «Πακέτο για YouTube» (YouTube package: the tracklist with times and the MP4 video) is made on your computer, in the export folder, and is not uploaded anywhere: you upload it to YouTube yourself, if you want to. Your own graphics for the video (pictures and moving files) stay in the app's data folder on this computer and are removed with «Αφαίρεση» (Remove).
 
 **Now playing for streams: nothing leaves.** The switch in «Ρυθμίσεις» › «Σύστημα» › «Now playing για streams» (Now playing for streams; off by default) writes the artist, title, BPM, key, deck and start time of the track being heard into two files in the export folder (`now-playing.txt`, `now-playing.json`). The app sends them nowhere; they are read by whatever program on your computer you point at them (OBS, for example), and what that program does with them is up to it.
 
-**Mix logging.** Local files in the app data folder also contain artist, title, key, beatgrid and links to play history. None of these go to a provider. Local backups include mix logs. Restore can bring back missing logs, including deleted ones, and keeps current versions. Collection transfers and metadata exports exclude logs.
+**Mix logging.** Deck and mixer actions, artists, titles, keys, beatgrids and links to play history stay in the app data folder. Logging and the numerical report work locally.
+
+**Written mix debrief.** The separate «Γραπτός απολογισμός» (Written debrief) switch under Settings › «Ανάλυση» (Analysis) › «Μοντέλο AI» (AI model) appears only with a configured provider and starts off. Enabling it and opening a preview send nothing to the provider. In «Ιστορικό» (History) › «Απολογισμός μίξης» (Mix debrief) › «Γραπτός απολογισμός» you see the destination address, model, instructions and complete request. The API key authenticates the connection and stays hidden in the preview.
+
+Only when you click «Αποστολή στο μοντέλο» (Send to model) does the provider receive available measurements per transition for the selected session, including relative times, and artist names and titles verified against tags. Names inferred from files or folders are omitted. No audio, paths, internal identifiers, raw log or other sessions are sent. Each send requires fresh confirmation. The provider’s own terms govern its retention of that data.
+
+The text is saved locally alongside the measurements. «Διαγραφή καταγραφής» (Delete log) also deletes the related text. Local backups include both. Restore can bring back deleted files and preserves current versions. Collection transfers and metadata exports exclude both.
 
 **OSC output: nothing leaves the computer.** The switch in «Ρυθμίσεις» › «Σύστημα» › «Έξοδος OSC» (OSC output; off by default) sends the state of the two decks (title, artist, BPM, key, whether it plays, position, length, beat, the part of the track, level on the master, loop) as OSC messages over UDP to the address 127.0.0.1, that is, only to the same computer, on the port you set. The app sends them to no other address; they are read by whatever program on your computer listens on that port, and what that program does with them is up to it.
 

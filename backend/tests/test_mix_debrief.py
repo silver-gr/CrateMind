@@ -329,3 +329,263 @@ def test_linked_reports_split_and_share_delete_scope(client):
     other = client.get(URL+"/report/4").json()
     assert other["rows"] == [] and len(other["logs"][0]["sessions"]) == 2
     assert client.get(URL+"/report/1").json()["summary"]["count"] == 1
+
+
+def exercises():
+    return {"items": [
+        {"transition": 1, "metric": "bars", "value": 1.5,
+         "exercise": "Δοκίμασε να παρατείνεις τη μετάβαση με σταθερό ρυθμό."},
+        {"transition": 1, "metric": "sync", "value": 0,
+         "exercise": "Σύγκρινε την ίδια μίξη με ενεργό και ανενεργό Sync."},
+    ]}
+
+
+def provider_config(client):
+    return client.post("/api/llm-settings", json={
+        "base_url": "https://provider.invalid/v1/", "model": "fixture",
+        "api_key": "synthetic-private-header", "effort": "low",
+    }).json()
+
+
+def enable_written(client):
+    provider_config(client)
+    assert client.post("/api/llm-settings", json={"mix_written": True}).json()["mix_written"]
+
+
+def preview(client, play=1):
+    report = client.get(URL + f"/report/{play}").json()
+    return client.post(URL + f"/preview/{play}", json={"revision": report["revision"]})
+
+
+def confirm(client, p):
+    return client.post(URL + "/write", json={"token": p["token"]})
+
+
+def set_tags(track, artist, title, state="ok"):
+    from sqlmodel import Session
+    from app.db import get_engine
+    from app.models import Track
+
+    with Session(get_engine()) as s:
+        t = s.get(Track, track)
+        t.raw_state, t.raw_artist, t.raw_title = state, artist, title
+        s.commit()
+
+
+def test_written_preview_and_confirmed_send(client, monkeypatch):
+    import io
+    from app.services import llm_client, mix_notes
+    from app.services.dataset_access import maintenance_coordinator
+
+    seen = []
+
+    def provider(req, **kwargs):
+        assert not maintenance_coordinator.active_operations
+        with maintenance_coordinator.enter_maintenance(timeout_s=0.1):
+            assert not mix_log.busy()
+        seen.append((req.full_url, req.data))
+        assert req.headers["Authorization"] == "Bearer synthetic-private-header"
+        content = json.dumps(exercises(), ensure_ascii=False)
+        return io.BytesIO(json.dumps({"choices": [{"message": {"content": content}}]}).encode())
+
+    monkeypatch.setattr(llm_client, "_urlopen", provider)
+    record_session(client)
+    folder = mix_log.home(get_settings().db_file)
+    path = mix_log.log_path(folder, RUN)
+    notes = mix_notes.path_for(path)
+    original = path.read_bytes()
+    assert not client.get("/api/llm-settings").json()["configured"]
+    assert client.post("/api/llm-settings", json={"mix_written": True}).status_code == 422
+    assert not provider_config(client)["mix_written"]
+    assert not client.get(URL+"/report/1").json()["can_write"]
+    assert preview(client).status_code == 409
+    assert client.post("/api/llm-settings", json={"mix_written": "true"}).status_code == 422
+    assert client.post("/api/llm-settings", json={"mix_written": True}).is_success
+    assert client.get(URL+"/report/1").json()["can_write"]
+    set_tags(1, "Fixture", "Pulse")
+    # Deck B has the same display names but no verified tags.
+    p = preview(client).json()
+    assert p["model"] == "fixture" and p["destination"] == "https://provider.invalid/v1/chat/completions"
+    assert "synthetic-private-header" not in json.dumps(p)
+    body = json.loads(p["body"])
+    assert body["model"] == "fixture" and body["reasoning_effort"] == "low"
+    system, user = body["messages"]
+    assert system["role"] == "system" and "ελληνικά" in system["content"]
+    row, = json.loads(user["content"])
+    assert set(row) == {"transition", "a", "metrics"}
+    assert row["a"] == {"artist": "Fixture", "title": "Pulse"}
+    assert row["transition"] == 1 and row["metrics"]["start"] == 30
+    assert row["metrics"]["sync"] == 0 and "level" not in row["metrics"]
+    assert all(type(v) in (float, int) for v in row["metrics"].values())
+    assert all(text not in p["body"] for text in (RUN, "2026-01-01", "synthetic", "clock", "recent", "play_id"))
+    assert not seen and not notes.exists()
+    assert client.post(URL+"/write", json={"token": p["token"], "body": "changed"}).status_code == 422
+    assert confirm(client, p).json()["written"] == exercises()["items"]
+    assert confirm(client, p).status_code == 409
+    assert seen == [(p["destination"], p["body"].encode())]
+    assert notes.is_file() and path.read_bytes() == original
+    assert b"synthetic-private-header" not in notes.read_bytes()
+    assert not client.delete("/api/llm-settings/api-key").json()["mix_written"]
+    reopened = client.get(URL+"/report/2").json()
+    assert not reopened["can_write"] and reopened["written"] == exercises()["items"]
+    assert len(seen) == 1
+    deletion = {k: reopened["logs"][0][k] for k in ("revision", "sessions")}
+    assert client.request("DELETE", URL+"/logs/"+RUN, json=deletion).is_success
+    assert not notes.exists()
+
+
+def test_written_preview_rejects_stale_options_metadata_and_log(client, monkeypatch):
+    from app.services import llm_client, mix_written
+
+    monkeypatch.setattr(llm_client, "chat_json", lambda *_: pytest.fail("unapproved send"))
+    record_session(client)
+    enable_written(client)
+    p = preview(client).json()
+    for model in ["other", "fixture"]:
+        client.post("/api/llm-settings", json={"model": model})
+    assert confirm(client, p).status_code == 409
+    p = preview(client).json()
+    for on in (False, True):
+        client.post("/api/llm-settings", json={"mix_written": on})
+    assert confirm(client, p).status_code == 409
+    p = preview(client).json()
+    set_tags(1, "Fixture", "Pulse")
+    assert confirm(client, p).status_code == 409
+    with monkeypatch.context() as m:
+        m.setattr(mix_written, "TTL", -1)
+        expired = preview(client).json()
+        assert confirm(client, expired).status_code == 409
+    p = preview(client).json()
+    log = mix_log.log_path(mix_log.home(get_settings().db_file), RUN)
+    with log.open("ab") as f:
+        f.write(b"\n")
+    assert confirm(client, p).status_code == 409
+    p = preview(client).json()
+    assert client.post("/api/history/delete", json={"ids": [2]}).is_success
+    assert confirm(client, p).status_code == 409
+
+
+@pytest.mark.parametrize("bad", [r"C:\music\private", "/tmp/file", "file:///test", "tmp%2Fname", "clip.wav",
+                                 "line\nbreak", "part\\other", "folder／name"])
+def test_written_omits_path_like_labels_even_if_a_tag_matches(bad):
+    from app.services.mix_written import _tag
+    assert _tag(bad, bad) is None
+    assert _tag("Κύμα", "Κύμα") == "Κύμα"
+    assert _tag("Folder label", None) is None
+
+
+def test_written_drops_unsupported_answers_and_spends_failed_send(client, monkeypatch):
+    from app.services import llm_client, mix_notes
+
+    record_session(client)
+    enable_written(client)
+    invalid = [None, [], {"items": exercises()["items"][:1]}, {"items": exercises()["items"] * 2}]
+    for change in ({"value": 99}, {"value": True}, {"transition": 2}, {"metric": "level"},
+                   {"exercise": "Δοκίμασε αλλαγές στα 999 bars."}, {"exercise": "Try a longer transition."},
+                   {"exercise": "Κράτησε το Sync ανοιχτό."},
+                   {"exercise": "Παίξε τη μετάβαση synthetic-private-header."},
+                   {"exercise": "Βαθμός άριστα."}, {"extra": "unknown"}):
+        reply = exercises()
+        reply["items"][0].update(change)
+        invalid.append(reply)
+    for reply in invalid:
+        monkeypatch.setattr(llm_client, "chat_json", lambda *args: reply)
+        assert confirm(client, preview(client).json()).status_code == 409
+    p = preview(client).json()
+
+    def failure(*args):
+        raise llm_client.LLMClientError("raw provider failure")
+
+    monkeypatch.setattr(llm_client, "chat_json", failure)
+    failed = confirm(client, p)
+    assert failed.status_code == 502 and "raw provider" not in failed.text
+    assert confirm(client, p).status_code == 409
+    assert not mix_notes.path_for(mix_log.log_path(mix_log.home(get_settings().db_file), RUN)).exists()
+    assert client.get(URL+"/report/2").json()["rows"][0]["metrics"]["bars"] == 1.5
+
+
+@pytest.mark.parametrize("change", ["delete", "append", "generation", "disable"])
+def test_no_written_result_after_change_during_provider_wait(change, client, monkeypatch):
+    from app.services import llm_client, llm_config, mix_notes, mix_written
+
+    record_session(client)
+    enable_written(client)
+    log = mix_log.log_path(mix_log.home(get_settings().db_file), RUN)
+    p = preview(client).json()
+
+    def while_waiting(*args):
+        if change == "delete":
+            log.unlink()
+        elif change == "append":
+            with log.open("ab") as f:
+                f.write(b"\n")
+        elif change == "generation":
+            monkeypatch.setattr(mix_written, "_generation", lambda: ("different",))
+        else:
+            llm_config.save({"mix_written": False})
+        return exercises()
+
+    monkeypatch.setattr(llm_client, "chat_json", while_waiting)
+    assert confirm(client, p).status_code == 409
+    assert not mix_notes.path_for(log).exists()
+    assert log.exists() == (change != "delete")
+
+
+def test_local_backups_keep_written_notes_and_preserve_newer_copies(tmp_path):
+    from app.services import mix_notes
+
+    root = tmp_path / "synthetic"
+    dataset = operations.initialize_empty(root)
+    catalog = dataset.catalog_path
+    folder = mix_log.home(catalog)
+    path = mix_log.log_path(folder, RUN)
+    path.parent.mkdir(parents=True)
+    path.write_text("synthetic\n")
+    report = {"start": 10, "scorecard": "local", "logs": [{"id": RUN}], "rows": []}
+    mix_notes.save(folder, report, exercises()["items"])
+    notes = mix_notes.path_for(path)
+    local = backup.create_backup(catalog, root/"backups", identity_path=dataset.identity_path, origin="removal")
+    assert mix_backup.size(backup.verify_backup(local)) == path.stat().st_size + notes.stat().st_size
+    external = backup.create_backup(catalog, root/"external", identity_path=dataset.identity_path)
+    assert mix_backup.MEMBER not in backup.verify_backup(external)
+    notes.unlink()
+    path.unlink()
+    restore.request(root, local.name)
+    assert restore.carry_out_pending(root)["ok"]
+    assert mix_notes.saved(folder, report) == exercises()["items"]
+    newer = exercises()["items"]
+    newer[0]["exercise"] = "Παίξε τη μετάβαση με διαφορετική διάρκεια."
+    mix_notes.save(folder, report, newer)
+    restore.request(root, local.name)
+    assert restore.carry_out_pending(root)["ok"]
+    assert mix_notes.saved(folder, report) == newer
+
+
+def test_written_revisions_follow_merged_logs_and_ignore_an_unrelated_damaged_note(client, monkeypatch):
+    from app.services import llm_client, mix_notes
+
+    record_session(client)
+    enable_written(client)
+    folder = mix_log.home(get_settings().db_file)
+    report = client.get(URL+"/report/1").json()
+    owner = mix_log.log_path(folder, "0"*32)
+    owner.parent.mkdir()
+    owner.write_text('{"v":1}\n')
+    merged = dict(report, scorecard="merged", logs=[{"id": owner.parent.name}, {"id": RUN}])
+    split = dict(merged, scorecard="split", logs=merged["logs"][:1])
+    mix_notes.save(folder, split, exercises()["items"])
+    mix_notes.save(folder, merged, exercises()["items"])
+    damaged = mix_log.log_path(folder, "f"*32)
+    damaged.parent.mkdir()
+    damaged.write_text('{"v":1}\n')
+    mix_notes.path_for(damaged).write_text("corrupt")
+    monkeypatch.setattr(llm_client, "chat_json", lambda *_: pytest.fail("unwanted provider request"))
+    mix_notes.path_for(mix_log.log_path(folder, RUN)).write_text("corrupt")
+    assert not client.get(URL+"/report/1").json()["can_write"]
+    assert preview(client).status_code == 409
+    assert mix_notes.saved(folder, merged) and mix_notes.saved(folder, split)
+    deletion = {k: report["logs"][0][k] for k in ("revision", "sessions")}
+    assert client.request("DELETE", URL+"/logs/"+RUN, json=deletion).is_success
+    assert mix_notes.saved(folder, merged) is None
+    assert mix_notes.saved(folder, split)
+    assert mix_notes.path_for(damaged).read_text() == "corrupt"

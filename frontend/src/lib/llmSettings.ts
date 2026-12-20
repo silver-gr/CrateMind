@@ -16,6 +16,7 @@ export interface LlmSettingsView {
   env_names: Record<LlmField, string>;
   key_file: string;
   configured: boolean;
+  mix_written?: boolean;
 }
 
 export interface LlmTestResult {

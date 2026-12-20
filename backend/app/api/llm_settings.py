@@ -1,4 +1,4 @@
-"""Settings «Μοντέλο AI»: the LLM connection for artist research.
+"""Settings «Μοντέλο AI»: the LLM connection and opt-in for written debriefs.
 
 The API key is write-only: no response ever contains it, only whether one is in use and its
 last four characters (for a key of at least 12). Errors are Greek and never echo a submitted
@@ -29,7 +29,8 @@ def _view() -> dict:
         "sources": cfg.sources,
         "env_names": {name: llm_config.env_name(name) for name in llm_config.FIELDS},
         "key_file": str(llm_config.file_path(settings)),
-        "configured": bool(cfg.llm1_base_url and key and cfg.llm1_model),
+        "configured": llm_client.is_configured(),
+        "mix_written": cfg.mix_written_revision is not None,
     }
 
 

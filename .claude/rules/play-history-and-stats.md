@@ -3,6 +3,9 @@ paths:
   - "backend/app/api/mix_debrief.py"
   - "backend/app/services/mix_score.py"
   - "backend/app/services/mix_reports.py"
+  - "backend/app/services/mix_written.py"
+  - "backend/app/services/mix_notes.py"
+  - "frontend/src/components/MixWritten.tsx"
   - "frontend/tests/mixMetrics.test.ts"
   - "backend/tests/fixtures/twins/mix_debrief.json"
   - "backend/app/services/mix_log.py"
@@ -49,4 +52,6 @@ Play history: `lib/usePlayHistory.ts` (mounted in AppShell) records a play once 
 
 **Mix measurements.** Rejoin the immutable records through acknowledged play ID, track, deck and UTC start, never through an earliest-page key. Session grouping uses actual History ends. One overlap requires both effective channel gains at or above 0.01 for at least 100 ms. Invalid positions, gaps, uncertain grids and unsupported timing paths retain their Greek reason. The digital timing gate uses independent stereo fixtures recorded through the master tap, with conservative 10 ms output bins. Recalibrate before widening timing eligibility. Only a current cached recording review on a uniquely matched pair can supply a LU value. No media read, job or probe.
 
-**«Απολογισμός μίξης».** Both History layouts use the optional mix_logs projection from GET /history. It must not cause another background request. Resolve through a surviving member, group the complete History even on partial pages, and reuse the small closing directory of a log on a cold launch. Never delete logs when plays are deleted. The report names every affected group when confirming a physical file deletion, checks the revision again and preserves the plays. Detached logs can be removed under Settings › «Ήχος». Keep the per-session medians descriptive and expose missing reasons. The first release is local only.
+**«Απολογισμός μίξης».** Both History layouts use the optional mix_logs projection from GET /history. It must not cause another background request. Resolve through a surviving member, group the complete History even on partial pages, and reuse the small closing directory of a log on a cold launch. Never delete logs when plays are deleted. The report names every affected group when confirming a physical file deletion, checks the revision again and preserves the plays. Detached logs can be removed under Settings › «Ήχος». Keep the per-session medians descriptive and expose missing reasons. The numerical report always works locally.
+
+**«Γραπτός απολογισμός».** Only a configured provider offers this separate switch in «Μοντέλο AI». It starts off. Opening the report makes no provider request. Each send spends a five-minute server preview pinning the serialized Chat Completions body, destination, connection revision, dataset and scorecard. Send only measured numbers and display labels verified against the corresponding scanned tags on surviving play links. Omit fallback labels and path-like text. Never send a journal, media, identifiers or other sessions. Only POST /api/mix-debrief/write takes its own dataset operations before and after the network wait. Preserve web and desktop request guards. Validate the Greek exercises and their exact citations, then recheck the selected generation and journal revision inside the writer lock. Keep the labelled notes and measured snapshot together in scorecard.json, include them in local backups, exclude them from exchange and remove related entries when deleting any contributing log.

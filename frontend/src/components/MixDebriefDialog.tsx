@@ -3,9 +3,10 @@ import { api } from "../lib/api";
 import { backupSize } from "../lib/backups";
 import { recordingLog } from "../lib/mixCapture";
 import {
-  bandName, elapsed, gapName, metricText, numberText, panelDate, playedKey, relationName,
+  bandName, basic, more, elapsed, gapName, metricText, numberText, panelDate, playedKey, relationName,
   type Debrief, type DebriefSummary, type Handover, type Journal, type Side,
 } from "../lib/mixDebrief";
+import { MixWritten } from "./MixWritten";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import { LoadingLine } from "./ui/LoadingLine";
@@ -76,12 +77,6 @@ function Transition({ row }: { row: Handover }) {
     {open && <Details row={row} />}
   </div>;
 }
-
-const basic = { bars: "Διάρκεια", offset: "Απόκλιση beat", drift: "Μεταβολή απόκλισης",
-  sync: "Χρόνος με Sync", low: "Μαζί τα LOW", level: "Στάθμη από REC", tempo_a: "Tempo A", tempo_b: "Tempo B" };
-const more = { start: "Αρχή", end: "Τέλος", bar_a_start: "Αρχικό bar A", bar_a_end: "Τελικό bar A",
-  bar_b_start: "Αρχικό bar B", bar_b_end: "Τελικό bar B", phrase_a_start: "Φράση A · αρχή",
-  phrase_a_end: "Φράση A · τέλος", phrase_b_start: "Φράση B · αρχή", phrase_b_end: "Φράση B · τέλος" };
 
 function Medians({ recent }: { recent: DebriefSummary[] }) {
   const [all, setAll] = useState(false);
@@ -180,7 +175,10 @@ export default function MixDebriefDialog({ playId, onClose, onDelete }: Props) {
   return <Dialog open onOpenChange={v => { if (!v && !busy) onClose(); }}>
     <DialogContent data-mix-dialog className="[&_[data-slot=dialog-close]_.sr-only]:top-0 [&_[data-slot=dialog-close]_.sr-only]:left-0 flex max-h-[min(876px,calc(100dvh-40px))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(1060px,calc(100vw-32px))]">
       <header className="shrink-0 border-b border-cm-border px-6 py-4 pr-14">
-        <DialogTitle className="leading-6">{playId != null ? title : "Καταγραφές χωρίς session"}</DialogTitle>
+        <div className="flex flex-wrap items-start gap-2">
+          <DialogTitle className="min-w-0 flex-[1_1_240px] leading-6">{playId != null ? title : "Καταγραφές χωρίς session"}</DialogTitle>
+          {data && playId != null && <MixWritten key={data.revision} data={data} playId={playId} />}
+        </div>
         <DialogDescription className="mt-1 text-xs leading-5">
           {data ? panelDate(data.start) + " · " + elapsed((data.end - data.start) / 1000) + " · " + (data.rows.length === 1 ? "1 μετάβαση" : data.rows.length + " μεταβάσεις") +
             " · " + backupSize(data.logs.reduce((sum, f) => sum + f.size, 0)) :
@@ -203,7 +201,7 @@ export default function MixDebriefDialog({ playId, onClose, onDelete }: Props) {
           </div>
           {ask?.id === file.id && <div className="scroll-mb-4 space-y-2 pt-2" role="group" aria-label="Διαγραφή καταγραφής"
             ref={box => { if (box) box.scrollIntoView({ block: "nearest" }); }}>
-            <p>Θα διαγραφεί ολόκληρη η καταγραφή. Οι αναπαραγωγές και τα αρχεία ήχου παραμένουν. Παλαιότερα αντίγραφα ασφαλείας μπορεί να περιέχουν την καταγραφή.</p>
+            <p>Θα διαγραφεί ολόκληρη η καταγραφή μαζί με τυχόν γραπτούς απολογισμούς. Οι αναπαραγωγές και τα αρχεία ήχου παραμένουν. Παλαιότερα αντίγραφα ασφαλείας μπορεί να περιέχουν την καταγραφή.</p>
             {file.sessions.length > 0 && <p>Επηρεάζονται τα session · {file.sessions.map(panelDate).join(" · ")}</p>}
             <div className="flex flex-wrap justify-end gap-2">
               <Button className="w-28" size="sm" variant="ghost" disabled={busy} onClick={() => setAsk(null)}>Ακύρωση</Button>

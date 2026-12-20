@@ -16,8 +16,24 @@ export type DebriefSummary = {
 };
 export type Debrief = {
   start: number; end: number; logs: Journal[]; rows: Handover[]; recent: DebriefSummary[];
+  revision: string; can_write: boolean; written: PracticeItem[] | null; written_error?: string;
   gaps: { reason: string; start: number | null; end: number | null; count: number | null }[];
   unclosed: number; precision_ms: number; noise_ms: number;
+};
+
+export const basic = { bars: "Διάρκεια", offset: "Απόκλιση beat", drift: "Μεταβολή απόκλισης",
+  sync: "Χρόνος με Sync", low: "Μαζί τα LOW", level: "Στάθμη από REC", tempo_a: "Tempo A", tempo_b: "Tempo B" };
+export const more = { start: "Αρχή", end: "Τέλος", bar_a_start: "Αρχικό bar A", bar_a_end: "Τελικό bar A",
+  bar_b_start: "Αρχικό bar B", bar_b_end: "Τελικό bar B", phrase_a_start: "Φράση A · αρχή",
+  phrase_a_end: "Φράση A · τέλος", phrase_b_start: "Φράση B · αρχή", phrase_b_end: "Φράση B · τέλος" };
+export type PracticeItem = {
+  transition: number; metric: keyof typeof basic | keyof typeof more; value: number; exercise: string;
+};
+type VerifiedTags = { artist?: string; title?: string };
+export type WritingPreview = {
+  token: string; destination: string; model: string; body: string;
+  transitions: { transition: number; a?: VerifiedTags; b?: VerifiedTags;
+    metrics: Partial<Record<PracticeItem["metric"], number>> }[];
 };
 
 export function linkedPlay(selected: PlaySession | null, deleted: ReadonlySet<string>) {
