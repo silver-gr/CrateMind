@@ -158,6 +158,23 @@ the switch is off. With the switch on, free text and `artist:` find a track by i
 title as well as by the spelling in its tags; with it off, search is unchanged. Server-side order
 and `limit:N` still follow the stored tag values in both positions.
 
+The words below read the catalogue of «Πηγές» (Sources), where your files meet the records of SoundCloud, Spotify and
+YouTube; in a collection without one they match nothing. A track matches through its recording, the file together with
+the service records linked to it:
+
+```
+local_playable     a local file that plays
+missing_file       a local file whose recorded path is not available now
+remote_only        known only from a music service: no local file is linked
+soundcloud_like    in your SoundCloud Likes
+spotify_like       in the Likes of one of your Spotify accounts
+youtube_like       in your YouTube Likes; a song saved to your YouTube Music library
+                   («Βιβλιοθήκη YouTube Music») is not a like
+collections:5+     in 5 or more lists of «Πηγές» (collections:3: exactly 3)
+```
+
+The search box of «Πληρότητα & ανάκτηση» (Completeness & recovery) takes the same words.
+
 `status:` takes a comma list: `status:approved,weapon` matches either status
 (the therapy «Εγκεκριμένα» presets use it, because therapy shows a DJ weapon
 as approved).

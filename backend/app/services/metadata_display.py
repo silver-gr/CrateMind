@@ -184,7 +184,8 @@ def recordings(db, recording_ids):
     canon = {r["recording_id"]: dict(r) for r in db.execute(
         "SELECT recording_id,title,artist,state FROM canonical_recordings WHERE recording_id" + scope, args)}
     groups = defaultdict(list)
-    from .identity_library import current_local_predicate
+    from .identity_library import PERFORMER_SERVICES, UPLOADER_SERVICES, current_local_predicate
+    performers = "','".join(PERFORMER_SERVICES)
     for row in db.execute(
         "SELECT * FROM entities e WHERE recording_id" + scope +
         " AND (e.service!='local' OR (" + current_local_predicate() + ")) ORDER BY e.id", args
@@ -209,7 +210,7 @@ def recordings(db, recording_ids):
                  "FROM candidates c JOIN entities l ON (l.id=c.left_id OR l.id=c.right_id) "
                  "JOIN entities p ON p.id=CASE WHEN l.id=c.left_id THEN c.right_id ELSE c.left_id END "
                  "WHERE " + current_local_predicate("l") + " AND l.recording_id" + scope +
-                 " AND p.service IN ('spotify','soundcloud') AND c.score>=?" + blocked +
+                 " AND p.service IN ('" + performers + "') AND c.score>=?" + blocked +
                  " ORDER BY c.score DESC,p.id")
         for row in db.execute(query, (*args, INFERRED_CREDIT_MIN_SCORE - INFERRED_CREDIT_MIN_MARGIN)):
             e = _load(row)
@@ -282,7 +283,8 @@ def recordings(db, recording_ids):
             # Do not replace it with the account that happened to upload the file.
             allow_uploader = hint_basis != "numeric_artist"
             for e in members:
-                if e["service"] == "local":
+                # A linked YouTube record names the channel that uploaded it, never who performs.
+                if e["service"] == "local" or e["service"] in UPLOADER_SERVICES:
                     continue
                 artist, basis = _credit(e, False)
                 if artist:
@@ -363,7 +365,7 @@ def search_local_ids(db, terms, field="all", any_term=False):
     """
     if not terms or field == "album":
         return []
-    from .identity_library import current_local_predicate
+    from .identity_library import PERFORMER_SERVICES, current_local_predicate
     from .identity_matching import text_key
     haystack = " || ' ' || ".join([
         "coalesce(p.artist,'')", "coalesce(p.title,'')",
@@ -377,7 +379,7 @@ def search_local_ids(db, terms, field="all", any_term=False):
         "JOIN entities l ON (l.id=c.left_id OR l.id=c.right_id) "
         "JOIN entities p ON p.id=CASE WHEN l.id=c.left_id THEN c.right_id ELSE c.left_id END "
         "WHERE " + current_local_predicate("l") +
-        " AND p.service IN ('spotify','soundcloud') AND c.score>=? AND (" + checks + ")")
+        " AND p.service IN ('" + "','".join(PERFORMER_SERVICES) + "') AND c.score>=? AND (" + checks + ")")
     args = [INFERRED_CREDIT_MIN_SCORE, *[text_key(term) for term in terms]]
     # Recovered titles and performer prefixes can exist only in the filename.
     # A filename hit seeds projection; only the resulting displayed fields match.

@@ -15,11 +15,13 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from . import canonical_library as canonical, manual_identity, source_keys
-from .identity_library import live_entity_predicate, placeholder_ids
+from .identity_library import REMOTE_PREFIXES, SONG_PREFIXES, live_entity_predicate, placeholder_ids
 
 METHOD = 'auto_v1:'
 MAX_DELTA = 2.0                      # seconds; beyond it identical text is another cut of the song
 REVIEW_DELTA = 5.0                   # a rule match at 2-5 s is shown for review
+# The records the rule set links and folds. identity_library.PROVIDERS also knows YouTube; it is recognised, never
+# linked or folded automatically (plan 2026-12-20).
 REMOTE = ('soundcloud:tracks:', 'spotify:track:')
 PROTECTED = ('human', 'kept_local', 'rejected')
 # 95% lower bound of each rule set's judged precision, weighted by the rules' share of the decisions.
@@ -355,7 +357,7 @@ def review(db):
         pair = (item['local_id'], item['remote_id'], item['remote_id'], item['local_id'])
         local = db.execute('SELECT e.recording_id FROM entities e WHERE e.id=? AND ' + live_entity_predicate(), (item['local_id'],)).fetchone()
         if (not local
-                or db.execute("SELECT 1 FROM entities WHERE recording_id=? AND (id LIKE 'soundcloud:tracks:%' OR id LIKE 'spotify:track:%')",
+                or db.execute("SELECT 1 FROM entities WHERE recording_id=? AND (" + ' OR '.join(f"id LIKE '{p}%'" for p in REMOTE) + ")",
                               (local[0],)).fetchone()
                 or db.execute('SELECT 1 FROM identity_acceptances WHERE (left_id=? AND right_id=?) OR (left_id=? AND right_id=?)', pair).fetchone()
                 or db.execute("SELECT 1 FROM canonical_blocks WHERE reason='human_rejection' AND ((left_id=? AND right_id=?) OR (left_id=? AND right_id=?))",
@@ -372,11 +374,11 @@ def headline(db):
     for sid, service, rid in db.execute('SELECT e.id,e.service,e.recording_id FROM entities e WHERE ' + live_entity_predicate()):
         groups[rid].append((sid, service))
     placeholders = placeholder_ids(db)
-    remote = lambda members, extra=(): any(sid.startswith(REMOTE + extra) for sid, _ in members)
+    remote = lambda members, prefixes=SONG_PREFIXES: any(sid.startswith(prefixes) for sid, _ in members)
     local = lambda members: sum(service == 'local' for _, service in members)
     return {'local_tracks': sum(local(m) for m in groups.values()),
             'linked_local_tracks': sum(local(m) for m in groups.values() if remote(m)),
-            'remote_records': sum(sid.startswith(REMOTE) for m in groups.values() for sid, _ in m),
+            'remote_records': sum(sid.startswith(SONG_PREFIXES) for m in groups.values() for sid, _ in m),
             'remote_recordings': sum(remote(m) for m in groups.values()),
             'remote_only': sum(1 for rid, m in groups.items() if rid not in placeholders and not local(m)
-                               and remote(m, ('spotify:episode:',)))}
+                               and remote(m, REMOTE_PREFIXES))}

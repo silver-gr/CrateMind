@@ -17,6 +17,7 @@ import { PAGE, PAGE_SHELL, PANEL, PANEL_BAR, PageHeader, Pager, fmt, serviceLabe
 import { ShieldCheck } from "../lib/icons";
 import { MetricCard } from "../components/ui/MetricCard";
 import { cn } from "../lib/cn";
+import { PROVIDER_LABELS } from "../lib/providers";
 import { statusLabel } from "../lib/labels";
 const PAGE_SIZE = 50;
 const candidateClasses: Record<string, string> = {
@@ -214,7 +215,7 @@ export default function Recovery() {
               options={{
                 wanted: "Η ουρά μου — ρητά wanted",
                 favourites: "Πρόταση: αγαπημένα χωρίς τοπικό",
-                cross_provider: "Πρόταση: Likes και στις δύο πηγές",
+                cross_provider: "Πρόταση: Likes σε δύο ή περισσότερες πηγές",
                 strong_interest: "Πρόταση: remote-only σε πολλές οικογένειες",
                 lost_files: "Μη διαθέσιμες τοπικές διαδρομές",
                 discovery: "Εξερεύνηση catalog — χωρίς πρόθεση απόκτησης",
@@ -268,7 +269,7 @@ export default function Recovery() {
               label="Πηγή"
               value={provider}
               onChange={setProvider}
-              options={{ "": "Όλες οι πηγές", soundcloud: "SoundCloud", spotify: "Spotify" }}
+              options={{ "": "Όλες οι πηγές", ...PROVIDER_LABELS }}
             />
             <Choice
               label="Spotify Likes λογαριασμού"

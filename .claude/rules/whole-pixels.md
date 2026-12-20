@@ -28,6 +28,7 @@ Measured cases:
 - **The start screen's emblem, 2026-12-20** ("splash screen one does not look sharp-crisp"): a picture 92% of a 326 px box, centred by `translate(-50%, -50%)` in a stage centred by flex. In a WKWebView at 1x it was 299.9 px wide at y 165.5, and soft. At 300 x 300 px on y 166 it is sharp.
 - **The transition editor, 2026-12-10** ([sets](sets.md)): `88vh` and the shared half-way translate put a blurred, composited box at 71.88 px. Auto margins fixed it.
 - **The top bar's meter, 2026-12-02** ([top-bar](top-bar.md)): `scale-125` put every edge at 1.25 px per px; text and borders were soft and 1 px gaps drew 1 or 2 px wide.
+- **The coverage tiles of «Ενοποιημένη συλλογή», 2026-12-20** ([streaming-sync](streaming-sync.md)): `sm:grid-cols-3` made each tile 426.33 px wide at a 1441 px window, the second from x 542.33. Three tracks of `round(down, calc((100% - 24px) / 3), 1px)` keep every tile, label and row whole at 1440, 1441, 2300, 2301 and 1099 px; a fourth service's tile wraps to a second row.
 - **Dialogs, 2026-12-10** (`ui/dialog.tsx`, `tests/dialogPixels.test.ts`): a dialog is a layer of its own through its backdrop blur, and on half a pixel WebKit drew its text soft.
 
 ## What puts a box on a fraction
@@ -55,4 +56,4 @@ Measured cases:
 
 ## Not yet brought to this rule
 
-No audit of every centred or transformed surface at odd window sizes has been done. Known: the deck's play and Sync buttons over the cover sit on half pixels ([dock-layout](dock-layout.md)); the About window's mark is centred in a card whose width is odd in a window narrower than 768 px at an odd width. Fix one when its surface is next touched, and at once when the owner names it.
+No audit of every centred or transformed surface at odd window sizes has been done. Known: a select sized by its text (`ui/select.tsx` triggers with `w-auto`, and every open menu, whose width is its widest option) is a fraction of a pixel wide, while its x, y and height are whole (measured 2026-12-20 on «Πληρότητα & ανάκτηση», «Πηγές» and «Ενοποιημένη συλλογή» at 1440 and 1441 px, animations off: «Κανονική διαθεσιμότητα» 446.14 px, «Πηγή λιστών» 144.45 px); the deck's play and Sync buttons over the cover sit on half pixels ([dock-layout](dock-layout.md)); the About window's mark is centred in a card whose width is odd in a window narrower than 768 px at an odd width. Fix one when its surface is next touched, and at once when the owner names it.

@@ -147,7 +147,7 @@ export const SEARCH_WORDS = new Set([
   "untagged", "weapons", "approved", "missing", "never_played", "no_energy", "dramatic", "dramatic_transition_candidate",
   "can_cut_into", "can_cut_out_of", "risky", "needs_downbeat",
   "unknown", "testing", "weapon", "retired", "avoid",
-  "remote_only", "local_playable", "missing_file", "soundcloud_like", "spotify_like",
+  "remote_only", "local_playable", "missing_file", "soundcloud_like", "spotify_like", "youtube_like",
 ]);
 
 /** «δεν», «όχι», «χωρίς», «ποτέ», "not", "no", "without", "never": the next thing it reads is turned around. */

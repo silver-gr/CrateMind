@@ -105,8 +105,8 @@ def active_rows(db,q='',service='',account='',all_sources=False,collection_ids=N
                        'absorbed':cid in p['hidden'],'aliases':sorted({s['name'] for s in sources}),
                        'source_services':sorted({s['service'] for s in sources}),
                        'source_accounts':sorted({str(json.loads(s['provenance_json']).get('account')) for s in sources if json.loads(s['provenance_json']).get('account')})})
-    origin_order={'soundcloud':0,'spotify':1,'cratemind':2}
-    return sorted(result,key=lambda r:(origin_order.get(r['service'],3),str(json.loads(r['provenance_json']).get('account') or '').casefold(),r['name'].casefold(),r['id']))
+    origin_order={'soundcloud':0,'spotify':1,'youtube':2,'cratemind':3}
+    return sorted(result,key=lambda r:(origin_order.get(r['service'],4),str(json.loads(r['provenance_json']).get('account') or '').casefold(),r['name'].casefold(),r['id']))
 
 
 def memberships(db,rid):

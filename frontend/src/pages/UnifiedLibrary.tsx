@@ -19,6 +19,7 @@ import { REVIEW_STATUS, shownStatus } from "../lib/automaticLinks";
 import { Layers } from "../lib/icons";
 import { EmptyState } from "../components/ui/EmptyState";
 import { cn } from "../lib/cn";
+import { isProviderLink } from "../lib/providers";
 import { identityAnchorLabel, identityConflictLabel } from "../lib/labels";
 import type { ChipTone } from "../lib/queryChips";
 import type { SoundCloudTrackDetail } from "../lib/types";
@@ -117,7 +118,7 @@ function Status({ value }: { value: string }) {
   return <Pill tone={tones[value] ?? "muted"}>{labels[value] || "Άγνωστη κατάσταση"}</Pill>;
 }
 function SourceLink({ entity }: { entity: Entity }) {
-  return entity.permalink && /^https:\/\/(soundcloud\.com|open\.spotify\.com)\//.test(entity.permalink) ? (
+  return isProviderLink(entity.permalink) ? (
     <a href={entity.permalink} target="_blank" rel="noreferrer" className={cn("text-xs", LINK)}>
       {sources[entity.service]} ↗
     </a>
@@ -305,7 +306,8 @@ export default function UnifiedLibrary() {
           </p>
         )}
         {summary && (
-          <div className="grid gap-3 sm:grid-cols-3">
+          // Three whole-pixel columns: equal thirds of an odd width stood on fractions. A fourth service wraps.
+          <div className="grid gap-3 sm:grid-cols-[repeat(3,round(down,calc((100%_-_24px)/3),1px))]">
             {Object.entries(summary.coverage).map(([s, c]) => (
               <CoverageTile key={s} service={s} counts={c} />
             ))}

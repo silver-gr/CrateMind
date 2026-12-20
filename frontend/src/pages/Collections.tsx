@@ -8,6 +8,7 @@ import { api } from "../lib/api";
 import { CloudDownload, ListMusic, Play, Plus } from "../lib/icons";
 import { EmptyState } from "../components/ui/EmptyState";
 import { cn } from "../lib/cn";
+import { PROVIDER_LABELS } from "../lib/providers";
 import { LINK, PAGE, PAGE_SHELL, PANEL, PANEL_BAR, PageHeader, Pager, fmt } from "../components/collections/kit";
 import { Switch } from "../components/ui/switch";
 import { CollectionSources, ConsolidationReview } from "../components/CollectionConsolidation";
@@ -63,7 +64,7 @@ type Entry = {
 type Detail = Collection & { entries: Entry[] };
 type CollectionPage = { items: Collection[]; total: number; collection_total?: number };
 const PAGE_SIZE = 100;
-const sources: Record<string, string> = { cratemind: "CrateMind", spotify: "Spotify", soundcloud: "SoundCloud" };
+const sources: Record<string, string> = { cratemind: "CrateMind", ...PROVIDER_LABELS };
 const availability: Record<string, string> = {
   playable_local: "Διαθέσιμο τοπικά",
   remote_only: "Μόνο στην πηγή",

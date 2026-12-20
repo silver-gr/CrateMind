@@ -38,6 +38,7 @@ const BARE: Record<string, { label: string; tone: ChipTone }> = {
   missing_file: {label: "λείπει αρχείο", tone: "rose"},
   soundcloud_like: {label: "SoundCloud Like", tone: "amber"},
   spotify_like: {label: "Spotify Like", tone: "chartreuse"},
+  youtube_like: {label: "YouTube Like", tone: "rose"},
   untagged: { label: "χωρίς χαρακτηρισμό", tone: "muted" },
   weapons: { label: "bangers", tone: "chartreuse" },
   approved: { label: "εγκεκριμένα", tone: "cyan" },

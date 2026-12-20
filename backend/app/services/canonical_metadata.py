@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from .metadata_reader import display_title_hints, infer_tags_from_filename, looks_like_label_name
 from .identity_matching import text_key, version_terms, PROMO
+from .identity_library import UPLOADER_SERVICES
 
 ROLES = {'primary', 'collaborator', 'featured', 'remixer'}
 
@@ -63,6 +64,8 @@ def display_credit(rows):
 def proposal(entity):
     n = json.loads(entity['normalized_json']); raw = json.loads(entity['metadata_json'])
     artist = n.get('artist') or ''  # SoundCloud uploader is deliberately not a fallback.
+    if entity['service'] in UPLOADER_SERVICES:
+        artist = ''  # A YouTube record's artist is the channel that uploaded it: only its title can name a performer.
     title = entity['title'] or ''
     parsed = infer_tags_from_filename(Path(title + '.mp3'))
     patterns = []
@@ -146,7 +149,7 @@ def derive(groups):
         if not spotify:
             auto = bool(p['artist'] and not p['patterns'] and p['title'] == e['title'] and p['artist'] == e['artist'])
         local_e = local[0][0] if local else None
-        fallback = {'artist':local_e['artist'], 'title':local_e['title']} if local_e else {'artist':e['artist'] if e['service']!='soundcloud' else '', 'title':e['title']}
+        fallback = {'artist':local_e['artist'], 'title':local_e['title']} if local_e else {'artist':e['artist'] if e['service'] not in ('soundcloud',*UPLOADER_SERVICES) else '', 'title':e['title']}
         result[rid] = {'proposal':p, 'state':'derived' if auto else 'review',
                        'artist':p['artist'] if auto else fallback['artist'], 'title':p['title'] if auto else fallback['title'],
                        'patterns':sorted({v for _,v in pairs for v in v['patterns']}),

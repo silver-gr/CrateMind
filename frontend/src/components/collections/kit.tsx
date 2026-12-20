@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight } from "../../lib/icons";
 import { CHIP } from "../../lib/tones";
 import type { ChipTone } from "../../lib/queryChips";
 import { cn } from "../../lib/cn";
+import { PROVIDER_LABELS } from "../../lib/providers";
 
 /** Shared look for the «Πηγές» screens: one page shell, glass panels, Greek-grouped counts.
  *  PAGE_SHELL holds the PageHeader above PAGE, the scrolling body. */
@@ -28,8 +29,7 @@ export const fmtDate = (iso: string) => {
 /** Service keys as the user knows them; unknown keys fall back to a neutral word, never the raw key. */
 export const SERVICE_LABELS: Record<string, string> = {
   local: "Τοπικά αρχεία",
-  spotify: "Spotify",
-  soundcloud: "SoundCloud",
+  ...PROVIDER_LABELS,
   cratemind: "CrateMind",
 };
 export const serviceLabel = (service: string | null | undefined) => (service && SERVICE_LABELS[service]) || "Πηγή";

@@ -265,7 +265,7 @@ def lineage_history(recording_id: str):
 class RecoveryFilters(BaseModel):
     q: str=''
     scope: Literal['all','missing','playable','unresolved']='all'
-    provider: Literal['','soundcloud','spotify']=''
+    provider: Literal[('', *identity_library.PROVIDERS)]=''
     account: str=''
     collection: str=''
     minimum: int=Field(0,ge=0)

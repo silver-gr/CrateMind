@@ -44,6 +44,8 @@ export const availabilityLabels: Record<string, string> = {
   REMOTE_ONLY_SOUNDCLOUD: "SoundCloud — χωρίς αποδεκτή τοπική σύνδεση",
   REMOTE_ONLY_SPOTIFY: "Spotify — χωρίς αποδεκτή τοπική σύνδεση",
   REMOTE_ONLY_BOTH: "SoundCloud + Spotify — χωρίς αποδεκτή τοπική σύνδεση",
+  REMOTE_ONLY_YOUTUBE: "YouTube — χωρίς αποδεκτή τοπική σύνδεση",
+  REMOTE_ONLY_SEVERAL: "Δύο ή περισσότερες πηγές — χωρίς αποδεκτή τοπική σύνδεση",
   REMOTE_UNRESOLVED: "Ανεπίλυτη διαθεσιμότητα",
 };
 export type Recording = {

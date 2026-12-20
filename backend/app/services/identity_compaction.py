@@ -225,12 +225,13 @@ def _hits(db, queries, ids):
 
 
 def _mandatory(db, ids):
-    from .identity_library import current_local_predicate
+    from .identity_library import PERFORMER_SERVICES, current_local_predicate
+    performers = "','".join(PERFORMER_SERVICES)
     return _hits(db, [
         "SELECT c.rowid FROM candidates c WHERE {scope} AND c.class IN ('ACCEPTED','HIGH_CONFIDENCE','PROBABLE')",
         "SELECT c.rowid FROM candidates c JOIN entities l ON (l.id=c.left_id OR l.id=c.right_id) "
         "JOIN entities p ON p.id=CASE WHEN l.id=c.left_id THEN c.right_id ELSE c.left_id END "
-        f"WHERE {{scope}} AND {current_local_predicate('l')} AND p.service IN ('spotify','soundcloud') AND c.score>=60",
+        f"WHERE {{scope}} AND {current_local_predicate('l')} AND p.service IN ('{performers}') AND c.score>=60",
     ], ids)
 
 

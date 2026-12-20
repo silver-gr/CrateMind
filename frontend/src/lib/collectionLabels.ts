@@ -1,3 +1,5 @@
+import { PROVIDER_LABELS } from "./providers";
+
 /** Display aliases only; provider IDs and grouping keys remain source evidence. */
 export function collectionAccountLabel(service: string, account?: string | number | null, fallback = "Προσωπική λίστα") {
   return account == null || account === "" ? fallback : String(account);
@@ -15,13 +17,15 @@ const RELATIONSHIPS: Record<string, string> = {
   reposted: "Αναδημοσιευμένη",
   reposts: "Αναδημοσιεύσεις",
   system: "Λίστα της υπηρεσίας",
+  // The songs saved to a YouTube Music library: no like, so they never make a track «liked».
+  library_songs: "Βιβλιοθήκη YouTube Music",
 };
 export function relationshipLabels(keys?: string[] | null) {
   return (keys || []).map((key) => RELATIONSHIPS[key]).filter(Boolean).join(" · ");
 }
 
 export function collectionOriginLabel(collection: {service:string; source_services?:string[]; source_accounts?:string[]; provenance?:{account?:string}}) {
-  const names:Record<string,string>={spotify:'Spotify',soundcloud:'SoundCloud',cratemind:'CrateMind'};
+  const names:Record<string,string>={...PROVIDER_LABELS,cratemind:'CrateMind'};
   const services=collection.source_services?.length?collection.source_services:[collection.service];
   const original=services.filter(service=>service!=='cratemind');
   const visible=original.length?original:services;

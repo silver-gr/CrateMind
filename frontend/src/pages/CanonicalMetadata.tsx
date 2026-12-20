@@ -8,6 +8,7 @@ import { SearchField } from "../components/ui/SearchField";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { SectionHeader } from "../components/ui/SectionHeader";
 import { LINK, PAGE, PAGE_SHELL, PANEL, PANEL_BAR, PageHeader, Pager, Pill, fmt, serviceLabel } from "../components/collections/kit";
+import { PROVIDER_LABELS } from "../lib/providers";
 import { SlidersHorizontal } from "../lib/icons";
 import { EmptyState } from "../components/ui/EmptyState";
 import { cn } from "../lib/cn";
@@ -483,7 +484,7 @@ export default function CanonicalMetadata() {
                   {detail.evidence.observations.map((o) => (
                     <div key={o.id} className="border-t border-cm-border py-3 text-sm">
                       <span className="text-xs text-cm-muted">
-                        {{ local: "Τοπική πηγή", soundcloud: "Πηγή SoundCloud", spotify: "Πηγή Spotify" }[o.service] || "Πηγή"} · {o.id}
+                        {o.service === "local" ? "Τοπική πηγή" : PROVIDER_LABELS[o.service] ? `Πηγή ${PROVIDER_LABELS[o.service]}` : "Πηγή"} · {o.id}
                       </span>
                       <p className={o.artist !== detail.proposal.artist ? "text-cm-amber" : ""}>
                         Καλλιτέχνης: {o.artist || "—"}

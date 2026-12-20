@@ -15,6 +15,7 @@ from pathlib import Path
 from ..config import likes_album
 from .metadata_reader import infer_tags_from_filename
 from .identity_policy import POLICY_VERSION, automatic_eligible, weak_artist
+from .identity_library import PERFORMER_SERVICES
 from . import soundcloud
 
 VERSION_RE = re.compile(r'\b(remix|rmx|edit|live|remaster(?:ed)?|bootleg|dub|instrumental|acoustic|extended|radio)\b', re.I)
@@ -183,8 +184,9 @@ def score_candidate(left: dict, right: dict, anchor: dict | None = None, context
     if same_isrc:
         score = max(score, 94.0)
         intrinsic_score = max(intrinsic_score, 94.0)
+    # A YouTube record's artist is the channel that uploaded it: performer evidence comes only from Spotify and SoundCloud.
     provider_performer = any(
-        item.get('service') in {'spotify', 'soundcloud'} and any(
+        item.get('service') in PERFORMER_SERVICES and any(
             a['basis'] != 'artist_profile_alias' for a in artists)
         for item, artists in ((left, left_artists), (right, right_artists)))
     eligibility = {

@@ -4,6 +4,7 @@ import re
 import shlex
 from datetime import datetime, timezone
 from . import provider_resolution as providers
+from .identity_library import LIKE_TOKENS, PROVIDERS, REMOTE_PREFIXES
 
 RECOVERY_SCHEMA = '''CREATE TABLE IF NOT EXISTS recording_recovery(
  recording_id TEXT PRIMARY KEY REFERENCES canonical_recordings(recording_id),
@@ -16,12 +17,13 @@ CREATE TABLE IF NOT EXISTS recovery_events(
 def derive(local, remote):
     local=[a for a in local if not a.get('retired') and a.get('current',True)]
     playable = any(a['playable'] for a in local)
-    services = {p['service'] for p in remote if p['id'].startswith(('soundcloud:tracks:', 'spotify:track:', 'spotify:episode:'))}
+    services = {p['service'] for p in remote if p['id'].startswith(REMOTE_PREFIXES)}
     if playable: state = 'LOCAL_AND_REMOTE' if services else 'LOCAL_PLAYABLE'
     elif local: state = 'LOCAL_MISSING_FILE'
+    elif len(services) == 1: state = 'REMOTE_ONLY_' + next(iter(services)).upper()
+    # BOTH is SoundCloud with Spotify, as it always was; any other mix of services (YouTube among them) is SEVERAL.
     elif services == {'soundcloud','spotify'}: state = 'REMOTE_ONLY_BOTH'
-    elif services == {'soundcloud'}: state = 'REMOTE_ONLY_SOUNDCLOUD'
-    elif services == {'spotify'}: state = 'REMOTE_ONLY_SPOTIFY'
+    elif services: state = 'REMOTE_ONLY_SEVERAL'
     else: state = 'REMOTE_UNRESOLVED'
     return {'state':state,'playable':playable,'has_local_asset':bool(local),
             'missing_file':bool(local) and not playable,'remote_only':not local and bool(services),
@@ -48,7 +50,7 @@ def index(db, recording_ids=None):
         v=result.get(r['recording_id'])
         if v is None:continue
         if r['service']=='local':v['local_assets'].append(providers.local_asset(r))
-        elif r['service'] in {'soundcloud','spotify'}:
+        elif r['service'] in PROVIDERS:
             p=providers.source(r)
             v['providers'].append(p)
     for r in db.execute('SELECT ra.recording_id,a.name FROM recording_artists ra JOIN canonical_artists a ON a.id=ra.artist_id WHERE 1=1'+scope('ra.recording_id'),args):
@@ -71,8 +73,9 @@ def index(db, recording_ids=None):
         # An ID-only reference keeps its list/Like position but is not a known song.
         if rid in placeholders:v['availability'].update(state='REMOTE_UNRESOLVED',remote_only=False,unresolved=True)
         v['collection_count']=len(v['collections'])
-        v['soundcloud_like']=any(c['service']=='soundcloud' for c in v['likes'])
-        v['spotify_like']=any(c['service']=='spotify' for c in v['likes'])
+        # A Likes list makes its service's flag (soundcloud_like, spotify_like, youtube_like); a list of another kind,
+        # such as a YouTube Music library (relationship library_songs), is no like.
+        for service in PROVIDERS:v[service+'_like']=any(c['service']==service for c in v['likes'])
         v['saved_playlist']=any(set(c['provenance'].get('relationships') or []) & {'saved','liked','liked/saved','saved_playlist_ownership_unknown'} for c in v['collections'].values())
     from .metadata_display import apply_recordings
     apply_recordings(db,list(result.values()))
@@ -94,9 +97,10 @@ def numeric(value, expression):
 
 def token_matches(row, token):
     """Shared concepts consumed by the existing DJ search parser and catalog UI."""
-    if token in {'remote_only','local_playable','missing_file','soundcloud_like','spotify_like'}:
+    if token in {'remote_only','local_playable','missing_file'}:
         return {'remote_only':row['availability']['remote_only'],'local_playable':row['availability']['playable'],
-                'missing_file':row['availability']['missing_file'],'soundcloud_like':row['soundcloud_like'],'spotify_like':row['spotify_like']}[token]
+                'missing_file':row['availability']['missing_file']}[token]
+    if token in LIKE_TOKENS:return row[token]
     if token.startswith('collections:'):return numeric(row['collection_count'],token.partition(':')[2])
     return None
 

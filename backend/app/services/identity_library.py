@@ -9,6 +9,26 @@ from pathlib import Path
 
 DEFAULT_DB = Path(__file__).resolve().parents[2] / 'data' / 'identity.sqlite'
 
+# The music services whose records the identity library holds, in the order the pages list them: the name users know,
+# the record-id prefixes of its songs and of its episodes (an episode is a remote record but no song for the coverage),
+# the hosts of a record's link, whether the artist on its records names who performs (on YouTube it is the channel that
+# uploaded the video, so no reader takes a credit from it), and whether the catalogue began with it. Recognising a
+# service is separate from trusting it: auto_link.REMOTE keeps its own two. Its frontend twin is lib/providers.ts, and
+# both are compared with backend/tests/fixtures/twins/provider_vectors.json.
+PROVIDERS = {
+    'spotify': {'label': 'Spotify', 'songs': ('spotify:track:',), 'episodes': ('spotify:episode:',),
+                'hosts': ('open.spotify.com',), 'performer': True, 'original': True},
+    'soundcloud': {'label': 'SoundCloud', 'songs': ('soundcloud:tracks:',), 'episodes': (),
+                   'hosts': ('soundcloud.com',), 'performer': True, 'original': True},
+    'youtube': {'label': 'YouTube', 'songs': ('youtube:video:',), 'episodes': (),
+                'hosts': ('music.youtube.com', 'www.youtube.com'), 'performer': False, 'original': False},
+}
+SONG_PREFIXES = tuple(p for v in PROVIDERS.values() for p in v['songs'])
+REMOTE_PREFIXES = SONG_PREFIXES + tuple(p for v in PROVIDERS.values() for p in v['episodes'])
+PERFORMER_SERVICES = tuple(s for s, v in PROVIDERS.items() if v['performer'])
+UPLOADER_SERVICES = tuple(s for s, v in PROVIDERS.items() if not v['performer'])
+LIKE_TOKENS = tuple(s + '_like' for s in PROVIDERS)
+
 
 def database_path(catalog_path: Path | str | None = None) -> Path:
     """Pair an identity projection with its catalog; never fall back to another library."""
@@ -100,17 +120,21 @@ def summary(db):
     for r in rows:
         services[r['recording_id']].add(r['service'])
     coverage = {}
-    for service in ('local', 'spotify', 'soundcloud'):
+    # Local files and the catalogue's first two services always; a later service once the library holds a record of it.
+    present = {r['service'] for r in rows}
+    listed = ['local', *(s for s, v in PROVIDERS.items() if v['original'] or s in present)]
+    for service in listed:
         counts = Counter(total=0)
         for r in rows:
-            if r['service'] != service or service == 'spotify' and not r['id'].startswith('spotify:track:'):
+            if r['service'] != service or service != 'local' and not r['id'].startswith(PROVIDERS[service]['songs']):
                 continue
             others = services[r['recording_id']] - {service}
             counts['total'] += 1
             counts['status_' + r['status']] += 1
-            for other in {'local', 'spotify', 'soundcloud'} - {service}:
+            for other in set(listed) - {service}:
                 counts['resolved_to_' + other] += other in others
-            counts['resolved_to_both'] += len(others) == 2
+            # Linked to two or more of the other sources (with three listed: both of the others).
+            counts['resolved_to_both'] += len(others) >= 2
             counts['no_accepted_cross_source_link'] += not others
         coverage[service] = dict(counts)
     value['coverage'] = coverage

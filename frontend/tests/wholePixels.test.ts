@@ -28,3 +28,10 @@ test("the rule is binding in the root guide and listed in the rules index", () =
   expect(read("../AGENTS.md")).toContain("**Whole pixels, without exception.**");
   expect(read("../docs/AGENT_REFERENCE.md")).toContain("[whole-pixels](../.claude/rules/whole-pixels.md)");
 });
+
+test("the coverage tiles of «Ενοποιημένη συλλογή» stand in three whole-pixel columns", () => {
+  // Measured in a WKWebView at 1x on 2026-12-20: equal thirds of a 1441 px window were 426.33 px wide.
+  const page = read("src/pages/UnifiedLibrary.tsx");
+  expect(page).toContain('className="grid gap-3 sm:grid-cols-[repeat(3,round(down,calc((100%_-_24px)/3),1px))]"');
+  expect(page).not.toContain('className="grid gap-3 sm:grid-cols-3"');
+});

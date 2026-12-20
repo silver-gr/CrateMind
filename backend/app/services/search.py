@@ -171,7 +171,7 @@ def _date_criterion(field: str, value: str):
     return col.is_not(None) & (col >= start) & ((col <= end) if inclusive else (col < end))
 
 
-_LOCAL_TOKENS = {"remote_only", "local_playable", "missing_file", "soundcloud_like", "spotify_like"}
+_LOCAL_TOKENS = {"remote_only", "local_playable", "missing_file", "soundcloud_like", "spotify_like", "youtube_like"}
 
 
 def _negate(crit, neg: bool):

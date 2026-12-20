@@ -5,6 +5,7 @@ from collections import Counter
 from urllib.parse import urlencode
 from pathlib import Path
 from . import library_completeness as completeness,library_collections
+from .identity_library import LIKE_TOKENS
 
 PRESETS={'wanted','favourites','cross_provider','strong_interest','lost_files','discovery'}
 SORTS={'families','raw_collections','wanted','soundcloud_plays','soundcloud_likes','artist'}
@@ -13,8 +14,9 @@ SORTS={'families','raw_collections','wanted','soundcloud_plays','soundcloud_like
 def qualifies(v,preset,minimum_families):
     a=v['availability']
     if preset=='wanted':return v['recovery_state']=='wanted' and not a['playable']
-    if preset=='favourites':return (v['soundcloud_like'] or v['spotify_like']) and not a['playable']
-    if preset=='cross_provider':return v['soundcloud_like'] and v['spotify_like'] and not a['playable']
+    if preset=='favourites':return any(v[t] for t in LIKE_TOKENS) and not a['playable']
+    # Liked on two services or more (with SoundCloud and Spotify alone: on both).
+    if preset=='cross_provider':return sum(v[t] for t in LIKE_TOKENS)>=2 and not a['playable']
     if preset=='strong_interest':return a['remote_only'] and v['collection_family_count']>=minimum_families
     if preset=='lost_files':return a['missing_file']
     return True

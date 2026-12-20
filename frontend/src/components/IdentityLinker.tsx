@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { mayChangeIdentity, mayOfferLink } from "../lib/desktopRuntime";
 import { API_UNREACHABLE, identityConflictLabel, identityReasonLabel, translateApiError } from "../lib/labels";
+import { PROVIDER_LABELS } from "../lib/providers";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
@@ -43,7 +44,7 @@ type Comparison = {
   isrc_override?: { allowed: boolean };
 };
 type Suggestion = { other_id: string; other_title: string; other_artist: string; other_service: string; score: number };
-const sources: Record<string, string> = { local: "Τοπικό αρχείο", spotify: "Spotify", soundcloud: "SoundCloud" };
+const sources: Record<string, string> = { local: "Τοπικό αρχείο", ...PROVIDER_LABELS };
 /** How many of the record's own candidates the dialog offers before a search. */
 const SUGGESTIONS = 8;
 const named = (artist: string | null | undefined, title: string) => `${artist && artist !== "null" ? artist : "Άγνωστος καλλιτέχνης"} — ${title}`;

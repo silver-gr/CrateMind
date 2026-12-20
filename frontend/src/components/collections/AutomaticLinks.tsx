@@ -6,6 +6,7 @@ import { LINK, PANEL, PANEL_BAR, Pager, Pill, fmt, fmtDate, serviceLabel } from 
 import { batchSummary, deltaText, isTitleOnlyRule, ruleHint, ruleLabel, ruleOptions, sideLines } from "../../lib/automaticLinks";
 import { cn } from "../../lib/cn";
 import { API_UNREACHABLE, translateApiError } from "../../lib/labels";
+import { isProviderLink } from "../../lib/providers";
 import type { AutomaticLinkRow, AutomaticLinks as Listing } from "../../lib/types";
 
 const PAGE_SIZE = 50;
@@ -42,7 +43,7 @@ function Side({ row, side }: { row: AutomaticLinkRow; side: "left" | "right" }) 
         {service !== "local" && (
           <>
             {" · "}
-            {link && /^https:\/\/(soundcloud\.com|open\.spotify\.com)\//.test(link) ? (
+            {isProviderLink(link) ? (
               <a href={link} target="_blank" rel="noreferrer" className={LINK}>
                 {serviceLabel(service)} ↗
               </a>
