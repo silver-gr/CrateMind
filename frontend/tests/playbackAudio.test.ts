@@ -1017,9 +1017,11 @@ test("changing the Auto Gain target retunes the loaded track without waking, rer
   }
   const draw = (id: number) => act(async () => root.render(createElement(Probe, { id })));
 
-  const context = playbackContext() as unknown as Context;
-  const gainIndex = context.gains.length;
   try {
+    // Inside the try: a context another file made has no `gains`, and the fake document must still go back
+    // (2026-12-20: it stayed for the next file, whose keyboard checks then called its missing querySelector).
+    const context = playbackContext() as unknown as Context;
+    const gainIndex = context.gains.length;
     await draw(17);
     const gain = context.gains[gainIndex];
     const limiter = context.scripts.at(-1)!;

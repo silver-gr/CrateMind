@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { api } from "../src/lib/api";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import type { MediaLike } from "../src/lib/media";
 import { registerDeckTransport, setTransportOwner, transportOwnershipVersionOf, type DeckTransport } from "../src/lib/mix/deckTransport";
+import { dispatchMix, getMixSession } from "../src/lib/mix/mixSession";
 import { NEUTRAL_FX, setSyncLock } from "../src/lib/mixer";
 import type { NextUpAnchor } from "../src/lib/nextUp";
 import { readNextUpCandidate, type NextUpCandidate } from "../src/lib/nextUpData";
@@ -34,6 +35,14 @@ const entry = planNextUpEntry(a.deck, b.deck, { fold: 1, exit: "outro", preDropB
 if (typeof entry === "string") throw new Error(entry);
 let unbind: (() => void) | undefined;
 
+// The target is refused while a mix session runs, a deck is owned or Sync is locked, which another file can leave behind:
+// the files run in the file system's order, which differs between machines (2026-12-20: CI failed here, this Mac passed).
+beforeEach(() => {
+  if (getMixSession().status !== "idle") { dispatchMix({ type: "stop", reason: "test" }); dispatchMix({ type: "stopped" }); }
+  setTransportOwner("A", null);
+  setTransportOwner("B", null);
+  setSyncLock(null);
+});
 afterEach(() => {
   unbind?.();
   unbind = undefined;

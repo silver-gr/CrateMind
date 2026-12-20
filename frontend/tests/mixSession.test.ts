@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import type { StretchDeck } from "../src/lib/audio/stretchDeck";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import { getFxRack, resetFxRack } from "../src/lib/fxRack";
@@ -409,17 +409,24 @@ function startSet(mode: "set" | "preview" = "set", tracks = T) {
 let conductors: Conductor[] = [];
 const conduct = (deps: ConductorDeps): Conductor => { const c = runConductor(deps); conductors.push(c); return c; };
 
-beforeEach(() => {
+/** No conductor, runner, mix session or deck owner left: before each test, and after the last for the files that run next
+ *  (2026-12-20: CI ran keyShiftUi and nextUpPlacement after this file, and they found the last test's preview still armed). */
+function settle() {
   for (const c of conductors.splice(0)) c.dispose();
   activeRunner.current?.dispose();
   if (getMixSession().status !== "idle") { dispatchMix({ type: "stop", reason: "test" }); dispatchMix({ type: "stopped" }); }
+  setTransportOwner("A", null); setTransportOwner("B", null);
+}
+afterAll(settle);
+
+beforeEach(() => {
+  settle();
   clock = 10; log = []; timers = []; toasts = []; announced = [];
   decks = {
     A: { media: new FakeMedia("A").start(170), ready: true, trackId: 1, grid: grid120 },
     B: { media: new FakeMedia("B"), ready: true, trackId: 2, grid: grid120 },
   };
   mixer = { volume: { A: 1, B: 1 }, crossfader: 0.4, midiConnected: false, master: 1, fx: { A: { ...NEUTRAL_FX }, B: { ...NEUTRAL_FX, range: 0.16 } } };
-  setTransportOwner("A", null); setTransportOwner("B", null);
 });
 
 describe("conductor", () => {

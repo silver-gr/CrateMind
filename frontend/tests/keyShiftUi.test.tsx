@@ -1,5 +1,5 @@
 // «Μετατόπιση τονικότητας» on screen: the deck menu's «Τονικότητα» and the facts row's key pill with its suggestion.
-import { afterEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 // As tests/deckFacts.test.tsx: the audio modules' emitted URLs and the Maximizer stand-in, for DeckFacts' imports.
@@ -16,6 +16,7 @@ import { DECK_REASONS, deckMenuEntries, keyShiftEntry, type DeckControls, type K
 import type { TrackMenuContext } from "../src/lib/menus/trackMenu";
 import { getMixer, resetMixer, setDeckKeyShift } from "../src/lib/mixer";
 import { setTransportOwner } from "../src/lib/mix/deckTransport";
+import { dispatchMix, getMixSession } from "../src/lib/mix/mixSession";
 import type { DJSet, Track } from "../src/lib/types";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -75,6 +76,13 @@ describe("deck menu: «Τονικότητα»", () => {
 });
 
 describe("the facts row's key pill", () => {
+  // The offer reads the mix session and the deck's owner, which another file can leave behind: the files run in the file
+  // system's order, which differs between machines (2026-12-20: CI failed here, this Mac passed). Start from neither.
+  beforeEach(() => {
+    if (getMixSession().status !== "idle") { dispatchMix({ type: "stop", reason: "test" }); dispatchMix({ type: "stopped" }); }
+    setTransportOwner("A", null);
+    setTransportOwner("B", null);
+  });
   afterEach(() => { resetMixer(); publishDeckKey("A", null); publishDeckKey("B", null); setTransportOwner("A", null); });
   const grid = buildBeatGrid({ bpm: 150, straight: true, anchor_s: 0, first_downbeat_index: 0, beats: null }, null, null)!;
   const track: Track = { id: 611, absolute_path: "/synthetic/a.wav", file_name: "a.wav", extension: "wav", title: "Συνθετικό", artist: "Δοκιμή", key_text: "8A", missing: false, play_count: 0 };

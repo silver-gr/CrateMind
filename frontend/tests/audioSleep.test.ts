@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, describe, expect, jest, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { CHECK_MS, QUIET_PEAK, SLEEP_AFTER_CHECKS, installAudioSleep, readNeeds, sleepStep, type AudioNeeds, type SleepState } from "../src/lib/audio/audioSleep";
 import { masterInput } from "../src/lib/audio/masterBus";
@@ -154,13 +154,17 @@ describe("what is read", () => {
     expect(on()).toEqual([]);
   });
   test("a recording, from the press of REC", async () => {
-    const ctx = shared.playbackContext()!;
-    const worklet = Object.getOwnPropertyDescriptor(ctx, "audioWorklet");
-    Object.defineProperty(ctx, "audioWorklet", { value: { addModule: () => Promise.reject(new Error("none here")) }, configurable: true, writable: true });
-    const starting = startRecording();
-    expect(on()).toEqual(["recording"]);
-    await starting; // it could not start here
-    if (worklet) Object.defineProperty(ctx, "audioWorklet", worklet);
+    // A context for the recorder alone: the shared engine's, made here, would stay this file's fake for every file after
+    // it (2026-12-20: CI ran playbackAudio after this file, and its graph tests found this fake in place of their own).
+    const ctx = { sampleRate: 48000, audioWorklet: { addModule: () => Promise.reject(new Error("none here")) } } as unknown as AudioContext;
+    const stub = spyOn(shared, "playbackContext").mockReturnValue(ctx);
+    try {
+      const starting = startRecording();
+      expect(on()).toEqual(["recording"]);
+      await starting; // it could not start here
+    } finally {
+      stub.mockRestore();
+    }
     expect(on()).toEqual([]);
   });
   test("the headphone check's page, only with the test tools shown", () => {
