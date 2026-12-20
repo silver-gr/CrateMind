@@ -19,15 +19,15 @@ OUTPUT = BACKEND / "app" / "schema_contract.json"
 
 
 def _production_identity_schema() -> str:
-    # Read the existing builder's schema, without importing its CLI, reports or
-    # network/provider imports. No second hand-maintained identity schema.
-    tree = ast.parse((ROOT / "reconciliation" / "build_identity.py").read_text())
+    # Read the one base identity schema (the offline builder and the app's activation
+    # both build from it) as text, without importing the backend. No second copy.
+    tree = ast.parse((BACKEND / "app" / "services" / "identity_schema.py").read_text())
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(
             isinstance(target, ast.Name) and target.id == "SCHEMA" for target in node.targets
         ):
             return ast.literal_eval(node.value)
-    raise RuntimeError("Production identity builder has no SCHEMA")
+    raise RuntimeError("The identity schema module has no SCHEMA")
 
 
 def _generate_fixture_contract(destination: Path) -> None:

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api } from './api';
 import type { LibraryProfile } from './prefs';
 import { viewHref, type LibraryViewId } from './libraryViews';
@@ -43,7 +43,8 @@ export function loadCapabilities(): Promise<BackendCapabilities> {
   return request;
 }
 
-const IDENTITY_ROUTES = ['/collections', '/provenance', '/recovery', '/canonical', '/unified'];
+// «Πηγές» (/collections) opens without an identity library: it offers «Ενεργοποίηση» there (pages/Collections.tsx).
+const IDENTITY_ROUTES = ['/provenance', '/recovery', '/canonical', '/unified'];
 /** DJ-only screens that the «Μουσικοθεραπεία» profile hides. */
 export const THERAPY_HIDDEN_ROUTES = ['/flow', '/key-harmony', '/collection-gaps', '/phrase-finder', '/prep', '/dj-stats'];
 /** Therapy-only screens: the DJ profile opens the tag cloud as the Library «Ετικέτες» drawer. */
@@ -97,6 +98,14 @@ export function useCapabilities(): BackendCapabilities {
   return value;
 }
 
+const RefreshContext = createContext<(() => Promise<void>) | null>(null);
+/** Asks the backend again and gives every page the new answer, without a reload (the activation of «Πηγές»). */
+export function useRefreshCapabilities(): () => Promise<void> {
+  const refresh = useContext(RefreshContext);
+  if (!refresh) throw new Error('CapabilitiesProvider is required');
+  return refresh;
+}
+
 export function CapabilitiesProvider({ children }: { children: ReactNode }) {
   const [value, setValue] = useState<BackendCapabilities | null>(null);
   const [error, setError] = useState('');
@@ -107,6 +116,10 @@ export function CapabilitiesProvider({ children }: { children: ReactNode }) {
       .catch(reason => { if (active) setError((reason as Error).message); });
     return () => { active = false; };
   }, [attempt]);
+  const refresh = useCallback(async () => {
+    resetCapabilities();
+    setValue(await loadCapabilities());
+  }, []);
   if (error) return (
     <div role="alert" className="p-6 text-sm text-cm-text">
       <p>Δεν ήταν δυνατή η σύνδεση με την εφαρμογή. {error}</p>
@@ -116,5 +129,7 @@ export function CapabilitiesProvider({ children }: { children: ReactNode }) {
     </div>
   );
   if (!value) return <p role="status" className="p-6 text-sm text-cm-muted">Σύνδεση με την εφαρμογή…</p>;
-  return <CapabilitiesContext.Provider value={value}>{children}</CapabilitiesContext.Provider>;
+  return <CapabilitiesContext.Provider value={value}>
+    <RefreshContext.Provider value={refresh}>{children}</RefreshContext.Provider>
+  </CapabilitiesContext.Provider>;
 }

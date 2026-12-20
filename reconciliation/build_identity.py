@@ -21,27 +21,8 @@ sys.path.insert(0, str(ROOT / 'backend'))
 from app.services.writer_context import catalog_path, identity_path, dataset_writer
 from app.services.identity_matching import CandidateIndex, normalized_item, score_candidate, annotate_near_ties
 from app.services.identity_compaction import compact_spotify_observation, merge_spotify_items
+from app.services.identity_schema import POLICY, SCHEMA
 from preview import FIELDS, clean, db_digest, read_rows, ro_db, sha, snapshot, versions
-
-SCHEMA = '''
-PRAGMA foreign_keys=ON;
-CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
-CREATE TABLE recordings(id TEXT PRIMARY KEY,title TEXT,status TEXT NOT NULL);
-CREATE TABLE entities(id TEXT PRIMARY KEY,service TEXT NOT NULL,title TEXT,artist TEXT,duration_ms REAL,
- local_track_id INTEGER,permalink TEXT,recording_id TEXT REFERENCES recordings(id),status TEXT NOT NULL,
- metadata_json TEXT NOT NULL,normalized_json TEXT NOT NULL);
-CREATE INDEX entities_recording ON entities(recording_id);
-CREATE INDEX entities_service_status ON entities(service,status);
-CREATE INDEX entities_title ON entities(title);
-CREATE TABLE candidates(left_id TEXT REFERENCES entities(id),right_id TEXT REFERENCES entities(id),pair_type TEXT NOT NULL,
- score REAL NOT NULL,class TEXT NOT NULL,evidence_json TEXT NOT NULL,PRIMARY KEY(left_id,right_id));
-CREATE INDEX candidates_right ON candidates(right_id,class);
-CREATE INDEX candidates_class ON candidates(class,score);
-CREATE TABLE collections(id TEXT PRIMARY KEY,name TEXT,service TEXT,kind TEXT,track_count INTEGER,provenance_json TEXT NOT NULL);
-CREATE TABLE memberships(collection_id TEXT REFERENCES collections(id),position INTEGER NOT NULL,entity_id TEXT REFERENCES entities(id),
- added_at TEXT,source_json TEXT NOT NULL,PRIMARY KEY(collection_id,position));
-CREATE INDEX memberships_entity ON memberships(entity_id);
-'''
 
 
 def dump(v):
@@ -253,7 +234,7 @@ def populate(path, items, candidates, stage):
             counts['status_' + status[sid]] += 1
         summary['coverage'][service] = dict(counts)
     db.execute('INSERT INTO metadata VALUES (?,?)', ('summary', dump(summary)))
-    db.execute('INSERT INTO metadata VALUES (?,?)', ('policy', dump({'version': 1, 'remote_mutations': False, 'production_catalog_mutations': False, 'acceptance': 'preserved decisions, explicit provider identities, corroborated compatible ISRC; metadata scores are proposals'})))
+    db.execute('INSERT INTO metadata VALUES (?,?)', ('policy', dump(POLICY)))
     db.commit()
     assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
     assert not db.execute('PRAGMA foreign_key_check').fetchall()

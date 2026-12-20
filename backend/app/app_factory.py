@@ -1,7 +1,6 @@
 """Application construction. Importing this module does not open a database."""
 from __future__ import annotations
 
-import os
 import sys
 import time
 from contextlib import ExitStack, asynccontextmanager
@@ -130,6 +129,8 @@ def _close_recording() -> None:
 # POST routes that touch neither the catalog nor any file: not dataset operations, so they never hold maintenance
 # back and are never answered dataset_busy. «Έξοδος OSC» posts once a second (api/osc_out.py).
 NO_DATASET_WRITES = frozenset({"/api/osc-out"})
+# Routes that enter maintenance themselves (an operation could not): «Ενεργοποίηση» of «Πηγές» (api/identity.py).
+MAINTENANCE_ROUTES = frozenset({"/api/identity/activate"})
 
 
 class RuntimeBoundary:
@@ -144,7 +145,7 @@ class RuntimeBoundary:
         from .services.dataset_access import maintenance_coordinator, DatasetBusyError
 
         path = scope.get("path", "")
-        exchange = path.startswith(("/api/exchange/", "/api/desktop/"))
+        exchange = path.startswith(("/api/exchange/", "/api/desktop/")) or path in MAINTENANCE_ROUTES
         mutation = scope.get("method") not in {"GET", "HEAD", "OPTIONS"} and path not in NO_DATASET_WRITES
         mutation |= path == "/api/scan/status" or path.startswith("/api/identity/")
         with runtime_profile(self.profile), ExitStack() as stack:
@@ -269,8 +270,8 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
             from .services.identity_library import database_path
             desktop = profile is RuntimeProfile.DESKTOP_CORE
             return {
-                "identity": bool(os.environ.get("CRATEMIND_IDENTITY_DB_PATH"))
-                            or database_path(get_settings().db_file).is_file(),
+                # Only a file that exists: «Πηγές» offers «Ενεργοποίηση» until then.
+                "identity": database_path(get_settings().db_file).is_file(),
                 "analysis": True, "artist_enrichment": True,
                 "backup_import": desktop, "complete_backup": True,
                 "provider_workflows": not desktop, "library_exchange": bool(get_settings().dataset_root),

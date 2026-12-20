@@ -46,7 +46,7 @@
       "acceptance": "Explicit runtime flags preserve identity browsing and disable only deferred workflows.",
       "oracles": [
         "backend/tests/test_runtime_capabilities.py::test_python_capabilities_are_explicit_and_json_import_unavailable",
-        "backend/tests/test_runtime_capabilities.py::test_explicit_broken_identity_installation_stays_visible_and_read_errors_surface"
+        "backend/tests/test_runtime_capabilities.py::test_explicit_identity_path_counts_only_when_its_file_exists_and_read_errors_surface"
       ],
       "oracle_scope": "api",
       "pending": "Task 11: compare web/desktop statuses, payloads, ordering and durable side effects on identical fixture copies; Task 17: installed UI acceptance."

@@ -715,6 +715,10 @@ export const api = {
   restoreBackup: (name: string) => req<RestoreRequested>(`/backups/${encodeURIComponent(name)}/restore`, { method: "POST" }),
   dismissRestoreOutcome: () => req<{ ok: boolean }>("/backups/outcome", { method: "DELETE" }),
 
+  // «Ενεργοποίηση» of «Πηγές» (backend api/identity.py activate_sources): a backup, then the identity library. A library
+  // that already has one answers { activated: false } and is left as it is.
+  activateSources: () => req<{ activated: boolean }>("/identity/activate", { method: "POST" }),
+
   // Settings › «Σύστημα» › «Διαδρομές» (backend api/export_folder.py; desktop only, 501 on the web runner). The backend
   // opens the folder dialog itself, so the page never names a path; a change moves nothing and needs no restart.
   exportFolder: () => req<ExportFolder>("/export-folder"),

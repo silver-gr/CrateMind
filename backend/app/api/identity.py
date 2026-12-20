@@ -414,3 +414,46 @@ def undo_automatic_link(req: RevokeDecision):
     result = write_links(auto_link.undo,req.left_id,req.right_id)
     _replay_identity_mirrors()
     return result
+
+# «Ενεργοποίηση» of «Πηγές» (services/identity_activation.py): the app creates the identity library of a library that
+# has none. Its own maintenance path, not a job: app_factory.RuntimeBoundary leaves this route outside the dataset
+# operations (MAINTENANCE_ROUTES), so the route itself can enter maintenance.
+ACTIVATION_BUSY = 'Η συλλογή είναι απασχολημένη με άλλη αλλαγή. Δοκίμασε ξανά σε λίγο.'
+
+
+@router.post('/activate')
+def activate_sources():
+    from ..db import get_engine
+    from ..services import identity_activation, names_store, recorder
+    from ..services.dataset_access import MaintenanceBusyError, maintenance_coordinator
+    from .backups import BUSY_JOB, BUSY_NAMES, BUSY_RECORDING
+    from .scan import _active_job
+    from sqlmodel import Session
+
+    def busy():
+        with Session(get_engine()) as session:
+            if _active_job(session) is not None:
+                return BUSY_JOB
+        if names_store.run_state()['state'] != 'idle':
+            return BUSY_NAMES
+        if recorder.active() or recorder.finishing():
+            return BUSY_RECORDING
+        return None
+
+    if reason := busy():
+        raise HTTPException(409, reason)
+    try:
+        guard = maintenance_coordinator.enter_maintenance(timeout_s=5)
+    except MaintenanceBusyError as exc:
+        raise HTTPException(409, ACTIVATION_BUSY) from exc
+    try:
+        if reason := busy():  # a job may have started before maintenance closed admission
+            raise HTTPException(409, reason)
+        result = identity_activation.activate()
+    except identity_activation.ActivationError as exc:
+        raise HTTPException(exc.status, exc.detail) from exc
+    finally:
+        guard.release()
+    if result['activated']:
+        names_store.request_run('links')
+    return result

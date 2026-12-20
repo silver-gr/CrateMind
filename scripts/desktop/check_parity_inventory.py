@@ -782,7 +782,18 @@ FOLLOWUP_ROUTES = [{
     ("GET", "/api/drop-learning", "test_the_status_writes_nothing"),
     ("POST", "/api/drop-learning/adopt", "test_adopt_takes_only_the_latest_proposal"),
     ("POST", "/api/drop-learning/revert", "test_revert_swaps_through_the_base"),
-)]
+)] + [{
+    # «Ενεργοποίηση» of «Πηγές» (api/identity.py, services/identity_activation.py): creates the identity library of a
+    # library that has none, under maintenance (outside RuntimeBoundary's operations), after a verified bundle in the
+    # backup folder; it reads the catalog, writes the new identity.sqlite and then active.json. Nothing is fetched,
+    # and no audio file, tag or djay file is opened.
+    "method": "POST",
+    "path": "/api/identity/activate",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "allow_shared",
+    "verification_owner": "identity_activation",
+    "oracle": "backend/tests/test_identity_activation.py::test_a_fresh_dataset_activates_and_the_sources_routes_answer",
+}]
 # Separately authorized changes to a captured route's desktop disposition. They
 # are applied to copies by effective_routes(); the historical capture keeps its
 # original classification.

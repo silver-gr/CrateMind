@@ -24,8 +24,13 @@ def test_export_all_tracks_is_explicit_and_excludes_missing(db):
     assert [track.id for track in _resolve_tracks(db, ExportRequest(all_tracks=True, track_ids=[a.id]))] == [a.id]
 
 
-def test_explicit_broken_identity_installation_stays_visible_and_read_errors_surface(client, tmp_path, monkeypatch):
-    monkeypatch.setenv('CRATEMIND_IDENTITY_DB_PATH', str(tmp_path / 'broken-explicit.sqlite'))
+def test_explicit_identity_path_counts_only_when_its_file_exists_and_read_errors_surface(client, tmp_path, monkeypatch):
+    explicit = tmp_path / 'broken-explicit.sqlite'
+    monkeypatch.setenv('CRATEMIND_IDENTITY_DB_PATH', str(explicit))
+    # A configured path without a file is a library without an identity library: «Πηγές» offers «Ενεργοποίηση».
+    assert client.get('/api/capabilities').json()['identity'] is False
+    assert client.get('/api/identity/summary').status_code == 503
+    explicit.touch()  # a file without the identity tables
     assert client.get('/api/capabilities').json()['identity'] is True
     assert client.get('/api/identity/summary').status_code == 503
 

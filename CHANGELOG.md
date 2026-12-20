@@ -6,6 +6,14 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **«Πηγές» for every library.** The page now opens even when your collection has no sources catalogue yet. It says what it is and offers «Ενεργοποίηση», which keeps a verified backup of the collection (shown in Settings as «Πριν από την ενεργοποίηση των Πηγών») and then builds the catalogue from your files, together with any SoundCloud matches and rejections you made before: a pair you rejected is never proposed again. No music file changes and nothing is fetched or sent. On a made-up library of 5,000 tracks it took 1.6 seconds. It is refused while a scan, an analysis, the names update or a recording runs, and an activation that stops half way leaves the collection as it was, so it can simply be started again. The page shows its lists right after, without a reload; the other source pages appear at the same time.
+
+---
+
 ## [1.2.0] - 2026-12-20 — CrateMind 1.2: hear a track in three passages, load the next one on its cue, an Auto Gain target, and designed covers for your set video
 
 You can now hear a new track in three short passages without loading a deck, and load the next track paused on the cue that brings its bass in on the playing track's exit. Auto Gain takes a target you choose, and starts louder than before. «Πακέτο για YouTube» opens for any recording and draws its cover in three styles, with your own pictures and loops. A set mix starts from the track you choose, and «Επεξεργασία μετάβασης» says whether a save will still reach the mix that is playing. The title bar gains back and forward arrows and one «Βοήθεια και Ρυθμίσεις» menu.

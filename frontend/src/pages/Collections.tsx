@@ -23,6 +23,8 @@ import { Input } from "../components/ui/input";
 import { SearchField } from "../components/ui/SearchField";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "../components/ui/select";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader } from "../components/ui/dialog";
+import { ActivateSources } from "../components/collections/ActivateSources";
+import { useCapabilities } from "../lib/capabilities";
 
 type Availability = { playable_local: number; remote_only: number; local_unavailable: number; unresolved?: number };
 type Collection = {
@@ -144,6 +146,8 @@ function CollectionListRow({
 
 export default function Collections() {
   const { play } = usePlayer();
+  // Without an identity library the page offers «Ενεργοποίηση» and reads nothing from /api/identity.
+  const { identity } = useCapabilities();
   const [sourceCount, setSourceCount] = useState<number | null>(null),
     [lineageCount, setLineageCount] = useState<number | null>(null);
   const [loadingTrack, setLoadingTrack] = useState<number | null>(null);
@@ -193,8 +197,8 @@ export default function Collections() {
     for (const count of [playable_local, remote_only, local_unavailable]) verifiedCount({ count });
     return result;
   }, [detailPath]);
-  const list = useVerifiedRead(readList, { key: listPath, delay: 180, revision });
-  const current = useVerifiedRead(readDetail, { key: detailPath, enabled: Boolean(selected), revision });
+  const list = useVerifiedRead(readList, { key: listPath, delay: 180, revision, enabled: identity });
+  const current = useVerifiedRead(readDetail, { key: detailPath, enabled: identity && Boolean(selected), revision });
   const { data: rows, state: listState, reload: reloadList } = list;
   const { data: detail, state: detailState, reload: reloadDetail } = current;
   const listLoading = listState === "loading";
@@ -268,6 +272,12 @@ export default function Collections() {
       .values(),
   );
   const changed = () => setRevision((value) => value + 1);
+  if (!identity) return (
+    <div className={PAGE_SHELL}>
+      <PageHeader icon={CloudDownload} title="Πηγές">Playlists και Likes, με την αρχική σειρά και τις πηγές τους.</PageHeader>
+      <div className={PAGE}><ActivateSources /></div>
+    </div>
+  );
   return (
     <div className={PAGE_SHELL}>
       <PageHeader

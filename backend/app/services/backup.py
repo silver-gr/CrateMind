@@ -325,7 +325,7 @@ def create_backup(
     paths must exist; an absent default sibling is the supported legacy mode.
     The root lock is held from staging through publish and prune. `timings`, if
     given, receives copy/verify/prune seconds. `origin` (what asked for the copy:
-    "launch", "upgrade", "conversion", "removal", "pre_restore") is written into a
+    "launch", "upgrade", "conversion", "removal", "pre_restore", "activation") is written into a
     new bundle's manifest for Settings' list; a reused bundle keeps its own.
     """
     root = Path(backup_dir).expanduser().resolve()

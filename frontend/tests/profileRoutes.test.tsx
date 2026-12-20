@@ -39,10 +39,11 @@ describe("therapy route policy", () => {
     expect(canAccessRoute(python, "/tag-cloud", "therapy")).toBe(true);
   });
 
-  test("identity routes stay capability-gated in both profiles", () => {
+  test("identity routes stay capability-gated in both profiles, «Πηγές» opens in both", () => {
     for (const profile of ["dj", "therapy"] as const) {
-      expect(canAccessRoute(desktop, "/collections", profile)).toBe(false);
-      expect(canAccessRoute(python, "/collections", profile)).toBe(true);
+      expect(canAccessRoute(desktop, "/unified", profile)).toBe(false);
+      expect(canAccessRoute(python, "/unified", profile)).toBe(true);
+      expect(canAccessRoute(desktop, "/collections", profile)).toBe(true);
     }
   });
 

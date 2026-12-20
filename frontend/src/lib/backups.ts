@@ -2,7 +2,7 @@
 // services/restore.py). Everything the user reads about a restore is written here.
 
 /** What asked for a copy, as the bundle's manifest records it; null when it cannot be told (an older bundle). */
-export type BackupOrigin = "launch" | "upgrade" | "conversion" | "removal" | "pre_restore";
+export type BackupOrigin = "launch" | "upgrade" | "conversion" | "removal" | "pre_restore" | "activation";
 
 export type BackupBundle = {
   name: string;
@@ -52,6 +52,7 @@ const ORIGIN_LABEL: Record<BackupOrigin, string> = {
   conversion: "Πριν από μετατροπή παλιών πεδίων",
   removal: "Πριν από αφαίρεση tracks",
   pre_restore: "Πριν από επαναφορά",
+  activation: "Πριν από την ενεργοποίηση των Πηγών",
 };
 
 /** The causes this file has words for; the backend's list is `ORIGINS` in services/restore.py. */
