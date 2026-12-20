@@ -73,7 +73,7 @@ describe("the version beside the top bar's wordmark", () => {
     expect(WORDMARK_VERSION_PARTS).toEqual(versionParts(WORDMARK_VERSION));
   });
 
-  test("stands beside the large wordmark only, as bold mono text in one colour with no box", () => {
+  test("stands beside the large wordmark only, in the word's own font and spacing, one colour, no box", () => {
     const bar = readFileSync(path.join(root, "src/components/layout/TopBar.tsx"), "utf8");
     const large = bar.indexOf('data-wordmark-size="large"');
     const small = bar.indexOf('data-wordmark-size="small"');
@@ -87,7 +87,9 @@ describe("the version beside the top bar's wordmark", () => {
     // The owner, 2026-12-07 evening: "bold like the wordmark (a little less) and one color, not bordered outlines".
     const css = readFileSync(path.join(root, "src/index.css"), "utf8");
     const rule = css.slice(css.indexOf(".cm-wordmark-version {"), css.indexOf(".cm-wordmark-version-tag {"));
-    expect(rule).toContain("font: 700 20px/1 var(--font-mono);");
+    // The owner, 2026-12-20: the mono was "too wide and aery compared to the wordmark", so the word's font and tracking.
+    expect(rule).toContain('font: 700 20px/1 "Geist Variable", var(--font-sans); letter-spacing: -0.02em;');
+    expect(css).toMatch(/\.cm-wordmark \{[^}]*letter-spacing: -0\.02em;/);
     expect(rule).toContain("color: var(--cm-violet);");
     expect(rule).not.toMatch(/border|background|gradient/);
   });

@@ -25,7 +25,7 @@ describe("the top bar names the connected controller", () => {
     const bar = read("components/layout/TopBar.tsx");
     expect(bar).toContain("const name = controllerStatusName(useMidiConnected(), useControllerDevice());");
     expect(bar).toContain('{name ? <>{name.short}{name.rest && <span className={tiers.full}>{name.rest}</span>}</> : "Κανένα controller"}');
-    expect(bar).toContain('const CONTROLLER_TIERS = { chip: "@max-[900px]/topbar:hidden", name: "@max-[1765px]/topbar:sr-only", full: "@max-[1820px]/topbar:sr-only" } as const;');
+    expect(bar).toContain('const CONTROLLER_TIERS = { chip: "@max-[960px]/topbar:hidden", name: "@max-[1800px]/topbar:sr-only", full: "@max-[1870px]/topbar:sr-only" } as const;');
   });
 });
 

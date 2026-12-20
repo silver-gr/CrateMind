@@ -188,23 +188,27 @@ function useClock(): string {
  * the full name; on Windows at least 50 px are left). Each piece gives way once and never comes back in a narrower window. The other hosts have more
  * room on the left and use the same points.
  */
-export const WORDMARK_TIERS = { large: "@max-[1530px]/topbar:hidden", small: "hidden text-base @max-[1530px]/topbar:block", any: "@max-[1040px]/topbar:hidden" } as const;
-const CONTROLLER_TIERS = { chip: "@max-[900px]/topbar:hidden", name: "@max-[1765px]/topbar:sr-only", full: "@max-[1820px]/topbar:sr-only" } as const;
+export const WORDMARK_TIERS = { large: "@max-[1580px]/topbar:hidden", small: "hidden text-base @max-[1580px]/topbar:block", any: "@max-[1145px]/topbar:hidden" } as const;
+const CONTROLLER_TIERS = { chip: "@max-[960px]/topbar:hidden", name: "@max-[1800px]/topbar:sr-only", full: "@max-[1870px]/topbar:sr-only" } as const;
 /** While the update chip shows, the controller status is its icon alone, and goes under a 1,040 px bar (the plan's rule). */
 const CONTROLLER_TIERS_UPDATE = { chip: "@max-[1040px]/topbar:hidden", name: "sr-only", full: "sr-only" } as const;
+/** «Ανάλυση» of the waiting chip, which is narrower than a job chip, so the tiers above hold beside it too. */
+export const WAITING_WORD = "@max-[1120px]/topbar:hidden";
+/** A job chip's word. A paused one («41% · παύση») is 60 px wider, so its word shows only where everything has room. */
+export const JOB_WORD = { running: "@max-[1500px]/topbar:hidden", paused: "@max-[2200px]/topbar:hidden" } as const;
 /**
- * While «Ανάλυση · μόνο νέα» stands in the job chips' place (tracks wait for an analysis). Its full label is wider than
- * a job chip (WAITING_CHIP_PX against the 134 px the tiers above were measured with), and it is an action where the
- * controller's name is only a status, so while it shows the large wordmark and the controller's name give way earlier,
- * by twice the difference (the left group and the status meet in the bar's left half), and the label itself shortens
- * to «Ανάλυση» and then to its icon in a narrower bar. Container widths, as above.
+ * With two decks «Προβολή decks» (three buttons, 99 px and a gap) stands between the wordmark and the chips, so all of the
+ * left gives way earlier: the wordmark, the controller status, then the buttons themselves (Settings › «Decks» has them
+ * too). The update chip uses one set of points for both hosts; Windows has more room on the left.
  */
-export const WAITING_TIERS = {
-  wordmark: { large: "@max-[1610px]/topbar:hidden", small: "hidden text-base @max-[1610px]/topbar:block", any: "@max-[1040px]/topbar:hidden" },
-  controller: { chip: "@max-[900px]/topbar:hidden", name: "@max-[1860px]/topbar:sr-only", full: "@max-[1900px]/topbar:sr-only" },
-  /** « · μόνο νέα», then «Ανάλυση». */
-  more: "@max-[1300px]/topbar:hidden",
-  word: "@max-[1120px]/topbar:hidden",
+export const DECK_TIERS = {
+  wordmark: { large: "@max-[1830px]/topbar:hidden", small: "hidden text-base @max-[1830px]/topbar:block", any: "@max-[1440px]/topbar:hidden" },
+  controller: { chip: "@max-[1240px]/topbar:hidden", name: "@max-[1980px]/topbar:sr-only", full: "@max-[2120px]/topbar:sr-only" },
+  views: "@max-[1155px]/topbar:hidden",
+  update: {
+    available: { full: "@max-[1500px]/topbar:hidden", short: "hidden @max-[1500px]/topbar:inline" },
+    downloading: { full: "@max-[1340px]/topbar:hidden", short: "hidden @max-[1340px]/topbar:inline" },
+  },
 } as const;
 
 /**
@@ -214,7 +218,7 @@ export const WAITING_TIERS = {
  */
 export const UPDATE_TIERS = {
   mac: {
-    available: { full: "@max-[1200px]/topbar:hidden", short: "hidden @max-[1200px]/topbar:inline" },
+    available: { full: "@max-[1295px]/topbar:hidden", short: "hidden @max-[1295px]/topbar:inline" },
     downloading: { full: "@max-[1100px]/topbar:hidden", short: "hidden @max-[1100px]/topbar:inline" },
   },
   windows: {
@@ -231,31 +235,29 @@ export const AUTOMIX_WORD = "@max-[1250px]/topbar:hidden";
  * The right group's items (the owner, 2026-12-08: "have them always show, unless they go over vols/rec"): what shows is
  * decided by the room really left between the centre cluster (the meter's button, «LIM» / «MAX», and REC, whose box grows
  * while a set records) and the bar's right end, never by fixed widths. Left to right since 2026-12-11 (the owner's):
- * the update chip when a job shows, «Προβολή decks», «Αναζήτηση», «Βοήθεια και Ρυθμίσεις», «Επιλογή φόντου», the clock
- * in full screen, then the split and right panel buttons. They give way in this order: the
+ * the update chip when a job shows, «Αναζήτηση», «Βοήθεια και Ρυθμίσεις», «Επιλογή φόντου», the clock in full screen, then the split and right panel buttons. They give way in this order: the
  * clock (information, not a control), «Αναζήτηση» (the nav bar and ⌘K hold it), «Επιλογή φόντου»,
- * then «Βοήθεια και Ρυθμίσεις», «Προβολή decks» and the update chip. The panel buttons never go; on Windows the page's two move to the left buttons when even they would
+ * then «Βοήθεια και Ρυθμίσεις» and the update chip. The panel buttons never go; on Windows the page's two move to the left buttons when even they would
  * reach REC (a press there would arm REC's stop), and stay on the right while they fit. The widths are the bar's own:
  * 28 px icon buttons (30 until 2026-12-10), 7.5 px gaps, the clock's text and its 5 px margin on each side. `room` is
  * the right end less REC's right edge and the 12 px the bar keeps between groups. `clock` 0: no clock is shown.
  */
 export const RIGHT_GROUP = { icon: 28, gap: 7.5, clockMargin: 5, clearance: 12 } as const;
-export const DECK_VIEW_WIDTH = 3 * RIGHT_GROUP.icon + 2 * RIGHT_GROUP.gap;
 /** `split`: the Library's «Ενεργό set δίπλα στα Αρχεία» button, which stands right before the right panel's and moves with it. */
-export type RightGroupInput = { room: number; panel: boolean; clock: number; update: number; windows: boolean; split?: boolean; deckView?: boolean };
-export type RightGroup = { panelRight: boolean; search: boolean; help: boolean; background: boolean; clock: boolean; update: boolean; deckView: boolean };
-export const RIGHT_GROUP_ALL: RightGroup = { panelRight: true, search: true, help: true, background: true, clock: true, update: true, deckView: true };
-const RIGHT_GROUP_KEYS = ["panelRight", "search", "help", "background", "clock", "update", "deckView"] as const;
+export type RightGroupInput = { room: number; panel: boolean; clock: number; update: number; windows: boolean; split?: boolean };
+export type RightGroup = { panelRight: boolean; search: boolean; help: boolean; background: boolean; clock: boolean; update: boolean };
+export const RIGHT_GROUP_ALL: RightGroup = { panelRight: true, search: true, help: true, background: true, clock: true, update: true };
+const RIGHT_GROUP_KEYS = ["panelRight", "search", "help", "background", "clock", "update"] as const;
 
-export function rightGroupWidth(group: RightGroup, { panel, clock, split, update, deckView }: Omit<RightGroupInput, "room" | "windows">): number {
-  const widths = [group.update && update > 0 && update, group.deckView && deckView && DECK_VIEW_WIDTH, group.search && RIGHT_GROUP.icon, group.help && RIGHT_GROUP.icon, group.background && RIGHT_GROUP.icon,
+export function rightGroupWidth(group: RightGroup, { panel, clock, split, update }: Omit<RightGroupInput, "room" | "windows">): number {
+  const widths = [group.update && update > 0 && update, group.search && RIGHT_GROUP.icon, group.help && RIGHT_GROUP.icon, group.background && RIGHT_GROUP.icon,
     group.clock && clock > 0 && clock + 2 * RIGHT_GROUP.clockMargin, split && group.panelRight && RIGHT_GROUP.icon, panel && group.panelRight && RIGHT_GROUP.icon].filter((w): w is number => typeof w === "number");
   return widths.reduce((sum, w) => sum + w, 0) + Math.max(0, widths.length - 1) * RIGHT_GROUP.gap;
 }
 
 export function rightGroup(input: RightGroupInput): RightGroup {
-  const steps: RightGroup[] = [{ ...RIGHT_GROUP_ALL, update: input.update > 0, deckView: Boolean(input.deckView) }];
-  for (const key of ["clock", "search", "background", "help", "deckView", "update"] as const) steps.push({ ...steps[steps.length - 1], [key]: false });
+  const steps: RightGroup[] = [{ ...RIGHT_GROUP_ALL, update: input.update > 0 }];
+  for (const key of ["clock", "search", "background", "help", "update"] as const) steps.push({ ...steps[steps.length - 1], [key]: false });
   if (input.windows && (input.panel || input.split)) steps.push({ ...steps[steps.length - 1], panelRight: false });
   return steps.find(step => rightGroupWidth(step, input) <= input.room) ?? steps[steps.length - 1];
 }
@@ -272,7 +274,7 @@ export function rightGroup(input: RightGroupInput): RightGroup {
  */
 function useRightGroup(content: RefObject<HTMLDivElement | null>, centre: RefObject<HTMLDivElement | null>,
   rec: RefObject<HTMLDivElement | null>, clockEl: RefObject<HTMLSpanElement | null>,
-  { panel, windows, split, clock, deckView }: { panel: boolean; windows: boolean; split: boolean; clock: boolean; deckView: boolean }) {
+  { panel, windows, split, clock }: { panel: boolean; windows: boolean; split: boolean; clock: boolean }) {
   const [group, setGroup] = useState<RightGroup>(RIGHT_GROUP_ALL);
   const clockWidth = useRef(0);
   const updateEl = useRef<HTMLButtonElement | null>(null);
@@ -297,7 +299,7 @@ function useRightGroup(content: RefObject<HTMLDivElement | null>, centre: RefObj
     if (inRow && windows && panel && !group.panelRight) room += RIGHT_GROUP.icon + RIGHT_GROUP.gap;
     if (inRow && windows && split && !group.panelRight) room += RIGHT_GROUP.icon + RIGHT_GROUP.gap;
     const next = rightGroup({
-      room, clock: clock ? clockWidth.current : 0, update: updateEl.current ? updateWidth.current : 0, panel, windows, split, deckView,
+      room, clock: clock ? clockWidth.current : 0, update: updateEl.current ? updateWidth.current : 0, panel, windows, split,
     });
     setGroup(now => (RIGHT_GROUP_KEYS.every(key => now[key] === next[key]) ? now : next));
   };
@@ -316,10 +318,10 @@ function useRightGroup(content: RefObject<HTMLDivElement | null>, centre: RefObj
 }
 
 /** Plain text that ignores the pointer, so it drags the window like the empty strip. */
-function ControllerStatus({ update, waiting = false }: { update: boolean; waiting?: boolean }) {
+function ControllerStatus({ update, decks }: { update: boolean; decks: boolean }) {
   const name = controllerStatusName(useMidiConnected(), useControllerDevice());
   const connected = name !== null;
-  const tiers = update ? CONTROLLER_TIERS_UPDATE : waiting ? WAITING_TIERS.controller : CONTROLLER_TIERS;
+  const tiers = update ? CONTROLLER_TIERS_UPDATE : decks ? DECK_TIERS.controller : CONTROLLER_TIERS;
   return (
     <div className={cn(barChip, "pointer-events-none border-transparent px-1 dark:border-transparent", tiers.chip)}>
       <DjController aria-hidden className={cn("size-4", connected ? "text-cm-cyan" : "text-cm-faint")} />
@@ -344,7 +346,7 @@ export function AnalysisChip({ state }: { state: AnalysisState }) {
       data-waiting={state.waiting || undefined}
       className={cn(barChip, "hover:text-cm-text")}>
       <StatusMark size={15} status="running" progress={state.percent / 100} srText="" className={state.waiting ? "text-cm-muted" : undefined} />
-      <span className="@max-[1500px]/topbar:hidden">Ανάλυση</span>
+      <span className={state.waiting ? JOB_WORD.paused : JOB_WORD.running}>Ανάλυση</span>
       <span className={cn("whitespace-nowrap font-mono tabular-nums", state.waiting ? "text-cm-muted" : "text-cm-text")}>{value}</span>
     </button>
     </Tip>
@@ -354,20 +356,21 @@ export function AnalysisChip({ state }: { state: AnalysisState }) {
 export const ANALYZE_NEW = "Ανάλυση · μόνο νέα";
 
 /**
- * Tracks wait for an analysis and no job runs: «Ανάλυση · μόνο νέα» in the job chips' place, with the waveform icon the
- * same button has in Settings (the owner, 2026-12-11: a button in the title bar, where the analysis shows, in place of the
- * line the Library had; the count is its tooltip). A press starts the analysis, whose chip then takes this place.
+ * Tracks wait for an analysis and no job runs: «Ανάλυση» in the job chips' place, with the waveform icon the same button
+ * has in Settings (the owner, 2026-12-11: a button in the title bar, where the analysis shows, in place of the line the
+ * Library had). The word is faint, and that the run takes only the new ones is said by the tooltip with the count (the
+ * owner, 2026-12-20). A press starts the analysis, whose chip then takes this place.
  */
 export function AnalysisWaitingChip({ text }: { text: string }) {
   const [starting, setStarting] = useState(false);
   const glyph = useIconPlay();
   return (
-    <Tip side="bottom" text={text}>
+    <Tip side="bottom" text={`Μόνο νέα. ${text}`}>
       <button type="button" data-tour="analysis-waiting" aria-label={`${ANALYZE_NEW}. ${text}`} disabled={starting} {...glyph.hover}
         onClick={() => { glyph.play(); setStarting(true); void analyzeWaiting().finally(() => setStarting(false)); }}
         className={cn(barChip, "cursor-pointer text-cm-text hover:border-cm-cyan/50 hover:bg-cm-contrast/10 dark:hover:border-cm-cyan/50 disabled:cursor-default disabled:opacity-60")}>
         <BarIcon ref={glyph.icon} icon={AudioWaveform} className="size-4 shrink-0 text-cm-cyan" />
-        <span className={cn("whitespace-nowrap", WAITING_TIERS.word)}>Ανάλυση<span className={WAITING_TIERS.more}> · μόνο νέα</span></span>
+        <span className={cn("whitespace-nowrap opacity-50", WAITING_WORD)}>Ανάλυση</span>
       </button>
     </Tip>
   );
@@ -384,7 +387,7 @@ export function ScanChip({ state }: { state: ScanState }) {
       data-waiting={state.waiting || undefined}
       className={cn(barChip, "hover:text-cm-text")}>
       <StatusMark size={15} status="running" progress={state.percent === null ? null : state.percent / 100} srText="" className={state.waiting ? "text-cm-muted" : undefined} />
-      <span className="@max-[1500px]/topbar:hidden">Σάρωση</span>
+      <span className={state.waiting ? JOB_WORD.paused : JOB_WORD.running}>Σάρωση</span>
       <span className={cn("whitespace-nowrap font-mono tabular-nums", state.waiting ? "text-cm-muted" : "text-cm-text")}>{value}</span>
     </button>
     </Tip>
@@ -392,14 +395,14 @@ export function ScanChip({ state }: { state: ScanState }) {
 }
 
 /** The right-hand chip always shows the short label and can be measured even when there is no room in the row. */
-export function UpdateChip({ state, windows = false, short = false, hidden = false, measureRef }: {
-  state: UpdateState; windows?: boolean; short?: boolean; hidden?: boolean; measureRef?: (el: HTMLButtonElement | null) => void;
+export function UpdateChip({ state, windows = false, decks = false, short = false, hidden = false, measureRef }: {
+  state: UpdateState; windows?: boolean; decks?: boolean; short?: boolean; hidden?: boolean; measureRef?: (el: HTMLButtonElement | null) => void;
 }) {
   const glyph = useIconPlay();
   const text = updateChipText(state);
   if (!text) return null;
   const downloading = state.phase === "downloading";
-  const tiers = UPDATE_TIERS[windows ? "windows" : "mac"][downloading ? "downloading" : "available"];
+  const tiers = (decks ? DECK_TIERS.update : UPDATE_TIERS[windows ? "windows" : "mac"])[downloading ? "downloading" : "available"];
   return (
     <Tip side="bottom" text={text.tip} off={hidden}>
       <button type="button" ref={measureRef} data-update-chip={state.phase} aria-label={text.label}
@@ -498,7 +501,7 @@ export function watchWordmarkGlint(word: HTMLElement | null): (() => void) | und
  * tech. The layer ignores the pointer except on its buttons, so every empty stretch still drags the window and a double-click
  * still zooms it. Left: back and forward and, on a page with a left panel, that panel's button; then the wordmark (or
  * the update chip) and a running analysis or scan, or «Ανάλυση · μόνο νέα» while tracks wait for one. Centre, on the window's centre line: «Ένταση ακρόασης» with the master
- * meter, the controller status to its left, and REC to its right. Right: the update chip when a job shows, «Προβολή decks»,
+ * meter, the controller status to its left, and REC to its right. Right: the update chip when a job shows,
  * «Αναζήτηση», «Βοήθεια και Ρυθμίσεις», «Επιλογή φόντου», the clock
  * in full screen, then the page's panel buttons (on Windows they stand after the left buttons when they would reach REC, `rightGroup`). The
  * three panel buttons never drop out as the window narrows: a hidden panel takes no room, so they are how it comes back. The corners stay clear for the macOS traffic lights (windowed) and
@@ -537,7 +540,7 @@ export default function TopBar() {
   const waiting = analysis === null && scan === null && runningJob === null ? pendingText : null;
   const job = analysis !== null || scan !== null || waiting !== null;
   const updateLeft = updating && !job;
-  const wordmark = waiting !== null ? WAITING_TIERS.wordmark : WORDMARK_TIERS;
+  const wordmark = twoDeck ? DECK_TIERS.wordmark : WORDMARK_TIERS;
   const clock = useClock();
   const [reduceMotion] = usePref("reduceMotion");
   const word = useRef<HTMLDivElement>(null);
@@ -551,7 +554,7 @@ export default function TopBar() {
   // The clock only while the window fills the screen (the owner, 2026-12-11: "only show it when window is full-screened"),
   // where the system's own clock is out of sight. The Mac shell marks that; Windows and the web runner have no mark.
   const fullscreen = host === "fullscreen";
-  const { group: right, updateRef } = useRightGroup(content, centre, rec, clockEl, { panel: rightPanel, windows, split: splitPanel, clock: fullscreen, deckView: twoDeck });
+  const { group: right, updateRef } = useRightGroup(content, centre, rec, clockEl, { panel: rightPanel, windows, split: splitPanel, clock: fullscreen });
   return (
     <div data-top-bar className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[var(--cm-titlebar-height)] select-none">
       {/* The bar's content is laid out at its real size: 1.25 times the old 32 px strip's, through Tailwind's spacing unit
@@ -605,7 +608,9 @@ export default function TopBar() {
         </div>
         {/* Always mounted and empty until a phase shows: a live region that arrives filled is usually not announced. */}
         <span role="status" data-update-announce className="sr-only">{updateAnnouncement(update)}</span>
-        {updateLeft && update && <UpdateChip state={update} windows={windows} />}
+        {/* «Προβολή decks», between the wordmark and the chips (the owner, 2026-12-20: the right side was bloated). */}
+        <DeckViewToggles className={DECK_TIERS.views} />
+        {updateLeft && update && <UpdateChip state={update} windows={windows} decks={twoDeck} />}
         {waiting !== null && <AnalysisWaitingChip text={waiting} />}
         {analysis !== null && <AnalysisChip state={analysis} />}
         {scan !== null && <ScanChip state={scan} />}
@@ -614,7 +619,7 @@ export default function TopBar() {
             {/* The controller status, left of the meter (the owner, 2026-12-04; right of REC before): both are placed
                 beside the meter's box, so the meter stays on the centre line whatever their widths. */}
             <div className="absolute inset-y-0 right-full mr-3 flex items-center">
-              {desktop && <ControllerStatus update={updateLeft} waiting={waiting !== null} />}
+              {desktop && <ControllerStatus update={updateLeft} decks={twoDeck} />}
             </div>
             <LoudnessBarButton outside={outside} />
             {/* «Automix» (a fixed width), then REC, which grows to the right, so neither the meter nor «Automix» moves.
@@ -626,15 +631,14 @@ export default function TopBar() {
             </div>
           </div>
         </div>
-        {/* Right, ending at the window's edge: the update chip when a job shows, «Προβολή decks», «Αναζήτηση»,
+        {/* Right, ending at the window's edge: the update chip when a job shows, «Αναζήτηση»,
             «Βοήθεια και Ρυθμίσεις», «Επιλογή φόντου», the clock in full screen, then the split and right panel buttons (on Windows
             they move to the left buttons when they would reach REC). They show
             whenever they fit beside what the centre really holds (the meter, «MAX», REC idle or recording, «Σίγουρα;»),
             measured by `useRightGroup`; when they do not, the clock goes first, then the search, the
-            background, the help menu, «Προβολή decks» and the update chip. */}
+            background, the help menu and the update chip. */}
         <div className="ml-auto flex items-center gap-1.5">
           {updating && job && update && <UpdateChip state={update} short hidden={!right.update} measureRef={updateRef} />}
-          <DeckViewToggles className={right.deckView ? undefined : "hidden"} />
           <SearchBarButton className={right.search ? undefined : "hidden"} />
           <HelpBarButton className={right.help ? undefined : "hidden"} />
           <BackgroundSettingsButton className={right.background ? undefined : "hidden"} />

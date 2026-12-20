@@ -9,10 +9,10 @@ mock.module("../src/lib/audio/master-tap.worklet.js?worker&url", () => ({ defaul
 mock.module("../src/lib/audio/masterTap.worker.ts?worker&url", () => ({ default: "/test/masterTap.worker.js" }));
 (globalThis as { __MAXIMIZER__?: boolean }).__MAXIMIZER__ = true;
 mock.module("virtual:maximizer-engine", () => ({ loadMaximizer: async () => new ArrayBuffer(8), createMaximizer: () => { throw new Error("not stubbed"); } }));
-const { ANALYSIS_DECK_PAUSE, ANALYZE_NEW, AnalysisChip, AnalysisWaitingChip, WAITING_TIERS, WORDMARK_TIERS, analysisChipText, analysisPercent, analysisState, clockText, DECK_VIEW_WIDTH, RIGHT_GROUP, RIGHT_GROUP_ALL, rightGroup, rightGroupWidth, UpdateChip, UPDATE_STATIC, UPDATE_TIERS } = await import("../src/components/layout/TopBar");
+const { ANALYSIS_DECK_PAUSE, ANALYZE_NEW, AnalysisChip, AnalysisWaitingChip, DECK_TIERS, JOB_WORD, WAITING_WORD, WORDMARK_TIERS, analysisChipText, analysisPercent, analysisState, clockText, RIGHT_GROUP, RIGHT_GROUP_ALL, rightGroup, rightGroupWidth, UpdateChip, UPDATE_STATIC, UPDATE_TIERS } = await import("../src/components/layout/TopBar");
 /** A right group with only the named items showing. */
 const only = (...on: Array<keyof typeof RIGHT_GROUP_ALL>) =>
-  ({ panelRight: false, search: false, help: false, background: false, clock: false, update: false, deckView: false, ...Object.fromEntries(on.map(key => [key, true])) }) as typeof RIGHT_GROUP_ALL;
+  ({ panelRight: false, search: false, help: false, background: false, clock: false, update: false, ...Object.fromEntries(on.map(key => [key, true])) }) as typeof RIGHT_GROUP_ALL;
 
 const { updateAnnouncement } = await import("../src/lib/appUpdate");
 const { loudnessTip } = await import("../src/components/layout/AppearanceControls");
@@ -42,32 +42,48 @@ describe("top bar readouts", () => {
     expect(bar).toContain("{analysis !== null && <AnalysisChip state={analysis} />}"); // gone with the job
     for (const status of ["done", "failed", "cancelled"]) expect(bar).not.toContain(`status="${status}"`);
   });
-  test("«Ανάλυση · μόνο νέα» stands in the job chips' place while tracks wait: an icon, the label, the count as its tooltip", () => {
+  test("«Ανάλυση» stands in the job chips' place while tracks wait: an icon, a faint word, and the rest as its tooltip", () => {
     const text = "Περιμένουν ανάλυση: 3.959 κομμάτια με ελλιπή ή παλιότερη ανάλυση.";
     const chip = renderToString(createElement(AnalysisWaitingChip, { text }));
     expect(chip).toContain('data-tour="analysis-waiting"');
-    expect(chip).toContain(`data-tip="${text}"`);                       // the details are the tooltip (the owner, 2026-12-11)
+    // The owner, 2026-12-20: «μόνο νέα» leaves the button for the tooltip, and the word is half as strong.
+    expect(chip).toContain(`data-tip="Μόνο νέα. ${text}"`);
     expect(chip).toContain(`aria-label="${ANALYZE_NEW}. ${text}"`);
-    expect(chip).toMatch(/<svg[^>]*class="[^"]*size-4 shrink-0 text-cm-cyan/);
-    // The label shortens to «Ανάλυση» and then to the icon in a narrower bar; the tiers are container widths.
-    expect(chip.replace(/<!-- -->/g, "")).toContain(`<span class="whitespace-nowrap ${WAITING_TIERS.word}">Ανάλυση<span class="${WAITING_TIERS.more}"> · μόνο νέα</span></span>`);
     expect(ANALYZE_NEW).toBe("Ανάλυση · μόνο νέα");
+    expect(chip).toContain(`<span class="whitespace-nowrap opacity-50 ${WAITING_WORD}">Ανάλυση</span>`);
+    expect(chip).toMatch(/<svg[^>]*class="[^"]*size-4 shrink-0 text-cm-cyan/);
     const bar = read("../src/components/layout/TopBar.tsx");
     const row = bar.slice(bar.indexOf("data-top-bar-wordmark"));
     expect(row.indexOf("{waiting !== null && <AnalysisWaitingChip text={waiting} />}")).toBeGreaterThan(-1);
     expect(row.indexOf("{waiting !== null && <AnalysisWaitingChip text={waiting} />}")).toBeLessThan(row.indexOf("{analysis !== null && <AnalysisChip state={analysis} />}"));
-    // While it shows, the large wordmark and the controller's name give way earlier than beside a job chip, never later.
-    const px = (tier: string) => Number(tier.match(/@max-\[(\d+)px\]/)![1]);
-    expect(px(WAITING_TIERS.wordmark.large)).toBeGreaterThan(px(WORDMARK_TIERS.large));
-    expect(px(WAITING_TIERS.wordmark.small)).toBe(px(WAITING_TIERS.wordmark.large));
-    expect(WAITING_TIERS.wordmark.any).toBe(WORDMARK_TIERS.any);
-    expect(px(WAITING_TIERS.controller.name)).toBeGreaterThan(1765);
-    expect(px(WAITING_TIERS.controller.full)).toBeGreaterThan(px(WAITING_TIERS.controller.name));
-    expect(px(WAITING_TIERS.more)).toBeGreaterThan(px(WAITING_TIERS.word));
-    expect(bar).toContain("const wordmark = waiting !== null ? WAITING_TIERS.wordmark : WORDMARK_TIERS;");
-    expect(bar).toContain("waiting ? WAITING_TIERS.controller : CONTROLLER_TIERS;");
     // It counts as a chip in the job chips' place for the update chip's tiers.
     expect(bar).toContain("const job = analysis !== null || scan !== null || waiting !== null;");
+  });
+  test("a job that waits for the decks is wider («· παύση»), so its word needs a wider bar", () => {
+    const word = (waiting: boolean) => renderToString(createElement(AnalysisChip, { state: { percent: 41, waiting } }));
+    expect(word(false)).toContain(`<span class="${JOB_WORD.running}">Ανάλυση</span>`);
+    expect(word(true)).toContain(`<span class="${JOB_WORD.paused}">Ανάλυση</span>`);
+  });
+  test("«Προβολή decks» stands between the wordmark and the chips, and with it the left gives way earlier", () => {
+    const bar = read("../src/components/layout/TopBar.tsx");
+    const row = bar.slice(bar.indexOf("<div data-top-bar-content"));
+    const marks = ["<HistoryButtons />", '<PagePanelBarToggle side="left" />', "data-top-bar-wordmark", "<DeckViewToggles className={DECK_TIERS.views} />",
+      "{updateLeft && update &&", "{waiting !== null &&", "<div ref={centre}"].map(mark => row.indexOf(mark));
+    expect(marks.every(at => at > -1)).toBe(true);
+    expect([...marks].sort((x, y) => x - y)).toEqual(marks);
+    expect(bar.match(/<DeckViewToggles/g)).toHaveLength(1);
+    const px = (tier: string) => Number(tier.match(/@max-\[(\d+)px\]/)![1]);
+    expect(px(DECK_TIERS.wordmark.large)).toBeGreaterThan(px(WORDMARK_TIERS.large));
+    expect(px(DECK_TIERS.wordmark.any)).toBeGreaterThan(px(WORDMARK_TIERS.any));
+    for (const phase of ["available", "downloading"] as const) {
+      expect(px(DECK_TIERS.update[phase].full)).toBeGreaterThan(px(UPDATE_TIERS.mac[phase].full));
+      expect(DECK_TIERS.update[phase].short).toBe(`hidden ${DECK_TIERS.update[phase].full.replace(":hidden", ":inline")}`);
+    }
+    // The decoration goes first, then the status, then the buttons, which Settings has too.
+    expect(px(DECK_TIERS.wordmark.any)).toBeGreaterThan(px(DECK_TIERS.controller.chip));
+    expect(px(DECK_TIERS.controller.chip)).toBeGreaterThan(px(DECK_TIERS.views));
+    expect(bar).toContain("const wordmark = twoDeck ? DECK_TIERS.wordmark : WORDMARK_TIERS;");
+    expect(bar).toContain("decks ? DECK_TIERS.controller : CONTROLLER_TIERS;");
   });
   test("the volume button says it opens a panel: a chevron, the pointer's hand, cyan under the pointer and while open, and a tooltip that names what is on", () => {
     const controls = read("../src/components/layout/AppearanceControls.tsx");
@@ -158,14 +174,13 @@ describe("the bar over the title strip", () => {
     expect(pwa).toMatch(/\[data-top-bar\] \{\s*top: calc\(env\(titlebar-area-y, 0px\) \+ env\(titlebar-area-height, 0px\)\);/);
     expect(bar).toContain("data-top-bar");
   });
-  test("right of the centre: update, deck views, search, help, background, the clock, then every panel button at the edge", () => {
+  test("right of the centre: update, search, help, background, the clock, then every panel button at the edge", () => {
     const right = bar.slice(bar.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.length).toBeLessThan(bar.length);
     // Read from the window's edge inwards: the panel buttons, the clock, the background, the help menu (in the theme
-    // button's place since 2026-12-18), the search, then the deck views and the update chip.
+    // button's place since 2026-12-18), the search, then the update chip.
     const order = [
       '<UpdateChip state={update} short hidden={!right.update} measureRef={updateRef} />',
-      '<DeckViewToggles className={right.deckView ? undefined : "hidden"} />',
       '<SearchBarButton className={right.search ? undefined : "hidden"} />',
       '<HelpBarButton className={right.help ? undefined : "hidden"} />',
       '<BackgroundSettingsButton className={right.background ? undefined : "hidden"} />',
@@ -215,7 +230,7 @@ describe("the bar over the title strip", () => {
     const full = rightGroupWidth(RIGHT_GROUP_ALL, base);
     // Search, help, background and the panel button; the clock with its two margins.
     expect(full).toBe(28 * 4 + 70 + 4 * 7.5);
-    expect(rightGroup({ ...base, room: full })).toEqual({ ...RIGHT_GROUP_ALL, update: false, deckView: false });
+    expect(rightGroup({ ...base, room: full })).toEqual({ ...RIGHT_GROUP_ALL, update: false });
     expect(rightGroup({ ...base, room: full - 1 })).toEqual(only("panelRight", "search", "background", "help"));
     expect(rightGroup({ ...base, room: 134.5 })).toEqual(only("panelRight", "search", "background", "help"));
     expect(rightGroup({ ...base, room: 134 })).toEqual(only("panelRight", "background", "help"));
@@ -225,7 +240,7 @@ describe("the bar over the title strip", () => {
     expect(rightGroup({ ...base, room: 63 })).toEqual(only("panelRight"));
     // Outside full screen no clock is drawn, so it takes no room.
     expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, clock: 0 })).toBe(134.5);
-    expect(rightGroup({ ...base, clock: 0, room: 134.5 })).toEqual({ ...RIGHT_GROUP_ALL, update: false, deckView: false });
+    expect(rightGroup({ ...base, clock: 0, room: 134.5 })).toEqual({ ...RIGHT_GROUP_ALL, update: false });
     // The panel button never goes, off Windows, even with no room at all.
     expect(rightGroup({ ...base, room: -200 })).toEqual(only("panelRight"));
     // On Windows it moves to the left buttons only when even it would reach REC.
@@ -239,36 +254,24 @@ describe("the bar over the title strip", () => {
     const base = { panel: true, clock: 60, windows: true, update: 88 };
     const full = rightGroupWidth(RIGHT_GROUP_ALL, base);
     expect(full).toBe(28 * 4 + 70 + 88 + 5 * 7.5);
-    expect(rightGroup({ ...base, room: full })).toEqual({ ...RIGHT_GROUP_ALL, deckView: false });
-    expect(rightGroup({ ...base, room: full - 1 })).toEqual({ ...RIGHT_GROUP_ALL, clock: false, deckView: false });
+    expect(rightGroup({ ...base, room: full })).toEqual(RIGHT_GROUP_ALL);
+    expect(rightGroup({ ...base, room: full - 1 })).toEqual({ ...RIGHT_GROUP_ALL, clock: false });
     expect(rightGroup({ ...base, room: 123.5 })).toEqual(only("panelRight", "update"));
     expect(rightGroup({ ...base, room: 123 })).toEqual(only("panelRight"));
     expect(rightGroup({ ...base, room: 27 })).toEqual(only());
     expect(rightGroupWidth(RIGHT_GROUP_ALL, { ...base, update: 53 })).toBe(full - 35);
   });
   test("the full-screen group fits exactly beside MAX and armed REC, then drops the clock one pixel under", () => {
-    const base = { panel: true, split: true, clock: 60, windows: false, update: 88, deckView: true };
-    // Search, help, background and two panel buttons, then the clock, update chip and deck views.
-    expect(DECK_VIEW_WIDTH).toBe(99);
-    expect(rightGroupWidth(RIGHT_GROUP_ALL, base)).toBe(5 * 28 + 70 + 88 + 99 + 7 * 7.5);
+    const base = { panel: true, split: true, clock: 60, windows: false, update: 88 };
+    // Search, help, background and two panel buttons, then the clock and the update chip.
+    expect(rightGroupWidth(RIGHT_GROUP_ALL, base)).toBe(5 * 28 + 70 + 88 + 6 * 7.5);
     // Synthetic edges with MAX and the armed stop inside the measured centre cluster.
     const end = 1400;
-    const armedRecRight = 938.5;
+    const armedRecRight = 1045;
     const room = end - armedRecRight - RIGHT_GROUP.clearance;
-    expect(room).toBe(449.5);
+    expect(room).toBe(343);
     expect(rightGroup({ ...base, room })).toEqual(RIGHT_GROUP_ALL);
     expect(rightGroup({ ...base, room: room - 1 })).toEqual({ ...RIGHT_GROUP_ALL, clock: false });
-  });
-  test("deck views give way after the help menu and before the update, with no width or gap when hidden", () => {
-    const base = { panel: true, split: true, clock: 60, windows: false, update: 88, deckView: true };
-    expect(rightGroup({ ...base, room: 301 })).toEqual(only("panelRight", "update", "deckView", "help"));
-    expect(rightGroup({ ...base, room: 300 })).toEqual(only("panelRight", "update", "deckView"));
-    expect(rightGroup({ ...base, room: 265.5 })).toEqual(only("panelRight", "update", "deckView"));
-    const hidden = rightGroup({ ...base, room: 264.5 });
-    expect(hidden).toEqual(only("panelRight", "update"));
-    expect(rightGroupWidth(hidden, base)).toBe(2 * 28 + 88 + 2 * 7.5);
-    expect(rightGroupWidth(only(), base)).toBe(0);
-    expect(rightGroupWidth(only("deckView"), { ...base, deckView: false })).toBe(0);
   });
   test("the split's button counts in the right group before the right panel's, and moves with it on Windows", () => {
     const base = { panel: true, clock: 60, windows: false, update: 0 };
@@ -317,7 +320,7 @@ describe("the bar over the title strip", () => {
     // The controller status stands left of the meter and REC right of it, both placed beside the meter's box, so the
     // meter stays on the centre line whatever their widths.
     const centre = row.slice(row.indexOf('<div ref={centre} className="relative flex items-center">'));
-    const status = centre.indexOf("{desktop && <ControllerStatus update={updateLeft} waiting={waiting !== null} />}");
+    const status = centre.indexOf("{desktop && <ControllerStatus update={updateLeft} decks={twoDeck} />}");
     const meter = centre.indexOf("<LoudnessBarButton outside={outside} />");
     const rec = centre.indexOf("<TopBarRecord outside={outside} />");
     expect(status).toBeGreaterThan(-1);
@@ -331,7 +334,7 @@ describe("the bar over the title strip", () => {
     expect(automix).toBeLessThan(rec);
     expect(bar).toContain('export const AUTOMIX_WORD = "@max-[1250px]/topbar:hidden";');
     // It gives way to the wordmark in the bar's left half: the name first, then the chip (measured widths, TopBar.tsx).
-    expect(bar).toContain('const CONTROLLER_TIERS = { chip: "@max-[900px]/topbar:hidden", name: "@max-[1765px]/topbar:sr-only", full: "@max-[1820px]/topbar:sr-only" } as const;');
+    expect(bar).toContain('const CONTROLLER_TIERS = { chip: "@max-[960px]/topbar:hidden", name: "@max-[1800px]/topbar:sr-only", full: "@max-[1870px]/topbar:sr-only" } as const;');
     const right = row.slice(row.indexOf('<div className="ml-auto flex items-center gap-1.5">'));
     expect(right.indexOf('{right.panelRight && <PagePanelBarToggle side="right" />}')).toBeGreaterThan(-1);
     expect(right.indexOf('{right.panelRight && <PagePanelBarToggle side="right" />}')).toBeGreaterThan(right.indexOf("<BackgroundSettingsButton"));
@@ -491,10 +494,10 @@ describe("the update chip", () => {
     const bar = read("../src/components/layout/TopBar.tsx");
     expect(bar).toContain("const updateLeft = updating && !job;");
     expect(bar).toContain('updateLeft ? "hidden" : wordmark.any');
-    expect(bar).toContain('<ControllerStatus update={updateLeft} waiting={waiting !== null} />');
+    expect(bar).toContain('<ControllerStatus update={updateLeft} decks={twoDeck} />');
     expect(bar).toContain("updateLeft ? UPDATE_STATIC :");
     expect(bar).not.toMatch(/macJob|UPDATE_CHIP_GONE|CONTROLLER_TIERS_UPDATE_JOB/);
-    const update = bar.indexOf("{updateLeft && update && <UpdateChip state={update} windows={windows} />}");
+    const update = bar.indexOf("{updateLeft && update && <UpdateChip state={update} windows={windows} decks={twoDeck} />}");
     expect(update).toBeGreaterThan(bar.indexOf("data-top-bar-wordmark"));
     expect(update).toBeLessThan(bar.indexOf("{waiting !== null && <AnalysisWaitingChip text={waiting} />}"));
     expect(bar).toContain('{updating && job && update && <UpdateChip state={update} short hidden={!right.update} measureRef={updateRef} />}');

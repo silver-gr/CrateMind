@@ -39,7 +39,7 @@ test("pinned, the word never moves and no frame loop runs while the pointer rest
   // The large one is a row since 2026-12-07, so the version chip beside it centres on the word's box.
   expect(bar).toContain('<span data-wordmark-size="large" className={cn("cm-wordmark-big inline-flex items-center gap-[8px]", wordmark.large)}>');
   expect(bar).toContain('<span data-wordmark-size="small" className={wordmark.small}>');
-  expect(bar).toContain('export const WORDMARK_TIERS = { large: "@max-[1530px]/topbar:hidden", small: "hidden text-base @max-[1530px]/topbar:block", any: "@max-[1040px]/topbar:hidden" } as const;');
+  expect(bar).toContain('export const WORDMARK_TIERS = { large: "@max-[1580px]/topbar:hidden", small: "hidden text-base @max-[1580px]/topbar:block", any: "@max-[1145px]/topbar:hidden" } as const;');
   expect(bar.match(/<EchoText text="CrateMind" pinned still=\{reduceMotion\}/g)).toHaveLength(2);
   // Smaller than the bar since 2026-12-05, so the window's edge no longer cuts the letters' tops.
   expect(read("../src/index.css")).toContain(".cm-wordmark-big { font-size: 36px; line-height: 1; position: relative; top: 3px; }");
