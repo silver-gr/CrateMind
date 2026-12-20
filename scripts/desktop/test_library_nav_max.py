@@ -255,7 +255,7 @@ def seed(folder, token):
 def initial_preferences():
     prefs = {
         "libraryProfile": "dj", "profileChosen": True,
-        "whatsNew": {"tour": "1.1", "hints": False, "card": "done", "seen": []},
+        "whatsNew": {"tour": "1.2", "hints": False, "card": "done", "seen": []},
         "libraryGroupBy": "none", "librarySplit": True, "librarySplitPart": "set", "setsLastId": SET_ID,
         "deckViewLayout": "lanes", "deckViewPosition": "top", "background": "quiet", "maximizer": True,
         "maximizerTargetDb": -9, "maximizerCeilingDb": -1, "autoGain": True, "audioLimiter": True, "purePlay": True,

@@ -145,7 +145,7 @@ def main():
     # preset as offered and closed (card done, tips off), so its card never stands over a control the probes use.
     atomic_json(root / "preferences.json", {
         "cratemind-theme": "light",
-        "cratemind:prefs:v1": json.dumps({"libraryProfile": "dj", "profileChosen": True, "whatsNew": {"tour": "1.1", "hints": False, "card": "done", "seen": []}}),
+        "cratemind:prefs:v1": json.dumps({"libraryProfile": "dj", "profileChosen": True, "whatsNew": {"tour": "1.2", "hints": False, "card": "done", "seen": []}}),
     })
     atomic_json(root / "native-qa-provenance.json", {"tracks": descriptors})
     atomic_json(root / "native-qa-fixtures.json", {"tracks": [

@@ -1,5 +1,5 @@
 /**
- * The tips of «Τι νέο»: TOUR_TIPS for 1.0 and TOUR_TIPS_1_1, one list per tour (TOUR_LISTS, by lib/tour.ts TOUR_ORDER).
+ * The tips of «Τι νέο»: TOUR_TIPS for 1.0, TOUR_TIPS_1_1 and TOUR_TIPS_1_2, one list per tour (TOUR_LISTS, by lib/tour.ts TOUR_ORDER).
  * Tip ids are unique across the lists, so a seen list and a walk can hold either tour's.
  *
  * «Τι νέο στην 1.0»: the 28 tips, in registry order (the ambient priority and the window's order). Pure data: the
@@ -364,8 +364,65 @@ export const TOUR_TIPS_1_1: readonly TourTip[] = [
   },
 ];
 
+/** «Τι νέο στην 1.2» (the owner, 2026-12-20: a short guide, one tip per highlight of the release). */
+export const TOUR_TIPS_1_2: readonly TourTip[] = [
+  // ── «Μετά την ενημέρωση» ─────────────────────────────────────────────
+  {
+    id: "auto-gain-target", group: "start",
+    title: "Auto Gain με στόχο",
+    body: "Το Auto Gain έχει πλέον προεπιλογή τα −12 LUFS, οπότε τα κομμάτια παίζουν έως 6 dB πιο δυνατά από πριν. Ο «Στόχος Auto Gain» πάει από −18 έως −9 LUFS, και στα −18 έχεις την ένταση της 1.1.",
+    ambient: false,
+    show: { kind: "settings", target: "playback" },
+  },
+  {
+    id: "history-arrows", group: "start",
+    title: "Πίσω και μπροστά",
+    body: "Τα δύο βέλη στην αρχή της πάνω μπάρας σε πάνε στην προηγούμενη και στην επόμενη οθόνη, και με ⌘[ και ⌘] (Alt+← και Alt+→ στα Windows). Οι «Ρυθμίσεις», τα «Πρώτα βήματα» και το «Λεξικό όρων» είναι πλέον στο μενού με το ερωτηματικό.",
+    ambient: false,
+  },
+
+  // ── «Αρχεία» ─────────────────────────────────────────────────────────
+  {
+    id: "excerpts", group: "library", profile: "dj",
+    title: "Ένα κομμάτι σε τρία αποσπάσματα",
+    body: "Στα «Αποσπάσματα», στο κάτω μέρος της κάρτας του κομματιού, ακούς το «Κύριο μέρος», την «Αλλαγή» ή την «Επιστροφή μπάσου» χωρίς να φορτώσεις deck. Τίποτα δεν γράφεται στην εγγραφή και τίποτα δεν μπαίνει στο «Ιστορικό».",
+    ambient: true, where: { path: "/library" },
+    anchor: { selector: "[data-track-excerpts]", file: "components/TrackExcerpts.tsx", text: "data-track-excerpts" },
+    show: { kind: "go", path: "/library" },
+  },
+
+  // ── «Sets» ───────────────────────────────────────────────────────────
+  {
+    id: "mix-from-row", group: "sets",
+    title: "Μίξη set από όποιο κομμάτι",
+    body: "Κάνε δεξί κλικ σε ένα κομμάτι του set και διάλεξε «Μίξη set από εδώ»: εκείνο ξεκινά στο Deck A και η μίξη συνεχίζει ως το τέλος του set. Όσο παίζει, η «Επεξεργασία μετάβασης» δείχνει ως πότε μια αποθήκευση προλαβαίνει τη μίξη.",
+    ambient: false,
+    show: { kind: "go", path: "/library" },
+  },
+
+  // ── «Decks» ──────────────────────────────────────────────────────────
+  {
+    id: "timed-cue", group: "decks", profile: "dj",
+    title: "Επόμενο κομμάτι στο cue του",
+    body: "Με ανοιχτές τις «Προτάσεις επόμενου track στα decks», το κουμπί «Cue» δίπλα σε μια πρόταση τη φορτώνει σε παύση στο σωστό σημείο. Πάτησε Play όταν το πει η αντίστροφη μέτρηση, με το Sync ανοιχτό.",
+    ambient: true, area: "decks",
+    anchor: FACTS_ROW,
+    when: f => f.loaded.A && f.loaded.B && !f.prefs.deckNextUp,
+    ...toSettings("deck-cues", "Προτάσεις επόμενου track στα decks"),
+  },
+
+  // ── «Μετά το set / stream» ───────────────────────────────────────────
+  {
+    id: "youtube-covers", group: "after",
+    title: "Εξώφυλλο για το βίντεο",
+    body: "Το «Πακέτο για YouTube» ανοίγει για κάθε εγγραφή, και από το ⌘K (Ctrl+K στα Windows). Διάλεξε «Στυλ εξωφύλλου» και πρόσθεσε εικόνες ή loops στην ενότητα «Τα αρχεία μου».",
+    ambient: false,
+    show: { kind: "go", path: "/history" },
+  },
+];
+
 /** Each tour's tips, by its id (lib/tour.ts TOUR_ORDER). */
-export const TOUR_LISTS: Readonly<Record<string, readonly TourTip[]>> = { "1.0": TOUR_TIPS, "1.1": TOUR_TIPS_1_1 };
+export const TOUR_LISTS: Readonly<Record<string, readonly TourTip[]>> = { "1.0": TOUR_TIPS, "1.1": TOUR_TIPS_1_1, "1.2": TOUR_TIPS_1_2 };
 
 /** A tour's tips; an unknown tour is the newest. */
 export const tipsOf = (tour: string | null | undefined): readonly TourTip[] => TOUR_LISTS[tour ?? TOUR_ID] ?? TOUR_LISTS[TOUR_ID];

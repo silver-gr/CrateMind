@@ -52,7 +52,9 @@ test("the archive labels candidates and stable releases and keeps the tour and G
   expect(stable).toContain("Τι νέο στην 1.0");
   expect(stable).not.toContain("Τι νέο στην 1.1");
   // Each release opens its own tour's list (2026-12-17).
-  expect(articleFor(html, "1.1.0")).toContain(WHATS_NEW_TITLE);
-  expect(WHATS_NEW_TITLE).toBe("Τι νέο στην 1.1");
+  expect(articleFor(html, "1.1.0")).toContain("Τι νέο στην 1.1");
+  expect(articleFor(html, "1.1.0")).not.toContain("Τι νέο στην 1.2");
+  expect(articleFor(html, "1.2.0")).toContain(WHATS_NEW_TITLE);
+  expect(WHATS_NEW_TITLE).toBe("Τι νέο στην 1.2");
   expect(articleFor(html, "0.10.0")).toContain('Έκδοση <span class="font-mono">0.10.0</span>');
 });

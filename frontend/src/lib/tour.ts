@@ -12,7 +12,7 @@ import type { LibraryViewId } from "./libraryViews";
 import type { PaneDrawerId } from "./librarySplit";
 
 /** The tours, oldest first; each has its tips in lib/tourTips.ts (TOUR_LISTS). */
-export const TOUR_ORDER = ["1.0", "1.1"] as const;
+export const TOUR_ORDER = ["1.0", "1.1", "1.2"] as const;
 /** The newest tour: a new install starts on it, with its tips off. */
 export const TOUR_ID: string = TOUR_ORDER[TOUR_ORDER.length - 1];
 export const whatsNewTitle = (tour: string): string => `Τι νέο στην ${tour}`;
