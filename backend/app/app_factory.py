@@ -208,7 +208,7 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
                           gig_prep, history, mix_debrief,
                           identity, library_removal, milkdrop, music_mirror, now_playing, osc_out,
                           llm_settings, names_decisions, names_status, playlist_import, recordings, replace_list, scan, searches,
-                          set_plan, set_reorder, set_transitions, sets, sound_families, tags, taste_conversions,
+                          set_plan, set_reorder, set_transitions, sets, sound_families, streaming_sync, tags, taste_conversions,
                           tracks, traktor)
 
         app = FastAPI(title="CrateMind", version="1.2.0", lifespan=lifespan)
@@ -236,7 +236,7 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
                        export, artists, playlist_import,
                        identity, djay, history, mix_debrief, recordings, deck_rescue, llm_settings, names_status, names_decisions,
                        taste_conversions, library_removal, backups, traktor, export_folder, replace_list,
-                       sound_families, gig_prep, now_playing, music_mirror, osc_out, milkdrop, drop_learning):
+                       sound_families, gig_prep, now_playing, music_mirror, osc_out, milkdrop, drop_learning, streaming_sync):
             if profile is RuntimeProfile.DESKTOP_CORE:
                 from fastapi import APIRouter
                 router = APIRouter()

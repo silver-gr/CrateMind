@@ -86,7 +86,10 @@ def projection(db):
 
 
 def active_rows(db,q='',service='',account='',all_sources=False,collection_ids=None):
-    p=projection(db);origins=defaultdict(list)
+    from .streaming_sync.accounts import labels,shown
+    p=projection(db);origins=defaultdict(list);names=labels()
+    def account_of(s):  # a file import's account is shown, and filtered, by its current label
+        return shown(json.loads(s['provenance_json']),names).get('account')
     for cid,targets in p['mapping'].items():
         for target in targets: origins[target].append(p['rows'][cid])
     result=[]
@@ -100,19 +103,20 @@ def active_rows(db,q='',service='',account='',all_sources=False,collection_ids=N
             sources=[source for source in origins[cid] if source['id'] not in p['wrappers']] or [row]
         if q.casefold() not in ' '.join(s['name'] or '' for s in sources).casefold():continue
         if service and not any(s['service']==service for s in sources):continue
-        if account and not any(str(json.loads(s['provenance_json']).get('account',''))==account for s in sources):continue
+        if account and not any(str(account_of(s) or '')==account for s in sources):continue
         result.append({**row,'source_ids':[s['id'] for s in sources], 'representative_ids':sorted(p['mapping'][cid]),
                        'absorbed':cid in p['hidden'],'aliases':sorted({s['name'] for s in sources}),
                        'source_services':sorted({s['service'] for s in sources}),
-                       'source_accounts':sorted({str(json.loads(s['provenance_json']).get('account')) for s in sources if json.loads(s['provenance_json']).get('account')})})
+                       'source_accounts':sorted({str(account_of(s)) for s in sources if account_of(s)})})
     origin_order={'soundcloud':0,'spotify':1,'youtube':2,'cratemind':3}
     return sorted(result,key=lambda r:(origin_order.get(r['service'],4),str(json.loads(r['provenance_json']).get('account') or '').casefold(),r['name'].casefold(),r['id']))
 
 
 def memberships(db,rid):
     # Everyday membership uses actual active contents, never an absorbed observation's side-only rows.
-    p=projection(db)
-    return [dict(r) for r in db.execute('''SELECT c.id,c.name,c.service,c.kind,c.provenance_json,m.position,m.entity_id,m.added_at
+    from .streaming_sync.accounts import labels,shown_json
+    p=projection(db);names=labels()
+    return [{**dict(r),'provenance_json':shown_json(r['provenance_json'],names)} for r in db.execute('''SELECT c.id,c.name,c.service,c.kind,c.provenance_json,m.position,m.entity_id,m.added_at
         FROM memberships m JOIN collections c ON c.id=m.collection_id JOIN entities e ON e.id=m.entity_id
         WHERE e.recording_id=? ORDER BY c.name,m.position''',(rid,)) if r['id'] not in p['hidden']]
 
@@ -136,8 +140,16 @@ def constraints(db):
     return p,pairs
 
 
+FILE_IMPORT_REFUSED='Οι λίστες από αρχείο υπηρεσίας δεν ενοποιούνται με άλλες λίστες.'
+
+
+def _file_imports(rows,ids):
+    return [cid for cid in ids if cid in rows and lineage.file_import(json.loads(rows[cid]['provenance_json']))]
+
+
 def automatic_plan(db):
     p,blocked=constraints(db);values={cid:snapshot(db,cid) for cid in p['rows']};seq={cid:sequence(v) for cid,v in values.items()}
+    excluded=set(_file_imports(p['rows'],p['rows']))
     parents={cid:cid for cid in values};members={cid:{cid} for cid in values};skipped=[]
     def root(x):
         while parents[x]!=x:x=parents[x]
@@ -160,7 +172,7 @@ def automatic_plan(db):
     for a,b,basis in candidates:
         for x in p['mapping'][a]:
             for y in p['mapping'][b]:
-                if x!=y:expanded.append((x,y,basis))
+                if x!=y and not {a,b,x,y}&excluded:expanded.append((x,y,basis))
     for a,b,basis in sorted(expanded):
         x,y=root(a),root(b)
         if x==y:continue
@@ -248,6 +260,7 @@ def apply_group(db,group,batch_id,mode='automatic',acknowledged=None,representat
 def _apply_group(db,group,batch_id,mode='automatic',acknowledged=None,representative=None):
     from . import library_collections
     begin(db);ids=group['ids'];key=digest({'kind':group['kind'],'ids':sorted(ids),'hashes':group['hashes'],'selected':group.get('selected'),'representative':representative})
+    if _file_imports({r['id']:r for r in db.execute('SELECT id,provenance_json FROM collections')},ids):raise ValueError(FILE_IMPORT_REFUSED)
     old=db.execute('SELECT * FROM collection_consolidations WHERE id=?',(key,)).fetchone()
     if old:return {'id':key,'status':old['status'],'idempotent':True,**json.loads(old['result_json'])}
     if any(fingerprint(db,cid)!=group['hashes'][cid] for cid in ids):raise ValueError('Stale collection contents; refresh the comparison')
@@ -355,8 +368,10 @@ def history(db,cid):
             v=dict(r);v['result']=json.loads(v.pop('result_json'));v['baseline']=json.loads(v.pop('baseline_json'));decisions.append(v)
     source_ids={cid}
     for d in decisions:source_ids.update(d['baseline']['ids'])
+    from .streaming_sync.accounts import labels,shown_json
+    names=labels()
     return {'id':cid,'absorbed':cid in p['hidden'],'representative_ids':sorted(p['mapping'][cid]),'decisions':decisions,
-            'sources':[p['rows'][i] for i in sorted(source_ids) if i not in p['wrappers']],
+            'sources':[{**p['rows'][i],'provenance_json':shown_json(p['rows'][i]['provenance_json'],names)} for i in sorted(source_ids) if i not in p['wrappers']],
             'note':'Presentation decisions do not alter historical lineage or recording identities.'}
 
 
@@ -445,6 +460,7 @@ def refresh_derived(db,batch_id=None):
 def preview(db,ids,selected):
     if len(set(ids))<2 or selected not in ids:raise ValueError('Select a group and representative source')
     values=lineage.observations(db);p=projection(db)
+    if _file_imports(p['rows'],ids):raise ValueError(FILE_IMPORT_REFUSED)
     if any(i in p['hidden'] for i in ids):raise ValueError('Refresh: group presentation changed')
     target=values[selected];comparisons=[];historical=[]
     for cid in ids:

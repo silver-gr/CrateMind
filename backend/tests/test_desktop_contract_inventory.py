@@ -267,7 +267,10 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "DELETE /api/milkdrop/job",
                               "POST /api/tracks/{str}/drop-verdict", "DELETE /api/tracks/{str}/drop-verdict",
                               "GET /api/drop-learning", "POST /api/drop-learning/adopt", "POST /api/drop-learning/revert",
-                              "POST /api/identity/activate"}
+                              "POST /api/identity/activate",
+                              "GET /api/streaming/accounts", "POST /api/streaming/accounts", "POST /api/streaming/accounts/{str}",
+                              "GET /api/streaming/likes-snapshots", "POST /api/streaming/imports/check",
+                              "POST /api/streaming/imports/apply"}
     assert {additions[k]["verification_owner"] for k in additions if k != key} == {
         "djay_import", "waveform_detail", "waveform_density", "track_downbeat", "facets", "triage", "manual_bpm",
         "set_transitions", "track_structure", "waveform_strip", "recommendations", "play_history",
@@ -282,7 +285,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
         "sound_families",
         "gig_prep",
         "now_playing", "rekordbox_export", "osc_out",
-        "music_mirror", "milkdrop", "drop_learning", "mix_debrief", "identity_activation"}
+        "music_mirror", "milkdrop", "drop_learning", "mix_debrief", "identity_activation", "streaming_file_import"}
     assert {additions[k]["desktop_guard"] for k in additions if k.startswith(("POST", "DELETE"))} == {"allow_shared"}
     followup = additions[key]
     assert followup["desktop_guard"] == "read_source_cache_only"

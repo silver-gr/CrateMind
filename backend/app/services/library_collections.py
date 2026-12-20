@@ -27,7 +27,8 @@ def availability(entries):
 def collection(db,collection_id):
     row=db.execute('SELECT * FROM collections WHERE id=?',(collection_id,)).fetchone()
     if not row:return None
-    result=dict(row);result['provenance']=json.loads(result.pop('provenance_json'));result['editable']=row['kind']=='native'
+    from .streaming_sync.accounts import labels,shown
+    result=dict(row);result['provenance']=shown(json.loads(result.pop('provenance_json')),labels());result['editable']=row['kind']=='native'
     from .collection_consolidation import active_rows
     metadata=next((r for r in active_rows(db,collection_ids={collection_id}) if r['id']==collection_id),None)
     if metadata:
@@ -59,8 +60,10 @@ def list_collections(db,q='',service='',offset=0,limit=100,all_sources=False,acc
         rid=row['recording_id'];key='playable_local' if rid in playable else 'local_unavailable' if rid in local else 'remote_only' if rid in remote else 'unresolved';c[key]+=1
     rows=[]
     from .collection_consolidation import active_rows
+    from .streaming_sync.accounts import labels,shown
+    names=labels()
     for row in active_rows(db,q,service,account,all_sources):
-        c=dict(row);provenance=json.loads(c.pop('provenance_json'))
+        c=dict(row);provenance=shown(json.loads(c.pop('provenance_json')),names)
         c['provenance']=provenance;c['editable']=c['kind']=='native';c['availability']=counts.get(c['id'],{'playable_local':0,'remote_only':0,'local_unavailable':0,'unresolved':0});rows.append(c)
     collection_total=len(rows)
     if grouped and not all_sources:

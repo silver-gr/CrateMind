@@ -157,29 +157,19 @@ def _string(value: Any) -> str | None:
     return _redact_url(value.strip()) if isinstance(value, str) and value.strip() else None
 
 
-def parse_import_item(item: Any, *, run_id: str, fetched_at: str) -> ParsedSoundCloudTrack | None:
-    if not isinstance(item, Mapping):
-        return None
-    nested_track = item.get("track")
-    track = nested_track if isinstance(nested_track, Mapping) else item
+def track_fields(track: Mapping) -> dict[str, Any]:
+    """The typed fields of one api-v2 track object, with no rule about a like date or a title (the file import of
+    music services reads them too). `soundcloud_track_id` is None unless the object carries a positive integer id."""
     track_id = _integer(track.get("id") or track.get("soundcloud_track_id"))
-    title = _string(track.get("title"))
-    if track_id is None or track_id < 1 or title is None:
-        return None
-
     uploader = track.get("user")
     uploader = uploader if isinstance(uploader, Mapping) else {}
     publisher = track.get("publisher_metadata")
     sanitized_publisher = sanitize_raw_json(publisher) if isinstance(publisher, Mapping) else None
-    liked_at = _string(item.get("liked_at") or item.get("created_at"))
-    if nested_track is None:
-        liked_at = liked_at or _string(track.get("liked_at"))
-
-    values = {
-        "soundcloud_track_id": track_id,
+    return {
+        "soundcloud_track_id": track_id if track_id is not None and track_id >= 1 else None,
         "urn": _string(track.get("urn")),
         "permalink_url": _string(track.get("permalink_url")),
-        "title": title,
+        "title": _string(track.get("title")),
         "uploader_id": _integer(uploader.get("id") or track.get("uploader_id")),
         "uploader_username": _string(uploader.get("username") or track.get("uploader_username")),
         "uploader_permalink_url": _string(
@@ -195,7 +185,6 @@ def parse_import_item(item: Any, *, run_id: str, fetched_at: str) -> ParsedSound
         "release_date": _string(track.get("release_date")),
         "created_at": _string(track.get("created_at")),
         "display_date": _string(track.get("display_date")),
-        "liked_at": liked_at,
         "likes_count": _integer(track.get("likes_count")),
         "reposts_count": _integer(track.get("reposts_count")),
         "playback_count": _integer(track.get("playback_count")),
@@ -211,6 +200,25 @@ def parse_import_item(item: Any, *, run_id: str, fetched_at: str) -> ParsedSound
         )
         if sanitized_publisher is not None
         else None,
+    }
+
+
+def parse_import_item(item: Any, *, run_id: str, fetched_at: str) -> ParsedSoundCloudTrack | None:
+    if not isinstance(item, Mapping):
+        return None
+    nested_track = item.get("track")
+    track = nested_track if isinstance(nested_track, Mapping) else item
+    fields = track_fields(track)
+    track_id = fields["soundcloud_track_id"]
+    if track_id is None or fields["title"] is None:
+        return None
+    liked_at = _string(item.get("liked_at") or item.get("created_at"))
+    if nested_track is None:
+        liked_at = liked_at or _string(track.get("liked_at"))
+
+    values = {
+        **fields,
+        "liked_at": liked_at,
         # The typed columns above hold everything read later; the full API item is not kept.
         "raw_json": "{}",
         "available": True,

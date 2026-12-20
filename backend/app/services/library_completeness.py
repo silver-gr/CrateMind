@@ -56,14 +56,17 @@ def index(db, recording_ids=None):
     for r in db.execute('SELECT ra.recording_id,a.name FROM recording_artists ra JOIN canonical_artists a ON a.id=ra.artist_id WHERE 1=1'+scope('ra.recording_id'),args):
         if r['recording_id'] in result:result[r['recording_id']]['credits'].append(r['name'])
     collections={}
+    from .identity_library import makes_like,superseded_likes
+    from .streaming_sync.accounts import labels,shown
+    names=labels();superseded=superseded_likes(db)
     for r in db.execute('SELECT id,name,service,kind,provenance_json FROM collections'):
-        c=dict(r);provenance=json.loads(c.pop('provenance_json'));c['provenance']={k:provenance[k] for k in ('account','relationships','origin_collection') if k in provenance};collections[c['id']]=c
+        c=dict(r);provenance=shown(json.loads(c.pop('provenance_json')),names);c['provenance']={k:provenance[k] for k in ('account','relationships','origin_collection') if k in provenance};collections[c['id']]=c
     for r in db.execute('SELECT DISTINCT e.recording_id,m.collection_id FROM memberships m JOIN entities e ON e.id=m.entity_id WHERE 1=1'+scope('e.recording_id'),args):
         v=result.get(r['recording_id'])
         if v is None:continue
         c=collections[r['collection_id']]
         v['collections'][c['id']]=c
-        if c['kind']=='likes':v['likes'].append(c)
+        if makes_like(c,superseded):v['likes'].append(c)
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='recording_recovery'").fetchone():
         for r in db.execute('SELECT * FROM recording_recovery WHERE 1=1'+scope('recording_id'),args):
             if r['recording_id'] in result:result[r['recording_id']]['recovery_state']=r['state']

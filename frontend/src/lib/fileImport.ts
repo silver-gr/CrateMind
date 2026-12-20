@@ -1,0 +1,99 @@
+/** «Εισαγωγή αρχείου…» of «Πηγές» (backend api/streaming_sync.py): the shapes the routes answer and the words the dialog
+ * shows for them. An account is chosen by its label; its id is a key the page sends back and never shows. */
+
+export type FileService = "spotify" | "soundcloud";
+export type StreamingAccount = { id: string; service: string; label: string };
+export type LikesSnapshot = { id: string; name: string; positions: number; account: string; date: string | null };
+export type ImportOption = { value: string; name: string; positions: number; date: string | null };
+export type ImportAction = "create" | "rewrite" | "unchanged" | "kept_incomplete" | "ask";
+export type ImportCounts = { records_added: number; records_updated: number; records_unchanged: number; rows_skipped: number };
+export type ImportPreview = {
+  preview_id: string;
+  expires_in: number;
+  service: FileService;
+  account: string;
+  counts: ImportCounts;
+  lists: { index: number; kind: string; name: string; positions: number; skipped: number; complete: boolean;
+           action: ImportAction; options: ImportOption[] }[];
+  older_likes: boolean;
+  supersedes: number;
+  supersedes_kept: boolean;
+};
+export type ImportReport = {
+  service: FileService;
+  account: string;
+  backup: string;
+  counts: ImportCounts & Record<`lists_${Exclude<ImportAction, "ask">}`, number>;
+  lists: { collection_id: string; name: string; kind: string; action: Exclude<ImportAction, "ask">; positions: number; skipped: number }[];
+  superseded: string[];
+};
+export type ImportCheck = {
+  service: FileService;
+  accountId: string;          // "" for a new account
+  newLabel: string;
+  likes: boolean;
+  lists: boolean;
+  supersedes: string[];
+  file: File;
+};
+
+/** The words that describe a file, kept apart from those of a live connection. */
+export const FILE_ROUTE = "Αντίγραφο που κατέβασες εσύ· μένει όσο θέλεις.";
+export const NEW_ACCOUNT = "new";
+
+export const FILE_SERVICES: { value: FileService; label: string; format: string; accept: string }[] = [
+  { value: "spotify", label: "Spotify", format: "CSV ή ZIP από το Exportify", accept: ".csv,.zip" },
+  { value: "soundcloud", label: "SoundCloud", format: "Εξαγωγή JSON για το CrateMind", accept: ".json" },
+];
+
+export const ACTION_LABEL: Record<ImportAction, string> = {
+  create: "Νέα λίστα",
+  rewrite: "Ενημερώνεται",
+  unchanged: "Χωρίς αλλαγή",
+  kept_incomplete: "Δεν διαβάστηκε ολόκληρη· μένει όπως ήταν",
+  ask: "Ποια λίστα ενημερώνεται;",
+};
+
+const number = (value: number) => value.toLocaleString("el-GR");
+export const positions = (value: number) => (value === 1 ? "1 θέση" : `${number(value)} θέσεις`);
+const day = (value: string | null) => (value ? value.split("-").reverse().join("/") : "χωρίς ημερομηνία");
+
+/** «Έλεγχος» needs a file, an account (chosen, or a new label) and at least one switch on. */
+export function canCheck(state: { file: File | null; accountId: string; newLabel: string; likes: boolean; lists: boolean }) {
+  return Boolean(state.file) && (state.likes || state.lists)
+    && (state.accountId === NEW_ACCOUNT ? state.newLabel.trim().length > 0 : state.accountId.length > 0);
+}
+
+/** «Εφαρμογή» needs an answer to every «Ποια λίστα ενημερώνεται;» and the yes an older Likes file asks for. */
+export function canApply(preview: ImportPreview, answers: Record<string, string>, confirmOlder: boolean) {
+  return preview.lists.every(list => list.action !== "ask" || Boolean(answers[String(list.index)]))
+    && (!preview.older_likes || confirmOlder);
+}
+
+export function snapshotLabel(service: FileService, snapshot: LikesSnapshot) {
+  const name = FILE_SERVICES.find(s => s.value === service)?.label ?? service;
+  return [name, snapshot.account, day(snapshot.date), positions(snapshot.positions)].filter(Boolean).join(" · ");
+}
+
+export function optionLabel(option: ImportOption) {
+  return `${option.name} · ${day(option.date)} · ${positions(option.positions)}`;
+}
+
+export function countLines(counts: ImportCounts): string[] {
+  const lines = [`${number(counts.records_added)} νέα κομμάτια`, `${number(counts.records_updated)} με νέα στοιχεία`,
+                 `${number(counts.records_unchanged)} χωρίς αλλαγή`];
+  if (counts.rows_skipped) lines.push(`${number(counts.rows_skipped)} γραμμές χωρίς αναγνωριστικό δεν μπήκαν`);
+  return lines;
+}
+
+export function checkForm(check: ImportCheck): FormData {
+  const body = new FormData();
+  body.append("file", check.file);
+  body.append("service", check.service);
+  body.append("account_id", check.accountId === NEW_ACCOUNT ? "" : check.accountId);
+  body.append("new_label", check.accountId === NEW_ACCOUNT ? check.newLabel.trim() : "");
+  body.append("likes", String(check.likes));
+  body.append("lists", String(check.lists));
+  body.append("supersedes", JSON.stringify(check.likes ? check.supersedes : []));
+  return body;
+}

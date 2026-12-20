@@ -7,7 +7,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'backend'))
-from app.services.identity_compaction import merge_spotify_items
+from app.services.identity_compaction import EXPORTIFY_HEADERS as FIELDS, merge_spotify_items
 SPEC = importlib.util.spec_from_file_location('source_audit', ROOT / 'verification/audit_inputs.py')
 AUDIT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(AUDIT)
@@ -59,12 +59,6 @@ def snapshot(live,dest):
  source=ro_db(live)
  with sqlite3.connect(dest) as target: source.backup(target)
  source.close();dest.chmod(0o400)
-
-FIELDS={'Track URI':'uri','URI κομματιού':'uri','Track Name':'title','Όνομα κομματιού':'title',
- 'Artist Name(s)':'artists','Όνομα/τα καλλιτέχνη':'artists','Artist URI(s)':'artist_uris','URI καλλιτέχνη/ων':'artist_uris',
- 'Album Name':'album','Όνομα άλμπουμ':'album','Release Date':'release_date','Ημερομηνία κυκλοφορίας άλμπουμ':'release_date',
- 'Duration (ms)':'duration_ms','Διάρκεια κομματιού (ms)':'duration_ms','Added At':'added_at','Προστέθηκε στις':'added_at',
- 'Added By':'added_by','Προστέθηκε από':'added_by','ISRC':'isrc','Record Label':'label','Genres':'genres','Είδη καλλιτέχνη':'genres'}
 
 def merge_item(items,sid,item):
  """Same Spotify ID seen again: empty never overwrites, conflicting values stay as alternatives."""

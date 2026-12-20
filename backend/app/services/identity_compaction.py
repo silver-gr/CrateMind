@@ -46,6 +46,14 @@ def slim_soundcloud_raw(raw):
 
 
 # --- Spotify same-ID observations ------------------------------------------------------------------------------------
+# Exportify CSV header (English or Greek) -> field: the one header map of the offline preview (reconciliation/preview.py
+# imports it) and of the file import of music services (services/streaming_sync/readers.py).
+EXPORTIFY_HEADERS = {
+    'Track URI': 'uri', 'URI κομματιού': 'uri', 'Track Name': 'title', 'Όνομα κομματιού': 'title',
+    'Artist Name(s)': 'artists', 'Όνομα/τα καλλιτέχνη': 'artists', 'Artist URI(s)': 'artist_uris', 'URI καλλιτέχνη/ων': 'artist_uris',
+    'Album Name': 'album', 'Όνομα άλμπουμ': 'album', 'Release Date': 'release_date', 'Ημερομηνία κυκλοφορίας άλμπουμ': 'release_date',
+    'Duration (ms)': 'duration_ms', 'Διάρκεια κομματιού (ms)': 'duration_ms', 'Added At': 'added_at', 'Προστέθηκε στις': 'added_at',
+    'Added By': 'added_by', 'Προστέθηκε από': 'added_by', 'ISRC': 'isrc', 'Record Label': 'label', 'Genres': 'genres', 'Είδη καλλιτέχνη': 'genres'}
 # field -> (key in the parsed observation metadata, Exportify headers: English, Greek)
 _OBS_FIELDS = {
     'title': ('title', ('Track Name', 'Όνομα κομματιού')),

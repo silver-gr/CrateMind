@@ -5,7 +5,7 @@ import { invalidateCollectionOptions } from "../lib/collectionOptions";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
 import { usePlayer } from "../lib/player";
 import { api } from "../lib/api";
-import { CloudDownload, ListMusic, Play, Plus } from "../lib/icons";
+import { CloudDownload, ListMusic, Play, Plus, Upload } from "../lib/icons";
 import { EmptyState } from "../components/ui/EmptyState";
 import { cn } from "../lib/cn";
 import { PROVIDER_LABELS } from "../lib/providers";
@@ -25,6 +25,7 @@ import { SearchField } from "../components/ui/SearchField";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "../components/ui/select";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader } from "../components/ui/dialog";
 import { ActivateSources } from "../components/collections/ActivateSources";
+import { ImportFileDialog } from "../components/collections/ImportFileDialog";
 import { useCapabilities } from "../lib/capabilities";
 
 type Availability = { playable_local: number; remote_only: number; local_unavailable: number; unresolved?: number };
@@ -178,6 +179,7 @@ export default function Collections() {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false),
+    [importing, setImporting] = useState(false),
     [name, setName] = useState(""),
     [copy, setCopy] = useState<string | null>(null),
     [trackQuery, setTrackQuery] = useState(""),
@@ -285,18 +287,26 @@ export default function Collections() {
         icon={CloudDownload}
         title="Πηγές"
         actions={
-          <Button
-            variant="soft"
-            size="sm"
-            onClick={() => {
-              setName("");
-              setCopy(null);
-              setOpen(true);
-            }}
-          >
-            <Plus className="size-3.5" />
-            Νέα λίστα CrateMind
-          </Button>
+          <>
+            {/* Fixed widths, content from the left: text-sized buttons put both on fractions (whole-pixels.md). */}
+            <Button variant="soft" size="sm" className="w-48 justify-start" onClick={() => setImporting(true)} data-import-file-open>
+              <Upload className="size-3.5" />
+              Εισαγωγή αρχείου…
+            </Button>
+            <Button
+              variant="soft"
+              size="sm"
+              className="w-52 justify-start"
+              onClick={() => {
+                setName("");
+                setCopy(null);
+                setOpen(true);
+              }}
+            >
+              <Plus className="size-3.5" />
+              Νέα λίστα CrateMind
+            </Button>
+          </>
         }
       >
         Playlists και Likes, με την αρχική σειρά και τις πηγές τους.
@@ -613,6 +623,10 @@ export default function Collections() {
             )}
           </section>
         </div>
+        <ImportFileDialog open={importing} onOpenChange={setImporting} onImported={() => {
+          invalidateCollectionOptions();
+          changed();
+        }} />
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent>
             <DialogHeader>

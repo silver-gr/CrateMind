@@ -793,7 +793,25 @@ FOLLOWUP_ROUTES = [{
     "desktop_guard": "allow_shared",
     "verification_owner": "identity_activation",
     "oracle": "backend/tests/test_identity_activation.py::test_a_fresh_dataset_activates_and_the_sources_routes_answer",
-}]
+}] + [{
+    # «Εισαγωγή αρχείου…» of «Πηγές» (api/streaming_sync.py, services/streaming_sync/): the music-service accounts in
+    # the per-user streaming-settings.json (never in a dataset), and an export file the user downloaded himself,
+    # checked in memory and applied to the identity library after a verified paired bundle. Nothing is fetched; no
+    # audio file, tag or DJ app's file is opened.
+    "method": method,
+    "path": path,
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "streaming_file_import",
+    "oracle": "backend/tests/test_streaming_file_import.py::" + oracle,
+} for method, path, oracle in (
+    ("GET", "/api/streaming/accounts", "test_accounts_live_in_a_user_only_file_and_an_unreadable_one_is_an_error"),
+    ("POST", "/api/streaming/accounts", "test_accounts_live_in_a_user_only_file_and_an_unreadable_one_is_an_error"),
+    ("POST", "/api/streaming/accounts/{account_id}", "test_accounts_live_in_a_user_only_file_and_an_unreadable_one_is_an_error"),
+    ("GET", "/api/streaming/likes-snapshots", "test_a_superseded_likes_list_no_longer_makes_a_track_liked"),
+    ("POST", "/api/streaming/imports/check", "test_a_file_imports_once_and_the_same_file_again_changes_only_imported_at"),
+    ("POST", "/api/streaming/imports/apply", "test_a_file_imports_once_and_the_same_file_again_changes_only_imported_at"),
+)]
 # Separately authorized changes to a captured route's desktop disposition. They
 # are applied to copies by effective_routes(); the historical capture keeps its
 # original classification.

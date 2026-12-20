@@ -27,6 +27,12 @@ def init(db):
         if sql.strip():db.execute(sql)
 
 
+def file_import(provenance):
+    """A list imported from a music-service file (services/streaming_sync): browsable like any list, but never a subject
+    of lineage inference or of consolidation (automatic, preview, apply); its id stays fixed across re-imports."""
+    return provenance.get('route')=='file-import'
+
+
 def name_key(name):
     text=unicodedata.normalize('NFKC',name or '').casefold()
     text=re.sub(r'\.csv$','',text)
@@ -104,7 +110,7 @@ def infer(db):
     """Rebuild automatic evidence only; preserve all human decisions and immutable observations."""
     from .collection_consolidation import projection
     init(db);wrappers=projection(db)['wrappers']
-    values={cid:value for cid,value in observations(db).items() if cid not in wrappers}
+    values={cid:value for cid,value in observations(db).items() if cid not in wrappers and not file_import(value['provenance'])}
     pairs=set();by_name=defaultdict(list);by_exact=defaultdict(list)
     for c in values.values():
         by_name[c['key']].append(c['id'])

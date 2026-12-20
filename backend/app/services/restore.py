@@ -52,7 +52,7 @@ INTENT = "restore-intent.json"
 OUTCOME = "restore-outcome.json"
 # create_backup's own directory names: "cratemind-" and a UTC stamp to the microsecond.
 BUNDLE_NAME = re.compile(r"cratemind-\d{8}T\d{12}Z")
-ORIGINS = ("launch", "upgrade", "conversion", "removal", "pre_restore", "activation")
+ORIGINS = ("launch", "upgrade", "conversion", "removal", "pre_restore", "activation", "file_import")
 # Not carried to the restored generation: the databases with their SQLite sidecars, and what belongs to them.
 _NOT_CARRIED = re.compile(r"(catalog|identity|identity\.absent)\.sqlite(-wal|-shm|-journal)?|exchange-state\.json|manifest\.json")
 # Derived from the library that is being replaced: the names run's record and the decks' last state.

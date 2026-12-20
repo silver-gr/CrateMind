@@ -82,6 +82,21 @@ def placeholder_ids(db, recording_ids=None):
     return {r[0] for r in rows if not ((r[1] if r[2] in MANUAL_STATES else display_title_hints(r[1])[0]) or '').strip()}
 
 
+def superseded_likes(db):
+    """Ids of the Likes lists a later file import supersedes (its provenance `supersedes_collection_ids`, chosen by the
+    user under «Συνεχίζει τα παλιότερα στοιχεία;»): they stay lists, but make no track «liked»."""
+    ids = set()
+    for (provenance,) in db.execute("SELECT provenance_json FROM collections WHERE kind='likes'"):
+        ids.update(json.loads(provenance).get('supersedes_collection_ids') or [])
+    return ids
+
+
+def makes_like(collection, superseded):
+    """The one liked-flag rule (library_completeness.index, provider_resolution.recording): a membership makes a like when
+    its list is a Likes list that no later import supersedes."""
+    return collection['kind'] == 'likes' and collection['id'] not in superseded
+
+
 def current_local_entity(db, track_id, absolute_path=None):
     rows = db.execute('SELECT e.* FROM entities e WHERE e.local_track_id=? AND ' +
                       current_local_predicate(), (track_id,)).fetchall()
