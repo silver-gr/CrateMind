@@ -1,0 +1,58 @@
+---
+paths:
+  - "frontend/src/index.css"
+  - "frontend/src/styles/**"
+  - "frontend/src/components/**"
+  - "frontend/src/pages/**"
+  - "native/startup/**"
+  - "frontend/tests/wholePixels.test.ts"
+  - "frontend/tests/dialogPixels.test.ts"
+  - "scripts/desktop/webkit_shot.swift"
+---
+
+# Whole pixels
+
+**This rule is binding for every surface the app draws, and it outranks taste, convenience and an existing pattern that breaks it.** The owner, 2026-12-20: "add a very very authoritative rules about this in the instructions files".
+
+1. **Every box that holds text or a picture stands on whole device pixels and has a whole-pixel size, at every window size, odd widths and heights included.**
+2. **Softness is a defect.** It is fixed before the change ships. It is never left as "known", and never explained as taste, as the font or as the display.
+3. **A new or changed surface is measured in WebKit at 1x before it ships** («How to check» below). A check in Chromium alone proves nothing about the app.
+4. **A report says what was measured.** Where a surface was not measured, the commit and the answer to the owner say so in plain words.
+
+## Why
+
+The owner's two displays are 2560 x 1440 at 1x: one CSS pixel is one device pixel, and no Retina grid hides half of one. The Mac app draws in the system's WebKit. In his words (2026-12-20): "some times the text is sharp and clear, other times it looks very very little blurred and I'm like what did I do to the window, how do I not lose this". The likely reason for "sometimes" (not yet measured surface by surface): a box centred by half lands on a whole pixel at one window size and on a half pixel one pixel wider, so the same panel is sharp or soft with the window's size.
+
+Measured cases:
+
+- **The start screen's emblem, 2026-12-20** ("splash screen one does not look sharp-crisp"): a picture 92% of a 326 px box, centred by `translate(-50%, -50%)` in a stage centred by flex. In a WKWebView at 1x it was 299.9 px wide at y 165.5, and soft. At 300 x 300 px on y 166 it is sharp.
+- **The transition editor, 2026-12-10** ([sets](sets.md)): `88vh` and the shared half-way translate put a blurred, composited box at 71.88 px. Auto margins fixed it.
+- **The top bar's meter, 2026-12-02** ([top-bar](top-bar.md)): `scale-125` put every edge at 1.25 px per px; text and borders were soft and 1 px gaps drew 1 or 2 px wide.
+- **Dialogs, 2026-12-10** (`ui/dialog.tsx`, `tests/dialogPixels.test.ts`): a dialog is a layer of its own through its backdrop blur, and on half a pixel WebKit drew its text soft.
+
+## What puts a box on a fraction
+
+- **Centring by half.** `left: 50%` with `translate(-50%)`, `place-items: center`, `justify-content: center`, `align-items: center`, `margin: auto`: whenever the room left over is an odd number of pixels.
+- **A size that is not whole.** A percentage of a parent (92% of 326 px), `vh`, `dvh` and `vw`, a `rem` value that is not a whole number of pixels, `aspect-ratio`, a `calc()` of any of these, and text whose line heights add up to a fractional height that something else is centred against.
+- **A transform that scales or shifts by a fraction.** `scale()`, `zoom`, a fractional `translate`, and an animation whose last keyframe is anything but the element's own resting style.
+- **A layer of its own makes it visible.** An engine usually snaps a plain box in normal flow to the pixel grid. It does not snap a box that has a transform, an animation that fills forwards, `will-change`, a filter or a backdrop blur; that box and everything in it, text included, is drawn where the numbers put it.
+
+## How to build it
+
+- **Centre with rounding**, as `ui/dialog.tsx` and `styles/about.css` do: `left: round(50%, 1px); top: round(50%, 1px); translate: round(-50%, 1px) round(-50%, 1px);`. Or centre a box of whole-pixel size with `inset: 0; margin: auto` (not a box larger than its container: auto margins do not go negative, so it would hang from one edge). Or place it from a fixed edge.
+- **Give a picture or a canvas a whole-pixel width and height.** Round a derived size: `width: round(calc(var(--mark) * 1.12), 1px)`.
+- **Where the height of the content changes with its text, lay out from the start with fixed whole offsets**, not from the centre: the start screen's large stage starts 112 px from its top.
+- **Let no animation leave a transform behind.** Keyframes end at the element's own style; a `from`-only keyframe needs no forwards fill.
+- **A shared primitive carries the rounding itself**, so that its callers cannot forget it.
+- **A window of fixed size** (the start screen, 880 x 930 and 520 x 640) may centre a box whose size keeps the leftover even; say so beside the number, as `native/startup/index.html` does for the 514 px card.
+
+## How to check
+
+- Read `getBoundingClientRect()` of the box and of the text block or picture in it: x, y, width and height are whole numbers at `devicePixelRatio` 1, at an even and at an odd window width and height.
+- Do it in WebKit: `scripts/desktop/webkit_shot.swift` opens a page in a WKWebView window of a given size, prints the rects of the selectors it is given, marks a FRACTIONAL one and captures the window (usage at its head; synthetic fixtures only, never the live dataset). Chromium, which the web app and `ego-browser` use, snaps boxes differently: the transition editor's box was whole there and fractional in the app.
+- For a picture, compare a crop of the capture with the same picture drawn at a whole offset.
+- Pin a fix with a test that reads the source for the rounding, as `tests/dialogPixels.test.ts` and `tests/wholePixels.test.ts` do.
+
+## Not yet brought to this rule
+
+No audit of every centred or transformed surface at odd window sizes has been done. Known: the deck's play and Sync buttons over the cover sit on half pixels ([dock-layout](dock-layout.md)); the About window's mark is centred in a card whose width is odd in a window narrower than 768 px at an odd width. Fix one when its surface is next touched, and at once when the owner names it.

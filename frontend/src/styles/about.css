@@ -67,15 +67,15 @@
   height: var(--about-mark);
   animation: cm-about-mark-in 720ms var(--ease-out) both;
 }
-/* The emblem fills the mark's box and a little more (its own soft halo is part of the picture). */
+/* The emblem is 112% of the mark's box, in whole pixels and without a half-way translate (.claude/rules/whole-pixels.md):
+   300 px from 6% outside a 268 px box. */
 .cm-about-emblem, .cm-about-emblem-glow {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 112%;
-  height: 112%;
+  left: round(calc(var(--about-mark) * -0.06), 1px);
+  top: round(calc(var(--about-mark) * -0.06), 1px);
+  width: round(calc(var(--about-mark) * 1.12), 1px);
+  height: round(calc(var(--about-mark) * 1.12), 1px);
   max-width: none;
-  translate: -50% -50%;
   pointer-events: none;
   user-select: none;
 }
