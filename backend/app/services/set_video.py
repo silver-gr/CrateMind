@@ -56,7 +56,7 @@ FAILED = "Το βίντεο δεν φτιάχτηκε· η εγγραφή έμε
 STALLED = "Το ffmpeg σταμάτησε να προχωρά· το βίντεο δεν φτιάχτηκε."
 NO_ROOM = ("Δεν υπάρχει αρκετός χώρος στον δίσκο για το βίντεο: χρειάζεται περίπου {need} MB και να μένουν "
            "ελεύθερα 2 GB για τις εγγραφές.")
-VIDEO_BYTES_PER_S = 40 * 1024  # a still cover: 28 KB a second measured on a detailed 1440p one
+VIDEO_BYTES_PER_S = 64 * 1024  # a still cover: 47 KB a second in the app's render of a detailed 1440p one
 VIDEO_BYTES_FIXED = 64 * 1024**2
 _STALE_PART = re.compile(r"\.cratemind-set-video-[0-9a-f]{32}\.part\.mp4")
 _BAD_RECORDING_CHAR = re.compile(r"[\\/:\x00-\x1f\x7f-\x9f\ud800-\udfff]")
