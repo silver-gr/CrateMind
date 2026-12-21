@@ -10,7 +10,7 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ---
 
-## [1.3.0] - 2026-12-22 — CrateMind 1.3: your Spotify and SoundCloud lists from a file, where you have each track, and a debrief of your mixes
+## [1.3.0] - 2026-12-22 — CrateMind 1.3 «Genesis Aria»: your Spotify and SoundCloud lists from a file, where you have each track, and a debrief of your mixes
 
 «Πηγές» now opens for every collection, and «Εισαγωγή αρχείου…» brings your Spotify and SoundCloud Likes and lists into it from a file you downloaded yourself, continuing the lists of an older account where they fit. «Πού το έχω» shows on one page whether you have each track as a file, on Spotify or on SoundCloud. With «Καταγραφή μίξης» on, the app keeps your deck and mixer movements, and «Απολογισμός μίξης» in «Ιστορικό» measures how the decks overlapped in each transition, without grading the mix. CrateMind signs in to no music service and sends nothing for any of this, unless you ask your AI model for a written debrief. A set video with a still cover takes about half the space it did.
 

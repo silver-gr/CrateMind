@@ -2,10 +2,7 @@
 
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/icon-dark.png">
-  <img src="docs/images/icon-light.png" alt="The CrateMind icon" width="128">
-</picture>
+<a href="https://github.com/silver-gr/CrateMind/releases/latest"><img src="docs/images/release-1.3-genesis-aria.webp" alt="CrateMind 1.3 «Genesis Aria»: the release banner, with the CrateMind icon" width="860"></a>
 
 # CrateMind
 
