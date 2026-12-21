@@ -24,7 +24,9 @@ export type Channel = {
   latency: number; gain: number; volume: number; trim: number; pitch: number; eq: number[]; filter: number; auto: Automation | null;
 };
 export type Frame = { t: number; mono?: number; webkit?: boolean; hz?: number; clock: number | null; sync: DeckId | null; fold: number | null;
-  cross: number; curve: string; master: number; a: Channel | null; b: Channel | null; gap: boolean };
+  cross: number; curve: string; master: number; a: Channel | null; b: Channel | null; gap: boolean;
+  /** The window was hidden or covered at this reading or the one before: the system then ticks page timers once a second. */
+  hidden?: boolean };
 export type SampleBatch = { run: string; log: string | null; first: number; frames: Frame[]; contexts: Load[];
   links: Association[]; closed: boolean; lost: "post" | "queue" | null };
 
@@ -56,7 +58,7 @@ function originalInterval(dto: BeatGridDto | null, t: number, period: number) {
 export function sampleReader() {
   const ua = globalThis.navigator?.userAgent ?? "";
   const webkit = /Macintosh/.test(ua) && /AppleWebKit/.test(ua) && !/Chrom(e|ium)/.test(ua);
-  let ref = 0, prevTime = 0, prevClock: number | null = null;
+  let ref = 0, prevTime = 0, prevClock: number | null = null, wasHidden = false;
   const known = new Map<DeckId, { token: number; track: Track; grid: BeatGrid | null; info: Load }>();
   const live = new Map<DeckId, { token: number; source: DeckTransport["media"] }>();
   function read(slots: DeckSlots, t: number) {
@@ -65,6 +67,8 @@ export function sampleReader() {
     const gap = prevTime > 0 && (t < prevTime || t - prevTime > 150 || (clock == null) !== (prevClock == null)
       || (clock != null && prevClock != null && (clock < prevClock || Math.abs(1000 * (clock - prevClock) - t + prevTime) > 100)));
     prevTime = t; prevClock = clock;
+    const hiddenNow = globalThis.document?.hidden === true, hidden = hiddenNow || wasHidden;
+    wasHidden = hiddenNow;
     if (gap) live.clear();
     const mixer = getMixer();
     const contexts: Load[] = [];
@@ -109,7 +113,7 @@ export function sampleReader() {
     }
     const a = channel("A"), b = channel("B");
     const frame: Frame = { t, mono: Math.round(performance.now()), webkit, hz: ctx?.sampleRate, clock, sync: mixer.syncLock, fold, a, b, master: mixer.master,
-      cross: mixer.crossfader, curve: getCrossfaderCurve(), gap };
+      cross: mixer.crossfader, curve: getCrossfaderCurve(), gap, hidden };
     return { frame, contexts };
   }
   return { read, stop: (deck: DeckId) => live.delete(deck) };

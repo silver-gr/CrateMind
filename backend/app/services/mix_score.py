@@ -20,11 +20,18 @@ BANDS = ("LOW", "MID", "HIGH", "FILTER")
 MISSING_GRID = "λείπει αξιόπιστο beatgrid"
 INCOMPLETE = "λείπει τμήμα της μετάβασης"
 NO_PHASE = "δεν υπάρχουν δύο αξιόπιστα beatgrid στο σημείο αυτό"
-UNCALIBRATED = "δεν επιβεβαιώθηκε ακρίβεια 10 ms για αυτόν τον τρόπο αναπαραγωγής"
+NO_WEBKIT = "η ακρίβεια των 10 ms έχει μετρηθεί μόνο στην εφαρμογή για Mac"
+NO_RATE = "η έξοδος ήχου δεν ήταν στα 44,1 ή στα 48 kHz"
+NO_ENGINE = "ένα από τα decks δεν έπαιζε από τη μηχανή των δύο decks"
+NO_LIMITER = "ο limiter δεν δούλευε με τον ίδιο τρόπο στα δύο decks"
+NO_TEMPO = "το tempo ενός deck ήταν αλλαγμένο πάνω από 4%"
 NO_LEVEL = "δεν βρέθηκε αντίστοιχη αναφορά ηχογράφησης"
-# Digital master, synthetic stereo transients. Only these measured paths may expose offsets.
+# Digital master, synthetic stereo transients. Only measured paths may expose offsets: the stretcher through the master
+# tap in WebKit at 44.1 and 48 kHz (p95 1.84 ms), and the direct path of «Καθαρή αναπαραγωγή στο 0%», alone or beside
+# the stretcher, through the same processors at both rates (frontend/tests/mixMetrics.test.ts).
 PRECISION_MS = 10
-NOISE_P95_MS = 2.0  # rounded up from the worst accepted path (1.84 ms in the reference run)
+NOISE_P95_MS = 3.0  # rounded up from the largest single error of any accepted path (2.91 ms; its p95 is 2.51 ms)
+HOLE_JOIN_MS = 1000  # a hidden page's timer ticks about once a second: closer holes are one span
 
 
 def _audible(d):
@@ -63,15 +70,19 @@ def sounding_key(ctx, d):
 
 def _phase(frame, info, reference):
     a, b = frame["a"], frame["b"]
-    if (frame.get("webkit") is not True or frame.get("hz") not in (44100, 48000)
-            or frame["clock"] is None or a["latency"] != b["latency"] or a["latency"] > .006
-            or (a["pure"] and (frame["hz"] != 48000 or a["latency"] > 0))
-            or a["pure"] != b["pure"] or not a["engine"] or not b["engine"]):
-        return None, UNCALIBRATED
+    if frame.get("webkit") is not True:
+        return None, NO_WEBKIT
+    if frame.get("hz") not in (44100, 48000):
+        return None, NO_RATE
+    if frame["clock"] is None or not a["engine"] or not b["engine"]:
+        return None, NO_ENGINE
+    # The limiter delays its deck by exactly the latency on record, so an equal one cancels out.
+    if a["latency"] != b["latency"] or a["latency"] > .006:
+        return None, NO_LIMITER
     for side in SIDES:
         d, grid = frame[side], info[side]["grid"]
         if not (.96 <= d["rate"] <= 1.043):
-            return None, UNCALIBRATED
+            return None, NO_TEMPO
         if not grid or d["beat"] is None or not d["period"] or d["period"] <= 0:
             return None, NO_PHASE
         if not d["phase_ok"]:
@@ -124,7 +135,8 @@ class Overlap:
         self.first = self.last = frame
         self.info = info
         self.reference = "b" if starts["b"] < starts["a"] else "a"
-        self.partial = partial
+        self.partial = partial  # the start was not seen
+        self.broken = False  # a hole inside
         self.bars = self.low = self.synced = 0.
         self.periods_known = True
         self.phase = []
@@ -148,8 +160,11 @@ class Overlap:
             if all(self.last[k]["eq"][0] + self.last[k]["auto"][1] >= LOW_UP_DB for k in SIDES):
                 self.low += bars
 
-    def observe(self, frame):
-        self.advance(frame["t"])
+    def observe(self, frame, hole=False):
+        if hole:  # the same two loads are heard on both sides of it: one overlap, whose totals stay unknown
+            self.broken = True
+        else:
+            self.advance(frame["t"])
         self.last = frame
         if frame["sync"]:
             self.followers.add(frame["sync"])
@@ -177,7 +192,7 @@ class Overlap:
         if duration < MIN_OVERLAP_MS or self.first is self.last:
             return None
         self.advance(end)
-        partial = self.partial or clipped
+        partial = self.partial or self.broken or clipped
         offset, drift, reason = phase_summary(self.phase, duration, INCOMPLETE if partial else self.reason)
         metrics, missing = {}, {}
 
@@ -217,9 +232,11 @@ class Overlap:
 
 
 def transitions(records):
-    """Streaming detector. Unknown boundaries cannot be used to calculate whole-transition totals."""
+    """Streaming detector. Unknown boundaries cannot be used to calculate whole-transition totals. A hole in the log
+    ends an overlap only when the next sample does not find the same two loads heard together."""
     contexts, starts = {}, {}
     current = previous = run = None
+    hole = False
     rows, gaps = [], []
 
     def finish(t, clipped, boundary=None):
@@ -236,11 +253,8 @@ def transitions(records):
             contexts[r["run"], r["ref"]] = r
             continue
         if kind == "gap":
-            if previous:
-                finish(previous["t"], True)
-            gaps.append({k: r.get(k) for k in ("reason", "start", "end", "count", "run")})
-            previous = None
-            starts.clear()
+            gaps.append({k: r.get(k) for k in ("reason", "start", "end", "count", "run", "hidden")})
+            hole = True
             continue
         if kind != "sample":
             continue
@@ -253,10 +267,13 @@ def transitions(records):
         info = {k: contexts.get((run, r[k]["ref"])) if r[k] else None for k in SIDES}
         states = {}
         for k in SIDES:
+            same = bool(previous and previous[k] and r[k] and previous[k]["ref"] == r[k]["ref"])
+            if hole and not same:
+                starts.pop(k, None)
             state = _audible(r[k])
             if state and not info[k]:
                 state = None
-            if state and previous and _audible(previous[k]) and previous[k]["ref"] == r[k]["ref"]:
+            if state and same and _audible(previous[k]):
                 d = r[k]
                 if (d["pos"] is not None and not d["loop"] and previous[k]["pos"] == d["pos"]
                         and r["t"] - previous["t"] >= 40):
@@ -268,16 +285,36 @@ def transitions(records):
                 starts.pop(k, None)
         replacement = current and any(not info[k] or info[k]["ref"] != current.info[k]["ref"] for k in SIDES)
         if replacement or not all(states.values()):
-            finish(r["t"], bool(replacement or None in states.values()), r)
+            if hole and previous:
+                finish(previous["t"], True)
+            else:
+                finish(r["t"], bool(replacement or None in states.values()), r)
         if all(states.values()):
             if current is None:
-                current = Overlap(r, info, starts, previous is None or bool(replacement))
+                current = Overlap(r, info, starts, hole or previous is None or bool(replacement))
             else:
-                current.observe(r)
+                current.observe(r, hole)
         previous = r
+        hole = False
     if previous:
         finish(previous["t"], True)
     return rows, gaps
+
+
+def gap_spans(gaps):
+    """Holes of one kind that follow each other become one span: a hidden window leaves about one a second."""
+    spans = []
+    for gap in gaps:
+        last = spans[-1] if spans else None
+        if (last and None not in (last["end"], gap["start"], gap["end"])
+                and all(last[k] == gap[k] for k in ("reason", "run", "hidden"))
+                and 0 <= gap["start"] - last["end"] <= HOLE_JOIN_MS):
+            last["end"] = gap["end"]
+            last["holes"] += 1
+            last["count"] = (last["count"] or 0) + (gap["count"] or 0) or None
+        else:
+            spans.append({**gap, "holes": 1})
+    return spans
 
 
 def summary(rows):

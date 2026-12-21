@@ -171,11 +171,6 @@ def test_cut_boundaries_missing_evidence_and_unwrapped_drift():
     for f in frames:
         f["b"]["auto"][0] = 0
     assert not score(frames)[0]
-    frames = overlap()
-    frames[40] = {"kind": "gap", "reason": "post", "count": 10}
-    rows, gaps = score(frames)
-    assert len(gaps) == 1 and len(rows) == 2 and all(r["partial"] for r in rows)
-    assert all(r["metrics"]["bars"] is None for r in rows)
     for reason in ("engine", "latency", "phase_ok", "webkit"):
         frames = overlap()
         for f in frames:
@@ -189,6 +184,91 @@ def test_cut_boundaries_missing_evidence_and_unwrapped_drift():
     points = [(n * 50, .49 if n < 20 else -.49, 500) for n in range(40)]
     offset, drift, _ = phase_summary(points, 2000, None)
     assert abs(offset) == 250 and drift == 10
+
+
+@pytest.mark.parametrize("hz", [44100, 48000])
+@pytest.mark.parametrize("pure", ["neither", "a", "both", "changing"])
+def test_the_beat_is_measured_at_both_rates_on_every_measured_path(hz, pure):
+    from app.services import mix_score
+
+    # Sync's small trims hand a deck back and forth between the direct path and the stretcher, so the flag may change.
+    frames = overlap()
+    for i, f in enumerate(frames):
+        f["hz"] = hz
+        f["a"].update(pure=pure in ("a", "both") or (pure == "changing" and i % 7 < 3), latency=.005)
+        f["b"].update(pure=pure == "both", latency=.005)
+    m = score(frames)[0][0]["metrics"]
+    assert (m["offset"], m["drift"]) == (10, 0)
+    # What was never measured keeps its own plain reason, one per cause.
+    for change, why in (({"hz": 96000}, mix_score.NO_RATE), ({"webkit": False}, mix_score.NO_WEBKIT),
+                        ({"clock": None}, mix_score.NO_ENGINE)):
+        row = score([f | change for f in frames])[0][0]
+        assert row["metrics"]["offset"] is None and row["missing"]["offset"] == why
+    for change, why in (({"latency": 0}, mix_score.NO_LIMITER), ({"rate": 1.05}, mix_score.NO_TEMPO),
+                        ({"engine": False}, mix_score.NO_ENGINE)):
+        row = score([f | {"b": f["b"] | change} for f in frames])[0][0]
+        assert row["metrics"]["offset"] is None and row["missing"]["offset"] == why
+
+
+def with_holes(frames, every, hidden=None):
+    """Keep one sample in `every`, with the hole the journal writes before each: a hidden window's slow timer."""
+    kept = frames[::every]
+    rows = []
+    for before, f in zip([None, *kept], kept):
+        if before:
+            rows.append({"kind": "gap", "reason": "clock", "start": before["t"], "end": f["t"], "hidden": hidden})
+        rows.append(f)
+    return rows
+
+
+def test_one_transition_across_holes_is_one_partial_row():
+    from app.services.mix_score import INCOMPLETE
+
+    # One reading a second for the whole overlap: it used to vanish, since no two readings stood together.
+    frames = overlap(12000)
+    for f in frames:
+        f["a"]["gain"] = 0 if f["t"] >= 108000 else 1
+        f["b"]["gain"] = 0 if f["t"] < 102000 else 1
+    (row,), gaps = score(with_holes(frames, 20))
+    assert len(gaps) == 12 and row["partial"] and row["reference"] == "a"
+    assert 102000 <= row["start"] < 103000 and 107000 <= row["end"] < 108000
+    assert row["metrics"]["bars"] is None and row["missing"]["bars"] == INCOMPLETE
+    # A hole in the middle of a well-seen transition keeps both of its ends.
+    frames = overlap()
+    frames[40] = {"kind": "gap", "reason": "post", "count": 10}
+    (row,), gaps = score(frames)
+    assert len(gaps) == 1 and row["partial"]
+    assert (row["start"], row["end"]) == (100000, 104000)
+    m = row["metrics"]
+    assert (m["bar_a_start"], m["bar_a_end"], m["phrase_a_start"]) == (8.5, 10.5, -.5)
+    assert all(m[k] is None and row["missing"][k] == INCOMPLETE for k in ("bars", "low", "sync", "offset", "tempo_a"))
+    # Another load after the hole is another transition.
+    frames = overlap()
+    for f in frames[41:]:
+        f["b"]["ref"] = 3
+    frames[40] = {"kind": "gap", "reason": "post", "count": 10}
+    assert len(score(frames, [context("A", 1), context("B", 2), context("B", 3)])[0]) == 2
+
+
+def test_holes_that_follow_each_other_are_one_span():
+    from app.services.mix_score import gap_spans
+
+    _, gaps = score(with_holes(overlap(60000), 20, hidden=True))
+    late = dict(reason="clock", start=170000, end=170400, count=None, run=RUN, hidden=False)
+    lost = dict(reason="post", start=None, end=171000, count=15, run=RUN, hidden=None)
+    first, second, third = gap_spans([*(g | {"run": RUN} for g in gaps), late, lost])
+    assert (first["start"], first["end"], first["holes"], first["hidden"]) == (99950, 159950, 60, True)
+    assert second == late | {"holes": 1} and third == lost | {"holes": 1}
+
+
+def test_the_journal_says_when_the_window_was_hidden(client):
+    post = batch(closed=True)
+    post["frames"] = [frame(t) | {"hidden": hidden} for t, hidden in ((1000, False), (2000, True), (3000, False))]
+    assert client.post(URL+"/samples", json=post).is_success
+    path = mix_log.log_path(mix_log.home(get_settings().db_file), RUN)
+    rows = list(mix_log.records(path, path.stat().st_size))
+    assert [r["hidden"] for r in rows if r["kind"] == "gap"] == [True, False]
+    assert not any("hidden" in r for r in rows if r["kind"] == "sample")  # nothing more to store 20 times a second
 
 
 def test_grid_and_key_uncertainty_loops_and_octave_fold():
@@ -412,7 +492,11 @@ def test_written_preview_and_confirmed_send(client, monkeypatch):
     system, user = body["messages"]
     assert system["role"] == "system" and "ελληνικά" in system["content"]
     row, = json.loads(user["content"])
-    assert set(row) == {"transition", "a", "metrics"}
+    assert set(row) == {"transition", "a", "metrics", "outgoing", "incoming"}
+    assert (row["outgoing"], row["incoming"]) == ("A", "B")
+    assert p["instructions"] == system["content"]
+    for words in ("Deck A", "Deck B", "εξερχόμενο κομμάτι", "εισερχόμενο κομμάτι", "κάτω από 3 LU"):
+        assert words in system["content"]
     assert row["a"] == {"artist": "Fixture", "title": "Pulse"}
     assert row["transition"] == 1 and row["metrics"]["start"] == 30
     assert row["metrics"]["sync"] == 0 and "level" not in row["metrics"]
@@ -432,6 +516,25 @@ def test_written_preview_and_confirmed_send(client, monkeypatch):
     deletion = {k: reopened["logs"][0][k] for k in ("revision", "sessions")}
     assert client.request("DELETE", URL+"/logs/"+RUN, json=deletion).is_success
     assert not notes.exists()
+
+
+def test_changes_no_one_can_hear_are_not_sent():
+    from app.services import mix_written
+    from app.services.recording_review import STEP_LU
+
+    def sent(**metrics):
+        row = {"metrics": {"bars": 8, "sync": 0, **metrics}, "partial": False, "reference": "b", "decks": {}}
+        return mix_written._outgoing(_NoTags(), {"rows": [row]}, [{}])[0]
+
+    class _NoTags:
+        def exec(self, _):
+            return []
+
+    row = sent(level=.8, offset=0, drift=0, tempo_a=0, tempo_b=-.4, phrase_b_start=0)
+    assert row["metrics"] == {"bars": 8, "sync": 0, "tempo_b": -.4, "phrase_b_start": 0}
+    assert (row["outgoing"], row["incoming"]) == ("B", "A")
+    assert sent(level=-STEP_LU)["metrics"]["level"] == -STEP_LU
+    assert sent(level=.8 - STEP_LU)["metrics"] == {"bars": 8, "sync": 0}
 
 
 def test_written_preview_rejects_stale_options_metadata_and_log(client, monkeypatch):

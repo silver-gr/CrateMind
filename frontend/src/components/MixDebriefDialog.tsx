@@ -3,7 +3,8 @@ import { api } from "../lib/api";
 import { backupSize } from "../lib/backups";
 import { recordingLog } from "../lib/mixCapture";
 import {
-  bandName, basic, more, elapsed, gapName, metricText, numberText, panelDate, playedKey, relationName,
+  bandName, basic, more, elapsed, exactText, gapReport, metricText, numberText, panelDate, phraseText, playedKey, relationName,
+  tableColumns, trackLabel,
   type Debrief, type DebriefSummary, type Handover, type Journal, type Side,
 } from "../lib/mixDebrief";
 import { MixWritten } from "./MixWritten";
@@ -13,39 +14,46 @@ import { LoadingLine } from "./ui/LoadingLine";
 
 const title = "Απολογισμός μίξης";
 const compact = "text-xs leading-5 text-cm-muted";
-const figures = "font-mono text-xs leading-5 text-cm-text tabular-nums";
+const figures = "text-xs leading-5 text-cm-text tabular-nums";
 const detailColumns = "grid grid-cols-[150px_round(down,calc((100%_-_150px)/2),1px)_minmax(0,1fr)] gap-y-1";
-const summaryColumns = "grid grid-cols-[minmax(0,1fr)_112px_108px_105px_106px_98px]";
+type Columns = ReturnType<typeof tableColumns>["shown"];
+/** 283 px or more for the names, 112 px for the times, then a fixed width per column that has a value somewhere. */
+const summaryGrid = (columns: Columns) => ({ gridTemplateColumns: `minmax(0,1fr) 112px ${columns.map(c => c.width + "px").join(" ")}` });
 
 function Value({ row, name, short = false }: { row: Handover; name: string; short?: boolean }) {
   const value = row.metrics[name];
-  if (value != null) return <>{metricText(name, value)}</>;
+  if (value != null) return <>{name.startsWith("phrase") ? phraseText(value, true) : metricText(name, value)}</>;
   const reason = row.missing[name] ?? "δεν υπάρχει μέτρηση";
-  return short ? <span className="block font-sans text-cm-muted" title={reason} aria-label={"άγνωστο · " + reason}>άγνωστο</span>
+  return short ? <span className="block text-cm-muted" title={reason} aria-label={"άγνωστο · " + reason}>άγνωστο</span>
     : <>άγνωστο · {reason}</>;
 }
 
 function Details({ row }: { row: Handover }) {
-  const pair = (label: string, render: (deck: Side) => ReactNode) => <>
-    <dt className="text-cm-muted">{label}</dt>
-    <dd className="min-w-0 pr-4">{render("a")}</dd><dd className="min-w-0">{render("b")}</dd>
-  </>;
+  const pair = (label: string, render: (deck: Side) => ReactNode, metric?: (deck: Side) => string) => {
+    const exact = (deck: Side) => metric && exactText(metric(deck), row.metrics[metric(deck)]);
+    return <>
+      <dt className="text-cm-muted">{label}</dt>
+      <dd className="min-w-0 pr-4" title={exact("a")}>{render("a")}</dd><dd className="min-w-0" title={exact("b")}>{render("b")}</dd>
+    </>;
+  };
+  const bars = (label: string, name: string, edge: string) =>
+    pair(label, s => <Value row={row} name={`${name}_${s}_${edge}`} />, s => `${name}_${s}_${edge}`);
   return <div className="space-y-3 pb-5 pl-7 pr-3 text-xs leading-5">
     {row.partial && <p>Μερική καταγραφή · τα όρια της μετάβασης δεν μετρήθηκαν ολόκληρα.</p>}
     <dl className={detailColumns + " break-words tabular-nums"}>
-      {pair("Κομμάτι", s => <>{s.toUpperCase()} · {row.decks[s].artist || "άγνωστο · λείπει ο καλλιτέχνης"} — {row.decks[s].title || "άγνωστο · λείπει ο τίτλος"}</>)}
-      {pair("Bar στην αρχή", s => <Value row={row} name={"bar_" + s + "_start"} />)}
-      {pair("Bar στο τέλος", s => <Value row={row} name={"bar_" + s + "_end"} />)}
-      {pair("Φράση στην αρχή", s => <Value row={row} name={"phrase_" + s + "_start"} />)}
-      {pair("Φράση στο τέλος", s => <Value row={row} name={"phrase_" + s + "_end"} />)}
+      {pair("Κομμάτι", s => <>{s.toUpperCase()} · {trackLabel(row.decks[s])}</>)}
+      {bars("Bar στην αρχή", "bar", "start")}
+      {bars("Bar στο τέλος", "bar", "end")}
+      {bars("Φράση στην αρχή", "phrase", "start")}
+      {bars("Φράση στο τέλος", "phrase", "end")}
       {pair("Αλλαγή tempo", s => <><Value row={row} name={"tempo_" + s} /> · {row.decks[s].rates.map(n => numberText(n, 4) + "×").join(" → ")}</>)}
       {pair("Τονικότητα", s => [...new Set(row.decks[s].keys.map(playedKey))].join(" → "))}
       {pair("Κινήσεις μίκτη", s => row.decks[s].manual.map(bandName).join(", ") || "καμία")}
       {pair("Αυτοματισμοί", s => row.decks[s].auto.map(bandName).join(", ") || "κανένας")}
     </dl>
     <dl className={detailColumns + " border-t border-cm-border pt-2 tabular-nums"}>
-      <dt>Deck αναφοράς</dt><dd>{row.reference.toUpperCase()} · <Value row={row} name="bars" /></dd>
-      <dd>Μαζί τα LOW · <Value row={row} name="low" /></dd>
+      <dt>Deck αναφοράς</dt><dd title={exactText("bars", row.metrics.bars)}>{row.reference.toUpperCase()} · <Value row={row} name="bars" /></dd>
+      <dd title={exactText("low", row.metrics.low)}>Μαζί τα LOW · <Value row={row} name="low" /></dd>
       <dt>Απόκλιση beat</dt><dd className="pr-4"><Value row={row} name="offset" /></dd>
       <dd>Μεταβολή · <Value row={row} name="drift" /></dd>
       <dt>Sync</dt><dd><Value row={row} name="sync" /> {row.sync.length > 0 && "· " + row.sync.join(" / ")}</dd>
@@ -55,23 +63,23 @@ function Details({ row }: { row: Handover }) {
   </div>;
 }
 
-function Transition({ row }: { row: Handover }) {
+function Transition({ row, columns }: { row: Handover; columns: Columns }) {
   const [open, setOpen] = useState(false);
   return <div className="border-t border-cm-border">
     <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)}
-      className={summaryColumns + " w-full items-start rounded-md py-3 text-left hover:bg-cm-contrast/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cm-muted"}>
+      style={summaryGrid(columns)} className={"grid w-full items-start rounded-md py-3 text-left hover:bg-cm-contrast/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cm-muted"}>
       <div className="grid min-w-0 grid-cols-[28px_minmax(0,1fr)] pr-3 text-ui leading-5 font-medium">
         <span className="text-center text-cm-muted">{open ? "−" : "+"}</span>
         <div className="min-w-0">
-          {(["a", "b"] as const).map(s => <div key={s} className="truncate">
-            {s.toUpperCase()} · {row.decks[s].title || "άγνωστο · λείπει ο τίτλος"}{row.decks[s].artist && " — " + row.decks[s].artist}
+          {(["a", "b"] as const).map(s => <div key={s} className="truncate" title={trackLabel(row.decks[s])}>
+            {s.toUpperCase()} · {trackLabel(row.decks[s])}
           </div>)}
         </div>
       </div>
       <div className={figures}>{elapsed(row.metrics.start!)}<br/>{elapsed(row.metrics.end!)}</div>
-      {["bars", "offset", "low", "level"].map(key =>
-        <div className={figures} key={key}><Value row={row} name={key} short />
-          {key === "bars" && row.partial && <div className="font-sans text-cm-muted">μερική</div>}
+      {columns.map(({ key }) =>
+        <div className={figures} key={key} title={exactText(key, row.metrics[key])}><Value row={row} name={key} short />
+          {key === "bars" && row.partial && <div className="text-cm-muted">μερική</div>}
         </div>)}
     </button>
     {open && <Details row={row} />}
@@ -101,7 +109,7 @@ function Medians({ recent }: { recent: DebriefSummary[] }) {
             <th scope="row" className="border-t border-cm-border py-1 font-normal text-cm-muted">{label}</th>
             {recent.map(s => {
               const m = s.medians[name];
-              return <td key={s.start} className="border-t border-cm-border py-1 pr-2 align-top">
+              return <td key={s.start} className="border-t border-cm-border py-1 pr-2 align-top" title={exactText(name, m?.value)}>
                 {m?.value != null ? metricText(name, m.value) + " (" + m.n + ")" :
                   s.count ? "άγνωστο · " + (s.missing?.[name]?.join(" · ") || "λείπουν οι μετρήσεις") : "άγνωστο · χωρίς μεταβάσεις"}
               </td>;
@@ -122,21 +130,38 @@ function Medians({ recent }: { recent: DebriefSummary[] }) {
   </section>;
 }
 
+/** One line that opens: the parts of the report that explain it stay out of the way of the transitions. */
+function Fold({ title, children }: { title: string; children: ReactNode }) {
+  return <details className="text-xs leading-5">
+    <summary className="cursor-pointer">{title}</summary>
+    <div className="space-y-1 py-1 pl-4 text-cm-muted tabular-nums">{children}</div>
+  </details>;
+}
+
 export function ReportBody({ data }: { data: Debrief }) {
+  const { shown: columns, notes } = tableColumns(data.rows);
+  const gaps = gapReport(data);
   return <>
-    <p className={compact}>Ένδειξη ανά {data.precision_ms} ms · σφάλμα έως {data.noise_ms} ms στο 95% των μετρήσεων με συνθετικούς παλμούς. Θετική απόκλιση σημαίνει ότι το B αργεί σε σχέση με το A.</p>
-    <p className={compact}>Η απόσταση από τη φράση είναι αρνητική πριν από τη γραμμή. Η διάρκεια μετριέται στο deck που ακουγόταν πρώτο.</p>
-    {(data.gaps.length > 0 || data.unclosed > 0) && <details className="my-3 text-xs leading-5">
-      <summary className="cursor-pointer">Κενά καταγραφής · {data.gaps.length} · Τμήματα χωρίς καταγεγραμμένη λήξη · {data.unclosed}</summary>
-      {data.gaps.map((g, i) => <p key={i}>{g.start != null ? elapsed((g.start - data.start) / 1000) + " · " : ""}
-        {gapName(g.reason)}{g.count != null ? " · " + g.count + " δείγματα" : ""}</p>)}
-    </details>}
+    <div className="space-y-1">
+      {notes.map(note => <p key={note} className={compact}>{note}</p>)}
+      {(data.gaps.length > 0 || data.unclosed > 0) && <Fold title={[data.gaps.length > 0 && "Κενά καταγραφής · " + gaps.text,
+        data.unclosed > 0 && "Τμήματα χωρίς καταγεγραμμένη λήξη · " + data.unclosed].filter(Boolean).join(" · ")}>
+        {data.gaps.length > 0 && <p>Είναι κενά της καταγραφής, όχι του ήχου.{gaps.hidden && " Όσο το παράθυρο είναι κρυφό ή καλυμμένο, το σύστημα αφήνει περίπου μία ένδειξη το δευτερόλεπτο αντί για 20."}</p>}
+        {gaps.lines.map(line => <p key={line}>{line}</p>)}
+        {data.unclosed > 0 && <p>Σε τμήμα χωρίς λήξη η καταγραφή δεν έκλεισε κανονικά ή συνεχίζεται ακόμη.</p>}
+      </Fold>}
+      <Fold title="Πώς μετριέται">
+        <p>Μετάβαση είναι κάθε φορά που ακούγονταν μαζί και τα δύο decks για τουλάχιστον 100 ms. Η «Αναφορά ηχογράφησης» μετρά κάθε αλλαγή κομματιού μέσα στην εγγραφή, και χωρίς επικάλυψη, οπότε οι δύο αριθμοί μπορεί να διαφέρουν.</p>
+        <p>Η διάρκεια μετριέται στο deck που ακουγόταν πρώτο. Τα bars στρογγυλεύονται· η ακριβής τιμή φαίνεται όταν σταθείς πάνω τους.</p>
+        <p>Beat ανά {data.precision_ms} ms · σφάλμα έως {data.noise_ms} ms στο 95% των μετρήσεων με συνθετικούς παλμούς. Θετική απόκλιση σημαίνει ότι το B αργεί σε σχέση με το A.</p>
+      </Fold>
+    </div>
     {data.rows.length ? <div className="cm-no-scrollbar mt-4 overflow-x-auto" tabIndex={0}>
-      <div className="min-w-[812px]">
-        <div className={summaryColumns + " pb-2 text-xs leading-5 text-cm-muted"} aria-hidden="true">
-          <div className="pl-7">Κομμάτια</div><div>Αρχή / τέλος</div><div>Διάρκεια</div><div>Beat</div><div>Μαζί τα LOW</div><div>Διαφορά LU</div>
+      <div style={{ minWidth: 395 + columns.reduce((sum, c) => sum + c.width, 0) }}>
+        <div style={summaryGrid(columns)} className="grid pb-2 text-xs leading-5 text-cm-muted" aria-hidden="true">
+          <div className="pl-7">Κομμάτια</div><div>Αρχή / τέλος</div>{columns.map(c => <div key={c.key}>{c.label}</div>)}
         </div>
-        {data.rows.map((row, i) => <Transition key={row.start + "-" + i} row={row}/>)}
+        {data.rows.map((row, i) => <Transition key={row.start + "-" + i} row={row} columns={columns}/>)}
       </div>
     </div> : <p className="py-6 text-sm leading-5">Δεν καταγράφηκε ταυτόχρονη αναπαραγωγή και στα δύο decks για τουλάχιστον 100 ms.</p>}
     <Medians recent={data.recent}/>

@@ -14,10 +14,17 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ### Changed
 
+- **«Απολογισμός μίξης» is easier to read.** Lengths in bars are whole (6 bars, not 5,96), with the measured value on hover, and a phrase distance says «2 bars πριν από τη γραμμή φράσης». A column with no value in any transition is left out and its reason is said once. How things are measured waits behind «Πώς μετριέται», which also says why the number of transitions can differ from the one in «Αναφορά ηχογράφησης». Both reports now write a track, a date and a decimal the same way.
+- **Logging gaps say something.** Instead of a count such as 904, «Κενά καταγραφής» shows how much of the session they cover and in which stretches. macOS slows the log to about one reading a second while CrateMind's window is hidden or covered; new logs note it, and the report says «το παράθυρο ήταν κρυφό ή καλυμμένο». They are gaps in the log, not in the sound.
+- **«Προεπισκόπηση αποστολής» shows what leaves in one scroll:** each transition's values in a small grid, which of artist and title your tags confirm, the instructions as plain text, and the exact request behind «Ολόκληρο το αίτημα (JSON)».
+- **«Γραπτός απολογισμός» leaves out what no one can hear.** Level changes under 3 LU and zero differences are no longer sent, the instructions now say which deck held the outgoing and which the incoming track, and the wait shows a spinner with the time it has run. «Νέα προεπισκόπηση» is now «Νέο κείμενο…». A text you saved earlier no longer shows if its session's measurements changed with this version; ask for a new one if you want it.
 - **«Αναφορά ηχογράφησης» marks the worst hand-overs.** When more than three are flagged, the three with the largest difference stand out, and «Μεταβάσεις» lists them from the largest down. Limiter rows give their length in the title and the explanation once, and in an AAC recording the time over the ceiling is marked as approximate.
+- **Settings says that every mix log is kept** until you delete it, about 35 MB an hour.
 
 ### Fixed
 
+- **The beat offset was unknown for a whole set** when «Καθαρή αναπαραγωγή στο 0%» was on and the output ran at 44.1 kHz, or when only one deck was on that path. It is now measured there too, at 44.1 and 48 kHz. Where it still cannot be, the report names the cause.
+- **Transitions disappeared or split in two.** One with a gap in the log is now one row, marked «μερική»; before, a gap cut it in two, and a transition mixed while the window was hidden was missing.
 - **«Στο όριο του limiter» said two things.** The card counted only the time at the ceiling (0:13) while the rows counted whole stretches with pauses in them (0:27). The card now leads with the time, and in a new analysis each row says how much of its stretch was at the ceiling.
 - **The chart's hover box let the loudness line through its text,** and track names were cut to a few letters. The box is opaque, and a name shows whole or not at all.
 - **The deck log («Παύσεις και εκκινήσεις των decks») wrote «θέση 0:00.00»** for a track the mix starts part-way in. It now says where the track begins and in how many seconds it is heard.

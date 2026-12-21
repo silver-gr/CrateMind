@@ -2,7 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { api } from "../src/lib/api";
 import { attachMixHost, enableMixCapture, sampleQueue } from "../src/lib/mixCapture";
 import { automationAt, cancelObserved, observeAutomation, scheduleObserved } from "../src/lib/mixObservation";
-import type { Frame, Load, SampleBatch } from "../src/lib/mixSamples";
+import { sampleReader, type Frame, type Load, type SampleBatch } from "../src/lib/mixSamples";
 import type { StretchDeck } from "../src/lib/audio/stretchDeck";
 import * as play from "../src/lib/lastPlayingDeck";
 import { emptySlots } from "../src/lib/player";
@@ -84,4 +84,17 @@ test("an abort holds before the glide, and a delayed reset never invents neutral
   cancelObserved(engine, "neutral", 2.6, 2.7);
   expect(automationAt(engine, 2.8 - 0.05)).toBeNull();
   expect(automationAt(engine, 3)).toEqual([1, 0, 0, 0, 0]);
+});
+
+test("a reading says the window was hidden at it or at the one before, so a slowed timer's hole has its cause", () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, "document");
+  let hidden = false;
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { get hidden() { return hidden; } } });
+  try {
+    const reader = sampleReader();
+    const read = (now: boolean, t: number) => { hidden = now; return reader.read(emptySlots(), t).frame.hidden; };
+    expect([read(false, 0), read(true, 1000), read(true, 2000), read(false, 2300), read(false, 2350)]).toEqual([false, true, true, true, false]);
+  } finally {
+    if (before) Object.defineProperty(globalThis, "document", before); else delete (globalThis as { document?: unknown }).document;
+  }
 });

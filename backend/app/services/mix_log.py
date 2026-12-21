@@ -101,6 +101,7 @@ class Frame(Record):
     a: Channel | None
     b: Channel | None
     gap: bool = False
+    hidden: bool | None = None  # the window was hidden or covered at this reading or the one before
 
 
 class Batch(Record):
@@ -399,8 +400,8 @@ def append(session, folder: Path, batch: Batch):
         last = run.last
         for seq, frame in enumerate(batch.frames, batch.first):
             if last and (frame.gap or frame.t - last > GAP_MS or frame.t < last):
-                add("gap", reason="clock", start=last, end=frame.t)
-            add("sample", seq=seq, **frame.model_dump())
+                add("gap", reason="clock", start=last, end=frame.t, hidden=frame.hidden)
+            add("sample", seq=seq, **frame.model_dump(exclude={"hidden"}))
             last = frame.t
         add("end", closed=batch.closed or run.closed, digest=digest)
         lines = [encode(r) for r in rows]

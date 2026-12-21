@@ -145,7 +145,7 @@ def _one(folder, view, views, identities, pairs, tracks=None):
     basis = [view.start, view.end, sorted(view.members), [(f["id"], f["size"]) for f in logs], rows]
     scorecard = hashlib.sha256(json.dumps(basis, sort_keys=True).encode()).hexdigest()
     revision = hashlib.sha256(json.dumps([scorecard, logs], sort_keys=True).encode()).hexdigest()
-    return {"start": view.start, "end": view.end, "logs": logs, "rows": rows, "gaps": gaps, "unclosed": unclosed,
+    return {"start": view.start, "end": view.end, "logs": logs, "rows": rows, "gaps": mix_score.gap_spans(gaps), "unclosed": unclosed,
             "summary": mix_score.summary(rows), "scorecard": scorecard, "revision": revision}
 
 
