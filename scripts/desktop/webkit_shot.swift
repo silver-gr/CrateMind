@@ -9,6 +9,11 @@
 // at an even and at an odd width and height. The window is borderless, ordered behind the others and never takes
 // focus; the capture is of this program's own window, so it needs no screen-recording permission. Pass only pages
 // built from synthetic fixtures: never the live dataset.
+//
+// Audio: a page that starts its audio engine opens the Mac's default output, and a script this tool runs counts as a
+// user gesture, so nothing holds the engine back. A web process killed while its output runs can leave that output
+// held open inside coreaudiod for good (2026-12-21: 56 such leftovers on a USB output, each failing every cycle, kept
+// coreaudiod near four cores for days). So every audio context a page makes is noted, and all are closed before exit.
 import Cocoa
 import WebKit
 
@@ -29,7 +34,26 @@ if window.responds(to: occlusion) {
     typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
     unsafeBitCast(window.method(for: occlusion), to: Setter.self)(window, occlusion, false)
 }
-let web = WKWebView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+let configuration = WKWebViewConfiguration()
+configuration.userContentController.addUserScript(WKUserScript(source: """
+(() => {
+  const made = window.__shotAudio = [];
+  for (const name of ["AudioContext", "webkitAudioContext"]) {
+    const Real = window[name];
+    if (Real) window[name] = class extends Real { constructor(...args) { super(...args); made.push(this); } };
+  }
+})()
+""", injectionTime: .atDocumentStart, forMainFrameOnly: false))
+let web = WKWebView(frame: NSRect(x: 0, y: 0, width: width, height: height), configuration: configuration)
+
+/// Closes every audio context the page made, gives the output a moment to stop, then ends.
+@MainActor func finish(_ code: Int32) {
+    web.callAsyncJavaScript("const made = window.__shotAudio || []; await Promise.all(made.map(c => c.close().catch(() => 0))); return made.length",
+                            in: nil, in: .page) { result in
+        if case .success(let count) = result, let closed = count as? Int, closed > 0 { print("closed \(closed) audio context(s)") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { exit(code) }
+    }
+}
 window.contentView = web
 window.orderBack(nil)
 if target.hasPrefix("http://") || target.hasPrefix("https://") {
@@ -59,11 +83,12 @@ DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {
         guard let image = capture(.null, 8, UInt32(window.windowNumber), 1)?.takeRetainedValue(),
               let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
             print("no capture")
-            exit(1)
+            finish(1)
+            return
         }
         try! png.write(to: URL(fileURLWithPath: out))
         print("saved \(out) \(image.width) x \(image.height)")
-        exit(0)
+        finish(0)
     }
 }
 app.run()
