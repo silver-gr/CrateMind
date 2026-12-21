@@ -21,6 +21,7 @@ const Recovery = lazy(() => import("../pages/Recovery"));
 const Collections = lazy(() => import("../pages/Collections"));
 const CanonicalMetadata = lazy(() => import("../pages/CanonicalMetadata"));
 const UnifiedLibrary = lazy(() => import("../pages/UnifiedLibrary"));
+const WherePlaces = lazy(() => import("../pages/WherePlaces"));
 const Library = lazy(() => import("../pages/Library"));
 const SetBuilder = lazy(() => import("../pages/SetBuilder"));
 const TaggingQueue = lazy(() => import("../pages/TaggingQueue"));
@@ -64,6 +65,7 @@ function AppContent() {
             <Route path="/collections" element={<Collections />} />
             <Route path="/canonical" element={<CanonicalMetadata />} />
             <Route path="/unified" element={<UnifiedLibrary />} />
+            <Route path="/where" element={<WherePlaces />} />
             <Route path="/library" element={<Library />} />
             <Route path="/artists" element={<Artists />} />
             <Route path="/crates" element={<Navigate to="/library?tab=crates" replace />} />

@@ -43,6 +43,8 @@ describe("therapy route policy", () => {
     for (const profile of ["dj", "therapy"] as const) {
       expect(canAccessRoute(desktop, "/unified", profile)).toBe(false);
       expect(canAccessRoute(python, "/unified", profile)).toBe(true);
+      expect(canAccessRoute(desktop, "/where", profile)).toBe(false);
+      expect(canAccessRoute(python, "/where", profile)).toBe(true);
       expect(canAccessRoute(desktop, "/collections", profile)).toBe(true);
     }
   });

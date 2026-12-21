@@ -29,6 +29,8 @@ A recording's «Πακέτο για YouTube» (YouTube package: the tracklist wi
 
 **Music-service files: nothing leaves.** «Εισαγωγή αρχείου…» (Import a file) in «Πηγές» reads a file you downloaded yourself (an Exportify CSV or ZIP, a SoundCloud export JSON, a TuneMyMusic CSV) on your computer and adds its tracks and lists to the sources catalogue. Nothing is downloaded and nothing is sent. The names you give the accounts stay in `streaming-settings.json` in the app's data folder, outside every backup and transfer; the catalogue also keeps each list's account name, so that name goes into backups with it.
 
+**«Πού το έχω» (Where I have it): nothing leaves.** The page only reads the sources catalogue on your computer and writes nothing. A ✓ with a link opens the track's page on the service, in your browser, only when you click it; the browser then talks to the service as with any link.
+
 **Mix logging.** Deck and mixer actions, artists, titles, keys, beatgrids and links to play history stay in the app data folder. Logging and the numerical report work locally.
 
 **Written mix debrief.** The separate «Γραπτός απολογισμός» (Written debrief) switch under Settings › «Ανάλυση» (Analysis) › «Μοντέλο AI» (AI model) appears only with a configured provider and starts off. Enabling it and opening a preview send nothing to the provider. In «Ιστορικό» (History) › «Απολογισμός μίξης» (Mix debrief) › «Γραπτός απολογισμός» you see the destination address, model, instructions and complete request. The API key authenticates the connection and stays hidden in the preview.

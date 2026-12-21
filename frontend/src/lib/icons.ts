@@ -164,6 +164,9 @@ export {
   IconSignRight as Signpost,
   IconPencil as Pencil,
   IconCheck as Check,
+  // «Πού το έχω»: the page (a pin: where) and its question mark for a stored proposal.
+  IconMapPin as MapPin,
+  IconQuestionMark as QuestionMark,
   IconExclamationMark as ExclamationMark,
   IconChecklist as Checklist,
   IconDeviceUsb as Usb,

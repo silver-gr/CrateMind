@@ -75,6 +75,7 @@ test("«Ενεργοποίηση» asks the capabilities again, so «Πηγές�
     expect(seen.capabilities?.identity).toBe(false);
     expect(canAccessRoute(seen.capabilities!, "/collections")).toBe(true);
     expect(canAccessRoute(seen.capabilities!, "/unified")).toBe(false);
+    expect(canAccessRoute(seen.capabilities!, "/where")).toBe(false);
 
     const button = elements(seen.tree).find(node => "data-activate-sources" in node.props);
     expect(text(button?.props.children)).toBe("Ενεργοποίηση");
@@ -83,6 +84,7 @@ test("«Ενεργοποίηση» asks the capabilities again, so «Πηγές�
     expect(capabilities).toHaveBeenCalledTimes(2);
     expect(seen.capabilities?.identity).toBe(true);
     expect(canAccessRoute(seen.capabilities!, "/unified")).toBe(true);
+    expect(canAccessRoute(seen.capabilities!, "/where")).toBe(true);
   });
 });
 

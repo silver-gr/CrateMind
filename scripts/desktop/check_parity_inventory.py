@@ -811,7 +811,16 @@ FOLLOWUP_ROUTES = [{
     ("GET", "/api/streaming/likes-snapshots", "test_a_superseded_likes_list_no_longer_makes_a_track_liked"),
     ("POST", "/api/streaming/imports/check", "test_a_file_imports_once_and_the_same_file_again_changes_only_imported_at"),
     ("POST", "/api/streaming/imports/apply", "test_a_file_imports_once_and_the_same_file_again_changes_only_imported_at"),
-)]
+)] + [{
+    # «Πού το έχω» (api/identity.py places, services/library_places.py): one row per track with a mark per place, read
+    # from the identity library in one read transaction. It writes nothing, fetches nothing and opens no audio file.
+    "method": "GET",
+    "path": "/api/identity/places",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only",
+    "verification_owner": "library_places",
+    "oracle": "backend/tests/test_library_places.py::test_the_route_answers_in_both_profiles",
+}]
 # Separately authorized changes to a captured route's desktop disposition. They
 # are applied to copies by effective_routes(); the historical capture keeps its
 # original classification.

@@ -95,7 +95,7 @@ const lens: Variants = {
   animate: { x: [0, 2, -2, 1, 0], y: [0, -1, 2, -1, 0], rotate: [0, 6, -6, 4, 0], transition: { duration: 1, ease: "easeInOut" } },
 };
 
-// The glyphs: Tabler's own paths (layout-dashboard, file-music, cloud-download, git-branch, shield-check,
+// The glyphs: Tabler's own paths (layout-dashboard, file-music, cloud-download, map-pin, git-branch, shield-check,
 // adjustments-horizontal, stack-2, tags, playlist, settings, search), in Tabler's order.
 const DASHBOARD: Shape = [
   { d: "M5 4h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1", v: tile, custom: 0, o: CENTRE },
@@ -114,6 +114,13 @@ const SOURCES: Shape = [
   { d: "M19 18a3.5 3.5 0 0 0 0 -7h-1a5 4.5 0 0 0 -11 -2a4.6 4.4 0 0 0 -2.1 8.4" },
   { v: drop, parts: [{ d: "M12 13l0 9" }, { d: "M9 19l3 3l3 -3" }] },
 ];
+// «Πού το έχω»: the pin hops.
+const WHERE: Shape = [{
+  v: hop, parts: [
+    { d: "M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" },
+    { d: "M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0" },
+  ],
+}];
 const PROVENANCE: Shape = [
   { d: "M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", v: node(0) },
   { d: "M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" },
@@ -170,6 +177,7 @@ export const NAV_ICON_SHAPES: Readonly<Record<string, Shape>> = {
   "/dashboard": DASHBOARD,
   "/library": LIBRARY,
   "/collections": SOURCES,
+  "/where": WHERE,
   "/provenance": PROVENANCE,
   "/recovery": RECOVERY,
   "/canonical": METADATA,

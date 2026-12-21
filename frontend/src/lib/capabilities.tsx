@@ -44,7 +44,7 @@ export function loadCapabilities(): Promise<BackendCapabilities> {
 }
 
 // «Πηγές» (/collections) opens without an identity library: it offers «Ενεργοποίηση» there (pages/Collections.tsx).
-const IDENTITY_ROUTES = ['/provenance', '/recovery', '/canonical', '/unified'];
+const IDENTITY_ROUTES = ['/where', '/provenance', '/recovery', '/canonical', '/unified'];
 /** DJ-only screens that the «Μουσικοθεραπεία» profile hides. */
 export const THERAPY_HIDDEN_ROUTES = ['/flow', '/key-harmony', '/collection-gaps', '/phrase-finder', '/prep', '/dj-stats'];
 /** Therapy-only screens: the DJ profile opens the tag cloud as the Library «Ετικέτες» drawer. */

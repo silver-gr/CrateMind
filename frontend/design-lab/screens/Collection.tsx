@@ -1046,8 +1046,30 @@ function Continue(p: StudioProps) {
     </div>
   );
 }
+/** «Πού το έχω» (app: pages/WherePlaces.tsx): one row per track, a mark per place. The marks here are illustrative. */
+function Where(p: StudioProps) {
+  const places = ["Αρχείο", "Spotify", "SoundCloud"];
+  const mark = (i: number, column: number) => ((i + column) % 3 === 0 ? <Check className="size-4" /> : (i * 7 + column) % 5 === 0 ? "?" : "");
+  return (
+    <div className={panel}>
+      <div className="grid grid-cols-[minmax(0,1fr)_repeat(3,96px)] border-b border-cm-border px-4 py-2 micro-caption text-cm-faint">
+        <span />
+        {places.map((place) => <span key={place}>{place}</span>)}
+      </div>
+      {p.tracks.slice(0, 12).map((t, i) => (
+        <div key={t.id} className="grid grid-cols-[minmax(0,1fr)_repeat(3,96px)] items-center border-b border-cm-border px-4 py-1.5 last:border-b-0">
+          <span className="min-w-0 truncate text-sm">{t.artist} · {t.title}</span>
+          {places.map((place, column) => <span key={place} className="text-cm-amber">{mark(i, column)}</span>)}
+        </div>
+      ))}
+      <Note>Τα σημάδια είναι ενδεικτικά στο Design Lab.</Note>
+    </div>
+  );
+}
 export default function Collection(props: StudioProps) {
   switch (props.screen) {
+    case "where":
+      return <Where {...props} />;
     case "artists":
       return <Artists {...props} />;
     case "history":

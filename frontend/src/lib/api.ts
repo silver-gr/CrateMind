@@ -10,6 +10,7 @@ import type { DjStats } from "./djStats";
 import type { LlmSettingsView, LlmTestResult } from "./llmSettings";
 import type { BackupsOverview, RestoreRequested } from "./backups";
 import { checkForm, type FileService, type ImportCheck, type ImportPreview, type ImportReport, type LikesSnapshot, type StreamingAccount } from "./fileImport";
+import type { Places } from "./wherePlaces";
 import type { ExportFolder, ExportFolderChoice } from "./exportFolder";
 import type { SimilarSoundResult } from "./similarSound";
 import type { SimilarOrder } from "./soundSort";
@@ -719,6 +720,8 @@ export const api = {
   // «Ενεργοποίηση» of «Πηγές» (backend api/identity.py activate_sources): a backup, then the identity library. A library
   // that already has one answers { activated: false } and is left as it is.
   activateSources: () => req<{ activated: boolean }>("/identity/activate", { method: "POST" }),
+  // «Πού το έχω» (backend api/identity.py places): one page of rows with a mark per place; reads only.
+  places: (query: string, signal?: AbortSignal) => req<Places>(`/identity/places?${query}`, { signal }),
   // «Εισαγωγή αρχείου…» of «Πηγές» (backend api/streaming_sync.py): the accounts, the older Likes lists an import may
   // supersede, a check that writes nothing (its preview lives 15 minutes, once) and the apply.
   streamingAccounts: () => req<{ accounts: StreamingAccount[] }>("/streaming/accounts"),

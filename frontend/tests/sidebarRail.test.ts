@@ -45,10 +45,11 @@ describe("the navigation bar is the only navigation", () => {
     expect(sidebar).toMatch(/if \(!island\) return;\s*const root = document\.documentElement\.style;\s*root\.setProperty\("--cm-dock-clearance", NAV_BAR_BOTTOM_CLEARANCE\);/);
   });
 
-  test("«Πηγές» shows its four pages after it while one of them is open", () => {
-    expect(sidebar).toContain('const COLLECTION_ROUTES = ["/collections", "/provenance", "/recovery", "/canonical", "/unified"];');
+  test("«Πηγές» shows its five pages after it while one of them is open, «Πού το έχω» first", () => {
+    expect(sidebar).toContain('const COLLECTION_ROUTES = ["/collections", "/where", "/provenance", "/recovery", "/canonical", "/unified"];');
     expect(sidebar).toContain("items: group.items.flatMap(item => (inCollections && item.subItems ? [item, ...item.subItems] : [item]))");
-    for (const short of ["Προέλευση", "Ανάκτηση", "Metadata", "Ενοποίηση"]) expect(sidebar).toContain(`short: "${short}"`);
+    expect(sidebar).toContain('subItems: [\n          { to: "/where", label: "Πού το έχω", short: "Πού", icon: MapPin },');
+    for (const short of ["Πού", "Προέλευση", "Ανάκτηση", "Metadata", "Ενοποίηση"]) expect(sidebar).toContain(`short: "${short}"`);
   });
 
   test("the bar ends with search: no «Μενού», no logo", () => {

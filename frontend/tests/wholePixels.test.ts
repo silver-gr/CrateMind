@@ -35,3 +35,19 @@ test("the coverage tiles of «Ενοποιημένη συλλογή» stand in t
   expect(page).toContain('className="grid gap-3 sm:grid-cols-[repeat(3,round(down,calc((100%_-_24px)/3),1px))]"');
   expect(page).not.toContain('className="grid gap-3 sm:grid-cols-3"');
 });
+
+test("«Πού το έχω» stands on whole pixels: fixed columns and segments, its header and its pager's range", () => {
+  // Measured in a WKWebView at 1x on 2026-12-21 at 1440x900 to 701x663, in both layouts: 60 runs, no fraction.
+  const page = read("src/pages/WherePlaces.tsx");
+  // Without a subtitle the shared header's 64 px put the icon at y 55.5 and the title at 57.5; the title was text-sized.
+  expect(page).toContain('<PageHeader icon={MapPin} title="Πού το έχω" className="min-h-[65px] [&_h1]:flex-1" />');
+  // «101–136» was 46.2 px wide.
+  expect(page).toContain('[&_span]:w-[88px] [&_span]:text-right" data-where-pager');
+  expect(page).toContain('{ all: "w-[83px]", service: "w-[162px]", file: "w-[130px]", both: "w-[165px]" }');
+  expect(page).toContain('"flex items-center gap-1 px-2", SEGMENT[value]');
+  expect(page).toContain('<span className="w-10 shrink-0 text-right tabular-nums text-cm-faint">');
+  expect(page).toContain('3: "grid-cols-[minmax(0,1fr)_repeat(3,96px)]"');
+  expect(page).toContain('4: "grid-cols-[minmax(0,1fr)_repeat(4,96px)]"');
+  // A row with a hairline and a fixed height centred its 48 px cells by half a pixel.
+  expect(page).toContain('<li role="row" data-where-row className={cn("grid", COLUMNS[places.length])}>');
+});

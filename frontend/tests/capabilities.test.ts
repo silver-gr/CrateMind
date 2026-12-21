@@ -9,7 +9,7 @@ const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; resetCapabilities(); });
 
 test('identity route gates preserve ordinary library and DJ tool routes', () => {
-  for (const route of ['/canonical', '/unified', '/recovery', '/provenance']) {
+  for (const route of ['/where', '/canonical', '/unified', '/recovery', '/provenance']) {
     expect(canAccessRoute(desktop, route)).toBe(false);
     expect(canAccessRoute(python, route)).toBe(true);
   }

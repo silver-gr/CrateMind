@@ -2,6 +2,7 @@
 import sqlite3
 import json
 from pathlib import Path
+from typing import Literal
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from ..services import identity_library
@@ -74,6 +75,14 @@ def items(q: str = '', service: str = '', category: str = '', limit: int = Query
 @router.get('/item')
 def item(id: str, candidate: str=""):
     return read(identity_library.detail, id, candidate)
+
+
+@router.get('/places')
+def places(filter: Literal['all', 'service', 'file', 'both'] = 'all', likes: bool = False, q: str = '',
+           offset: int = Query(0, ge=0)):
+    """«Πού το έχω»: one row per track and a mark per place (services/library_places.py). Reads only."""
+    from ..services.library_places import places as read_places
+    return read(read_places, filter, likes, q, offset)
 
 
 @router.get('/collections')

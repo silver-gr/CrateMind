@@ -1175,6 +1175,16 @@
       "verification_owner": "Tasks 7/17",
       "acceptance": "Inspect availability and persistent recovery priorities, preserving unknown/offline states."
     },
+    "/where": {
+      "source": "frontend/src/pages/WherePlaces.tsx",
+      "status": "retained",
+      "behaviors": [
+        "identity_browsing",
+        "completeness"
+      ],
+      "verification_owner": "library_places",
+      "acceptance": "One row per track with a file and a service mark (check, question mark or blank), four filters, search and Likes; reads only, opens the existing detail and the stored proposal."
+    },
     "/collections": {
       "source": "frontend/src/pages/Collections.tsx",
       "status": "retained",

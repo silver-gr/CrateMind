@@ -36,6 +36,7 @@ const PAGE_LABELS: Readonly<Record<string, string>> = {
   "/recovery": "Πληρότητα & ανάκτηση",
   "/sets": "Χτίσιμο set",
   "/unified": "Ενοποιημένη συλλογή",
+  "/where": "Πού το έχω",
 };
 
 const combo = (text: string, label: string): Row => ({ keys: shortcutKeys(text), label });
