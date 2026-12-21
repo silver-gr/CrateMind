@@ -223,6 +223,16 @@ def test_the_record_a_row_opens_and_each_services_link(tmp_path):
     assert items["r:bt"]["places"]["spotify"]["liked"] is False
 
 
+def test_the_missing_tooltip_needs_every_current_file_flagged(tmp_path):
+    path, db = _new(tmp_path)
+    # local:10 sorts before local:9 as text: the flagged copy comes first, and a present copy stands beside it.
+    _rec(db, "r:one", "One"); _ent(db, "local:10", "r:one", meta={"missing": True}); _ent(db, "local:9", "r:one")
+    _rec(db, "r:all", "All"); _ent(db, "local:20", "r:all", meta={"missing": True}); _ent(db, "local:21", "r:all", meta={"missing": True})
+    db.commit()
+    assert _marks(_read(path)) == {"r:one": {"local": "F"}, "r:all": {"local": "F!"}}
+    db.close()
+
+
 def test_only_likes(tmp_path):
     path = _main(tmp_path)
     result = _read(path, likes=True)

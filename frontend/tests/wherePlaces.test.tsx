@@ -1,7 +1,7 @@
 // «Πού το έχω» (/where, plan 2026-12-21 slice 3d): the address keeps its state, Back brings the page back where it was
 // with fresh marks, a failed or overtaken read shows no counts, and a mark opens only what it may.
 import { afterEach, expect, mock, spyOn, test } from "bun:test";
-import { act } from "react";
+import { act, use, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BrowserRouter, MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from "react-router-dom";
@@ -80,6 +80,9 @@ test("a read with a count missing is a failure, never a zero", () => {
   expect(verifiedPlaces(answer()).total).toBe(150);
 });
 
+/** While set, a render of the page with a search in its address waits for it: the router's transition stays pending. */
+let held: Promise<void> | null = null;
+
 /** The part of `window` React Router's browser history uses (as tests/pageHistory.test.tsx). */
 function browserWindow(start: string) {
   const entries: { state: unknown; url: URL }[] = [{ state: null, url: new URL(start, "http://localhost") }];
@@ -115,8 +118,10 @@ async function onPage(start: string, run: (page: {
     const value = useWherePlaces();
     // The page's scroll box: a new one each time the page mounts, as the app's PageTransition remounts it.
     if (!value.scroller.current) value.scroller.current = scroller = { scrollTop: 0 };
-    current = value;
     navigate = useNavigate();
+    // What the page shows: a committed render only, never one the router's transition holds back.
+    useLayoutEffect(() => { current = value; });
+    if (held && value.state.q) use(held);
     return null;
   }
   function Detail() { current = null; navigate = useNavigate(); return null; }
@@ -182,5 +187,44 @@ test("a failed read and an overtaken one show no counts", async () => {
     expect(places).toHaveBeenCalledTimes(3);
     expect(hook()?.readState).toBe("failed");
     expect(hook()?.data).toBeNull();
+  });
+});
+
+test("the search field shows each key at once, before the address follows; a link and Back put the address's words back", async () => {
+  spyOn(api, "places").mockResolvedValue(answer());
+  await onPage("/where", async ({ hook, go, settle, win }) => {
+    await settle();
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    let release!: () => void;
+    held = new Promise<void>(resolve => { release = resolve; });
+    env.IS_REACT_ACT_ENVIRONMENT = false;   // React's own scheduler, so the router's transition can stay pending
+    try {
+      hook()!.change({ q: "Χα" });
+      await sleep(30);
+      // The router wrote the address, but its transition has not finished: the page still reads the old address,
+      // and the field already shows what he typed.
+      expect((win.location as URL).search).toBe("?q=%CE%A7%CE%B1");
+      expect(hook()!.state.q).toBe("");
+      expect(hook()!.q).toBe("Χα");
+      // A filter picked before the address catches up keeps his words.
+      hook()!.change({ filter: "both" });
+      await sleep(30);
+      expect((win.location as URL).search).toBe("?q=%CE%A7%CE%B1&filter=both");
+      expect(hook()!.q).toBe("Χα");
+      held = null;
+      release();
+      await sleep(260);
+      expect(hook()!.state).toEqual({ q: "Χα", filter: "both", likes: false, offset: 0 });
+      expect(hook()!.q).toBe("Χα");
+    } finally {
+      held = null;
+      release();
+      env.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+    await go("/where");                     // the bar's «Πού»: a new entry with no search
+    expect(hook()!.q).toBe("");
+    await go(-1);                           // Back: the words of that entry
+    expect(hook()!.q).toBe("Χα");
+    expect(hook()!.state.filter).toBe("both");
   });
 });

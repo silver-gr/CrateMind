@@ -89,7 +89,7 @@ export function Row({ item, places }: { item: PlacesItem; places: string[] }) {
 }
 
 export default function WherePlaces() {
-  const { state, data, readState, reload, scroller, onScroll, change, page } = useWherePlaces();
+  const { state, q, data, readState, reload, scroller, onScroll, change, page } = useWherePlaces();
   const loading = readState === "loading";
   const counts = data?.counts;
   const line = data ? plainLine(data.placeholders, data.outside, fmt) : "";
@@ -107,7 +107,7 @@ export default function WherePlaces() {
       <PageHeader icon={MapPin} title="Πού το έχω" className="min-h-[65px] [&_h1]:flex-1" />
       <div ref={element => { scroller.current = element; }} className={PAGE} onScroll={e => onScroll(e.currentTarget.scrollTop)} data-where>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <SearchField aria-label="Αναζήτηση" placeholder="Αναζήτηση…" value={state.q}
+          <SearchField aria-label="Αναζήτηση" placeholder="Αναζήτηση…" value={q}
             onChange={e => change({ q: e.target.value })} wrapperClassName="w-72" />
           <label className="flex h-9 w-36 cursor-pointer items-center gap-2 text-sm text-cm-muted" data-where-likes>
             <Switch size="sm" checked={state.likes} onCheckedChange={likes => change({ likes })} />

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigationType, useSearchParams } from "react-router-dom";
 import { api } from "./api";
 import { isProviderLink } from "./providers";
@@ -90,14 +90,21 @@ export const scrolls = new Map<string, number>();
  * The page's state and its read. The state lives in the address, written with `replace`, so typing and filters never
  * fill the Back history; the page reads whenever it is shown (a link confirmed on the detail shows as a check on the
  * way back); a failed or overtaken read gives no answer, never zeros (`useVerifiedRead`); the scroll position comes
- * back once, after the read, only on Back or Forward.
+ * back once, after the read, only on Back or Forward. The search field keeps its own words (`q`): the router writes the
+ * address inside a transition, and a field fed from there would lose keys and its cursor. The address gives the field
+ * its words only when it changed by Back, Forward or a link, never by the page's own `replace`.
  */
 export function useWherePlaces() {
   const [params, setParams] = useSearchParams();
   const state = readWhere(params);
   const query = placesQuery(state);
   const location = useLocation();
-  const returning = useNavigationType() === "POP";
+  const navigation = useNavigationType();
+  const returning = navigation === "POP";
+  const [q, setQ] = useState(state.q);
+  useEffect(() => {
+    if (navigation !== "REPLACE") setQ(state.q);
+  }, [navigation, state.q]);
   const scroller = useRef<{ scrollTop: number } | null>(null);
   const restore = useRef(returning ? scrolls.get(location.key) : undefined);
   const read = useCallback(async (signal: AbortSignal) => verifiedPlaces(await api.places(query, signal)), [query]);
@@ -110,13 +117,14 @@ export function useWherePlaces() {
   }, [readState]);
 
   const go = (next: WhereState) => {
+    setQ(next.q);
     setParams(whereParams(next), { replace: true });
     if (scroller.current) scroller.current.scrollTop = 0;
   };
   return {
-    state, data, readState, reload, scroller,
+    state, q, data, readState, reload, scroller,
     onScroll: (top: number) => scrolls.set(location.key, top),
-    change: (next: Partial<WhereState>) => go(changeWhere(state, next)),
-    page: (offset: number) => go({ ...state, offset }),
+    change: (next: Partial<WhereState>) => go(changeWhere({ ...state, q }, next)),
+    page: (offset: number) => go({ ...state, q, offset }),
   };
 }

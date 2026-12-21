@@ -61,7 +61,7 @@ def _library(db):
         rec['songs' if e['id'] in songs else 'files'].append(e)
     for rec in recordings.values():
         if rec['files']:
-            rec['places']['local'] = {'mark': 'check', 'missing': bool(rec['files'][0]['missing'])}
+            rec['places']['local'] = {'mark': 'check', 'missing': all(bool(f['missing']) for f in rec['files'])}
         for s in rec['songs']:
             if s['counts']:
                 place = rec['places'].setdefault(s['service'], {'mark': 'check', 'liked': False})
