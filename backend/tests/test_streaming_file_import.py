@@ -891,12 +891,21 @@ def test_a_soundcloud_export_with_list_ids_then_a_tunemymusic_file_without_them_
     checked = _check(library, "tunemymusic.csv", tmm, service="soundcloud", account_id=account, likes=False).json()
     assert [(l["name"], l["action"]) for l in checked["lists"]] == [
         ("Set Ideas", "unchanged"), ("warm up peak time", "rewrite"), ("Twins", "ask")]
+    # The preview names the list an update replaces, with its positions (the dialog shows old → new); its name is
+    # «renamed» only when it differs under the key the matching compares.
+    replaced = checked["lists"][1]["replaces"]
+    assert (replaced["value"], replaced["name"], replaced["positions"], replaced["renamed"]) == (
+        stored["901"], "Warm-Up / Peak Time", 1, False)
+    assert checked["lists"][0]["replaces"] is None and checked["lists"][2]["replaces"] is None
     assert sorted(o["value"] for o in checked["lists"][2]["options"]) == sorted([stored["902"], stored["903"]])
     assert _apply(library, checked, answers={"2": stored["902"]}).status_code == 200
     lists = _file_lists(tmp_path)
     # A file without list ids leaves each list its own id, so the next export with ids still finds every list.
     assert {cid: v["provenance"]["source_remote_id"] for cid, v in lists.items()} == {cid: remote for remote, cid in stored.items()}
     assert lists[stored["901"]]["name"] == "warm up peak time"
+    by_id = _check(library, "export.json", export((901, "Peak Hour", [3])), service="soundcloud", account_id=account,
+                   likes=False).json()["lists"][0]
+    assert (by_id["action"], by_id["replaces"]["name"], by_id["replaces"]["renamed"]) == ("rewrite", "warm up peak time", True)
     checked, _ = _import(library, "export.json", original, service="soundcloud", account_id=account, likes=False)
     assert [(l["name"], l["action"]) for l in checked["lists"]] == [
         ("Set Ideas", "unchanged"), ("Warm-Up / Peak Time", "rewrite"), ("Twins", "unchanged"), ("Twins", "unchanged")]

@@ -5,7 +5,9 @@ import { errorStatus } from "./labels";
 export type FileService = "spotify" | "soundcloud";
 export type StreamingAccount = { id: string; service: string; label: string };
 export type LikesSnapshot = { id: string; name: string; positions: number; account: string; date: string | null };
-export type ImportOption = { value: string; name: string; positions: number; date: string | null };
+/** A list a question offers, or the one a row continues or updates (`replaces`, which also says whether its name
+ * differs from the file's under the key the matching compares: `renamed`). */
+export type ImportOption = { value: string; name: string; positions: number; date: string | null; renamed?: boolean };
 export type ImportAction = "create" | "continue" | "rewrite" | "unchanged" | "kept_incomplete" | "ask";
 export type ImportCounts = {
   records_added: number; records_updated: number; records_unchanged: number; rows_skipped: number;
@@ -25,7 +27,9 @@ export type Continued = {
 };
 export type PreviewList = {
   index: number; kind: string; name: string; positions: number; skipped: number; complete: boolean;
-  action: ImportAction; options: ImportOption[]; replaces: ImportOption | null; older?: boolean;   // older: its options are older lists
+  action: ImportAction; options: ImportOption[];
+  replaces: ImportOption | null;   // the list it continues or updates
+  older?: boolean;                 // its options are older lists
 };
 export type ImportPreview = {
   preview_id: string;
@@ -114,41 +118,134 @@ export function optionLabel(option: ImportOption) {
   return `${option.name} · ${day(option.date)} · ${positions(option.positions)}`;
 }
 
-/** The older list a list continues: its name as «Πηγές» shows it, its positions and its date when it has one. */
-export function replacesLabel(option: ImportOption) {
-  return [ACTION_LABEL.continue, option.name, positions(option.positions), option.date && day(option.date)].filter(Boolean).join(" · ");
+/** The list a row continues (or, with «Ενημερώνεται», updates): its name as «Πηγές» shows it, its positions and its
+ * date when it has one. */
+export function replacesLabel(option: ImportOption, word = ACTION_LABEL.continue) {
+  return [word, option.name, positions(option.positions), option.date && day(option.date)].filter(Boolean).join(" · ");
 }
 
 /** A list that asks: which of the account's lists it updates or, when its options are older lists, which one it
  * continues (an older list is never updated: a new list continues it). */
 export const askLabel = (list: PreviewList) => (list.older ? "Ποια παλιότερη λίστα συνεχίζει;" : ACTION_LABEL.ask);
 
-/** What a preview row says it does. */
-export function actionLabel(list: PreviewList) {
-  if (list.action === "continue" && list.replaces) return replacesLabel(list.replaces);
-  return list.action === "ask" ? askLabel(list) : ACTION_LABEL[list.action];
+/** Once the file is checked the form folds into this one line: «Spotify · Κύριος · liked.zip». */
+export function summaryLine(service: FileService, account: string, file: string) {
+  return [FILE_SERVICES.find(s => s.value === service)?.label ?? service, account, file].filter(Boolean).join(" · ");
 }
 
-/** The preview's lines for a continuation, counted before the answers. The account is named here only when it is
- * fixed; otherwise the chosen row of «Συνέχεια παλιότερου λογαριασμού» names it. */
-export function continuedLines(continued: Continued): string[] {
-  const lines = continued.fixed ? [`Συνεχίζει: ${continued.label}`] : [];
-  lines.push([`Λίστες που συνεχίζονται: ${number(continued.continued)}`, `νέες: ${number(continued.created)}`,
-              continued.asking && `ρωτούν: ${number(continued.asking)}`,
-              `παλιότερες που μένουν όπως ήταν: ${number(continued.left)}`].filter(Boolean).join(" · "));
-  if (continued.continued || continued.asking) lines.push("Οι παλιότερες λίστες κρύβονται και μένουν στο «Όλες οι αρχικές παρατηρήσεις (ιστορικό)».");
-  if (continued.standins_hidden) lines.push(`Λίστες CrateMind με το ίδιο περιεχόμενο που κρύβονται μαζί τους: ${number(continued.standins_hidden)}`);
-  if (continued.standins_kept) lines.push(`Λίστες CrateMind που μένουν, γιατί τις άλλαξες με το χέρι: ${number(continued.standins_kept)}`);
-  return lines;
+const plural = (value: number, one: string, many: string) => `${number(value)} ${value === 1 ? one : many}`;
+
+/** The figures of a check or a report, one line per group (a figure that is zero is left out, and so is a group with
+ * none): «Λίστες» «5 συνεχίζονται · 1 νέα · 1 ρωτά», «Κομμάτια» «22 με νέα στοιχεία», «Παραλείπονται» «3 γραμμές». */
+export type Figures = { head: string; text: string };
+function figureLines(lists: Partial<Record<ImportAction, number>>, left: number, counts: ImportCounts): Figures[] {
+  const groups: [string, (string | false)[]][] = [
+    ["Λίστες", [
+      Boolean(lists.continue) && plural(lists.continue!, "συνεχίζεται", "συνεχίζονται"),
+      Boolean(lists.create) && plural(lists.create!, "νέα", "νέες"),
+      Boolean(lists.rewrite) && plural(lists.rewrite!, "ενημερώνεται", "ενημερώνονται"),
+      Boolean(lists.unchanged) && `${number(lists.unchanged!)} χωρίς αλλαγή`,
+      Boolean(lists.ask) && plural(lists.ask!, "ρωτά", "ρωτούν"),
+      Boolean(lists.kept_incomplete) && plural(lists.kept_incomplete!, "δεν διαβάστηκε ολόκληρη", "δεν διαβάστηκαν ολόκληρες"),
+      left > 0 && plural(left, "παλιότερη μένει όπως ήταν", "παλιότερες μένουν όπως ήταν"),
+    ]],
+    ["Κομμάτια", [
+      counts.records_added > 0 && plural(counts.records_added, "νέο", "νέα"),
+      counts.records_updated > 0 && `${number(counts.records_updated)} με νέα στοιχεία`,
+      counts.records_unchanged > 0 && `${number(counts.records_unchanged)} χωρίς αλλαγή`,
+    ]],
+    // Rows that are not tracks or could not be read, and a TuneMyMusic file's album and artist rows: never imported.
+    ["Παραλείπονται", [
+      counts.rows_skipped > 0 && plural(counts.rows_skipped, "γραμμή", "γραμμές"),
+      counts.album_rows > 0 && plural(counts.album_rows, "γραμμή άλμπουμ", "γραμμές άλμπουμ"),
+      counts.artist_rows > 0 && plural(counts.artist_rows, "γραμμή καλλιτεχνών", "γραμμές καλλιτεχνών"),
+    ]],
+  ];
+  // A figure never breaks across lines: its spaces are no-break ones, and so is the one before each dot, so a wrapped
+  // line ends on «·» and starts with a figure.
+  return groups.map(([head, parts]) => ({
+    head, text: parts.filter((part): part is string => Boolean(part)).map(part => part.replace(/ /g, NBSP)).join(`${NBSP}· `),
+  })).filter(group => group.text);
+}
+const NBSP = "\u00a0";
+
+/** The check's figures: its lists by what happens to each, counted before the answers, with the older lists the
+ * file leaves as they were. */
+export function previewFigures(preview: ImportPreview): Figures[] {
+  const lists: Partial<Record<ImportAction, number>> = {};
+  for (const list of preview.lists) lists[list.action] = (lists[list.action] ?? 0) + 1;
+  return figureLines(lists, preview.continued?.left ?? 0, preview.counts);
 }
 
-export function countLines(counts: ImportCounts): string[] {
-  const lines = [`${number(counts.records_added)} νέα κομμάτια`, `${number(counts.records_updated)} με νέα στοιχεία`,
-                 `${number(counts.records_unchanged)} χωρίς αλλαγή`];
-  if (counts.rows_skipped) lines.push(`Γραμμές που δεν είναι κομμάτια ή δεν διαβάστηκαν: ${number(counts.rows_skipped)}`);
-  if (counts.album_rows) lines.push(`Γραμμές άλμπουμ (δεν εισάγονται): ${number(counts.album_rows)}`);
-  if (counts.artist_rows) lines.push(`Γραμμές καλλιτεχνών (δεν εισάγονται): ${number(counts.artist_rows)}`);
-  return lines;
+export function reportFigures(report: ImportReport): Figures[] {
+  const { lists_create, lists_continue, lists_rewrite, lists_unchanged, lists_kept_incomplete } = report.counts;
+  return figureLines({ create: lists_create, continue: lists_continue, rewrite: lists_rewrite, unchanged: lists_unchanged,
+                       kept_incomplete: lists_kept_incomplete }, 0, report.counts);
+}
+
+/** The facts a figure cannot carry, one quiet line each, only when they apply: the account a fixed continuation
+ * continues, where the older lists go, the CrateMind lists that leave with them or stay, and Likes read in part. */
+export function previewNotes(preview: ImportPreview): string[] {
+  const continued = preview.continued;
+  const notes: string[] = [];
+  if (continued?.fixed) notes.push(`Συνεχίζει: ${continued.label}`);
+  if (continued && (continued.continued || continued.asking)) {
+    notes.push("Οι παλιότερες λίστες κρύβονται και μένουν στο «Όλες οι αρχικές παρατηρήσεις (ιστορικό)».");
+  }
+  const hidden = continued?.standins_hidden ?? 0;
+  const kept = continued?.standins_kept ?? 0;
+  if (hidden) notes.push(hidden === 1 ? "1 λίστα CrateMind με το ίδιο περιεχόμενο κρύβεται μαζί τους."
+    : `${number(hidden)} λίστες CrateMind με το ίδιο περιεχόμενο κρύβονται μαζί τους.`);
+  if (kept) notes.push(kept === 1 ? "1 λίστα CrateMind μένει, γιατί την άλλαξες με το χέρι."
+    : `${number(kept)} λίστες CrateMind μένουν, γιατί τις άλλαξες με το χέρι.`);
+  if (preview.supersedes_kept) notes.push("Τα Likes του αρχείου δεν διαβάστηκαν ολόκληρα, οπότε τα παλιότερα μένουν Likes.");
+  return notes;
+}
+
+/** One line of the table of lists: the name (with the list it continues or updates after «←» when that one's name
+ * differs under the matching's key), the hover text (the full name and, below it, that list with its date), what
+ * happens as one short word, and the positions, old to new when it continues or updates a list. */
+export type TableRow = { key: string; name: string; hover: string; word: string; from: string; to: string; list: PreviewList | null };
+export type TableRows = { rows: TableRow[]; unchanged: TableRow[] };
+
+const WORD: Record<ImportAction, string> = {
+  create: "Νέα", continue: "Συνεχίζει", rewrite: "Ενημερώνεται", unchanged: "Χωρίς αλλαγή",
+  kept_incomplete: "Μένει όπως ήταν", ask: "",   // a question's line has its select under it instead
+};
+// Questions first, then the lists that continue or update one (and one that stays, unread), then new ones.
+const RANK: Record<ImportAction, number> = { ask: 0, continue: 1, rewrite: 1, kept_incomplete: 1, create: 2, unchanged: 3 };
+
+function tableRows<T extends { action: ImportAction }>(items: T[], row: (item: T) => TableRow): TableRows {
+  const order = items.map((item, at) => ({ item, at })).filter(({ item }) => item.action !== "unchanged")
+    .sort((a, b) => RANK[a.item.action] - RANK[b.item.action] || a.at - b.at);
+  return { rows: order.map(({ item }) => row(item)), unchanged: items.filter(item => item.action === "unchanged").map(row) };
+}
+
+export function previewRows(preview: ImportPreview): TableRows {
+  return tableRows(preview.lists, list => {
+    const from = (list.action === "continue" || list.action === "rewrite") ? list.replaces : null;
+    const detail = from ? replacesLabel(from, list.action === "rewrite" ? ACTION_LABEL.rewrite : ACTION_LABEL.continue)
+      : list.action === "kept_incomplete" ? ACTION_LABEL.kept_incomplete : "";
+    return { key: String(list.index), name: from?.renamed ? `${list.name} ← ${from.name}` : list.name,
+             hover: [list.name, detail].filter(Boolean).join("\n"), word: WORD[list.action],
+             from: from ? `${number(from.positions)} →` : "", to: number(list.positions), list };
+  });
+}
+
+export function reportRows(report: ImportReport): TableRows {
+  return tableRows(report.lists, list => ({
+    key: list.collection_id, name: list.name, word: WORD[list.action], from: "", to: number(list.positions), list: null,
+    hover: list.action === "kept_incomplete" ? `${list.name}\n${ACTION_LABEL.kept_incomplete}` : list.name,
+  }));
+}
+
+/** The folded line of the unchanged lists, which opens them. */
+export const unchangedLine = (count: number) => `${number(count)} χωρίς αλλαγή`;
+
+/** The time an import has run, as m:ss. */
+export function elapsedText(ms: number) {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 /** One account's line in the check: «Κύριος: 950 από 1.000 (95%)»; an older list's account comes labelled
@@ -193,6 +290,17 @@ export async function waitForImport(
     }
   }
   return answer;
+}
+
+/** The apply's own answer. A request that never reached the backend (an error with no status: the connection dropped)
+ * may still have started the import, so it says what lost polls say (MAY_STILL_RUN), never that nothing happened. */
+export async function firstAnswer<T>(request: Promise<T>): Promise<T> {
+  try {
+    return await request;
+  } catch (cause) {
+    if (errorStatus(cause) !== undefined) throw cause;   // the backend answered: its refusal, as it is
+    throw new Error(MAY_STILL_RUN);
+  }
 }
 
 export function checkForm(check: ImportCheck): FormData {

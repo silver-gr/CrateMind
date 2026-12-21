@@ -230,8 +230,16 @@ def resolve(db, service: str, account_id: str | None, lists: list[RemoteList], c
                        "target": None if is_older else chosen, "continues": chosen if is_older else None,
                        "older": is_older, "ask": ask,
                        "options": [option(cid, pool) for cid in sorted(candidates)] if ask else [],
-                       "replaces": option(chosen, older) if is_older and chosen else None})
+                       "replaces": _replaces(chosen, pool, incoming) if chosen else None})
     return result
+
+
+def _replaces(cid: str, pool: dict[str, dict], incoming: RemoteList) -> dict:
+    """The list an incoming list continues or updates, as the preview shows it, and whether its name differs from the
+    incoming one under the key matching compares (`renamed`; an older list's key went through the Exportify file-name
+    rule). Likes and reposts match by kind, so their names never count as a difference."""
+    key = pool[cid].get("key") or name_key(pool[cid]["row"]["name"])
+    return option(cid, pool) | {"renamed": incoming.kind not in SYSTEM_KINDS and key != name_key(incoming.name)}
 
 
 def _incoming_records(lists: list[RemoteList]) -> dict[str, dict]:

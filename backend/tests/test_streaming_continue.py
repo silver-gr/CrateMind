@@ -224,7 +224,8 @@ def test_a_continuing_import_leaves_every_older_row_byte_identical_and_shows_one
         "What?": "ask", "Brand New": "create"}
     # Matched by name although the builder named its lists by archive member: '.csv', '_' and '(N)' fall away.
     assert actions["Rock & Roll: Best Of!"]["replaces"] == {"value": ids["rock"], "name": "Rock_Roll_Best_Of.csv",
-                                                            "positions": 2, "date": "2026-09-02"}
+                                                            "positions": 2, "date": "2026-09-02", "renamed": False}
+    assert actions["Likes"]["replaces"]["renamed"] is False   # Likes match by kind: «liked.csv» is no other name
     # Two older lists under one name: the records decide where they can («Chill» holds the record of one of the two);
     # twins with the same records ask.
     assert actions["Chill"]["replaces"]["value"] == ids["chill_a"]
@@ -355,6 +356,9 @@ def test_soundcloud_continues_by_playlist_id_by_name_and_by_kind(library, tmp_pa
         "Likes": ("continue", ids["sc_likes"]), "Αναδημοσιεύσεις": ("continue", ids["sc_reposts"]),
         "Set Ideas, renamed": ("continue", ids["sc_set"]),   # by its id, whatever its name now
         "Odd Shape": ("continue", ids["sc_odd"])}            # an id of another shape: by name
+    # Found by its id under another name: the dialog shows the older name beside the new one.
+    assert {l["name"]: l["replaces"]["renamed"] for l in checked["lists"]} == {
+        "Likes": False, "Αναδημοσιεύσεις": False, "Set Ideas, renamed": True, "Odd Shape": False}
     assert _apply(library, checked).status_code == 200
     lists = {v["name"]: v["provenance"] for v in _file_lists(tmp_path).values()}
     assert lists["Odd Shape"]["source_remote_id"] == "7" and lists["Αναδημοσιεύσεις"]["kind"] == "reposts"

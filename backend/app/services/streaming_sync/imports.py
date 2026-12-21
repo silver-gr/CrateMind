@@ -221,7 +221,7 @@ def check(request: Request, name: str, data: bytes) -> dict:
                    "rows_skipped": sum(l.skipped for l in lists), **other},
         "lists": [{"index": r["index"], "kind": l.kind, "name": l.name, "positions": len(l.entries), "skipped": l.skipped,
                    "complete": l.complete, "action": action, "options": r["options"], "older": r["older"],
-                   "replaces": r["replaces"] if action == "continue" else None}
+                   "replaces": r["replaces"] if action in ("continue", "rewrite") else None}
                   for r, l, action in zip(survey["resolution"], lists, actions)],
         "older_likes": older,
         "supersedes": len(survey["supersedes"]) if not likes_incomplete else 0,
