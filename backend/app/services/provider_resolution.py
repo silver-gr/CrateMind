@@ -102,9 +102,9 @@ def recording(db,rid):
     memberships=[dict(r) for r in db.execute('''SELECT c.id,c.name,c.service,c.kind,c.provenance_json,m.position,m.entity_id
         FROM memberships m JOIN collections c ON c.id=m.collection_id JOIN entities e ON e.id=m.entity_id
         WHERE e.recording_id=? ORDER BY c.name,m.position''',(rid,))]
-    from .identity_library import makes_like,superseded_likes
+    from .identity_library import makes_like,superseded_lists
     from .streaming_sync.accounts import labels,shown
-    names=labels();superseded=superseded_likes(db)
+    names=labels();superseded=superseded_lists(db)
     for m in memberships:m['provenance']=shown(json.loads(m.pop('provenance_json')),names)
     edges=[dict(r) for r in db.execute('SELECT a.* FROM identity_acceptances a JOIN entities e ON e.id=a.left_id WHERE e.recording_id=?',(rid,))]
     providers=[];assets=[]

@@ -11,6 +11,10 @@ or revoke. The caller owns the transaction (one BEGIN IMMEDIATE after a verified
 An imported list's id is minted at its first import, `<service>:file:<account id>:<list uuid>`, and kept: a re-import
 updates that same list. Its provenance carries `route: 'file-import'` (collection_lineage.file_import keeps it out of
 lineage and consolidation), the account id and the label at import, and `imported_at`, the only timestamp it writes.
+
+An import may continue an older account (the offline builder's September lists): a list that matches one of its lists
+becomes a new list whose `supersedes_collection_ids` names the old one, which is never written. The first continuing
+write carries over what the file lacks (dates, the owner word, a SoundCloud playlist number).
 """
 from __future__ import annotations
 
@@ -25,7 +29,7 @@ from .. import canonical_library as canonical
 from ..identity_compaction import merge_spotify_items
 from ..identity_matching import normalized_item, refresh_entity_statuses, refresh_near_ties
 from ..identity_sync import _store_observation, refresh_candidates
-from .readers import RemoteList, soundcloud_fields, spotify_fields
+from .readers import RemoteList, exportify_name, soundcloud_fields, spotify_fields
 
 SYSTEM_KINDS = ("likes", "reposts", "library")
 # Keys normalized_item derives; a merge recomputes them from the fields.
@@ -65,7 +69,13 @@ def newest(dates) -> datetime | None:
 
 
 def _kind_of(provenance: dict, row) -> str:
-    return provenance.get("kind") or ("likes" if row["kind"] == "likes" else "playlist")
+    if provenance.get("kind"):
+        return provenance["kind"]
+    if row["kind"] == "likes":
+        return "likes"
+    # The offline builder's SoundCloud reposts list has no kind of its own.
+    reposts = provenance.get("relationships") == ["reposts"] or provenance.get("object_type") == "activity_snapshot"
+    return "reposts" if reposts else "playlist"
 
 
 def file_lists(db, service: str, account_id: str | None) -> dict[str, dict]:
@@ -82,10 +92,49 @@ def file_lists(db, service: str, account_id: str | None) -> dict[str, dict]:
     return result
 
 
+def older_lists(db, service: str, accounts) -> dict[str, dict]:
+    """The lists of the older accounts `accounts` (their stored strings) that no file import supersedes yet: id -> {row,
+    provenance, entities, kind, key, remote, date}. `key` is the name as matching compares it; a Spotify list of the
+    offline builder is named by its archive member ('Night_Drive (1).csv'), so it goes through the Exportify reader's
+    file-name rule first. `date` is the newest date added, else the snapshot's."""
+    from ..identity_library import superseded_lists
+    superseded = superseded_lists(db)
+    found = {}
+    for row in db.execute("SELECT * FROM collections WHERE service=? ORDER BY id", (service,)).fetchall():
+        provenance = json.loads(row["provenance_json"])
+        if provenance.get("route") == "file-import" or str(provenance.get("account") or "") not in accounts \
+                or row["id"] in superseded:
+            continue
+        members = db.execute("SELECT entity_id,added_at FROM memberships WHERE collection_id=? ORDER BY position",
+                             (row["id"],)).fetchall()
+        moment = newest(m[1] for m in members) or _when(provenance.get("observed_at"))
+        remote = provenance.get("source_remote_id")
+        found[row["id"]] = {"row": dict(row), "provenance": provenance, "entities": [m[0] for m in members],
+                            "kind": _kind_of(provenance, row), "remote": str(remote) if remote else None,
+                            "key": name_key(exportify_name(row["name"]) if service == "spotify" else row["name"]),
+                            "date": moment.date().isoformat() if moment else None}
+    return found
+
+
+def continuations(db, service: str) -> dict[str, set[str]]:
+    """Which older accounts each account of `service` continues, read from the library alone (nothing is kept in the
+    settings file): the accounts of the older lists its file-import lists supersede, Likes lists aside. An older Likes
+    snapshot chosen under «Συνεχίζει τα παλιότερα στοιχεία;» only stops counting as Likes; it continues nothing else."""
+    owners, named = {}, {}
+    for row in db.execute("SELECT id,kind,provenance_json FROM collections WHERE service=?", (service,)).fetchall():
+        provenance = json.loads(row["provenance_json"])
+        if provenance.get("route") == "file-import":
+            named.setdefault(provenance.get("account"), set()).update(provenance.get("supersedes_collection_ids") or [])
+        elif provenance.get("account") and _kind_of(provenance, row) != "likes":
+            owners[row["id"]] = str(provenance["account"])
+    found = {account: {owners[cid] for cid in ids if cid in owners} for account, ids in named.items()}
+    return {account: strings for account, strings in found.items() if strings}
+
+
 def option(cid: str, existing: dict) -> dict:
     found = existing[cid]
     return {"value": cid, "name": found["row"]["name"], "positions": found["row"]["track_count"],
-            "date": _date(found["provenance"].get("imported_at"))}
+            "date": found.get("date") or _date(found["provenance"].get("imported_at"))}
 
 
 def _date(value) -> str | None:
@@ -100,13 +149,32 @@ def name_key(name: str) -> str:
     return _NOT_LETTER_OR_DIGIT.sub(" ", unicodedata.normalize("NFC", name).casefold()).strip() or name
 
 
-def resolve(db, service: str, account_id: str | None, lists: list[RemoteList]) -> list[dict]:
+def _older_candidates(incoming: RemoteList, older: dict[str, dict]) -> list[str]:
+    """The older lists an incoming list may continue, within its kind: system kinds by kind; a playlist by the service's
+    playlist id when both sides carry one in the same form (digits, as the SoundCloud export writes it), else by name
+    under `name_key`. No exact name goes first: two older lists under one key are a question, never a pick."""
+    if incoming.kind in SYSTEM_KINDS:
+        return [cid for cid, v in older.items() if v["kind"] == incoming.kind]
+    playlists = {cid: v for cid, v in older.items() if v["kind"] == "playlist"}
+
+    def comparable(v):
+        return bool(incoming.remote_id and v["remote"]) and incoming.remote_id.isdigit() == v["remote"].isdigit()
+    return [cid for cid, v in playlists.items() if comparable(v) and v["remote"] == incoming.remote_id] \
+        or [cid for cid, v in playlists.items() if not comparable(v) and v["key"] == name_key(incoming.name)]
+
+
+def resolve(db, service: str, account_id: str | None, lists: list[RemoteList], continued=()) -> list[dict]:
     """Which existing list of the account each incoming list updates: system kinds by kind; a playlist by its remote
     id when both sides have one, else by name among the account's playlists (the exact name first, then `name_key`),
     leaving out a stored playlist whose remote id differs from the incoming one's, which is another playlist. Two
     candidates, a list two incoming lists claim, or a new name whose records overlap heavily with a list of this
-    account that the file leaves out, make the dialog ask «Ποια λίστα ενημερώνεται;». It never guesses."""
+    account that the file leaves out, make the dialog ask «Ποια λίστα ενημερώνεται;». It never guesses.
+
+    An import that continues older accounts (`continued`, their stored strings) matches a list none of the account's
+    own lists matches against those accounts' lists that nothing supersedes yet (`_older_candidates`): the entry's
+    `continues` names the older list a new list will supersede, `older` says the candidates are older lists."""
     existing = file_lists(db, service, account_id)
+    older = older_lists(db, service, set(continued)) if continued else {}
     playlists = {cid: v for cid, v in existing.items() if _kind_of(v["provenance"], v["row"]) == "playlist"}
     found = []
     for incoming in lists:
@@ -119,10 +187,11 @@ def resolve(db, service: str, account_id: str | None, lists: list[RemoteList]) -
                      if not (incoming.remote_id and v["provenance"].get("source_remote_id"))}
             candidates = candidates or [cid for cid, name in named.items() if name == incoming.name] \
                 or [cid for cid, name in named.items() if name_key(name) == name_key(incoming.name)]
-        found.append(candidates)
-    claimed = [cid for candidates in found for cid in candidates]
+        found.append((candidates, False) if candidates or not older else (_older_candidates(incoming, older), True))
+    claimed = [cid for candidates, _ in found for cid in candidates]
     result = []
-    for index, (incoming, candidates) in enumerate(zip(lists, found)):
+    for index, (incoming, (candidates, is_older)) in enumerate(zip(lists, found)):
+        is_older = is_older and bool(candidates)
         ask = len(candidates) > 1 or (len(candidates) == 1 and claimed.count(candidates[0]) > 1)
         if not candidates and incoming.kind == "playlist":
             ids = {e.entity_id for e in incoming.entries}
@@ -134,9 +203,13 @@ def resolve(db, service: str, account_id: str | None, lists: list[RemoteList]) -
                 if shared >= 2 and shared >= OVERLAP * max(len(ids), len(theirs)):
                     candidates.append(cid)
             ask = bool(candidates)
+        pool = older if is_older else existing
+        chosen = candidates[0] if candidates and not ask else None
         result.append({"index": index, "kind": incoming.kind, "name": incoming.name, "candidates": sorted(candidates),
-                       "target": candidates[0] if candidates and not ask else None, "ask": ask,
-                       "options": [option(cid, existing) for cid in sorted(candidates)] if ask else []})
+                       "target": None if is_older else chosen, "continues": chosen if is_older else None,
+                       "older": is_older, "ask": ask,
+                       "options": [option(cid, pool) for cid in sorted(candidates)] if ask else [],
+                       "replaces": option(chosen, older) if is_older and chosen else None})
     return result
 
 
@@ -202,21 +275,24 @@ def older_accounts(db, service: str) -> dict[str, str]:
     return {account: f"Παλιότερος λογαριασμός {n}" for n, account in enumerate(sorted(found), 1)}
 
 
-def likes_snapshots(db, service: str) -> list[dict]:
+def likes_snapshots(db, service: str, owners: bool = False) -> list[dict]:
     """The older Likes snapshots of `service` a new Likes import may supersede, by service, account label, date and
     count (never by id). A file import's Likes list is left out: its own account's next import updates it, and another
-    account's is that account's current Likes, not an older snapshot."""
+    account's is that account's current Likes, not an older snapshot. So is a snapshot a file import already supersedes.
+    `owners` adds each one's stored account string, for the server's own checks only."""
+    from ..identity_library import superseded_lists
     labels = older_accounts(db, service)
+    superseded = superseded_lists(db)
     result = []
-    for row in db.execute("SELECT * FROM collections WHERE service=? AND kind='likes' ORDER BY id", (service,)):
+    for row in db.execute("SELECT * FROM collections WHERE service=? AND kind='likes' ORDER BY id", (service,)).fetchall():
         provenance = json.loads(row["provenance_json"])
-        if provenance.get("route") == "file-import":
+        if provenance.get("route") == "file-import" or row["id"] in superseded:
             continue
         dates = [r[0] for r in db.execute("SELECT added_at FROM memberships WHERE collection_id=?", (row["id"],))]
         moment = newest(dates) or _when(provenance.get("imported_at")) or _when(provenance.get("observed_at"))
-        result.append({"id": row["id"], "name": row["name"], "positions": row["track_count"],
-                       "account": labels.get(str(provenance.get("account") or ""), ""),
-                       "date": moment.date().isoformat() if moment else None})
+        owner = str(provenance.get("account") or "")
+        result.append({"id": row["id"], "name": row["name"], "positions": row["track_count"], "account": labels.get(owner, ""),
+                       "date": moment.date().isoformat() if moment else None, **({"owner": owner} if owners else {})})
     return result
 
 
@@ -224,15 +300,20 @@ def account_overlap(db, service: str, ids: set[str], mine: list[dict]) -> dict:
     """No file names its account, so this tells which one a file belongs to: for each account of `service` (the
     file-import accounts in the order they were added, then the accounts older lists name, in their numbered order),
     how many of the file's records its lists already hold. Each is shown by its label (a file import's current one,
-    else the label stored with its lists; an older list's account by `older_accounts`), never by an id."""
+    else the label stored with its lists; an older list's account by `older_accounts`), never by an id. A list a file
+    import supersedes is left out: the list that continues it counts for its account. An older account's row carries
+    its `number` (what «Συνέχεια παλιότερου λογαριασμού» sends back as `continues`) and `suggested`, true for the one
+    older account with the highest share when that share is at least half of the file's records."""
+    from ..identity_library import superseded_lists
     from .accounts import shown
     names = {a["id"]: a["label"] for a in mine if a["service"] == service}
     older = older_accounts(db, service)
+    superseded = superseded_lists(db)
     held: dict[tuple[bool, str], set[str]] = {(False, a): set() for a in names}
     labels = {(False, a): label for a, label in names.items()}
-    for row in db.execute("SELECT id, provenance_json FROM collections WHERE service=? ORDER BY id", (service,)):
+    for row in db.execute("SELECT id, provenance_json FROM collections WHERE service=? ORDER BY id", (service,)).fetchall():
         provenance = json.loads(row["provenance_json"])
-        if not provenance.get("account"):
+        if not provenance.get("account") or row["id"] in superseded:
             continue
         key = (provenance.get("route") != "file-import", str(provenance["account"]))
         labels.setdefault(key, older[key[1]] if key[0] else str(shown(provenance, names).get("account") or ""))
@@ -240,23 +321,29 @@ def account_overlap(db, service: str, ids: set[str], mine: list[dict]) -> dict:
             "SELECT entity_id FROM memberships WHERE collection_id=?", (row["id"],)) if r[0] in ids)
     total = len(ids)
     order = list(older)
-    return {"total": total, "accounts": [
-        {"label": labels[key], "older": key[0], "held": len(found), "percent": len(found) * 100 // total if total else 0}
-        for key, found in sorted(held.items(), key=lambda item: (item[0][0], order.index(item[0][1]) if item[0][0] else 0))]}
+    rows = [{"label": labels[key], "older": key[0], "held": len(found), "percent": len(found) * 100 // total if total else 0,
+             **({"number": order.index(key[1]) + 1, "suggested": False} if key[0] else {})}
+            for key, found in sorted(held.items(), key=lambda item: (item[0][0], order.index(item[0][1]) if item[0][0] else 0))]
+    shares = [r["held"] for r in rows if r["older"]]
+    if shares and shares.count(max(shares)) == 1 and max(shares) * 2 >= total > 0:
+        next(r for r in rows if r["older"] and r["held"] == max(shares))["suggested"] = True
+    return {"total": total, "accounts": rows}
 
 
 def decide(resolution: list[dict], answers: dict[str, str]) -> list[dict]:
-    """Each list's target after the user's answers: an existing list id, or None for a new list."""
+    """Each list's target after the user's answers: an existing list id, or None for a new list; and `continues`, the
+    older list a new list supersedes, when the candidates were older lists."""
     decided = []
     for entry in resolution:
-        target = entry["target"]
+        target, continues = entry["target"], entry["continues"]
         if entry["ask"]:
             answer = answers.get(str(entry["index"]))
             if answer != "new" and answer not in entry["candidates"]:
                 raise AnswerError(entry["name"])
-            target = None if answer == "new" else answer
-        decided.append({**entry, "target": target})
-    targets = [d["target"] for d in decided if d["target"]]
+            chosen = None if answer == "new" else answer
+            target, continues = (None, chosen) if entry["older"] else (chosen, None)
+        decided.append({**entry, "target": target, "continues": continues})
+    targets = [cid for d in decided for cid in (d["target"], d["continues"]) if cid]
     if len(targets) != len(set(targets)):
         raise AnswerError("")
     return decided
@@ -280,10 +367,13 @@ def dated_entries(db, cid: str, incoming: RemoteList) -> list[tuple]:
 
 
 def list_actions(db, lists: list[RemoteList], decided: list[dict]) -> list[str]:
-    """create | rewrite | unchanged | kept_incomplete for each incoming list."""
+    """create | continue | rewrite | unchanged | kept_incomplete for each incoming list. An incomplete list that would
+    continue an older one supersedes nothing: it is kept_incomplete, and the older list stays as it is."""
     actions = []
     for incoming, entry in zip(lists, decided):
-        if entry["target"] is None:
+        if entry["continues"]:
+            actions.append("continue" if incoming.complete else "kept_incomplete")
+        elif entry["target"] is None:
             actions.append("create")
         elif not incoming.complete:
             actions.append("kept_incomplete")
@@ -295,12 +385,13 @@ def list_actions(db, lists: list[RemoteList], decided: list[dict]) -> list[str]:
 
 
 def older_likes(db, lists: list[RemoteList], decided: list[dict], actions: list[str], supersedes: list[str]) -> bool:
-    """A Likes file that would replace a Likes list (its own, or older snapshots it supersedes) needs an explicit yes
-    when it has no dates or its newest date is older than the newest one stored there."""
+    """A Likes file that would replace a Likes list (its own, an older account's it continues, or older snapshots it
+    supersedes) needs an explicit yes when it has no dates or its newest date is older than the newest one stored there."""
     for incoming, entry, action in zip(lists, decided, actions):
         if incoming.kind != "likes":
             continue
-        replaced = ([entry["target"]] if action == "rewrite" else []) + (supersedes if incoming.complete else [])
+        replaced = ([entry["target"]] if action == "rewrite" else []) + ([entry["continues"]] if action == "continue" else []) \
+            + (supersedes if incoming.complete else [])
         if not replaced:
             continue
         mine = newest(e.added_at for e in incoming.entries)
@@ -315,8 +406,8 @@ def older_likes_possible(db, lists: list[RemoteList], resolution: list[dict], su
     """`older_likes` as the check reports it: for each list as resolved and, for a list that asks, for every list its
     answer could name, so the dialog asks for the yes with the question instead of after a refused apply."""
     for incoming, entry in zip(lists, resolution):
-        for target in entry["candidates"] if entry["ask"] else [entry["target"]]:
-            one = [{**entry, "target": target}]
+        for choice in entry["candidates"] if entry["ask"] else [entry["continues"] or entry["target"]]:
+            one = [{**entry, "target": None if entry["older"] else choice, "continues": choice if entry["older"] else None}]
             if older_likes(db, [incoming], one, list_actions(db, [incoming], one), supersedes):
                 return True
     return False
@@ -343,15 +434,19 @@ def write(db, service: str, account: dict, lists: list[RemoteList], decided: lis
     now = datetime.now(timezone.utc).isoformat()
     written = []
     for incoming, entry, action in zip(lists, decided, actions):
+        # The list whose dates, owner word and list id carry over: the account's own, or the older list a new one
+        # continues (that older row is only read, never written).
+        earlier = entry["target"] or entry["continues"]
         cid = entry["target"] or f"{service}:file:{account['id']}:{uuid.uuid4().hex}"
-        row = db.execute("SELECT * FROM collections WHERE id=?", (cid,)).fetchone()
+        row = db.execute("SELECT * FROM collections WHERE id=?", (earlier,)).fetchone() if earlier else None
         old = json.loads(row["provenance_json"]) if row else {}
         if action == "kept_incomplete":
-            written.append({"collection_id": cid, "name": row["name"], "kind": incoming.kind, "action": action,
+            written.append({"collection_id": earlier, "name": row["name"], "kind": incoming.kind, "action": action,
                             "positions": row["track_count"], "skipped": incoming.skipped})
             continue
         superseded = sorted(set(old.get("supersedes_collection_ids") or [])
-                            | (set(supersedes) if incoming.kind == "likes" and incoming.complete else set()))
+                            | (set(supersedes) if incoming.kind == "likes" and incoming.complete else set())
+                            | ({entry["continues"]} if action == "continue" else set()))
         provenance = {"route": "file-import", "service": service, "account": account["id"],
                       "account_label": account["label"], "kind": incoming.kind, "name": incoming.name,
                       # A file that cannot say whose list it is (TuneMyMusic, Exportify) keeps what an earlier file said.
@@ -359,18 +454,21 @@ def write(db, service: str, account: dict, lists: list[RemoteList], decided: lis
                                        or incoming.relationships,
                       "file_sha256": file_sha256, "imported_at": now,
                       "complete": incoming.complete}
-        if incoming.remote_id or old.get("source_remote_id"):   # a file without list ids leaves a list its own
-            provenance["source_remote_id"] = incoming.remote_id or old["source_remote_id"]
+        kept = old.get("source_remote_id")
+        if action == "continue" and not str(kept or "").isdigit():
+            kept = None   # an older list's id carries over only in the form a file gives one (a SoundCloud number)
+        if incoming.remote_id or kept:   # a file without list ids leaves a list its own
+            provenance["source_remote_id"] = incoming.remote_id or str(kept)
         if superseded:
             provenance["supersedes_collection_ids"] = superseded
         kind = "likes" if incoming.kind == "likes" else "source_snapshot"
-        if action == "create":
+        if action in ("create", "continue"):
             db.execute("INSERT INTO collections VALUES (?,?,?,?,?,?)",
                        (cid, incoming.name, service, kind, len(incoming.entries), canonical.dump(provenance)))
         else:
             db.execute("UPDATE collections SET name=?,provenance_json=? WHERE id=?", (incoming.name, canonical.dump(provenance), cid))
-        if action in ("create", "rewrite"):
-            entries = dated_entries(db, cid, incoming)
+        if action in ("create", "continue", "rewrite"):
+            entries = dated_entries(db, earlier or cid, incoming)
             db.execute("DELETE FROM memberships WHERE collection_id=?", (cid,))
             db.executemany("INSERT INTO memberships VALUES (?,?,?,?,?)",
                            [(cid, position, record, added, "{}") for position, (record, added) in enumerate(entries)])
@@ -386,7 +484,8 @@ def write(db, service: str, account: dict, lists: list[RemoteList], decided: lis
               "records_updated": sum(s["action"] == "merge" for s in plan.values()),
               "records_unchanged": sum(s["action"] == "same" for s in plan.values()),
               "rows_skipped": sum(incoming.skipped for incoming in lists)}
-    for action in ("create", "rewrite", "unchanged", "kept_incomplete"):
+    for action in ("create", "continue", "rewrite", "unchanged", "kept_incomplete"):
         counts["lists_" + action] = actions.count(action)
-    return {"counts": counts, "lists": written, "superseded": sorted({c for c in supersedes if any(
+    continued = {d["continues"] for d, action in zip(decided, actions) if action == "continue"}
+    return {"counts": counts, "lists": written, "superseded": sorted(continued | {c for c in supersedes if any(
         i.kind == "likes" and i.complete for i in lists)})}

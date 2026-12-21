@@ -94,7 +94,8 @@ def _upload(file: UploadFile) -> bytes:
 @router.post("/imports/check")
 def check_import(file: UploadFile = File(...), service: str = Form(..., max_length=32),
                  account_id: str = Form("", max_length=64), new_label: str = Form("", max_length=200),
-                 likes: bool = Form(False), lists: bool = Form(False), supersedes: str = Form("[]", max_length=20000)):
+                 likes: bool = Form(False), lists: bool = Form(False), supersedes: str = Form("[]", max_length=20000),
+                 continues: str = Form("", max_length=8)):
     def run():
         try:
             chosen = json.loads(supersedes)
@@ -102,7 +103,8 @@ def check_import(file: UploadFile = File(...), service: str = Form(..., max_leng
             chosen = None
         if not isinstance(chosen, list) or not all(isinstance(c, str) for c in chosen) or len(chosen) > 100:
             raise imports.ImportError_("bad_snapshot")
-        request = imports.Request(service, account_id or None, None if account_id else new_label, likes, lists, tuple(chosen))
+        request = imports.Request(service, account_id or None, None if account_id else new_label, likes, lists, tuple(chosen),
+                                  continues)
         return imports.check(request, file.filename or "", _upload(file))
     return _answer(run)
 

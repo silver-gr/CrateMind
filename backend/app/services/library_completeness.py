@@ -56,9 +56,9 @@ def index(db, recording_ids=None):
     for r in db.execute('SELECT ra.recording_id,a.name FROM recording_artists ra JOIN canonical_artists a ON a.id=ra.artist_id WHERE 1=1'+scope('ra.recording_id'),args):
         if r['recording_id'] in result:result[r['recording_id']]['credits'].append(r['name'])
     collections={}
-    from .identity_library import makes_like,superseded_likes
+    from .identity_library import makes_like,superseded_lists
     from .streaming_sync.accounts import labels,shown
-    names=labels();superseded=superseded_likes(db)
+    names=labels();superseded=superseded_lists(db)
     for r in db.execute('SELECT id,name,service,kind,provenance_json FROM collections'):
         c=dict(r);provenance=shown(json.loads(c.pop('provenance_json')),names);c['provenance']={k:provenance[k] for k in ('account','relationships','origin_collection') if k in provenance};collections[c['id']]=c
     for r in db.execute('SELECT DISTINCT e.recording_id,m.collection_id FROM memberships m JOIN entities e ON e.id=m.entity_id WHERE 1=1'+scope('e.recording_id'),args):
@@ -84,11 +84,14 @@ def index(db, recording_ids=None):
     apply_recordings(db,list(result.values()))
     from .collection_lineage import decorate_counts
     decorate_counts(db,result)
-    from .collection_consolidation import projection
-    presentation=projection(db)
+    from .collection_consolidation import continued,projection
+    presentation=projection(db);gone=continued(db,presentation)
+    # A list a newer import continues, and a stand-in that leaves with it, are out of the active lists: the old list
+    # and the one that continues it count as one.
+    hidden=presentation['hidden']|gone['superseded']|gone['hidden']
     for v in result.values():
         v['source_collections']=dict(v['collections'])
-        v['collections']={cid:c for cid,c in v['collections'].items() if cid not in presentation['hidden']}
+        v['collections']={cid:c for cid,c in v['collections'].items() if cid not in hidden}
         v['active_collection_count']=len(v['collections'])
     return result
 

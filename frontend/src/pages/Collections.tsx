@@ -43,6 +43,7 @@ type Collection = {
   editable: boolean;
   availability: Availability;
   provenance: { account?: string; origin_collection?: string; relationships?: string[] };
+  superseded_by?: string[];   // the newer imported lists that continue this one
 };
 type Entry = {
   collection_family_count: number;
@@ -383,7 +384,8 @@ export default function Collections() {
             )}
           </div>
         </div>
-        <div className="grid items-start gap-5 xl:grid-cols-2">
+        {/* Two columns of an odd width put the second on half a pixel: the first is rounded down (whole-pixels.md). */}
+        <div className="grid items-start gap-5 xl:grid-cols-[round(down,calc((100%_-_20px)/2),1px)_minmax(0,1fr)]">
           <section aria-label="Κατάλογος λιστών" className={cn(PANEL, "min-w-0 overflow-hidden")}>
             <div className={PANEL_BAR}>
               <span>
@@ -443,6 +445,11 @@ export default function Collections() {
                     <p className="mt-0.5 text-xs text-cm-muted">
                       {collectionOriginLabel(detail)} · {detail.editable ? "Επεξεργάσιμη στο CrateMind" : "Αμετάβλητο στιγμιότυπο πηγής"}
                     </p>
+                    {detail.superseded_by?.[0] && (
+                      <p className="mt-0.5 text-xs">
+                        <Link className={cn(LINK, "block")} to={`/collections?id=${encodeURIComponent(detail.superseded_by[0])}`}>Συνεχίζεται από νεότερη εισαγωγή</Link>
+                      </p>
+                    )}
                   </div>
                   <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-cm-muted">
                     <span>
@@ -625,6 +632,7 @@ export default function Collections() {
         </div>
         <ImportFileDialog open={importing} onOpenChange={setImporting} onImported={() => {
           invalidateCollectionOptions();
+          setOffset(0);   // the list can be shorter now: back to its first page
           changed();
         }} />
         <Dialog open={open} onOpenChange={setOpen}>

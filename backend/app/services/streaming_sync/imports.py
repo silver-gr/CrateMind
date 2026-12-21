@@ -43,6 +43,9 @@ MESSAGES = {
     "service_mismatch": (422, "Το αρχείο είναι από άλλη υπηρεσία από αυτή που διάλεξες· διάλεξε την υπηρεσία του αρχείου."),
     "unknown_account": (404, "Ο λογαριασμός δεν βρέθηκε· διάλεξέ τον ξανά."),
     "bad_snapshot": (422, "Μια από τις παλιότερες λίστες Likes που διάλεξες δεν βρέθηκε· κάνε ξανά έλεγχο."),
+    "unknown_older": (404, "Ο παλιότερος λογαριασμός δεν βρέθηκε· κάνε ξανά έλεγχο."),
+    "older_taken": (409, "Αυτόν τον παλιότερο λογαριασμό τον συνεχίζει ήδη άλλος λογαριασμός· διάλεξε εκείνον."),
+    "older_other": (409, "Αυτός ο λογαριασμός συνεχίζει ήδη άλλον παλιότερο λογαριασμό."),
     "expired": (409, "Ο έλεγχος έληξε ή χρησιμοποιήθηκε ήδη — κάνε ξανά έλεγχο."),
     "stale": (409, "Κάτι άλλαξε από τον έλεγχο — κάνε ξανά έλεγχο."),
     "unanswered": (409, "Απάντησε πρώτα «Ποια λίστα ενημερώνεται;» για κάθε λίστα που ρωτά, με διαφορετική λίστα για την καθεμία."),
@@ -70,6 +73,7 @@ class Request:
     likes: bool
     lists: bool
     supersedes: tuple[str, ...]
+    continues: str = ""          # N of «Παλιότερος λογαριασμός N» the file continues, "" for none
 
 
 def _library():
@@ -104,18 +108,66 @@ def _account(request: Request) -> dict:
     return {"id": None, "service": request.service, "label": accounts.check_new(request.service, request.new_label)}
 
 
+def _continuation(db, request: Request, account: dict) -> tuple[set[str], bool]:
+    """The older accounts this import continues, as stored strings that never leave the server, and whether they come
+    from the library (the account already continues them, so the dialog shows them fixed). `continues` is the neutral N
+    of «Παλιότερος λογαριασμός N», mapped in this same read."""
+    older = list(ingest.older_accounts(db, request.service))
+    taken = ingest.continuations(db, request.service)
+    mine = taken.pop(account["id"], set()) if account["id"] else set()
+    chosen = set()
+    if request.continues:
+        n = int(request.continues) if request.continues.isdigit() else 0
+        if not 1 <= n <= len(older):
+            raise ImportError_("unknown_older")
+        chosen = {older[n - 1]}
+    if mine and not chosen <= mine:
+        raise ImportError_("older_other")
+    if chosen & set().union(*taken.values()):
+        raise ImportError_("older_taken")
+    return mine or chosen, bool(mine)
+
+
 def _survey(db, path, request: Request, account: dict, lists, file_sha256: str) -> dict:
-    resolution = ingest.resolve(db, request.service, account["id"], lists)
-    offered = {s["id"] for s in ingest.likes_snapshots(db, request.service)}
+    offered = {s["id"]: s["owner"] for s in ingest.likes_snapshots(db, request.service, owners=True)}
     supersedes = sorted(request.supersedes) if request.likes else []
-    if not set(supersedes) <= offered:
+    if not set(supersedes) <= set(offered):
         raise ImportError_("bad_snapshot")
+    continued, fixed = _continuation(db, request, account)
+    if continued and any(l.kind == "likes" for l in lists):   # the older account's Likes stop counting as Likes too
+        supersedes = sorted(set(supersedes) | {c for c, owner in offered.items() if owner in continued})
+    resolution = ingest.resolve(db, request.service, account["id"], lists, continued)
     stat = path.stat()
     material = {"library": [str(path.resolve()), stat.st_ino], "service": request.service,
                 "account": account["id"] or "new:" + account["label"].casefold(), "likes": request.likes,
-                "lists": request.lists, "supersedes": supersedes, "file": file_sha256,
-                "resolution": [[r["index"], r["kind"], r["name"], r["candidates"], r["target"], r["ask"]] for r in resolution]}
-    return {"resolution": resolution, "supersedes": supersedes, "digest": ingest.digest(material)}
+                "lists": request.lists, "supersedes": supersedes, "file": file_sha256, "continues": sorted(continued),
+                "resolution": [[r["index"], r["kind"], r["name"], r["candidates"], r["target"], r["continues"], r["ask"]]
+                               for r in resolution]}
+    return {"resolution": resolution, "supersedes": supersedes, "digest": ingest.digest(material),
+            "continued": continued, "fixed": fixed}
+
+
+def _continued(db, request: Request, lists, survey: dict, actions: list[str]) -> dict | None:
+    """The preview's account of a continuation: the older account's label (never its string) and the counts of lists
+    continued, created, older lists the file does not name (they stay as they are), and CrateMind stand-ins that leave
+    the view with the lists they stood for or stay because they were changed by hand."""
+    if not survey["continued"]:
+        return None
+    from ..collection_consolidation import continued as leaving, projection
+    from ..identity_library import superseded_lists
+    labels = ingest.older_accounts(db, request.service)
+    resolution = survey["resolution"]
+    new = {r["continues"] for r, action in zip(resolution, actions) if action == "continue"}
+    if any(l.kind == "likes" and l.complete for l in lists):
+        new |= set(survey["supersedes"])
+    named = new | {c for r in resolution if r["older"] for c in r["candidates"]}
+    pool = ingest.older_lists(db, request.service, survey["continued"])
+    view, current = projection(db), superseded_lists(db)
+    before, after = leaving(db, view, current), leaving(db, view, set(current) | new)
+    return {"label": " · ".join(label for string, label in labels.items() if string in survey["continued"]),
+            "fixed": survey["fixed"], "continued": actions.count("continue"), "created": actions.count("create"),
+            "left": len(set(pool) - named), "standins_hidden": len(after["hidden"] - before["hidden"]),
+            "standins_kept": len(after["kept"] - before["kept"])}
 
 
 def check(request: Request, name: str, data: bytes) -> dict:
@@ -134,9 +186,11 @@ def check(request: Request, name: str, data: bytes) -> dict:
         plan = ingest.entity_plan(db, request.service, lists)
         # A list that asks has no target yet; until the answer it reads as a new list, which replaces nothing, but the
         # older-Likes yes is reported for any list the answer could name.
-        actions = ingest.list_actions(db, lists, survey["resolution"])
+        actions = ["ask" if r["ask"] else action
+                   for r, action in zip(survey["resolution"], ingest.list_actions(db, lists, survey["resolution"]))]
         older = ingest.older_likes_possible(db, lists, survey["resolution"], survey["supersedes"])
         overlap = ingest.account_overlap(db, request.service, {e.entity_id for l in every for e in l.entries}, accounts.read())
+        continued = _continued(db, request, lists, survey, actions)
     preview_id = secrets.token_urlsafe(16)
     with _previews_lock:
         now = time.monotonic()
@@ -154,12 +208,14 @@ def check(request: Request, name: str, data: bytes) -> dict:
                    "records_unchanged": sum(s["action"] == "same" for s in plan.values()),
                    "rows_skipped": sum(l.skipped for l in lists), **other},
         "lists": [{"index": r["index"], "kind": l.kind, "name": l.name, "positions": len(l.entries), "skipped": l.skipped,
-                   "complete": l.complete, "action": "ask" if r["ask"] else action, "options": r["options"]}
+                   "complete": l.complete, "action": action, "options": r["options"],
+                   "replaces": r["replaces"] if action == "continue" else None}
                   for r, l, action in zip(survey["resolution"], lists, actions)],
         "older_likes": older,
         "supersedes": len(survey["supersedes"]) if not likes_incomplete else 0,
         "supersedes_kept": bool(survey["supersedes"]) and likes_incomplete,
         "overlap": overlap,
+        "continued": continued,
     }
 
 

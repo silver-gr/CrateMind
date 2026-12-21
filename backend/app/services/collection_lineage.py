@@ -207,6 +207,12 @@ def decorate_counts(db,catalog):
     links=[r for r in all_links if r['status']=='accepted' and r['relation']!='unrelated']
     parents=defaultdict(list)
     for r in links:parents[r['destination_id']].append(r['source_id'])
+    # A list a newer file import continues and the list that continues it are one: the new one descends from the old,
+    # and a recording in both counts the pair once, so an import of unchanged content adds no family and no list.
+    from .identity_library import superseded_lists
+    superseders=superseded_lists(db)
+    for old,new in superseders.items():
+        for cid in new:parents[cid].append(old)
     # Explicit native copy/algebra origins are factual derivation, including collections saved after the last analysis.
     derived=defaultdict(lambda:defaultdict(set))
     for r in db.execute("SELECT e.recording_id,m.collection_id,m.source_json FROM memberships m JOIN entities e ON e.id=m.entity_id JOIN collections c ON c.id=m.collection_id WHERE c.service='cratemind'"):
@@ -216,9 +222,13 @@ def decorate_counts(db,catalog):
             if origin.get('collection_id'):derived[r['recording_id']][r['collection_id']].add(origin['collection_id'])
     from .collection_consolidation import projection
     wrappers=projection(db)['wrappers']
-    raw=Counter(r['recording_id'] for r in db.execute('SELECT e.recording_id,m.collection_id FROM memberships m JOIN entities e ON e.id=m.entity_id') if r['collection_id'] not in wrappers)
+    rows=[(r['recording_id'],r['collection_id']) for r in db.execute('SELECT e.recording_id,m.collection_id FROM memberships m JOIN entities e ON e.id=m.entity_id')]
+    member=defaultdict(set)
+    for rid,cid in rows:member[rid].add(cid)
+    raw=Counter(rid for rid,cid in rows if cid not in wrappers and not superseders.get(cid,set())&member[rid])
     for rid,v in catalog.items():
         memberships=set(v['collections']);memo={}
+        counted=memberships-wrappers-{cid for cid in memberships if superseders.get(cid,set())&memberships}
         def roots(cid,path):
             if cid in path:return {min(path|{cid})}  # review rejects cycles; legacy protection only
             if cid in memo:return memo[cid]
@@ -226,7 +236,7 @@ def decorate_counts(db,catalog):
             memo[cid]=set().union(*(roots(p,path|{cid}) for p in ps)) if ps else {cid}
             return memo[cid]
         families=set().union(*(roots(cid,set()) for cid in memberships)) if memberships else set()
-        v.update(collection_count=len(memberships-wrappers),raw_collection_occurrences=raw[rid],source_collection_count=len(memberships-wrappers),collection_family_count=len(families),collection_family_roots=sorted(families))
+        v.update(collection_count=len(counted),raw_collection_occurrences=raw[rid],source_collection_count=len(counted),collection_family_count=len(families),collection_family_roots=sorted(families))
     return catalog
 
 

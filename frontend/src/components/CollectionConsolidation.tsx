@@ -39,7 +39,7 @@ type Preview = {
   }[];
 };
 type Decision = { id: string; batch_id: string; status: string; mode: string; result: { representatives: string[] } };
-type History = { absorbed: boolean; representative_ids: string[]; sources: Source[]; decisions: Decision[] };
+type History = { absorbed: boolean; representative_ids: string[]; sources: Source[]; decisions: Decision[]; superseded_by?: string[] };
 const route = (id: string, original = false) => `/collections?id=${encodeURIComponent(id)}${original ? "&original=1" : ""}`;
 function context(s: Source) {
   const p = JSON.parse(s.provenance_json);
@@ -95,6 +95,11 @@ export function CollectionSources({
   if (!data) return error ? <p role="alert">{error}</p> : <p className="text-sm text-cm-muted">Φόρτωση πηγών…</p>;
   return (
     <section className={embedded ? "space-y-2" : "space-y-2 rounded-xl border border-cm-border p-3"}>
+      {data.superseded_by?.[0] && (
+        <p className="text-sm">
+          <Link className="block text-cm-cyan underline-offset-2 hover:underline" to={route(data.superseded_by[0])}>Συνεχίζεται από νεότερη εισαγωγή</Link>
+        </p>
+      )}
       {data.absorbed && (
         <p className="text-sm">
           Αρχική παρατήρηση — εκπροσωπείται στην καθημερινή συλλογή από:{" "}

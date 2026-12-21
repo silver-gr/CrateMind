@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
 import {
-  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, MAX_FILE_BYTES, NEW_ACCOUNT, TOO_LARGE, canApply, canCheck, countLines, optionLabel,
-  overlapLabel, positions, snapshotLabel, type FileService, type ImportPreview, type ImportReport, type LikesSnapshot, type StreamingAccount,
+  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, MAX_FILE_BYTES, NEW_ACCOUNT, TOO_LARGE, canApply, canCheck, continuedLines, countLines,
+  olderChoices, optionLabel, overlapLabel, positions, replacesLabel, snapshotLabel, type FileService, type ImportPreview, type ImportReport,
+  type LikesSnapshot, type StreamingAccount,
 } from "../../lib/fileImport";
 import { FileAudio, Loader2, Upload } from "../../lib/icons";
 import { cn } from "../../lib/cn";
@@ -18,6 +19,9 @@ const LABEL = "block text-xs leading-4 font-medium text-cm-muted";
 /**
  * «Εισαγωγή αρχείου…»: a file the user downloaded himself, checked (nothing written), previewed and applied
  * (backend services/streaming_sync/imports.py). The switches start off: nothing is taken that he did not choose.
+ * After the first check the service's older accounts are one choice, «Συνέχεια παλιότερου λογαριασμού», with nothing
+ * chosen; a row checks again with the same file, and «Εφαρμογή» waits for a choice. An account that already continues
+ * one gets a line naming it instead.
  * One column, every line on a whole-pixel line height, the selects and legends full width and the buttons and switch
  * labels a fixed width, so each box stands on whole pixels at any window size (.claude/rules/whole-pixels.md).
  */
@@ -40,16 +44,21 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [confirmOlder, setConfirmOlder] = useState(false);
+  const [continues, setContinues] = useState<string | null>(null);   // null until he picks a row
+  const [checkedWith, setCheckedWith] = useState("");               // what the shown preview continues
   const [report, setReport] = useState<ImportReport | null>(null);
   const [phase, setPhase] = useState<"idle" | "checking" | "applying">("idle");
   const [error, setError] = useState("");
   const busy = phase !== "idle";
   const format = FILE_SERVICES.find(s => s.value === service)!;
   const mine = accounts.filter(a => a.service === service);
+  // The continued account's own Likes stop counting as Likes anyway: it is not offered beside it.
+  const continuedLabels = preview?.continued?.label.split(" · ") ?? [];
+  const offered = snapshots.filter(snapshot => !continuedLabels.includes(snapshot.account));
 
   useEffect(() => {
     if (!open) return;
-    setPreview(null); setReport(null); setError(""); setFile(null); setLikes(false); setLists(false); setSupersedes([]);
+    setPreview(null); setReport(null); setError(""); setFile(null); setLikes(false); setLists(false); setSupersedes([]); setContinues(null);
     let live = true;
     api.streamingAccounts().then(r => { if (live) setAccounts(r.accounts); }).catch(e => { if (live) setError(failure(e)); });
     return () => { live = false; };
@@ -69,15 +78,16 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
     return () => { live = false; };
   }, [open, service, accountId]);
 
-  function changed() { setPreview(null); setAnswers({}); setConfirmOlder(false); setError(""); }
+  function clear() { setPreview(null); setAnswers({}); setConfirmOlder(false); setError(""); }
+  function changed() { clear(); setContinues(null); }
 
-  async function check(event: FormEvent) {
-    event.preventDefault();
+  async function runCheck(choice: string) {
     if (!file || busy || !canCheck({ file, accountId, newLabel, likes, lists })) return;
     setPhase("checking");
-    changed();
+    clear();
     try {
-      setPreview(await api.checkFileImport({ service, accountId, newLabel, likes, lists, supersedes, file }));
+      setPreview(await api.checkFileImport({ service, accountId, newLabel, likes, lists, supersedes, continues: choice, file }));
+      setCheckedWith(choice);
     } catch (cause) {
       setError(failure(cause));
     } finally {
@@ -85,8 +95,19 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
     }
   }
 
+  function check(event: FormEvent) {
+    event.preventDefault();
+    setContinues(null);
+    void runCheck("");
+  }
+
+  function choose(value: string) {
+    setContinues(value);
+    if (value !== checkedWith) void runCheck(value);
+  }
+
   async function apply() {
-    if (!preview || busy || !canApply(preview, answers, confirmOlder)) return;
+    if (!preview || busy || !canApply(preview, answers, confirmOlder, continues)) return;
     setPhase("applying");
     setError("");
     try {
@@ -119,9 +140,12 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
             <ul className="space-y-1 text-cm-muted">{countLines(report.counts).map(line => <li key={line}>{line}</li>)}</ul>
             <ul className="divide-y divide-cm-border rounded-lg border border-cm-border">
               {report.lists.map(list => (
-                <li key={list.collection_id} className="flex gap-3 px-3 py-2">
-                  <span className="min-w-0 flex-1 truncate">{list.name}</span>
-                  <span className="shrink-0 text-cm-muted">{ACTION_LABEL[list.action]} · {positions(list.positions)}</span>
+                <li key={list.collection_id} className="space-y-1 px-3 py-2">
+                  <div className="flex gap-3">
+                    <span className="min-w-0 flex-1 truncate">{list.name}</span>
+                    <span className="w-24 shrink-0 text-right text-cm-muted">{positions(list.positions)}</span>
+                  </div>
+                  <p className="text-cm-muted">{ACTION_LABEL[list.action]}</p>
                 </li>
               ))}
             </ul>
@@ -180,12 +204,12 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
                     onCheckedChange={value => { setLists(value); changed(); }} />Λίστες</label>
                 </div>
               </fieldset>
-              {likes && snapshots.length > 0 && (
+              {likes && offered.length > 0 && (
                 <fieldset className="space-y-2">
                   <legend className={cn(LABEL, "w-full")}>Συνεχίζει τα παλιότερα στοιχεία;</legend>
-                  <p className="text-xs leading-4 text-cm-muted">Όσες διαλέξεις μένουν ως λίστες, αλλά δεν μετρούν πια ως Likes.</p>
+                  <p className="text-xs leading-4 text-cm-muted">Όσες διαλέξεις δεν μετρούν πια ως Likes και μένουν στο ιστορικό.</p>
                   <ul className="space-y-1">
-                    {snapshots.map(snapshot => (
+                    {offered.map(snapshot => (
                       <li key={snapshot.id}>
                         <label className="flex cursor-pointer items-center gap-2 text-sm leading-5">
                           <input type="checkbox" className="accent-cm-cyan" disabled={busy} checked={supersedes.includes(snapshot.id)}
@@ -194,7 +218,7 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
                               setSupersedes(current => on ? [...current, snapshot.id] : current.filter(value => value !== snapshot.id));
                               changed();
                             }} />
-                          <span className="min-w-0 truncate">{snapshotLabel(service, snapshot)}</span>
+                          <span className="min-w-0 flex-1 truncate">{snapshotLabel(service, snapshot)}</span>
                         </label>
                       </li>
                     ))}
@@ -205,16 +229,41 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
               {error && <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-sm leading-5 text-destructive">{error}</p>}
               {preview && (
                 <section aria-label="Τι θα γίνει" className="space-y-3 text-sm leading-5" data-import-preview>
-                  {preview.overlap.accounts.length > 0 && (
+                  {preview.overlap.accounts.some(entry => !entry.older) && (
                     <div className="space-y-2" data-import-overlap>
                       <p className={LABEL}>Πόσα από τα κομμάτια του αρχείου έχει ήδη κάθε λογαριασμός {format.label}</p>
                       <ul className="divide-y divide-cm-border rounded-lg border border-cm-border">
-                        {preview.overlap.accounts.map((entry, index) => (
+                        {preview.overlap.accounts.filter(entry => !entry.older).map((entry, index) => (
                           <li key={index} className="truncate px-3 py-2">{overlapLabel(entry, preview.overlap.total)}</li>
                         ))}
                       </ul>
                       <p className="text-xs leading-4 text-cm-muted">Το αρχείο δεν λέει σε ποιον λογαριασμό ανήκει· αυτός με τα περισσότερα κοινά είναι μάλλον ο σωστός.</p>
                     </div>
+                  )}
+                  {olderChoices(preview).length > 0 && (
+                    <fieldset className="space-y-2" data-import-continue>
+                      <legend className={cn(LABEL, "w-full")}>Συνέχεια παλιότερου λογαριασμού</legend>
+                      <ul className="divide-y divide-cm-border rounded-lg border border-cm-border">
+                        {[{ value: "", text: "Κανένας (νέες λίστες)" }, ...olderChoices(preview).map(entry => ({
+                          value: String(entry.number),
+                          text: `${overlapLabel(entry, preview.overlap.total)}${entry.suggested ? " · Προτείνεται" : ""}`,
+                        }))].map(row => (
+                          <li key={row.value}>
+                            <label className="flex cursor-pointer items-center gap-2 px-3 py-2">
+                              {/* 16 px in a 20 px line: centred on whole pixels (the 13 px default is not). */}
+                              <input type="radio" name={`${id}-continues`} className="m-0 size-4 shrink-0 accent-cm-cyan" disabled={busy}
+                                checked={continues === row.value} onChange={() => choose(row.value)} />
+                              <span className="min-w-0 flex-1 truncate">{row.text}</span>
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    </fieldset>
+                  )}
+                  {preview.continued && (
+                    <ul className="space-y-1 text-cm-muted" data-import-continued>
+                      {continuedLines(preview.continued).map(line => <li key={line}>{line}</li>)}
+                    </ul>
                   )}
                   <ul className="space-y-1 text-cm-muted">{countLines(preview.counts).map(line => <li key={line}>{line}</li>)}</ul>
                   <ul className="divide-y divide-cm-border rounded-lg border border-cm-border">
@@ -222,9 +271,12 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
                       <li key={list.index} className="space-y-2 px-3 py-2">
                         <div className="flex gap-3">
                           <span className="min-w-0 flex-1 truncate">{list.name}</span>
-                          <span className="shrink-0 text-cm-muted">{positions(list.positions)}</span>
+                          {/* A fixed column, so neither span sits on the fraction a text-sized one leaves. */}
+                          <span className="w-24 shrink-0 text-right text-cm-muted">{positions(list.positions)}</span>
                         </div>
-                        <p className={list.action === "ask" ? "font-medium" : "text-cm-muted"}>{ACTION_LABEL[list.action]}</p>
+                        <p className={list.action === "ask" ? "font-medium" : "text-cm-muted"}>
+                          {list.action === "continue" && list.replaces ? replacesLabel(list.replaces) : ACTION_LABEL[list.action]}
+                        </p>
                         {list.action === "ask" && (
                           <Select value={answers[String(list.index)] ?? ""} disabled={busy}
                             onValueChange={value => setAnswers(current => ({ ...current, [String(list.index)]: value }))}>
@@ -253,7 +305,7 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
               {preview ? (
                 <>
                   <Button type="button" variant="outline" className="w-32" disabled={busy} onClick={changed}>Πίσω</Button>
-                  <Button type="button" className="w-32" disabled={busy || !canApply(preview, answers, confirmOlder)} onClick={apply} data-import-apply>
+                  <Button type="button" className="w-32" disabled={busy || !canApply(preview, answers, confirmOlder, continues)} onClick={apply} data-import-apply>
                     {phase === "applying" ? "Εφαρμογή…" : "Εφαρμογή"}
                   </Button>
                 </>

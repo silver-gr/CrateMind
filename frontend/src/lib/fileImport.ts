@@ -5,13 +5,19 @@ export type FileService = "spotify" | "soundcloud";
 export type StreamingAccount = { id: string; service: string; label: string };
 export type LikesSnapshot = { id: string; name: string; positions: number; account: string; date: string | null };
 export type ImportOption = { value: string; name: string; positions: number; date: string | null };
-export type ImportAction = "create" | "rewrite" | "unchanged" | "kept_incomplete" | "ask";
+export type ImportAction = "create" | "continue" | "rewrite" | "unchanged" | "kept_incomplete" | "ask";
 export type ImportCounts = {
   records_added: number; records_updated: number; records_unchanged: number; rows_skipped: number;
   album_rows: number; artist_rows: number;   // a TuneMyMusic file's album and artist rows: counted, never imported
 };
-/** How many of the file's tracks an account's lists already hold; an account is named by its label, never its id. */
-export type AccountOverlap = { label: string; older: boolean; held: number; percent: number };
+/** How many of the file's tracks an account's lists already hold; an account is named by its label, never its id. An
+ * older account's row also carries the neutral number «Συνέχεια παλιότερου λογαριασμού» sends back, and whether it is
+ * the one suggested. */
+export type AccountOverlap = { label: string; older: boolean; held: number; percent: number; number?: number; suggested?: boolean };
+/** What continuing an older account does: its label, whether the account already continues it (`fixed`), and counts. */
+export type Continued = {
+  label: string; fixed: boolean; continued: number; created: number; left: number; standins_hidden: number; standins_kept: number;
+};
 export type ImportPreview = {
   preview_id: string;
   expires_in: number;
@@ -19,11 +25,12 @@ export type ImportPreview = {
   account: string;
   counts: ImportCounts;
   lists: { index: number; kind: string; name: string; positions: number; skipped: number; complete: boolean;
-           action: ImportAction; options: ImportOption[] }[];
+           action: ImportAction; options: ImportOption[]; replaces: ImportOption | null }[];
   older_likes: boolean;
   supersedes: number;
   supersedes_kept: boolean;
   overlap: { total: number; accounts: AccountOverlap[] };
+  continued: Continued | null;
 };
 export type ImportReport = {
   service: FileService;
@@ -40,6 +47,7 @@ export type ImportCheck = {
   likes: boolean;
   lists: boolean;
   supersedes: string[];
+  continues: string;          // the number of the older account the file continues, "" for none
   file: File;
 };
 
@@ -57,6 +65,7 @@ export const FILE_SERVICES: { value: FileService; label: string; format: string;
 
 export const ACTION_LABEL: Record<ImportAction, string> = {
   create: "Νέα λίστα",
+  continue: "Συνεχίζει παλιότερη λίστα",
   rewrite: "Ενημερώνεται",
   unchanged: "Χωρίς αλλαγή",
   kept_incomplete: "Δεν διαβάστηκε ολόκληρη· μένει όπως ήταν",
@@ -73,10 +82,16 @@ export function canCheck(state: { file: File | null; accountId: string; newLabel
     && (state.accountId === NEW_ACCOUNT ? state.newLabel.trim().length > 0 : state.accountId.length > 0);
 }
 
-/** «Εφαρμογή» needs an answer to every «Ποια λίστα ενημερώνεται;» and the yes an older Likes file asks for. */
-export function canApply(preview: ImportPreview, answers: Record<string, string>, confirmOlder: boolean) {
+/** The older accounts «Συνέχεια παλιότερου λογαριασμού» offers: none when the account already continues one. */
+export function olderChoices(preview: ImportPreview) {
+  return preview.continued?.fixed ? [] : preview.overlap.accounts.filter(entry => entry.older);
+}
+
+/** «Εφαρμογή» needs an answer to every «Ποια λίστα ενημερώνεται;», the yes an older Likes file asks for and, when older
+ * accounts are offered, a choice among them (`continues`: null until he picks one, «Κανένας» included). */
+export function canApply(preview: ImportPreview, answers: Record<string, string>, confirmOlder: boolean, continues: string | null = "") {
   return preview.lists.every(list => list.action !== "ask" || Boolean(answers[String(list.index)]))
-    && (!preview.older_likes || confirmOlder);
+    && (!preview.older_likes || confirmOlder) && (continues !== null || olderChoices(preview).length === 0);
 }
 
 export function snapshotLabel(service: FileService, snapshot: LikesSnapshot) {
@@ -86,6 +101,22 @@ export function snapshotLabel(service: FileService, snapshot: LikesSnapshot) {
 
 export function optionLabel(option: ImportOption) {
   return `${option.name} · ${day(option.date)} · ${positions(option.positions)}`;
+}
+
+/** The older list a list continues: its name as «Πηγές» shows it, its positions and its date when it has one. */
+export function replacesLabel(option: ImportOption) {
+  return [ACTION_LABEL.continue, option.name, positions(option.positions), option.date && day(option.date)].filter(Boolean).join(" · ");
+}
+
+/** The preview's lines for a continuation. The account is named here only when it is fixed; otherwise the chosen
+ * row of «Συνέχεια παλιότερου λογαριασμού» names it. */
+export function continuedLines(continued: Continued): string[] {
+  const lines = continued.fixed ? [`Συνεχίζει: ${continued.label}`] : [];
+  lines.push(`Λίστες που συνεχίζονται: ${number(continued.continued)} · νέες: ${number(continued.created)} · παλιότερες που μένουν όπως ήταν: ${number(continued.left)}`);
+  if (continued.continued) lines.push("Οι παλιότερες λίστες κρύβονται και μένουν στο ιστορικό («Όλες οι αρχικές παρατηρήσεις»).");
+  if (continued.standins_hidden) lines.push(`Λίστες CrateMind με το ίδιο περιεχόμενο που κρύβονται μαζί τους: ${number(continued.standins_hidden)}`);
+  if (continued.standins_kept) lines.push(`Λίστες CrateMind που μένουν, γιατί τις άλλαξες με το χέρι: ${number(continued.standins_kept)}`);
+  return lines;
 }
 
 export function countLines(counts: ImportCounts): string[] {
@@ -112,5 +143,6 @@ export function checkForm(check: ImportCheck): FormData {
   body.append("likes", String(check.likes));
   body.append("lists", String(check.lists));
   body.append("supersedes", JSON.stringify(check.likes ? check.supersedes : []));
+  body.append("continues", check.continues);
   return body;
 }

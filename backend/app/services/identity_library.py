@@ -82,18 +82,23 @@ def placeholder_ids(db, recording_ids=None):
     return {r[0] for r in rows if not ((r[1] if r[2] in MANUAL_STATES else display_title_hints(r[1])[0]) or '').strip()}
 
 
-def superseded_likes(db):
-    """Ids of the Likes lists a later file import supersedes (its provenance `supersedes_collection_ids`, chosen by the
-    user under «Συνεχίζει τα παλιότερα στοιχεία;»): they stay lists, but make no track «liked»."""
-    ids = set()
-    for (provenance,) in db.execute("SELECT provenance_json FROM collections WHERE kind='likes'"):
-        ids.update(json.loads(provenance).get('supersedes_collection_ids') or [])
-    return ids
+def superseded_lists(db):
+    """Each list a later file import supersedes -> the ids of the file-import lists that name it in their provenance
+    `supersedes_collection_ids` (a list that continues an older account's list, or older Likes snapshots chosen under
+    «Συνεχίζει τα παλιότερα στοιχεία;»). The old list's row is never written: it stays as history, out of the everyday
+    view (collection_consolidation.continued), and a superseded Likes list makes no track «liked»."""
+    found = {}
+    for cid, provenance in db.execute("SELECT id,provenance_json FROM collections"):
+        value = json.loads(provenance)
+        if value.get('route') == 'file-import':
+            for old in value.get('supersedes_collection_ids') or []:
+                found.setdefault(old, set()).add(cid)
+    return found
 
 
 def makes_like(collection, superseded):
     """The one liked-flag rule (library_completeness.index, provider_resolution.recording): a membership makes a like when
-    its list is a Likes list that no later import supersedes."""
+    its list is a Likes list that no later import supersedes (`superseded`: superseded_lists)."""
     return collection['kind'] == 'likes' and collection['id'] not in superseded
 
 

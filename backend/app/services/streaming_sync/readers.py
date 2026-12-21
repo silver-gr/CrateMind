@@ -130,6 +130,17 @@ def spotify_fields(uri: str, metadata: dict) -> dict:
             "permalink": metadata.get("service_url"), "remote_id": uri}
 
 
+def _stem(name: str) -> str:
+    base = PurePosixPath(name).name
+    return _COLLISION.sub("", base[:-4] if base.casefold().endswith(".csv") else base)
+
+
+def exportify_name(name: str) -> str:
+    """A list's name from an Exportify file name: no folder, no '.csv', no browser's '(N)', each '_' a space. The importer
+    reads a stored list of the offline builder, named by its archive member, through it too (ingest.older_lists)."""
+    return _stem(name).replace("_", " ").strip()
+
+
 def _exportify_csv(name: str, body: bytes) -> RemoteList:
     try:
         text = body.decode("utf-8-sig")
@@ -142,11 +153,8 @@ def _exportify_csv(name: str, body: bytes) -> RemoteList:
         raise NOT_EXPORTIFY from exc
     if not {"uri", "title"} <= {EXPORTIFY_HEADERS.get(h, h) for h in headers}:
         raise NOT_EXPORTIFY
-    base = PurePosixPath(name).name
-    stem = _COLLISION.sub("", base[:-4] if base.casefold().endswith(".csv") else base)
-    likes = stem.casefold() in LIKES_FILES   # also 'Liked_Songs (1).csv', a browser's name for a second download
-    stem = stem.replace("_", " ").strip()
-    result = RemoteList("playlist", stem or "Λίστα", None, ["saved_playlist_ownership_unknown"])
+    likes = _stem(name).casefold() in LIKES_FILES   # also 'Liked_Songs (1).csv', a browser's name for a second download
+    result = RemoteList("playlist", exportify_name(name) or "Λίστα", None, ["saved_playlist_ownership_unknown"])
     added_by = False
     try:
         for raw in reader:

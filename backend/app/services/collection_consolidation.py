@@ -85,9 +85,45 @@ def projection(db):
     return {'rows':rows,'hidden':hidden,'mapping':mapping,'wrappers':wrappers,'overrides':overrides}
 
 
+def _entries(db,cid):
+    return [r[0] for r in db.execute('SELECT entity_id FROM memberships WHERE collection_id=? ORDER BY position',(cid,))]
+
+
+def _given_names(row):
+    """The names a decision may have given a stand-in of `row`: display_name today, as it read before 2026-10-25 (any
+    '(N)', only a lower-case '.csv'; the September decisions were made then), and the list's own name."""
+    p=json.loads(row['provenance_json']);name=p.get('source_snapshot',{}).get('title') or p.get('verified_title') or row['name']
+    return {row['name'],display_name(row),re.sub(r'\s*\(\d+\)$','',re.sub(r'\.csv$','',name)).replace('_',' ')[:200]}
+
+
+def continued(db,p,superseded=None):
+    """What leaves the everyday view when a newer file import continues a list (beside projection(), never in its
+    mapping, so review groups never resolve to a file-import list): every superseded list, and each stand-in (a wrapper
+    an active decision created) that stands for a superseded list and is unedited in substance, that is its entries, in
+    order, are those of every list it stands for and its name is still the one the decision gave it. A stand-in that
+    fails the test is the owner's own work and stays (`kept`). Undone decisions are left as they are."""
+    if superseded is None:
+        from .identity_library import superseded_lists
+        superseded=superseded_lists(db)
+    superseded=set(superseded);hidden=set();kept=set();stands=defaultdict(set)
+    if superseded and installed(db):
+        for d in db.execute("SELECT id,result_json FROM collection_consolidations WHERE status='active'").fetchall():
+            created=set(json.loads(d['result_json']).get('created',[]))
+            for b in db.execute('SELECT source_id,representative_id FROM collection_representation_bindings WHERE decision_id=?',(d['id'],)):
+                if b['representative_id'] in created and b['source_id']!=b['representative_id']:stands[b['representative_id']].add(b['source_id'])
+    for wrapper,sources in stands.items():
+        if wrapper not in p['rows'] or not sources&superseded or not sources<=set(p['rows']):continue
+        mine=_entries(db,wrapper);origin=json.loads(p['rows'][wrapper]['provenance_json']).get('selected_name_source')
+        named=[origin] if origin in p['rows'] else sorted(sources)
+        unedited=all(_entries(db,s)==mine for s in sources) and p['rows'][wrapper]['name'] in set().union(*(_given_names(p['rows'][s]) for s in named))
+        (hidden if unedited else kept).add(wrapper)
+    return {'superseded':superseded,'hidden':hidden,'kept':kept}
+
+
 def active_rows(db,q='',service='',account='',all_sources=False,collection_ids=None):
     from .streaming_sync.accounts import labels,shown
     p=projection(db);origins=defaultdict(list);names=labels()
+    gone=continued(db,p);gone=gone['superseded']|gone['hidden']
     def account_of(s):  # a file import's account is shown, and filtered, by its current label
         return shown(json.loads(s['provenance_json']),names).get('account')
     for cid,targets in p['mapping'].items():
@@ -99,7 +135,7 @@ def active_rows(db,q='',service='',account='',all_sources=False,collection_ids=N
             if cid in p['wrappers']:continue
             sources=[row]
         else:
-            if cid in p['hidden']:continue
+            if cid in p['hidden'] or cid in gone:continue
             sources=[source for source in origins[cid] if source['id'] not in p['wrappers']] or [row]
         if q.casefold() not in ' '.join(s['name'] or '' for s in sources).casefold():continue
         if service and not any(s['service']==service for s in sources):continue
@@ -115,10 +151,10 @@ def active_rows(db,q='',service='',account='',all_sources=False,collection_ids=N
 def memberships(db,rid):
     # Everyday membership uses actual active contents, never an absorbed observation's side-only rows.
     from .streaming_sync.accounts import labels,shown_json
-    p=projection(db);names=labels()
+    p=projection(db);names=labels();gone=continued(db,p);hidden=p['hidden']|gone['superseded']|gone['hidden']
     return [{**dict(r),'provenance_json':shown_json(r['provenance_json'],names)} for r in db.execute('''SELECT c.id,c.name,c.service,c.kind,c.provenance_json,m.position,m.entity_id,m.added_at
         FROM memberships m JOIN collections c ON c.id=m.collection_id JOIN entities e ON e.id=m.entity_id
-        WHERE e.recording_id=? ORDER BY c.name,m.position''',(rid,)) if r['id'] not in p['hidden']]
+        WHERE e.recording_id=? ORDER BY c.name,m.position''',(rid,)) if r['id'] not in hidden]
 
 
 def reliable_key(row):
@@ -369,8 +405,10 @@ def history(db,cid):
     source_ids={cid}
     for d in decisions:source_ids.update(d['baseline']['ids'])
     from .streaming_sync.accounts import labels,shown_json
+    from .identity_library import superseded_lists
     names=labels()
     return {'id':cid,'absorbed':cid in p['hidden'],'representative_ids':sorted(p['mapping'][cid]),'decisions':decisions,
+            'superseded_by':sorted(superseded_lists(db).get(cid,())),
             'sources':[{**p['rows'][i],'provenance_json':shown_json(p['rows'][i]['provenance_json'],names)} for i in sorted(source_ids) if i not in p['wrappers']],
             'note':'Presentation decisions do not alter historical lineage or recording identities.'}
 

@@ -2,8 +2,8 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, MAX_FILE_BYTES, NEW_ACCOUNT, TOO_LARGE, canApply, canCheck, checkForm, countLines,
-  optionLabel, overlapLabel, snapshotLabel, type ImportPreview,
+  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, MAX_FILE_BYTES, NEW_ACCOUNT, TOO_LARGE, canApply, canCheck, checkForm, continuedLines,
+  countLines, olderChoices, optionLabel, overlapLabel, replacesLabel, snapshotLabel, type Continued, type ImportPreview,
 } from "../src/lib/fileImport";
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
@@ -22,8 +22,8 @@ const preview = (over: Partial<ImportPreview> = {}): ImportPreview => ({
   preview_id: "p", expires_in: 900, service: "spotify", account: "Προσωπικός",
   counts: { records_added: 2, records_updated: 0, records_unchanged: 1, rows_skipped: 1, album_rows: 0, artist_rows: 0 },
   lists: [{ index: 0, kind: "playlist", name: "Night Drive", positions: 5, skipped: 0, complete: true, action: "ask",
-            options: [{ value: "old", name: "Night Drive", positions: 4, date: "2026-12-01" }] }],
-  older_likes: false, supersedes: 0, supersedes_kept: false, overlap: { total: 0, accounts: [] }, ...over,
+            options: [{ value: "old", name: "Night Drive", positions: 4, date: "2026-12-01" }], replaces: null }],
+  older_likes: false, supersedes: 0, supersedes_kept: false, overlap: { total: 0, accounts: [] }, continued: null, ...over,
 });
 
 test("«Εφαρμογή» waits for every answer and for the yes an older Likes file asks", () => {
@@ -45,12 +45,13 @@ test("an older snapshot is named by service, account, date and count, never by i
 
 test("the check form sends the account key or the new label, and older snapshots only with Likes on", () => {
   const form = checkForm({ service: "soundcloud", accountId: NEW_ACCOUNT, newLabel: " SC ", likes: false, lists: true,
-                           supersedes: ["old"], file });
+                           supersedes: ["old"], continues: "2", file });
   expect(form.get("account_id")).toBe("");
   expect(form.get("new_label")).toBe("SC");
   expect(form.get("likes")).toBe("false");
   expect(form.get("supersedes")).toBe("[]");
   expect((form.get("file") as File).name).toBe("liked.csv");
+  expect(form.get("continues")).toBe("2");   // the neutral number of «Παλιότερος λογαριασμός 2», never its stored string
 });
 
 test("«Πηγές» offers the dialog; it describes a file in the plan's words and starts with nothing taken", () => {
@@ -93,4 +94,56 @@ test("a file over the backend's cap is refused in the dialog, in Greek, before a
   expect(TOO_LARGE).toContain(`${MAX_FILE_BYTES / 1024 / 1024} MB`);
   const dialog = read("components/collections/ImportFileDialog.tsx");
   expect(dialog).toContain("if (picked.size > MAX_FILE_BYTES) { setFile(null); setError(TOO_LARGE); } else setFile(picked);");
+});
+
+const continued = (over: Partial<Continued> = {}): Continued => ({
+  label: "Παλιότερος λογαριασμός 2", fixed: false, continued: 120, created: 4, left: 1200, standins_hidden: 3, standins_kept: 1, ...over,
+});
+
+test("continuing an older account: one choice after the check, nothing chosen, and «Εφαρμογή» waits for it", () => {
+  const older = [{ label: "Παλιότερος λογαριασμός 1", older: true, held: 10, percent: 1, number: 1, suggested: false },
+                 { label: "Παλιότερος λογαριασμός 2", older: true, held: 900, percent: 90, number: 2, suggested: true }];
+  const offered = preview({ lists: [], overlap: { total: 1000, accounts: [{ label: "Τωρινός", older: false, held: 0, percent: 0 }, ...older] } });
+  expect(olderChoices(offered).map(entry => entry.number)).toEqual([1, 2]);
+  expect(canApply(offered, {}, false, null)).toBe(false);    // nothing preselected
+  expect(canApply(offered, {}, false, "")).toBe(true);       // «Κανένας (νέες λίστες)» is a choice too
+  expect(canApply(offered, {}, false, "2")).toBe(true);
+  // An account that already continues one gets a line naming it, not the choice.
+  const fixed = preview({ ...offered, continued: continued({ fixed: true }) });
+  expect(olderChoices(fixed)).toEqual([]);
+  expect(canApply(fixed, {}, false, null)).toBe(true);
+  const dialog = read("components/collections/ImportFileDialog.tsx");
+  for (const words of ["Συνέχεια παλιότερου λογαριασμού", "Κανένας (νέες λίστες)", " · Προτείνεται"]) expect(dialog).toContain(words);
+  expect(dialog).toContain('const [continues, setContinues] = useState<string | null>(null);');
+  expect(dialog).toContain('type="radio"');
+  expect(dialog).toContain('className="m-0 size-4 shrink-0 accent-cm-cyan"');   // whole pixels in a 20 px line
+  expect(dialog).not.toMatch(/overlap[^\n]*\.id\b/);
+});
+
+test("the preview says what continuing does, in Greek, and names the account only when it is fixed", () => {
+  expect(continuedLines(continued())).toEqual([
+    "Λίστες που συνεχίζονται: 120 · νέες: 4 · παλιότερες που μένουν όπως ήταν: 1.200",
+    "Οι παλιότερες λίστες κρύβονται και μένουν στο ιστορικό («Όλες οι αρχικές παρατηρήσεις»).",
+    "Λίστες CrateMind με το ίδιο περιεχόμενο που κρύβονται μαζί τους: 3",
+    "Λίστες CrateMind που μένουν, γιατί τις άλλαξες με το χέρι: 1"]);
+  const fixed = continuedLines(continued({ fixed: true, continued: 0, standins_hidden: 0, standins_kept: 0 }));
+  expect(fixed).toEqual(["Συνεχίζει: Παλιότερος λογαριασμός 2", "Λίστες που συνεχίζονται: 0 · νέες: 4 · παλιότερες που μένουν όπως ήταν: 1.200"]);
+  expect(ACTION_LABEL.continue).toBe("Συνεχίζει παλιότερη λίστα");
+  expect(replacesLabel({ value: "x", name: "Night_Drive.csv", positions: 12, date: "2026-09-01" }))
+    .toBe("Συνεχίζει παλιότερη λίστα · Night_Drive.csv · 12 θέσεις · 01/09/2026");
+  expect(replacesLabel({ value: "x", name: "Set Ideas", positions: 1, date: null })).toBe("Συνεχίζει παλιότερη λίστα · Set Ideas · 1 θέση");
+});
+
+test("after an import the list browser starts again from its first page, and an old list links to the one that continues it", () => {
+  const page = read("pages/Collections.tsx");
+  expect(page).toMatch(/onImported=\{\(\) => \{[^}]*setOffset\(0\);/);
+  expect(page).toContain("Συνεχίζεται από νεότερη εισαγωγή");
+  expect(read("components/CollectionConsolidation.tsx")).toContain("Συνεχίζεται από νεότερη εισαγωγή");
+  // Whole pixels (measured in WebKit at 1x, 2026-12-21): the two columns of an odd width, the line as a block, and
+  // the dialog's positions as a fixed column beside a name that fills the rest.
+  expect(page).toContain("xl:grid-cols-[round(down,calc((100%_-_20px)/2),1px)_minmax(0,1fr)]");
+  expect(page).toContain('<Link className={cn(LINK, "block")}');
+  const dialog = read("components/collections/ImportFileDialog.tsx");
+  expect(dialog.match(/<span className="w-24 shrink-0 text-right text-cm-muted">/g)?.length).toBe(2);
+  expect(dialog.match(/<span className="min-w-0 flex-1 truncate">/g)?.length).toBe(4);
 });
