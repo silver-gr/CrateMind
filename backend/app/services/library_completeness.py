@@ -147,7 +147,9 @@ def browse(db,q='',scope='missing',provider='',account='',collection='',minimum=
         if availability and a['state']!=availability:continue
         if provider and provider not in a['providers']:continue
         if account and not any(c['service']=='spotify' and str(c['provenance'].get('account'))==account for c in v['likes']):continue
-        if collection and not collection_targets.intersection(v['collections']):continue
+        # A target is never an absorbed list, so the raw lists differ from the active ones only by a list out of the
+        # view since a newer import continued it (or a stand-in that left with it): «Ανάκτηση ελλείψεων» finds its tracks.
+        if collection and not collection_targets.intersection(v['source_collections']):continue
         if v['collection_count']<minimum or (state and v['recovery_state']!=state):continue
         if origin=='missing_file' and not a['missing_file']:continue
         if origin=='never_local' and a['has_local_asset']:continue

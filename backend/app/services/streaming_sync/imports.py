@@ -48,7 +48,7 @@ MESSAGES = {
     "older_other": (409, "Αυτός ο λογαριασμός συνεχίζει ήδη άλλον παλιότερο λογαριασμό."),
     "expired": (409, "Ο έλεγχος έληξε ή χρησιμοποιήθηκε ήδη — κάνε ξανά έλεγχο."),
     "stale": (409, "Κάτι άλλαξε από τον έλεγχο — κάνε ξανά έλεγχο."),
-    "unanswered": (409, "Απάντησε πρώτα «Ποια λίστα ενημερώνεται;» για κάθε λίστα που ρωτά, με διαφορετική λίστα για την καθεμία."),
+    "unanswered": (409, "Απάντησε πρώτα σε κάθε λίστα που ρωτά, με διαφορετική λίστα για την καθεμία."),
     "older_likes": (409, "Τα Likes του αρχείου είναι παλιότερα από όσα υπάρχουν ή δεν έχουν ημερομηνίες· "
                          "επιβεβαίωσε ότι θέλεις να τα αντικαταστήσουν."),
     "busy_job": (409, "Εκτελείται άλλη εργασία (σάρωση, ανάλυση ή άλλη). Περίμενε να τελειώσει και δοκίμασε ξανά."),
@@ -117,7 +117,7 @@ def _continuation(db, request: Request, account: dict) -> tuple[set[str], bool]:
     mine = taken.pop(account["id"], set()) if account["id"] else set()
     chosen = set()
     if request.continues:
-        n = int(request.continues) if request.continues.isdigit() else 0
+        n = int(request.continues) if request.continues.isascii() and request.continues.isdigit() else 0
         if not 1 <= n <= len(older):
             raise ImportError_("unknown_older")
         chosen = {older[n - 1]}
@@ -148,9 +148,10 @@ def _survey(db, path, request: Request, account: dict, lists, file_sha256: str) 
 
 
 def _continued(db, request: Request, lists, survey: dict, actions: list[str]) -> dict | None:
-    """The preview's account of a continuation: the older account's label (never its string) and the counts of lists
-    continued, created, older lists the file does not name (they stay as they are), and CrateMind stand-ins that leave
-    the view with the lists they stood for or stay because they were changed by hand."""
+    """The preview's account of a continuation: the older account's label (never its string) and the counts, as they
+    stand before the answers, of lists continued, created and still asking, older lists the file does not name (they
+    stay as they are), and CrateMind stand-ins that leave the view with the lists they stood for or stay because they
+    were changed by hand."""
     if not survey["continued"]:
         return None
     from ..collection_consolidation import continued as leaving, projection
@@ -166,6 +167,7 @@ def _continued(db, request: Request, lists, survey: dict, actions: list[str]) ->
     before, after = leaving(db, view, current), leaving(db, view, set(current) | new)
     return {"label": " · ".join(label for string, label in labels.items() if string in survey["continued"]),
             "fixed": survey["fixed"], "continued": actions.count("continue"), "created": actions.count("create"),
+            "asking": sum(r["older"] for r, action in zip(resolution, actions) if action == "ask"),
             "left": len(set(pool) - named), "standins_hidden": len(after["hidden"] - before["hidden"]),
             "standins_kept": len(after["kept"] - before["kept"])}
 
@@ -208,7 +210,7 @@ def check(request: Request, name: str, data: bytes) -> dict:
                    "records_unchanged": sum(s["action"] == "same" for s in plan.values()),
                    "rows_skipped": sum(l.skipped for l in lists), **other},
         "lists": [{"index": r["index"], "kind": l.kind, "name": l.name, "positions": len(l.entries), "skipped": l.skipped,
-                   "complete": l.complete, "action": action, "options": r["options"],
+                   "complete": l.complete, "action": action, "options": r["options"], "older": r["older"],
                    "replaces": r["replaces"] if action == "continue" else None}
                   for r, l, action in zip(survey["resolution"], lists, actions)],
         "older_likes": older,

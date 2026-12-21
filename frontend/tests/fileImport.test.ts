@@ -2,8 +2,8 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, MAX_FILE_BYTES, NEW_ACCOUNT, TOO_LARGE, canApply, canCheck, checkForm, continuedLines,
-  countLines, olderChoices, optionLabel, overlapLabel, replacesLabel, snapshotLabel, type Continued, type ImportPreview,
+  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, MAX_FILE_BYTES, NEW_ACCOUNT, TOO_LARGE, actionLabel, canApply, canCheck, checkForm,
+  continuedLines, countLines, olderChoices, optionLabel, overlapLabel, replacesLabel, snapshotLabel, type Continued, type ImportPreview,
 } from "../src/lib/fileImport";
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
@@ -97,7 +97,8 @@ test("a file over the backend's cap is refused in the dialog, in Greek, before a
 });
 
 const continued = (over: Partial<Continued> = {}): Continued => ({
-  label: "Παλιότερος λογαριασμός 2", fixed: false, continued: 120, created: 4, left: 1200, standins_hidden: 3, standins_kept: 1, ...over,
+  label: "Παλιότερος λογαριασμός 2", fixed: false, continued: 120, created: 4, asking: 0, left: 1200, standins_hidden: 3,
+  standins_kept: 1, ...over,
 });
 
 test("continuing an older account: one choice after the check, nothing chosen, and «Εφαρμογή» waits for it", () => {
@@ -112,6 +113,9 @@ test("continuing an older account: one choice after the check, nothing chosen, a
   const fixed = preview({ ...offered, continued: continued({ fixed: true }) });
   expect(olderChoices(fixed)).toEqual([]);
   expect(canApply(fixed, {}, false, null)).toBe(true);
+  // An older account another account already continues is not offered: choosing it would be refused.
+  const taken = preview({ ...offered, overlap: { total: 1000, accounts: [older[0], { ...older[1], suggested: false, taken: true }] } });
+  expect(olderChoices(taken).map(entry => entry.number)).toEqual([1]);
   const dialog = read("components/collections/ImportFileDialog.tsx");
   for (const words of ["Συνέχεια παλιότερου λογαριασμού", "Κανένας (νέες λίστες)", " · Προτείνεται"]) expect(dialog).toContain(words);
   expect(dialog).toContain('const [continues, setContinues] = useState<string | null>(null);');
@@ -121,14 +125,29 @@ test("continuing an older account: one choice after the check, nothing chosen, a
 });
 
 test("the preview says what continuing does, in Greek, and names the account only when it is fixed", () => {
+  // The words name the switch of «Πηγές» exactly as it reads there.
+  expect(read("pages/Collections.tsx")).toContain("Όλες οι αρχικές παρατηρήσεις (ιστορικό)");
   expect(continuedLines(continued())).toEqual([
     "Λίστες που συνεχίζονται: 120 · νέες: 4 · παλιότερες που μένουν όπως ήταν: 1.200",
-    "Οι παλιότερες λίστες κρύβονται και μένουν στο ιστορικό («Όλες οι αρχικές παρατηρήσεις»).",
+    "Οι παλιότερες λίστες κρύβονται και μένουν στο «Όλες οι αρχικές παρατηρήσεις (ιστορικό)».",
     "Λίστες CrateMind με το ίδιο περιεχόμενο που κρύβονται μαζί τους: 3",
     "Λίστες CrateMind που μένουν, γιατί τις άλλαξες με το χέρι: 1"]);
   const fixed = continuedLines(continued({ fixed: true, continued: 0, standins_hidden: 0, standins_kept: 0 }));
   expect(fixed).toEqual(["Συνεχίζει: Παλιότερος λογαριασμός 2", "Λίστες που συνεχίζονται: 0 · νέες: 4 · παλιότερες που μένουν όπως ήταν: 1.200"]);
+  // Counted before the answers: the lists that still ask which older list they continue are counted apart.
+  expect(continuedLines(continued({ continued: 0, asking: 2, standins_hidden: 0, standins_kept: 0 }))).toEqual([
+    "Λίστες που συνεχίζονται: 0 · νέες: 4 · ρωτούν: 2 · παλιότερες που μένουν όπως ήταν: 1.200",
+    "Οι παλιότερες λίστες κρύβονται και μένουν στο «Όλες οι αρχικές παρατηρήσεις (ιστορικό)»."]);
   expect(ACTION_LABEL.continue).toBe("Συνεχίζει παλιότερη λίστα");
+  // An older list is never updated, a new one continues it: the question says so.
+  const asks = preview().lists[0];
+  expect(actionLabel(asks)).toBe("Ποια λίστα ενημερώνεται;");
+  expect(actionLabel({ ...asks, older: true })).toBe("Ποια παλιότερη λίστα συνεχίζει;");
+  const option = { value: "x", name: "Night_Drive.csv", positions: 12, date: "2026-09-01" };
+  expect(actionLabel({ ...asks, action: "continue", older: true, replaces: option }))
+    .toBe("Συνεχίζει παλιότερη λίστα · Night_Drive.csv · 12 θέσεις · 01/09/2026");
+  expect(actionLabel({ ...asks, action: "create" })).toBe("Νέα λίστα");
+  expect(read("components/collections/ImportFileDialog.tsx")).toContain("{actionLabel(list)}</p>");
   expect(replacesLabel({ value: "x", name: "Night_Drive.csv", positions: 12, date: "2026-09-01" }))
     .toBe("Συνεχίζει παλιότερη λίστα · Night_Drive.csv · 12 θέσεις · 01/09/2026");
   expect(replacesLabel({ value: "x", name: "Set Ideas", positions: 1, date: null })).toBe("Συνεχίζει παλιότερη λίστα · Set Ideas · 1 θέση");

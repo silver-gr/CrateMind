@@ -302,13 +302,15 @@ def account_overlap(db, service: str, ids: set[str], mine: list[dict]) -> dict:
     how many of the file's records its lists already hold. Each is shown by its label (a file import's current one,
     else the label stored with its lists; an older list's account by `older_accounts`), never by an id. A list a file
     import supersedes is left out: the list that continues it counts for its account. An older account's row carries
-    its `number` (what «Συνέχεια παλιότερου λογαριασμού» sends back as `continues`) and `suggested`, true for the one
-    older account with the highest share when that share is at least half of the file's records."""
+    its `number` (what «Συνέχεια παλιότερου λογαριασμού» sends back as `continues`), `taken` when an account already
+    continues it (the dialog leaves it out: choosing it is `older_taken`) and `suggested`, true for the one older
+    account not taken with the highest share when that share is at least half of the file's records."""
     from ..identity_library import superseded_lists
     from .accounts import shown
     names = {a["id"]: a["label"] for a in mine if a["service"] == service}
     older = older_accounts(db, service)
     superseded = superseded_lists(db)
+    taken = set().union(*continuations(db, service).values())
     held: dict[tuple[bool, str], set[str]] = {(False, a): set() for a in names}
     labels = {(False, a): label for a, label in names.items()}
     for row in db.execute("SELECT id, provenance_json FROM collections WHERE service=? ORDER BY id", (service,)).fetchall():
@@ -322,11 +324,12 @@ def account_overlap(db, service: str, ids: set[str], mine: list[dict]) -> dict:
     total = len(ids)
     order = list(older)
     rows = [{"label": labels[key], "older": key[0], "held": len(found), "percent": len(found) * 100 // total if total else 0,
-             **({"number": order.index(key[1]) + 1, "suggested": False} if key[0] else {})}
+             **({"number": order.index(key[1]) + 1, "suggested": False, "taken": key[1] in taken} if key[0] else {})}
             for key, found in sorted(held.items(), key=lambda item: (item[0][0], order.index(item[0][1]) if item[0][0] else 0))]
-    shares = [r["held"] for r in rows if r["older"]]
+    free = [r for r in rows if r["older"] and not r["taken"]]
+    shares = [r["held"] for r in free]
     if shares and shares.count(max(shares)) == 1 and max(shares) * 2 >= total > 0:
-        next(r for r in rows if r["older"] and r["held"] == max(shares))["suggested"] = True
+        next(r for r in free if r["held"] == max(shares))["suggested"] = True
     return {"total": total, "accounts": rows}
 
 

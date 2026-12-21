@@ -107,6 +107,9 @@ def _september(tmp_path) -> dict:
         ids["edited2"] = _spotify_list(db, two, 10, "Edited.csv", [_uri(15), _uri(16)])
         ids["linked2"] = _spotify_list(db, two, 11, "Linked.csv", [_uri(2), _uri(18)])
         ids["undone2"] = _spotify_list(db, two, 12, "Undone.csv", [_uri(23), _uri(24)])
+        # Exportify writes a trailing '?' as '_': the stand-in's name is stored stripped ('What'), the display form is not.
+        ids["what_a"] = _spotify_list(db, two, 13, "What_.csv", [_uri(26), _uri(27)])
+        ids["what_b"] = _spotify_list(db, two, 14, "What_ (1).csv", [_uri(26), _uri(27)])
         one = "account1"
         ids["likes1"] = _spotify_list(db, one, 0, "liked.csv", [_uri(1)], likes=True)
         ids["sunset1"] = _spotify_list(db, one, 1, "Sunset.csv", [_uri(13), _uri(14)])
@@ -132,6 +135,7 @@ def _september(tmp_path) -> dict:
             hashes = {c: collection_consolidation.fingerprint(db, c) for c in group}
             return collection_consolidation.apply_group(db, {"kind": "exact", "ids": group, "selected": group[0], "hashes": hashes}, "made-up")
         ids["w_sunrise"] = decide("sunrise_a", "sunrise_b")["created"][0]     # two lists of one account
+        ids["w_what"] = decide("what_a", "what_b")["created"][0]              # a name that ends in '_'
         ids["w_sunset"] = decide("sunset1", "sunset2")["created"][0]          # one list of each of two accounts
         ids["w_edited"] = decide("edited1", "edited2")["created"][0]          # changed by hand below
         ids["w_linked"] = decide("linked1", "linked2")["created"][0]          # its fingerprint moves below
@@ -191,6 +195,7 @@ TMM_LISTS = [_tmm_row(1), _tmm_row(2), _tmm_row(21),
              *(_tmm_row(n, "Playlist", "Edited") for n in (15, 16)),
              *(_tmm_row(n, "Playlist", "Linked") for n in (2, 18)),
              *(_tmm_row(n, "Playlist", "Undone") for n in (23, 24)),
+             *(_tmm_row(n, "Playlist", "What?") for n in (26, 27)),
              _tmm_row(25, "Playlist", "Brand New")]
 
 
@@ -216,18 +221,21 @@ def test_a_continuing_import_leaves_every_older_row_byte_identical_and_shows_one
     assert {name: l["action"] for name, l in actions.items()} == {
         "Likes": "continue", "Night Drive": "continue", "Rock & Roll: Best Of!": "continue", "Chill": "ask",
         "Sunrise": "ask", "Sunset": "continue", "Edited": "continue", "Linked": "continue", "Undone": "continue",
-        "Brand New": "create"}
+        "What?": "ask", "Brand New": "create"}
     # Matched by name although the builder named its lists by archive member: '.csv', '_' and '(N)' fall away.
     assert actions["Rock & Roll: Best Of!"]["replaces"] == {"value": ids["rock"], "name": "Rock_Roll_Best_Of.csv",
                                                             "positions": 2, "date": "2026-09-02"}
     assert sorted(o["name"] for o in actions["Chill"]["options"]) == ["Chill (1).csv", "Chill.csv"]   # two under one key ask
+    assert actions["Chill"]["older"] is True and actions["Brand New"]["older"] is False   # the dialog words the question
+    # The counts are those before the answers; the lists that still ask are counted apart.
     assert checked["continued"] == {"label": "Παλιότερος λογαριασμός 2", "fixed": False, "continued": 7, "created": 1,
-                                    "left": 2, "standins_hidden": 2, "standins_kept": 1}
+                                    "asking": 3, "left": 2, "standins_hidden": 2, "standins_kept": 1}
     assert checked["older_likes"] is True   # an undated Likes file replaces the older Likes only with the yes
-    answers = {str(actions["Chill"]["index"]): ids["chill_a"], str(actions["Sunrise"]["index"]): ids["sunrise_a"]}
+    answers = {str(actions["Chill"]["index"]): ids["chill_a"], str(actions["Sunrise"]["index"]): ids["sunrise_a"],
+               str(actions["What?"]["index"]): ids["what_a"]}
     applied = _apply(library, checked, answers=answers, confirm_older=True)
     assert applied.status_code == 200, applied.text
-    assert applied.json()["counts"]["lists_continue"] == 9 and applied.json()["counts"]["lists_create"] == 1
+    assert applied.json()["counts"]["lists_continue"] == 10 and applied.json()["counts"]["lists_create"] == 1
 
     # The invariant: every row that existed is byte-identical; only new lists and their entries were added.
     after = _rows(tmp_path)
@@ -237,7 +245,7 @@ def test_a_continuing_import_leaves_every_older_row_byte_identical_and_shows_one
     with _db(tmp_path) as db:
         added = {r[0] for r in db.execute("SELECT id FROM collections")} - {ids[k] for k in ids} - {
             r[0] for r in db.execute("SELECT id FROM collections WHERE service='cratemind'")}
-        assert added == new and len(new) == 10
+        assert added == new and len(new) == 11
         assert {r[0] for r in db.execute("SELECT DISTINCT collection_id FROM memberships")} - _ids(before) <= new
     for table in TABLES[2:]:
         assert after[table] == before[table], table   # an import writes no decision and no lineage
@@ -245,7 +253,8 @@ def test_a_continuing_import_leaves_every_older_row_byte_identical_and_shows_one
     superseded = {name: v["provenance"].get("supersedes_collection_ids") for name, v in lists.items()}
     assert superseded == {"Likes": [ids["likes2"]], "Night Drive": [ids["night"]], "Rock & Roll: Best Of!": [ids["rock"]],
                           "Chill": [ids["chill_a"]], "Sunrise": [ids["sunrise_a"]], "Sunset": [ids["sunset2"]],
-                          "Edited": [ids["edited2"]], "Linked": [ids["linked2"]], "Undone": [ids["undone2"]], "Brand New": None}
+                          "Edited": [ids["edited2"]], "Linked": [ids["linked2"]], "Undone": [ids["undone2"]],
+                          "What?": [ids["what_a"]], "Brand New": None}
     # What the undated file lacked comes from the older list: each record's date (the n-th time it appears there).
     assert lists["Night Drive"]["members"] == [(_uri(3), "2026-09-01T10:00:00Z"), (_uri(4), "2026-09-02T10:00:00Z"),
                                                (_uri(3), "2026-09-03T10:00:00Z")]
@@ -255,10 +264,10 @@ def test_a_continuing_import_leaves_every_older_row_byte_identical_and_shows_one
     # Browsing: one copy. The old lists leave the view, and so does each unedited stand-in with its twin behind it.
     shown = _shown(library)
     gone = {ids[k] for k in ("likes2", "night", "rock", "chill_a", "sunrise_a", "sunset2", "edited2", "linked2", "undone2",
-                             "w_sunrise", "w_sunset", "w_linked")}
+                             "what_a", "w_sunrise", "w_sunset", "w_linked", "w_what")}
     assert shown == (shown_before - gone) | new
     assert ids["w_edited"] in shown                                   # changed by hand: his own work stays
-    assert {ids["sunrise_b"], ids["sunset1"], ids["linked1"]} & shown == set()   # reachable through the history only
+    assert {ids["sunrise_b"], ids["sunset1"], ids["linked1"], ids["what_b"]} & shown == set()   # through the history only
     assert {ids["chill_b"], ids["old"], ids["warm"], ids["undone1"], ids["likes1"]} <= shown
     everything = _shown(library, all_sources="true")
     assert everything >= {ids[k] for k in ids if not k.startswith("w_")} | new and not everything & {ids[k] for k in ids if k.startswith("w_")}
@@ -276,7 +285,24 @@ def test_a_continuing_import_leaves_every_older_row_byte_identical_and_shows_one
     assert detail["id"] == ids["night"] and detail["superseded_by"] == [lists["Night Drive"]["id"]]
     history = library.get("/api/identity/collections/history", params={"id": ids["night"]}).json()
     assert history["superseded_by"] == [lists["Night Drive"]["id"]]
-    assert library.get("/api/identity/collection", params={"id": ids["sunset2"]}).json()["id"] == ids["w_sunset"]
+    # An absorbed old list, its twin and the stand-in itself still open the stand-in, which left the view with them:
+    # its detail and its sources say what continues it. A stand-in he changed by hand stays his own, with no line.
+    for opened in (ids["sunset2"], ids["sunset1"], ids["w_sunset"]):
+        detail = library.get("/api/identity/collection", params={"id": opened}).json()
+        assert detail["id"] == ids["w_sunset"] and detail["superseded_by"] == [lists["Sunset"]["id"]], opened
+    history = library.get("/api/identity/collections/history", params={"id": ids["w_sunset"]}).json()
+    assert history["superseded_by"] == [lists["Sunset"]["id"]]
+    detail = library.get("/api/identity/collection", params={"id": ids["edited2"]}).json()
+    assert detail["id"] == ids["w_edited"] and detail["superseded_by"] == []
+
+    # «Ανάκτηση ελλείψεων» of a list out of the view still finds its tracks: an old list, and a stand-in that left with it.
+    def recovery(cid):
+        response = library.get("/api/identity/completeness", params={"collection": cid, "scope": "all"})
+        assert response.status_code == 200, response.text
+        return {v["recording_id"] for v in response.json()["items"]}
+    assert recovery(ids["night"]) == _recordings(tmp_path, _uri(3), _uri(4))
+    for cid in (ids["sunset2"], ids["w_sunset"], lists["Sunset"]["id"]):
+        assert recovery(cid) == _recordings(tmp_path, _uri(13), _uri(14)), cid
 
     # The same file again: all unchanged, the continued account fixed, no question.
     again = _continue(library, "tunemymusic.csv", data, account_id=account).json()
@@ -354,8 +380,14 @@ def test_an_older_account_is_continued_by_one_account_only(library, tmp_path, re
     second = _account(library, "Άλλος")
     unknown = _continue(library, "tunemymusic.csv", data, "9", account_id=first)
     assert unknown.status_code == 404 and unknown.json() == {"detail": imports.MESSAGES["unknown_older"][1], "code": "unknown_older"}
-    checked = _continue(library, "tunemymusic.csv", data, "2", account_id=first).json()
-    assert _apply(library, checked, confirm_older=True).status_code == 200
+    assert _continue(library, "tunemymusic.csv", data, "²", account_id=first).json()["code"] == "unknown_older"   # int() refuses it
+    older = lambda: {a["number"]: a for a in _continue(library, "tunemymusic.csv", data, account_id=second).json()["overlap"]["accounts"] if a["older"]}  # noqa: E731
+    assert (older()[2]["suggested"], older()[2]["taken"]) == (True, False)
+    # The first account continues account 2 with a file that leaves its Likes and «Night Drive» as they were.
+    checked = _continue(library, "tunemymusic.csv", _tmm([_tmm_row(10, "Playlist", "Old Only")]), "2", account_id=first).json()
+    assert _apply(library, checked).status_code == 200
+    # Account 2 still holds the whole file, but it is taken: not suggested, and the dialog leaves it out.
+    assert (older()[2]["held"], older()[2]["suggested"], older()[2]["taken"]) == (2, False, True)
     taken = _continue(library, "tunemymusic.csv", data, "2", account_id=second)
     assert taken.status_code == 409 and taken.json()["code"] == "older_taken"
     assert _continue(library, "tunemymusic.csv", data, "2", new_label="Τρίτος").json()["code"] == "older_taken"

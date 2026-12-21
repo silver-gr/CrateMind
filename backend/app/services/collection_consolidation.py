@@ -91,9 +91,10 @@ def _entries(db,cid):
 
 def _given_names(row):
     """The names a decision may have given a stand-in of `row`: display_name today, as it read before 2026-10-25 (any
-    '(N)', only a lower-case '.csv'; the September decisions were made then), and the list's own name."""
+    '(N)', only a lower-case '.csv'; the September decisions were made then), and the list's own name. Each stripped, as
+    library_collections.create stores a name: 'What_.csv' gave the stand-in 'What'."""
     p=json.loads(row['provenance_json']);name=p.get('source_snapshot',{}).get('title') or p.get('verified_title') or row['name']
-    return {row['name'],display_name(row),re.sub(r'\s*\(\d+\)$','',re.sub(r'\.csv$','',name)).replace('_',' ')[:200]}
+    return {n.strip() for n in (row['name'],display_name(row),re.sub(r'\s*\(\d+\)$','',re.sub(r'\.csv$','',name)).replace('_',' ')[:200])}
 
 
 def continued(db,p,superseded=None):
@@ -117,7 +118,20 @@ def continued(db,p,superseded=None):
         named=[origin] if origin in p['rows'] else sorted(sources)
         unedited=all(_entries(db,s)==mine for s in sources) and p['rows'][wrapper]['name'] in set().union(*(_given_names(p['rows'][s]) for s in named))
         (hidden if unedited else kept).add(wrapper)
-    return {'superseded':superseded,'hidden':hidden,'kept':kept}
+    return {'superseded':superseded,'hidden':hidden,'kept':kept,'stands':{w:stands[w] for w in hidden}}
+
+
+def superseded_by(db,cid,p=None):
+    """The newer file-import lists that continue `cid` («Συνεχίζεται από νεότερη εισαγωγή»): those that supersede it,
+    or, for a stand-in that left the view with the lists it stood for, those that supersede them. A stand-in he changed
+    by hand stays in view and gets none."""
+    from .identity_library import superseded_lists
+    found=superseded_lists(db)
+    if cid in found:return sorted(found[cid])
+    # Only a stand-in can leave with its lists: any other list skips the stand-in test (it reads every stand-in's entries).
+    if not found or not installed(db) or not db.execute('SELECT 1 FROM collection_representation_bindings WHERE representative_id=?',(cid,)).fetchone():return []
+    stands=continued(db,p or projection(db),found)['stands'].get(cid,set())
+    return sorted(set().union(*(found.get(s,set()) for s in stands)))
 
 
 def active_rows(db,q='',service='',account='',all_sources=False,collection_ids=None):
@@ -405,10 +419,9 @@ def history(db,cid):
     source_ids={cid}
     for d in decisions:source_ids.update(d['baseline']['ids'])
     from .streaming_sync.accounts import labels,shown_json
-    from .identity_library import superseded_lists
     names=labels()
     return {'id':cid,'absorbed':cid in p['hidden'],'representative_ids':sorted(p['mapping'][cid]),'decisions':decisions,
-            'superseded_by':sorted(superseded_lists(db).get(cid,())),
+            'superseded_by':superseded_by(db,cid,p),
             'sources':[{**p['rows'][i],'provenance_json':shown_json(p['rows'][i]['provenance_json'],names)} for i in sorted(source_ids) if i not in p['wrappers']],
             'note':'Presentation decisions do not alter historical lineage or recording identities.'}
 

@@ -11,12 +11,20 @@ export type ImportCounts = {
   album_rows: number; artist_rows: number;   // a TuneMyMusic file's album and artist rows: counted, never imported
 };
 /** How many of the file's tracks an account's lists already hold; an account is named by its label, never its id. An
- * older account's row also carries the neutral number «Συνέχεια παλιότερου λογαριασμού» sends back, and whether it is
- * the one suggested. */
-export type AccountOverlap = { label: string; older: boolean; held: number; percent: number; number?: number; suggested?: boolean };
-/** What continuing an older account does: its label, whether the account already continues it (`fixed`), and counts. */
+ * older account's row also carries the neutral number «Συνέχεια παλιότερου λογαριασμού» sends back, whether another
+ * account already continues it (`taken`) and whether it is the one suggested. */
+export type AccountOverlap = {
+  label: string; older: boolean; held: number; percent: number; number?: number; suggested?: boolean; taken?: boolean;
+};
+/** What continuing an older account does: its label, whether the account already continues it (`fixed`), and counts
+ * before the answers (`asking`: lists that still ask which older list they continue). */
 export type Continued = {
-  label: string; fixed: boolean; continued: number; created: number; left: number; standins_hidden: number; standins_kept: number;
+  label: string; fixed: boolean; continued: number; created: number; asking: number; left: number; standins_hidden: number;
+  standins_kept: number;
+};
+export type PreviewList = {
+  index: number; kind: string; name: string; positions: number; skipped: number; complete: boolean;
+  action: ImportAction; options: ImportOption[]; replaces: ImportOption | null; older?: boolean;   // older: its options are older lists
 };
 export type ImportPreview = {
   preview_id: string;
@@ -24,8 +32,7 @@ export type ImportPreview = {
   service: FileService;
   account: string;
   counts: ImportCounts;
-  lists: { index: number; kind: string; name: string; positions: number; skipped: number; complete: boolean;
-           action: ImportAction; options: ImportOption[]; replaces: ImportOption | null }[];
+  lists: PreviewList[];
   older_likes: boolean;
   supersedes: number;
   supersedes_kept: boolean;
@@ -82,9 +89,10 @@ export function canCheck(state: { file: File | null; accountId: string; newLabel
     && (state.accountId === NEW_ACCOUNT ? state.newLabel.trim().length > 0 : state.accountId.length > 0);
 }
 
-/** The older accounts «Συνέχεια παλιότερου λογαριασμού» offers: none when the account already continues one. */
+/** The older accounts «Συνέχεια παλιότερου λογαριασμού» offers: none when the account already continues one, and never
+ * one another account continues (choosing it is refused). */
 export function olderChoices(preview: ImportPreview) {
-  return preview.continued?.fixed ? [] : preview.overlap.accounts.filter(entry => entry.older);
+  return preview.continued?.fixed ? [] : preview.overlap.accounts.filter(entry => entry.older && !entry.taken);
 }
 
 /** «Εφαρμογή» needs an answer to every «Ποια λίστα ενημερώνεται;», the yes an older Likes file asks for and, when older
@@ -108,12 +116,24 @@ export function replacesLabel(option: ImportOption) {
   return [ACTION_LABEL.continue, option.name, positions(option.positions), option.date && day(option.date)].filter(Boolean).join(" · ");
 }
 
-/** The preview's lines for a continuation. The account is named here only when it is fixed; otherwise the chosen
- * row of «Συνέχεια παλιότερου λογαριασμού» names it. */
+/** A list that asks: which of the account's lists it updates or, when its options are older lists, which one it
+ * continues (an older list is never updated: a new list continues it). */
+export const askLabel = (list: PreviewList) => (list.older ? "Ποια παλιότερη λίστα συνεχίζει;" : ACTION_LABEL.ask);
+
+/** What a preview row says it does. */
+export function actionLabel(list: PreviewList) {
+  if (list.action === "continue" && list.replaces) return replacesLabel(list.replaces);
+  return list.action === "ask" ? askLabel(list) : ACTION_LABEL[list.action];
+}
+
+/** The preview's lines for a continuation, counted before the answers. The account is named here only when it is
+ * fixed; otherwise the chosen row of «Συνέχεια παλιότερου λογαριασμού» names it. */
 export function continuedLines(continued: Continued): string[] {
   const lines = continued.fixed ? [`Συνεχίζει: ${continued.label}`] : [];
-  lines.push(`Λίστες που συνεχίζονται: ${number(continued.continued)} · νέες: ${number(continued.created)} · παλιότερες που μένουν όπως ήταν: ${number(continued.left)}`);
-  if (continued.continued) lines.push("Οι παλιότερες λίστες κρύβονται και μένουν στο ιστορικό («Όλες οι αρχικές παρατηρήσεις»).");
+  lines.push([`Λίστες που συνεχίζονται: ${number(continued.continued)}`, `νέες: ${number(continued.created)}`,
+              continued.asking && `ρωτούν: ${number(continued.asking)}`,
+              `παλιότερες που μένουν όπως ήταν: ${number(continued.left)}`].filter(Boolean).join(" · "));
+  if (continued.continued || continued.asking) lines.push("Οι παλιότερες λίστες κρύβονται και μένουν στο «Όλες οι αρχικές παρατηρήσεις (ιστορικό)».");
   if (continued.standins_hidden) lines.push(`Λίστες CrateMind με το ίδιο περιεχόμενο που κρύβονται μαζί τους: ${number(continued.standins_hidden)}`);
   if (continued.standins_kept) lines.push(`Λίστες CrateMind που μένουν, γιατί τις άλλαξες με το χέρι: ${number(continued.standins_kept)}`);
   return lines;

@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
 import {
-  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, MAX_FILE_BYTES, NEW_ACCOUNT, TOO_LARGE, canApply, canCheck, continuedLines, countLines,
-  olderChoices, optionLabel, overlapLabel, positions, replacesLabel, snapshotLabel, type FileService, type ImportPreview, type ImportReport,
+  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, MAX_FILE_BYTES, NEW_ACCOUNT, TOO_LARGE, actionLabel, askLabel, canApply, canCheck, continuedLines,
+  countLines, olderChoices, optionLabel, overlapLabel, positions, snapshotLabel, type FileService, type ImportPreview, type ImportReport,
   type LikesSnapshot, type StreamingAccount,
 } from "../../lib/fileImport";
 import { FileAudio, Loader2, Upload } from "../../lib/icons";
@@ -274,13 +274,11 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
                           {/* A fixed column, so neither span sits on the fraction a text-sized one leaves. */}
                           <span className="w-24 shrink-0 text-right text-cm-muted">{positions(list.positions)}</span>
                         </div>
-                        <p className={list.action === "ask" ? "font-medium" : "text-cm-muted"}>
-                          {list.action === "continue" && list.replaces ? replacesLabel(list.replaces) : ACTION_LABEL[list.action]}
-                        </p>
+                        <p className={list.action === "ask" ? "font-medium" : "text-cm-muted"}>{actionLabel(list)}</p>
                         {list.action === "ask" && (
                           <Select value={answers[String(list.index)] ?? ""} disabled={busy}
                             onValueChange={value => setAnswers(current => ({ ...current, [String(list.index)]: value }))}>
-                            <SelectTrigger className="w-full" aria-label={`Ποια λίστα ενημερώνεται: ${list.name}`}><SelectValue placeholder="Διάλεξε…" /></SelectTrigger>
+                            <SelectTrigger className="w-full" aria-label={`${list.name}: ${askLabel(list)}`}><SelectValue placeholder="Διάλεξε…" /></SelectTrigger>
                             <SelectContent>
                               {list.options.map(option => <SelectItem key={option.value} value={option.value}>{optionLabel(option)}</SelectItem>)}
                               <SelectItem value="new">Νέα λίστα</SelectItem>

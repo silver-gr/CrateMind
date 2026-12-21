@@ -28,10 +28,9 @@ def collection(db,collection_id):
     row=db.execute('SELECT * FROM collections WHERE id=?',(collection_id,)).fetchone()
     if not row:return None
     from .streaming_sync.accounts import labels,shown
-    from .identity_library import superseded_lists
+    from .collection_consolidation import active_rows,superseded_by
     result=dict(row);result['provenance']=shown(json.loads(result.pop('provenance_json')),labels());result['editable']=row['kind']=='native'
-    result['superseded_by']=sorted(superseded_lists(db).get(collection_id,()))   # «Συνεχίζεται από νεότερη εισαγωγή»
-    from .collection_consolidation import active_rows
+    result['superseded_by']=superseded_by(db,collection_id)   # «Συνεχίζεται από νεότερη εισαγωγή»
     metadata=next((r for r in active_rows(db,collection_ids={collection_id}) if r['id']==collection_id),None)
     if metadata:
         result.update({key:metadata[key] for key in ('aliases','source_services','source_accounts','source_ids')})
