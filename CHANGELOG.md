@@ -12,8 +12,14 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 - **A Claude Code skill that checks a recorded set** (`/set-health-check`, in the repository, not in the app). It finds your last recording and measures loudness, peaks, holes and stereo, compares each track with its own file, and names the control behind a hand-over that sank when «Καταγραφή μίξης» was on. It can then write a copy without the silence at both ends, not re-encoded and with every kept sample compared, and a tracklist timed to it. The recording, your music files and the collection are only read. It needs `uv` and `ffmpeg`.
 
+### Changed
+
+- **«Αναφορά ηχογράφησης» marks the worst hand-overs.** When more than three are flagged, the three with the largest difference stand out, and «Μεταβάσεις» lists them from the largest down. Limiter rows give their length in the title and the explanation once, and in an AAC recording the time over the ceiling is marked as approximate.
+
 ### Fixed
 
+- **«Στο όριο του limiter» said two things.** The card counted only the time at the ceiling (0:13) while the rows counted whole stretches with pauses in them (0:27). The card now leads with the time, and in a new analysis each row says how much of its stretch was at the ceiling.
+- **The chart's hover box let the loudness line through its text,** and track names were cut to a few letters. The box is opaque, and a name shows whole or not at all.
 - **The deck log («Παύσεις και εκκινήσεις των decks») wrote «θέση 0:00.00»** for a track the mix starts part-way in. It now says where the track begins and in how many seconds it is heard.
 
 ---

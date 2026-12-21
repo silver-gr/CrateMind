@@ -73,7 +73,7 @@ def test_blocks_find_clips_pinned_stretches_silences_and_totals():
     peaks[360:375] = 0.0005  # 36-37.5: quiet, not zero
     out = rr.analyse_blocks(peaks)
     assert out["clips"] == [(2.0, 2.2, 0.0)]
-    assert out["pinned"] == [(10.0, 25.0)]
+    assert out["pinned"] == [(10.0, 25.0, 15.0)]
     assert out["silences"] == [(30.0, 31.5, True), (36.0, 37.5, False)]
     assert out["seconds_at_ceiling"] == pytest.approx(15.2)
     assert out["seconds_over_ceiling"] == pytest.approx(0.2)
@@ -86,6 +86,17 @@ def test_a_short_pinned_stretch_is_not_flagged_but_counts_in_the_total():
     peaks[20:60] = 10 ** (-1.2 / 20)  # 4 s: under PINNED_MIN_S
     out = rr.analyse_blocks(peaks)
     assert out["pinned"] == [] and out["seconds_at_ceiling"] == pytest.approx(4.0)
+
+
+def test_a_stretch_says_how_long_the_limiter_held_inside_it():
+    peaks = np.full(400, 0.2)
+    for block in range(50, 320, 40):  # one 100 ms touch every 4 s: a 24 s stretch the limiter hardly worked in
+        peaks[block] = 10 ** (-1.02 / 20)
+    out = rr.analyse_blocks(peaks)
+    assert out["pinned"] == [(5.0, 29.1, 0.7)] and out["seconds_at_ceiling"] == pytest.approx(0.7)
+    new, = rr.moments({"seconds": 40.0, **out}, [], [])
+    old, = rr.moments({"seconds": 40.0, "pinned": [[5.0, 29.1]]}, [], [])
+    assert (new["at_ceiling"], old["at_ceiling"]) == (0.7, None) and new["value"] == old["value"] == 24.1
 
 
 def test_curve_takes_the_short_term_value_every_three_seconds():
@@ -235,7 +246,7 @@ def test_a_synthetic_recording_is_measured_without_being_touched(tmp_path):
     assert shares and all(0 < s < 1 for s in shares)
     assert len(measured["curve"]) == 33
     assert [(s, e) for s, e, _ in measured["clips"]] == [(80.0, 80.5)]
-    assert measured["pinned"] == [(87.0, 99.0)]
+    assert measured["pinned"] == [(87.0, 99.0, 12.0)]
     assert measured["silences"] == [(70.0, 72.0, True)]
     assert measured["seconds_over_ceiling"] == pytest.approx(0.5)
     assert measured["true_peak_dbtp"] >= 0 and measured["integrated_lufs"] is not None

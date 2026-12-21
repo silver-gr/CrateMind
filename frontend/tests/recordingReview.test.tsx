@@ -4,8 +4,8 @@ import { renderToString } from "react-dom/server";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { RecordingReviewView, ReviewReport, type RecordingReviewViewProps } from "../src/components/RecordingReviewDialog";
 import {
-  axisLabel, bands, chartScale, curvePath, inFilter, isFlag, KIND_LABEL, momentDetail, overlapping, peaksCutNote, shareText, signed,
-  stamp, startNote, timeTicks, unjudged, verdict, type RecordingReview, type RecordingReviewFile, type ReviewMoment,
+  axisLabel, bands, bySize, chartScale, curvePath, inFilter, isFlag, KIND_LABEL, kindTone, lengthText, momentDetail, momentTitle, overlapping,
+  peaksCutNote, shareText, signed, stamp, startNote, timeTicks, unjudged, verdict, worstLabel, type RecordingReview, type RecordingReviewFile, type ReviewMoment,
 } from "../src/lib/recordingReview";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -52,8 +52,9 @@ describe("which recordings a session has", () => {
 
 describe("numbers and words", () => {
   test("signed values carry a true minus, times read as m:ss or h:mm:ss, shares round", () => {
-    expect([signed(-8.44), signed(3, true), signed(3), signed(-0.04)]).toEqual(["−8.4", "+3.0", "3.0", "0.0"]);
+    expect([signed(-8.44), signed(3, true), signed(3), signed(-0.04)]).toEqual(["−8,4", "+3,0", "3,0", "0,0"]);
     expect([stamp(-3), stamp(65), stamp(3723)]).toEqual(["0:00", "1:05", "1:02:03"]);
+    expect([lengthText(0), lengthText(1.24), lengthText(9.96), lengthText(150)]).toEqual(["0:00", "0:01,2", "0:10", "2:30"]);
     expect([shareText(0, 10), shareText(0.05, 10), shareText(3, 10)]).toEqual(["0%", "<1%", "30%"]);
   });
 
@@ -67,8 +68,8 @@ describe("numbers and words", () => {
 
   test("a moment says what it is in plain Greek", () => {
     const r = review();
-    expect(momentDetail(r.moments[1], r)).toBe("Το επόμενο κομμάτι παίζει 4.2 LU πιο σιγανά από το προηγούμενο: −10.0 → −14.2 LUFS.");
-    expect(momentDetail(r.moments[2], r)).toBe("Σχεδόν σιωπή (κάτω από −60 dBFS) για 2″.");
+    expect(momentDetail(r.moments[1], r)).toBe("Το επόμενο κομμάτι παίζει 4,2 LU πιο σιγανά από το προηγούμενο: −10,0 → −14,2 LUFS.");
+    expect(momentDetail(r.moments[2], r)).toBe("Σχεδόν σιωπή (κάτω από −60 dBFS) για 0:02,0.");
     expect(momentDetail(r.moments[0], r)).toContain("στην αρχή της εγγραφής");
     expect(momentDetail({ kind: "codec_peak", start: 1, end: 1.2, value: -0.05, tracks: [] }, r)).toContain("AAC");
     expect(isFlag(r.moments[0])).toBe(false);
@@ -76,11 +77,45 @@ describe("numbers and words", () => {
     expect(r.moments.filter(m => inFilter(m, "peaks")).map(m => m.kind)).toEqual(["pinned"]);
   });
 
+  test("the limiter's card and rows count the same time: a stretch says how much of it was at the ceiling, its sentence once", () => {
+    const pinned = (start: number, end: number, at_ceiling: number | null): ReviewMoment => ({ kind: "pinned", start, end, value: end - start, tracks: [], at_ceiling });
+    expect(momentTitle(pinned(10, 37, 6.4))).toBe("Στο όριο του limiter · 0:06,4 μέσα σε 0:27");
+    // Measured before 1.3.1: only the stretch is known, so the row says so and never that the limiter held all of it.
+    expect(momentTitle(pinned(10, 37, null))).toBe("Στο όριο του limiter · με διακοπές, σε διάστημα 0:27");
+    const html = renderToString(<ReviewReport review={review({ seconds: 6372, seconds_at_ceiling: 13,
+      moments: [pinned(10, 37, 6), pinned(60, 71, 3), pinned(90, 102, 4)] })} />);
+    expect(html).toContain(">0:13<");
+    expect(html).toContain("&lt;1% της εγγραφής");
+    expect(html.match(/ξανά και ξανά/g)).toHaveLength(1);
+    expect(html.match(/μέσα σε 0:/g)).toHaveLength(3);
+  });
+
+  test("many flagged hand-overs are ranked and only the three largest stand out; three or fewer are all marked alike", () => {
+    const move = (start: number, value: number, kind: ReviewMoment["kind"] = "drop"): ReviewMoment => ({ kind, start, end: start + 9, value, tracks: ["A", "B"] });
+    const moments = [move(10, -3.1), move(50, 6, "dip"), move(90, 9.3, "jump"), move(130, -3.2), move(170, -4)];
+    const ranked = bySize([...moments, review().moments[0]]);
+    expect(ranked.map(m => m.start)).toEqual([90, 50, 170, 130, 10]);
+    expect(ranked.map(m => worstLabel(m, ranked))).toEqual(["η μεγαλύτερη διαφορά", "2η μεγαλύτερη διαφορά", "3η μεγαλύτερη διαφορά", null, null]);
+    expect(ranked.map(m => kindTone(m, ranked))).toEqual(["amber", "amber", "amber", "muted", "muted"]);
+    const few = bySize(moments.slice(0, 3));
+    expect(few.map(m => [worstLabel(m, few), kindTone(m, few)])).toEqual([[null, "amber"], [null, "amber"], [null, "amber"]]);
+    // The list keeps the set's own order; the marks travel with the rows.
+    const html = renderToString(<ReviewReport review={review({ moments })} />);
+    expect([...html.matchAll(/(\d\S*) μεγαλύτερη διαφορά/g)].map(m => m[1])).toEqual(["2η", "3η"]);
+  });
+
+  test("in AAC the time over the ceiling is marked as approximate", () => {
+    const aac = renderToString(<ReviewReport review={review({ audio: "aac", seconds_over_ceiling: 1.2 })} />);
+    expect(aac).toContain("≈ 0:01,2");
+    expect(aac).toContain("κατά προσέγγιση σε AAC");
+    expect(renderToString(<ReviewReport review={review({ seconds_over_ceiling: 1.2 })} />)).not.toContain("≈");
+  });
+
   test("the verdict counts what to hear again and names a set pressed against the limiter", () => {
     expect(verdict(review())).toBe("3 σημεία για να τα ακούσεις ξανά.");
     expect(verdict(review({ moments: [], seconds_at_ceiling: 100 }))).toContain("Το 33% της εγγραφής είναι πατημένο");
     expect(verdict(review({ moments: [] }))).toContain("Δεν βρέθηκε τίποτα");
-    expect(momentDetail(review().moments[3], review({ ceiling_dbfs: -2 }))).toContain("πατημένος στο −2.0 dBFS");
+    expect(momentDetail(review().moments[3], review({ ceiling_dbfs: -2 }))).toContain("στο όριο του limiter (−2,0 dBFS)");
     expect(startNote({ start_known: "exact" })).toBeNull();
   });
 
@@ -130,6 +165,21 @@ describe("the chart", () => {
   });
 });
 
+test("the chart's words stand on whole pixels, a name shows whole or not at all, and the hover box is opaque", () => {
+  const source = read("../src/components/RecordingReviewDialog.tsx");
+  const chart = source.slice(source.indexOf("export function ReviewChart"), source.indexOf("function Total("));
+  expect(chart).not.toContain("translate-");
+  for (const [, value] of chart.matchAll(/(?:left|right|width): (?:hover[^:?]*\? (?:undefined : )?)?`([^`]+)`/g)) expect(value).toStartWith("round(");
+  const names = chart.slice(chart.indexOf("data-band-name"), chart.indexOf("oneWord(play.label)"));
+  expect(names).toContain("h-5 overflow-hidden");
+  expect(names).toContain("inline-block h-5 w-px");
+  expect(names).not.toMatch(/truncate|nowrap/);
+  const html = renderToString(<ReviewReport review={review({ plays: [{ ...review().plays[0], label: "Test Act - Full-On/One" }] })} />);
+  expect(html).toContain("Test\u00a0Act\u00a0-\u2060\u00a0Full-\u2060On/\u2060One");
+  // `--cm-overlay` lets 3 to 8% of the loudness line through its text.
+  expect(chart.slice(chart.indexOf("data-review-hover"))).toContain("bg-cm-panel-2");
+});
+
 const view = (patch: Partial<RecordingReviewViewProps> = {}) => renderToString(
   <DialogPrimitive.Root open>
     <RecordingReviewView files={[file({ measured: false, audio: "wav" })]} file="CrateMind-recording-2026-12-08_21-30.m4a"
@@ -153,7 +203,7 @@ describe("the window", () => {
 
   test("the report shows the totals, the chart with both lanes and the moments in time order", () => {
     const html = renderToString(<ReviewReport review={review()} />);
-    for (const text of ["Συνολική ένταση", "−9.4 LUFS", "True peak", "Στο όριο του limiter", "Σιωπές μέσα στο set",
+    for (const text of ["Συνολική ένταση", "−9,4 LUFS", "True peak", "Στο όριο του limiter", "Σιωπές μέσα στο set",
       "Πτώση έντασης", "Test - Alpha → Test - Beta", "Στο όριο του limiter", "Σημεία για έλεγχο"]) {
       expect(html).toContain(text);
     }

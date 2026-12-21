@@ -60,6 +60,8 @@ export interface ReviewMoment {
   tracks: string[];
   digital_zero?: boolean;
   edge?: "start" | "end" | null;
+  /** Of a pinned stretch, the seconds the sound really was at the ceiling (null: measured before 1.3.1). */
+  at_ceiling?: number | null;
 }
 
 export interface RecordingReview {
@@ -105,10 +107,10 @@ const MINUS = "−";
 /** «−20» for an axis: a whole number, a true minus sign. */
 export const axisLabel = (value: number) => (value < 0 ? `${MINUS}${Math.abs(Math.round(value))}` : `${Math.round(value)}`);
 
-/** «−8.4», «+3.0», «0.0»: one decimal, a true minus sign. */
+/** «−8,4», «+3,0», «0,0»: one decimal after a comma, a true minus sign. */
 export function signed(value: number, plus = false): string {
-  const text = Math.abs(value).toFixed(1);
-  if (text === "0.0") return "0.0";
+  const text = Math.abs(value).toFixed(1).replace(".", ",");
+  if (text === "0,0") return text;
   return value < 0 ? `${MINUS}${text}` : plus ? `+${text}` : text;
 }
 
@@ -119,10 +121,10 @@ export function stamp(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 }
 
-/** «2:30» for a length; «4.5″» under ten seconds (the seconds mark «Ιστορικό» uses). */
+/** «2:30» for a length, «0:04,5» under ten seconds, where a tenth matters. */
 export function lengthText(seconds: number): string {
-  if (seconds < 10) return `${Number(seconds.toFixed(1))}″`;  // a point, as every LU and dB value beside it
-  return stamp(seconds);
+  const tenths = Math.round(seconds * 10);
+  return tenths > 0 && tenths < 100 ? `0:0${Math.floor(tenths / 10)},${tenths % 10}` : stamp(seconds);
 }
 
 /** A share of the recording, «12%»; «<1%» for a little; «0%» for none. */
@@ -142,12 +144,32 @@ export const KIND_LABEL: Record<MomentKind, string> = {
   dip: "Βύθισμα στη μετάβαση",
 };
 
-/** The tone a moment's mark and label take: rose for what was heard as a fault, amber for a warning, muted for a fact. */
-export function kindTone(moment: ReviewMoment): "rose" | "amber" | "muted" {
+const isMove = (moment: ReviewMoment) => moment.kind === "jump" || moment.kind === "drop" || moment.kind === "dip";
+
+/** The flagged hand-overs from the largest difference down; `WORST` of them are marked when there are more. */
+export const bySize = (moments: readonly ReviewMoment[]) => moments.filter(isMove)
+  .sort((a, b) => Math.abs(b.value ?? 0) - Math.abs(a.value ?? 0) || a.start - b.start);
+export const WORST = 3;
+const WORST_LABEL = ["η μεγαλύτερη διαφορά", "2η μεγαλύτερη διαφορά", "3η μεγαλύτερη διαφορά"];
+/** «η μεγαλύτερη διαφορά», …: only among more than `WORST` flagged hand-overs, and only for the first `WORST`. */
+export function worstLabel(moment: ReviewMoment, ranked: readonly ReviewMoment[]): string | null {
+  return ranked.length > WORST ? WORST_LABEL[ranked.indexOf(moment)] ?? null : null;
+}
+
+/** The tone a moment's mark and label take: rose for what was heard as a fault, amber for a warning, muted for a fact
+ * and for a flagged hand-over that is not among the worst. */
+export function kindTone(moment: ReviewMoment, ranked: readonly ReviewMoment[] = []): "rose" | "amber" | "muted" {
   if (moment.kind === "clip") return "rose";
   if (moment.kind === "silence") return moment.edge ? "muted" : "rose";
   if (moment.kind === "codec_peak") return "muted";
-  return "amber";
+  return isMove(moment) && ranked.length > WORST && ranked.indexOf(moment) >= WORST ? "muted" : "amber";
+}
+
+/** A moment's title. A pinned stretch carries its length, so its sentence is said once for all of them. */
+export function momentTitle(moment: ReviewMoment): string {
+  if (moment.kind !== "pinned") return KIND_LABEL[moment.kind];
+  const span = lengthText(Math.max(0, moment.end - moment.start));
+  return `${KIND_LABEL.pinned} · ${moment.at_ceiling == null ? `με διακοπές, σε διάστημα ${span}` : `${lengthText(moment.at_ceiling)} μέσα σε ${span}`}`;
 }
 
 /** One line on what a moment is, in plain Greek. */
@@ -159,7 +181,9 @@ export function momentDetail(moment: ReviewMoment, review: Pick<RecordingReview,
     case "codec_peak":
       return `Κορυφή ${signed(moment.value ?? 0)} dBFS για ${length}. Στο AAC μπορεί να είναι της κωδικοποίησης· το WAV θα το έλεγε σίγουρα.`;
     case "pinned":
-      return `Ο ήχος έμεινε πατημένος στο ${signed(review.ceiling_dbfs)} dBFS για ${length}: ο limiter δούλευε συνέχεια και το δυνατό μέρος χάνει δυναμική.`;
+      return `Οι κορυφές έφταναν ξανά και ξανά στο όριο του limiter (${signed(review.ceiling_dbfs)} dBFS): εκεί το δυνατό μέρος χάνει δυναμική. `
+        + (moment.at_ceiling == null ? "Η κάρτα «Στο όριο του limiter» μετρά μόνο τον χρόνο πάνω στο όριο, όχι όλο το διάστημα."
+          : "Ο χρόνος πάνω στο όριο είναι μέρος του χρόνου της κάρτας «Στο όριο του limiter».");
     case "silence": {
       const what = moment.digital_zero ? "Απόλυτη σιωπή (ψηφιακό μηδέν)" : "Σχεδόν σιωπή (κάτω από −60 dBFS)";
       const where = moment.edge === "start" ? " στην αρχή της εγγραφής" : moment.edge === "end" ? " στο τέλος της εγγραφής" : "";
@@ -181,7 +205,7 @@ export function momentDetail(moment: ReviewMoment, review: Pick<RecordingReview,
 
 /** Where a moment stands among the tracks: «A → B» for a hand-over, the tracks heard otherwise. */
 export function momentTracks(moment: ReviewMoment): string {
-  if (moment.kind === "jump" || moment.kind === "drop" || moment.kind === "dip") return moment.tracks.join(" → ");
+  if (isMove(moment)) return moment.tracks.join(" → ");
   return moment.tracks.join(" · ");
 }
 
@@ -190,7 +214,7 @@ export type MomentFilter = "all" | "transitions" | "silences" | "peaks";
 export function inFilter(moment: ReviewMoment, filter: MomentFilter): boolean {
   switch (filter) {
     case "all": return true;
-    case "transitions": return moment.kind === "jump" || moment.kind === "drop" || moment.kind === "dip";
+    case "transitions": return isMove(moment);
     case "silences": return moment.kind === "silence";
     case "peaks": return moment.kind === "clip" || moment.kind === "codec_peak" || moment.kind === "pinned";
   }

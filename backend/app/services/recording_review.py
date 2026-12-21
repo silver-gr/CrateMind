@@ -179,7 +179,11 @@ def analyse_blocks(peaks: np.ndarray, block_s: float = BLOCK_S) -> dict:
         level = 20 * np.log10(peaks)
     clips = [(s, e, round(float(level[int(round(s / block_s)):int(round(e / block_s))].max()), 2))
              for s, e in _runs(level >= CLIP_DBFS, block_s, MERGE_GAP_S)]
-    pinned = [(s, e) for s, e in _runs(level >= PINNED_DBFS, block_s, PINNED_GAP_S) if e - s >= PINNED_MIN_S]
+    held = level >= PINNED_DBFS
+    # A stretch is joined across short breaths, so it also says how long the limiter held inside it: that, summed, is
+    # part of `seconds_at_ceiling`, while the stretches' lengths are not.
+    pinned = [(s, e, round(float(np.count_nonzero(held[int(round(s / block_s)):int(round(e / block_s))])) * block_s, 1))
+              for s, e in _runs(held, block_s, PINNED_GAP_S) if e - s >= PINNED_MIN_S]
     silences = []
     for s, e in _runs(level < SILENCE_DBFS, block_s):
         if e - s > SILENCE_MIN_S:
@@ -189,7 +193,7 @@ def analyse_blocks(peaks: np.ndarray, block_s: float = BLOCK_S) -> dict:
         "clips": clips,
         "pinned": pinned,
         "silences": silences,
-        "seconds_at_ceiling": round(float(np.count_nonzero(level >= PINNED_DBFS)) * block_s, 1),
+        "seconds_at_ceiling": round(float(np.count_nonzero(held)) * block_s, 1),
         "seconds_over_ceiling": round(float(np.count_nonzero(level > OVER_DBFS)) * block_s, 1),
         "seconds_clipped": round(float(np.count_nonzero(level >= CLIP_DBFS)) * block_s, 1),
         "sample_peak_dbfs": round(float(level.max()), 2) if level.size and math.isfinite(level.max()) else None,
@@ -440,8 +444,9 @@ def moments(measured: dict, spans: list[Span], moves: list[dict], lossy: bool = 
     for s, e, peak in measured.get("clips", [])[:MOMENTS_MAX]:
         out.append({"kind": "codec_peak" if lossy else "clip", "start": s, "end": e, "value": peak,
                     "tracks": around(s)})
-    for s, e in measured.get("pinned", []):
-        out.append({"kind": "pinned", "start": s, "end": e, "value": round(e - s, 1), "tracks": around(s)})
+    for s, e, *held in measured.get("pinned", []):  # a measurement kept before 1.3.1 has no time at the ceiling
+        out.append({"kind": "pinned", "start": s, "end": e, "value": round(e - s, 1), "tracks": around(s),
+                    "at_ceiling": held[0] if held else None})
     for s, e, zero in measured.get("silences", []):
         edge = "start" if s <= 0.05 else "end" if e >= seconds - 0.15 else None
         out.append({"kind": "silence", "start": s, "end": e, "value": round(e - s, 1), "digital_zero": zero,
