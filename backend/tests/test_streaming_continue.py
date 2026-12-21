@@ -219,20 +219,22 @@ def test_a_continuing_import_leaves_every_older_row_byte_identical_and_shows_one
     checked = _continue(library, "tunemymusic.csv", data, "2", account_id=account).json()
     actions = {l["name"]: l for l in checked["lists"]}
     assert {name: l["action"] for name, l in actions.items()} == {
-        "Likes": "continue", "Night Drive": "continue", "Rock & Roll: Best Of!": "continue", "Chill": "ask",
+        "Likes": "continue", "Night Drive": "continue", "Rock & Roll: Best Of!": "continue", "Chill": "continue",
         "Sunrise": "ask", "Sunset": "continue", "Edited": "continue", "Linked": "continue", "Undone": "continue",
         "What?": "ask", "Brand New": "create"}
     # Matched by name although the builder named its lists by archive member: '.csv', '_' and '(N)' fall away.
     assert actions["Rock & Roll: Best Of!"]["replaces"] == {"value": ids["rock"], "name": "Rock_Roll_Best_Of.csv",
                                                             "positions": 2, "date": "2026-09-02"}
-    assert sorted(o["name"] for o in actions["Chill"]["options"]) == ["Chill (1).csv", "Chill.csv"]   # two under one key ask
-    assert actions["Chill"]["older"] is True and actions["Brand New"]["older"] is False   # the dialog words the question
+    # Two older lists under one name: the records decide where they can («Chill» holds the record of one of the two);
+    # twins with the same records ask.
+    assert actions["Chill"]["replaces"]["value"] == ids["chill_a"]
+    assert sorted(o["name"] for o in actions["Sunrise"]["options"]) == ["Sunrise (1).csv", "Sunrise.csv"]
+    assert actions["Sunrise"]["older"] is True and actions["Brand New"]["older"] is False   # the dialog words the question
     # The counts are those before the answers; the lists that still ask are counted apart.
-    assert checked["continued"] == {"label": "Παλιότερος λογαριασμός 2", "fixed": False, "continued": 7, "created": 1,
-                                    "asking": 3, "left": 2, "standins_hidden": 2, "standins_kept": 1}
+    assert checked["continued"] == {"label": "Παλιότερος λογαριασμός 2", "fixed": False, "continued": 8, "created": 1,
+                                    "asking": 2, "left": 3, "standins_hidden": 2, "standins_kept": 1}
     assert checked["older_likes"] is True   # an undated Likes file replaces the older Likes only with the yes
-    answers = {str(actions["Chill"]["index"]): ids["chill_a"], str(actions["Sunrise"]["index"]): ids["sunrise_a"],
-               str(actions["What?"]["index"]): ids["what_a"]}
+    answers = {str(actions["Sunrise"]["index"]): ids["sunrise_a"], str(actions["What?"]["index"]): ids["what_a"]}
     applied = _apply(library, checked, answers=answers, confirm_older=True)
     assert applied.status_code == 200, applied.text
     assert applied.json()["counts"]["lists_continue"] == 10 and applied.json()["counts"]["lists_create"] == 1
@@ -394,6 +396,21 @@ def test_an_older_account_is_continued_by_one_account_only(library, tmp_path, re
     other = _continue(library, "tunemymusic.csv", data, "1", account_id=first)
     assert other.status_code == 409 and other.json() == {"detail": imports.MESSAGES["older_other"][1], "code": "older_other"}
     assert taken.json()["detail"] == imports.MESSAGES["older_taken"][1]
+
+
+def test_the_suggested_older_account_goes_by_playlists_not_by_shared_records(library, tmp_path, requested):
+    """Accounts 1 and 2 hold twin playlists, so both hold every record of this file; account 1 is the one it covers."""
+    _september(tmp_path)
+    data = _tmm([_tmm_row(1), *(_tmm_row(n, "Playlist", name) for name, pair in (
+        ("Sunset", (13, 14)), ("Edited", (15, 16)), ("Linked", (2, 18)), ("Undone", (23, 24))) for n in pair)])
+    overlap = _continue(library, "tunemymusic.csv", data, new_label="Τωρινός").json()["overlap"]
+    older = {a["number"]: a for a in overlap["accounts"] if a["older"]}
+    assert overlap["lists"] == 4 and older[1]["held"] == older[2]["held"] == overlap["total"]
+    assert {n: (a["matched"], a["suggested"]) for n, a in older.items()} == {1: (4, True), 2: (4, False), 3: (0, False)}
+    # A file that names one more of account 2's playlists belongs to account 2.
+    more = _tmm([*(_tmm_row(n, "Playlist", "Sunset") for n in (13, 14)), _tmm_row(10, "Playlist", "Old Only")])
+    older = {a["number"]: a for a in _continue(library, "tunemymusic.csv", more, new_label="Τωρινός").json()["overlap"]["accounts"] if a["older"]}
+    assert {n: (a["matched"], a["suggested"]) for n, a in older.items()} == {1: (1, False), 2: (2, True), 3: (0, False)}
 
 
 def test_a_superseded_list_is_not_offered_again_nor_counted_in_the_overlap(library, tmp_path, requested):

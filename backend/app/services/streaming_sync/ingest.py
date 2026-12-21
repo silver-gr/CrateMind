@@ -23,6 +23,7 @@ import json
 import re
 import unicodedata
 import uuid
+from collections import Counter
 from datetime import datetime, timezone
 
 from .. import canonical_library as canonical
@@ -152,7 +153,8 @@ def name_key(name: str) -> str:
 def _older_candidates(incoming: RemoteList, older: dict[str, dict]) -> list[str]:
     """The older lists an incoming list may continue, within its kind: system kinds by kind; a playlist by the service's
     playlist id when both sides carry one in the same form (digits, as the SoundCloud export writes it), else by name
-    under `name_key`. No exact name goes first: two older lists under one key are a question, never a pick."""
+    under `name_key`. No exact name goes first: between two older lists under one key the records decide
+    (`_narrow_older`), and where they do not, it is a question."""
     if incoming.kind in SYSTEM_KINDS:
         return [cid for cid, v in older.items() if v["kind"] == incoming.kind]
     playlists = {cid: v for cid, v in older.items() if v["kind"] == "playlist"}
@@ -163,6 +165,23 @@ def _older_candidates(incoming: RemoteList, older: dict[str, dict]) -> list[str]
         or [cid for cid, v in playlists.items() if not comparable(v) and v["key"] == name_key(incoming.name)]
 
 
+def _narrow_older(lists: list[RemoteList], found: list[tuple], older: dict[str, dict]) -> list[tuple]:
+    """Between several older lists under one name, the records decide: a playlist continues the one candidate that shares
+    the most records with it, when it shares at least one, more than with any other candidate, and no other incoming list
+    wants the same older list. Twins with the same records, or two incoming lists after one older list, stay a
+    question. On the owner's library copy this left 12 questions about same-named SoundCloud playlists unasked."""
+    picks = {}
+    for index, (incoming, (candidates, is_older)) in enumerate(zip(lists, found)):
+        if is_older and len(candidates) > 1 and incoming.kind not in SYSTEM_KINDS:
+            ids = {e.entity_id for e in incoming.entries}
+            shared = sorted(((len(ids & set(older[cid]["entities"])), cid) for cid in candidates), reverse=True)
+            if shared[0][0] > shared[1][0]:
+                picks[index] = shared[0][1]
+    wanted = Counter(picks.values()) + Counter(c[0] for c, is_older in found if is_older and len(c) == 1)
+    return [([picks[index]], True) if index in picks and wanted[picks[index]] == 1 else entry
+            for index, entry in enumerate(found)]
+
+
 def resolve(db, service: str, account_id: str | None, lists: list[RemoteList], continued=()) -> list[dict]:
     """Which existing list of the account each incoming list updates: system kinds by kind; a playlist by its remote
     id when both sides have one, else by name among the account's playlists (the exact name first, then `name_key`),
@@ -171,7 +190,8 @@ def resolve(db, service: str, account_id: str | None, lists: list[RemoteList], c
     account that the file leaves out, make the dialog ask «Ποια λίστα ενημερώνεται;». It never guesses.
 
     An import that continues older accounts (`continued`, their stored strings) matches a list none of the account's
-    own lists matches against those accounts' lists that nothing supersedes yet (`_older_candidates`): the entry's
+    own lists matches against those accounts' lists that nothing supersedes yet (`_older_candidates`, then
+    `_narrow_older` where several share the name): the entry's
     `continues` names the older list a new list will supersede, `older` says the candidates are older lists."""
     existing = file_lists(db, service, account_id)
     older = older_lists(db, service, set(continued)) if continued else {}
@@ -188,6 +208,7 @@ def resolve(db, service: str, account_id: str | None, lists: list[RemoteList], c
             candidates = candidates or [cid for cid, name in named.items() if name == incoming.name] \
                 or [cid for cid, name in named.items() if name_key(name) == name_key(incoming.name)]
         found.append((candidates, False) if candidates or not older else (_older_candidates(incoming, older), True))
+    found = _narrow_older(lists, found, older)
     claimed = [cid for candidates, _ in found for cid in candidates]
     result = []
     for index, (incoming, (candidates, is_older)) in enumerate(zip(lists, found)):
@@ -296,15 +317,19 @@ def likes_snapshots(db, service: str, owners: bool = False) -> list[dict]:
     return result
 
 
-def account_overlap(db, service: str, ids: set[str], mine: list[dict]) -> dict:
+def account_overlap(db, service: str, ids: set[str], mine: list[dict], lists=()) -> dict:
     """No file names its account, so this tells which one a file belongs to: for each account of `service` (the
     file-import accounts in the order they were added, then the accounts older lists name, in their numbered order),
     how many of the file's records its lists already hold. Each is shown by its label (a file import's current one,
     else the label stored with its lists; an older list's account by `older_accounts`), never by an id. A list a file
     import supersedes is left out: the list that continues it counts for its account. An older account's row carries
     its `number` (what «Συνέχεια παλιότερου λογαριασμού» sends back as `continues`), `taken` when an account already
-    continues it (the dialog leaves it out: choosing it is `older_taken`) and `suggested`, true for the one older
-    account not taken with the highest share when that share is at least half of the file's records."""
+    continues it (the dialog leaves it out: choosing it is `older_taken`), `matched`, how many of the file's playlists
+    (`lists`, the whole file's) it already holds by name or by the service's playlist id, and `suggested`. The suggested
+    one is the older account not taken that holds the most of the file's playlists, when that is at least half of them;
+    of two that hold as many, the one with fewer playlists of its own, since the file covers more of it. Two accounts
+    that hold twin playlists share most of their records, so the share of records cannot tell them apart; only a file
+    with no playlist is judged by its records, at least half of them."""
     from ..identity_library import superseded_lists
     from .accounts import shown
     names = {a["id"]: a["label"] for a in mine if a["service"] == service}
@@ -326,11 +351,23 @@ def account_overlap(db, service: str, ids: set[str], mine: list[dict]) -> dict:
     rows = [{"label": labels[key], "older": key[0], "held": len(found), "percent": len(found) * 100 // total if total else 0,
              **({"number": order.index(key[1]) + 1, "suggested": False, "taken": key[1] in taken} if key[0] else {})}
             for key, found in sorted(held.items(), key=lambda item: (item[0][0], order.index(item[0][1]) if item[0][0] else 0))]
+    playlists = [l for l in lists if l.kind == "playlist"]
+    theirs: dict[str, tuple[set[str], set[str]]] = {}
+    for entry in (older_lists(db, service, set(older)) if playlists else {}).values():
+        if entry["kind"] == "playlist":
+            keys, remotes = theirs.setdefault(str(entry["provenance"]["account"]), (set(), set()))
+            keys.add(entry["key"])
+            remotes.update({entry["remote"]} if entry["remote"] else ())
+    for row in rows:
+        if row["older"]:
+            keys, remotes = theirs.get(order[row["number"] - 1], (set(), set()))
+            row["matched"] = sum(1 for l in playlists if (l.remote_id and str(l.remote_id) in remotes) or name_key(l.name) in keys)
     free = [r for r in rows if r["older"] and not r["taken"]]
-    shares = [r["held"] for r in free]
-    if shares and shares.count(max(shares)) == 1 and max(shares) * 2 >= total > 0:
-        next(r for r in free if r["held"] == max(shares))["suggested"] = True
-    return {"total": total, "accounts": rows}
+    measure, whole = ("matched", len(playlists)) if playlists else ("held", total)
+    shares = [(r[measure], -len(theirs.get(order[r["number"] - 1], ((), ()))[0])) for r in free]
+    if shares and shares.count(max(shares)) == 1 and max(shares)[0] * 2 >= whole > 0:
+        free[shares.index(max(shares))]["suggested"] = True
+    return {"total": total, "lists": len(playlists), "accounts": rows}
 
 
 def decide(resolution: list[dict], answers: dict[str, str]) -> list[dict]:

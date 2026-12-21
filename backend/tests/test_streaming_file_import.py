@@ -785,12 +785,12 @@ def test_the_check_shows_how_much_of_the_file_each_account_already_holds_by_labe
                       account_id=third, lists=False)
     assert response.status_code == 200, response.text
     overlap = response.json()["overlap"]
-    assert overlap == {"total": 3, "accounts": [
+    assert overlap == {"total": 3, "lists": 1, "accounts": [
         {"label": "Κύριος", "older": False, "held": 2, "percent": 66},
         {"label": "Δεύτερος", "older": False, "held": 1, "percent": 33},
         {"label": "Τρίτος", "older": False, "held": 0, "percent": 0},
         {"label": "Παλιότερος λογαριασμός 1", "older": True, "held": 1, "percent": 33, "number": 1, "suggested": False,
-         "taken": False}]}
+         "taken": False, "matched": 0}]}
     ids = [a["id"] for a in library.get("/api/streaming/accounts").json()["accounts"]]
     assert not any(account in json.dumps(response.json(), ensure_ascii=False) for account in [*ids, "account-old"])
 

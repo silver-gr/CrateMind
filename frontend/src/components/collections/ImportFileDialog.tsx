@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
 import {
   ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, MAX_FILE_BYTES, NEW_ACCOUNT, TOO_LARGE, actionLabel, askLabel, canApply, canCheck, continuedLines,
-  countLines, olderChoices, optionLabel, overlapLabel, positions, snapshotLabel, type FileService, type ImportPreview, type ImportReport,
+  countLines, olderChoices, olderLabel, optionLabel, overlapLabel, positions, snapshotLabel, type FileService, type ImportPreview, type ImportReport,
   type LikesSnapshot, type StreamingAccount,
 } from "../../lib/fileImport";
 import { FileAudio, Loader2, Upload } from "../../lib/icons";
@@ -241,19 +241,22 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
                     </div>
                   )}
                   {olderChoices(preview).length > 0 && (
-                    <fieldset className="space-y-2" data-import-continue>
+                    <fieldset className="min-w-0 space-y-2" data-import-continue>
                       <legend className={cn(LABEL, "w-full")}>Συνέχεια παλιότερου λογαριασμού</legend>
                       <ul className="divide-y divide-cm-border rounded-lg border border-cm-border">
-                        {[{ value: "", text: "Κανένας (νέες λίστες)" }, ...olderChoices(preview).map(entry => ({
-                          value: String(entry.number),
-                          text: `${overlapLabel(entry, preview.overlap.total)}${entry.suggested ? " · Προτείνεται" : ""}`,
+                        {[{ value: "", title: "Κανένας (νέες λίστες)", detail: "" }, ...olderChoices(preview).map(entry => ({
+                          value: String(entry.number), ...olderLabel(entry, preview.overlap),
                         }))].map(row => (
                           <li key={row.value}>
                             <label className="flex cursor-pointer items-center gap-2 px-3 py-2">
                               {/* 16 px in a 20 px line: centred on whole pixels (the 13 px default is not). */}
                               <input type="radio" name={`${id}-continues`} className="m-0 size-4 shrink-0 accent-cm-cyan" disabled={busy}
                                 checked={continues === row.value} onChange={() => choose(row.value)} />
-                              <span className="min-w-0 flex-1 truncate">{row.text}</span>
+                              {/* Two block lines of 20 and 16 px that fill the row; the detail wraps, so nothing is cut off. */}
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate">{row.title}</span>
+                                {row.detail && <span className="block text-xs leading-4 text-cm-muted">{row.detail}</span>}
+                              </span>
                             </label>
                           </li>
                         ))}
@@ -296,6 +299,7 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
                       <span>Τα Likes του αρχείου είναι παλιότερα από όσα υπάρχουν ή δεν έχουν ημερομηνίες. Ναι, να αντικαταστήσουν τα Likes.</span>
                     </label>
                   )}
+                  <p className="text-xs leading-4 text-cm-muted" data-import-wait>Σε μεγάλη συλλογή η εφαρμογή παίρνει λίγα λεπτά: τα κομμάτια του αρχείου ταιριάζονται ξανά με τη συλλογή. Άφησε το παράθυρο ανοιχτό.</p>
                 </section>
               )}
             </div>

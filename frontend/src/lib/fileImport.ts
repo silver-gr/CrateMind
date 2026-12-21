@@ -14,7 +14,7 @@ export type ImportCounts = {
  * older account's row also carries the neutral number «Συνέχεια παλιότερου λογαριασμού» sends back, whether another
  * account already continues it (`taken`) and whether it is the one suggested. */
 export type AccountOverlap = {
-  label: string; older: boolean; held: number; percent: number; number?: number; suggested?: boolean; taken?: boolean;
+  label: string; older: boolean; held: number; percent: number; number?: number; suggested?: boolean; taken?: boolean; matched?: number;
 };
 /** What continuing an older account does: its label, whether the account already continues it (`fixed`), and counts
  * before the answers (`asking`: lists that still ask which older list they continue). */
@@ -36,7 +36,7 @@ export type ImportPreview = {
   older_likes: boolean;
   supersedes: number;
   supersedes_kept: boolean;
-  overlap: { total: number; accounts: AccountOverlap[] };
+  overlap: { total: number; lists?: number; accounts: AccountOverlap[] };
   continued: Continued | null;
 };
 export type ImportReport = {
@@ -152,6 +152,15 @@ export function countLines(counts: ImportCounts): string[] {
  * «Παλιότερος λογαριασμός N» by the backend. */
 export function overlapLabel(entry: AccountOverlap, total: number) {
   return `${entry.label}: ${number(entry.held)} από ${number(total)} (${entry.percent}%)`;
+}
+
+/** An older account's row under «Συνέχεια παλιότερου λογαριασμού»: its name (with «Προτείνεται» on the suggested one)
+ * and, on a second line, what it already holds of the file. The file's playlists come first: two accounts with twin
+ * playlists share most of their tracks, so the tracks alone do not tell which one the file is. */
+export function olderLabel(entry: AccountOverlap, overlap: ImportPreview["overlap"]) {
+  const lists = overlap.lists ? `${number(entry.matched ?? 0)} από ${number(overlap.lists)} λίστες του αρχείου · ` : "";
+  return { title: `${entry.label}${entry.suggested ? " · Προτείνεται" : ""}`,
+           detail: `${lists}${number(entry.held)} από ${number(overlap.total)} κομμάτια (${entry.percent}%)` };
 }
 
 export function checkForm(check: ImportCheck): FormData {

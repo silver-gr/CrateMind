@@ -191,7 +191,8 @@ def check(request: Request, name: str, data: bytes) -> dict:
         actions = ["ask" if r["ask"] else action
                    for r, action in zip(survey["resolution"], ingest.list_actions(db, lists, survey["resolution"]))]
         older = ingest.older_likes_possible(db, lists, survey["resolution"], survey["supersedes"])
-        overlap = ingest.account_overlap(db, request.service, {e.entity_id for l in every for e in l.entries}, accounts.read())
+        overlap = ingest.account_overlap(db, request.service, {e.entity_id for l in every for e in l.entries}, accounts.read(),
+                                         every)
         continued = _continued(db, request, lists, survey, actions)
     preview_id = secrets.token_urlsafe(16)
     with _previews_lock:

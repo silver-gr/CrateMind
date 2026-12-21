@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
   ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, MAX_FILE_BYTES, NEW_ACCOUNT, TOO_LARGE, actionLabel, canApply, canCheck, checkForm,
-  continuedLines, countLines, olderChoices, optionLabel, overlapLabel, replacesLabel, snapshotLabel, type Continued, type ImportPreview,
+  continuedLines, countLines, olderChoices, olderLabel, optionLabel, overlapLabel, replacesLabel, snapshotLabel, type Continued, type ImportPreview,
 } from "../src/lib/fileImport";
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
@@ -117,7 +117,13 @@ test("continuing an older account: one choice after the check, nothing chosen, a
   const taken = preview({ ...offered, overlap: { total: 1000, accounts: [older[0], { ...older[1], suggested: false, taken: true }] } });
   expect(olderChoices(taken).map(entry => entry.number)).toEqual([1]);
   const dialog = read("components/collections/ImportFileDialog.tsx");
-  for (const words of ["Συνέχεια παλιότερου λογαριασμού", "Κανένας (νέες λίστες)", " · Προτείνεται"]) expect(dialog).toContain(words);
+  for (const words of ["Συνέχεια παλιότερου λογαριασμού", "Κανένας (νέες λίστες)", "...olderLabel(entry, preview.overlap)"]) expect(dialog).toContain(words);
+  // The row leads with the file's playlists the account holds: twin accounts share their tracks, not their lists.
+  expect(olderLabel({ ...older[1], matched: 72 }, { total: 1000, lists: 78, accounts: [] })).toEqual({
+    title: "Παλιότερος λογαριασμός 2 · Προτείνεται", detail: "72 από 78 λίστες του αρχείου · 900 από 1.000 κομμάτια (90%)" });
+  expect(olderLabel(older[0], { total: 1000, lists: 0, accounts: [] })).toEqual({
+    title: "Παλιότερος λογαριασμός 1", detail: "10 από 1.000 κομμάτια (1%)" });
+  expect(dialog).toContain('<fieldset className="min-w-0 space-y-2" data-import-continue>');   // a fieldset is as wide as its text otherwise
   expect(dialog).toContain('const [continues, setContinues] = useState<string | null>(null);');
   expect(dialog).toContain('type="radio"');
   expect(dialog).toContain('className="m-0 size-4 shrink-0 accent-cm-cyan"');   // whole pixels in a 20 px line
@@ -164,5 +170,8 @@ test("after an import the list browser starts again from its first page, and an 
   expect(page).toContain('<Link className={cn(LINK, "block")}');
   const dialog = read("components/collections/ImportFileDialog.tsx");
   expect(dialog.match(/<span className="w-24 shrink-0 text-right text-cm-muted">/g)?.length).toBe(2);
-  expect(dialog.match(/<span className="min-w-0 flex-1 truncate">/g)?.length).toBe(4);
+  expect(dialog.match(/<span className="min-w-0 flex-1 truncate">/g)?.length).toBe(3);
+  // The older-account rows: a title line and a detail line that wraps, both filling the row.
+  expect(dialog).toContain('<span className="block truncate">{row.title}</span>');
+  expect(dialog).toContain('<span className="block text-xs leading-4 text-cm-muted">{row.detail}</span>');
 });
