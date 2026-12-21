@@ -270,7 +270,8 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "POST /api/identity/activate",
                               "GET /api/streaming/accounts", "POST /api/streaming/accounts", "POST /api/streaming/accounts/{str}",
                               "GET /api/streaming/likes-snapshots", "POST /api/streaming/imports/check",
-                              "POST /api/streaming/imports/apply", "GET /api/identity/places"}
+                              "POST /api/streaming/imports/apply", "GET /api/streaming/imports/apply/{str}",
+                              "GET /api/identity/places"}
     assert {additions[k]["verification_owner"] for k in additions if k != key} == {
         "djay_import", "waveform_detail", "waveform_density", "track_downbeat", "facets", "triage", "manual_bpm",
         "set_transitions", "track_structure", "waveform_strip", "recommendations", "play_history",

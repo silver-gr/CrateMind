@@ -15,6 +15,7 @@ import json
 import os
 import sqlite3
 import stat
+import threading
 import zipfile
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -1009,3 +1010,135 @@ def test_a_new_soundcloud_record_names_its_artist_as_the_runtime_path_does(libra
                   for r in db.execute("SELECT * FROM entities WHERE id LIKE 'soundcloud:tracks:%'")}
     assert stored["soundcloud:tracks:81"] == stored["soundcloud:tracks:91"] == (None, None, "Made Up Channel")
     assert stored["soundcloud:tracks:82"] == stored["soundcloud:tracks:92"] == ("Made Up Artist", "Made Up Artist", "Made Up Channel")
+
+
+# --- «Εφαρμογή» on its own thread -------------------------------------------------------------------------------------
+# The Mac app's web view drops a request that gets no answer for about a minute, and a large import takes minutes: the
+# POST answers within APPLY_WAIT (202 while the import runs) and the dialog asks GET /imports/apply/{preview_id}.
+
+@pytest.fixture
+def held(monkeypatch):
+    """The POST waits for nothing, and each import stops at its idle check, holding the import lock, until the test lets
+    it go (`go.release()`); `entered` counts the imports that reached it."""
+    monkeypatch.setattr(imports, "APPLY_WAIT", 0)
+    entered, go = threading.Semaphore(0), threading.Semaphore(0)
+    idle = imports._require_idle
+
+    def waiting(session):
+        entered.release()
+        assert go.acquire(timeout=30)
+        idle(session)
+    monkeypatch.setattr(imports, "_require_idle", waiting)
+    yield entered, go
+    go.release(10)
+    _join_imports()
+
+
+def _join_imports():
+    for thread in threading.enumerate():
+        if thread.name == imports.APPLY_THREAD:
+            thread.join(30)
+
+
+def _state(client, preview_id):
+    return client.get(f"/api/streaming/imports/apply/{preview_id}")
+
+
+def _polled(client, preview, held, **kwargs):
+    """The POST answers 202 at once; the poll's answer after the held import was let go and ended."""
+    entered, go = held
+    started = _apply(client, preview, **kwargs)
+    assert started.status_code == 202 and started.json() == {"running": True, "preview_id": preview["preview_id"]}
+    assert entered.acquire(timeout=30)
+    go.release()
+    _join_imports()
+    return _state(client, preview["preview_id"])
+
+
+def test_a_long_import_answers_202_and_its_report_waits_for_the_poll(library, tmp_path, requested, held, monkeypatch):
+    entered, go = held
+    returned = []
+    apply = imports.apply
+    monkeypatch.setattr(imports, "apply", lambda *args: returned.append(apply(*args)) or returned[-1])
+    preview = _check(library, "export.zip", _zip({"liked.csv": _csv([_row(1), _row(2)]), "Night_Drive.csv": _csv([_row(3)])}),
+                     new_label="Κύριος").json()
+    pid = preview["preview_id"]
+    started = _apply(library, preview)
+    assert started.status_code == 202 and started.json() == {"running": True, "preview_id": pid}
+    assert entered.acquire(timeout=30)
+    running = _state(library, pid)
+    assert running.status_code == 202 and running.json() == started.json()
+    go.release()
+    _join_imports()
+    done = _state(library, pid)
+    # The report the POST gave before this change: what `apply` returned, read as often as the dialog asks.
+    assert done.status_code == 200 and done.json() == json.loads(json.dumps(returned[0], ensure_ascii=False))
+    assert _state(library, pid).json() == done.json()
+    assert done.json()["counts"]["lists_create"] == 2 and requested == ["links"]
+    assert len(_file_lists(tmp_path)) == 2   # imported once
+    with Session(dbmod.get_engine()) as session:
+        assert len(session.exec(select(AuditLog).where(AuditLog.action == "file_import")).all()) == 1
+
+
+def test_a_refusal_reaches_the_poll_with_its_code_and_text(library, tmp_path, requested, held):
+    account = _account(library)
+    data = _csv([_row(n) for n in range(1, 6)])
+    first, second = (_check(library, "Night_Drive.csv", data, account_id=account, likes=False).json() for _ in range(2))
+    assert _polled(library, second, held).status_code == 200
+    stale = _polled(library, first, held)   # the list it would create now exists
+    assert stale.status_code == 409 and stale.json() == {"detail": "Κάτι άλλαξε από τον έλεγχο — κάνε ξανά έλεγχο.", "code": "stale"}
+    asks = _check(library, "Night_Drive_Two.csv", _csv([_row(n) for n in range(1, 7)]), account_id=account, likes=False).json()
+    assert asks["lists"][0]["action"] == "ask"
+    unanswered = _polled(library, asks, held)
+    assert unanswered.status_code == 409 and unanswered.json() == {"detail": imports.MESSAGES["unanswered"][1], "code": "unanswered"}
+    assert len(_file_lists(tmp_path)) == 1
+
+
+def test_a_second_apply_while_one_runs_is_busy_and_writes_nothing(library, tmp_path, requested, held):
+    entered, go = held
+    account = _account(library)
+    first = _check(library, "liked.csv", _csv([_row(1)]), account_id=account).json()
+    second = _check(library, "Night_Drive.csv", _csv([_row(2)]), account_id=account).json()
+    assert _apply(library, first).status_code == 202 and entered.acquire(timeout=30)
+    for preview in (second, first):   # another preview, or the same one again
+        busy = _apply(library, preview)
+        assert busy.status_code == 409 and busy.json() == {"detail": "Τρέχει ήδη μια εισαγωγή αρχείου.", "code": "busy_import"}
+    assert _state(library, second["preview_id"]).status_code == 404   # nothing started for it
+    assert not _file_lists(tmp_path)
+    go.release()
+    _join_imports()
+    assert _state(library, first["preview_id"]).status_code == 200
+    assert _polled(library, second, held).status_code == 200   # its preview was not spent
+    assert sorted(v["name"] for v in _file_lists(tmp_path).values()) == ["Likes", "Night Drive"]
+
+
+def test_an_error_inside_the_import_is_the_failed_refusal_and_leaves_nothing_held(library, tmp_path, requested, held, monkeypatch):
+    from app.jobs import worker
+    from app.services.dataset_access import maintenance_coordinator
+
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("made-up failure")
+    monkeypatch.setattr(ingest, "write", broken)
+    preview = _check(library, "liked.csv", _csv([_row(1)]), account_id=_account(library)).json()
+    before = _tables(tmp_path)
+    failed = _polled(library, preview, held)
+    assert failed.status_code == 500 and failed.json() == {"detail": imports.MESSAGES["failed"][1], "code": "failed"}
+    assert _tables(tmp_path) == before and requested == []
+    assert not imports._importing.locked() and maintenance_coordinator.active_operations == ()
+    assert worker.submission_lock.acquire(blocking=False)
+    worker.submission_lock.release()
+    assert not [t for t in threading.enumerate() if t.name == imports.APPLY_THREAD]
+
+
+def test_an_unknown_or_expired_import_is_404_and_a_result_is_read_more_than_once(library, tmp_path, requested, monkeypatch):
+    missing = _state(library, "made-up-preview")
+    assert missing.status_code == 404 and missing.json() == {"detail": imports.MESSAGES["unknown_import"][1], "code": "unknown_import"}
+    account = _account(library)
+    preview = _check(library, "liked.csv", _csv([_row(1)]), account_id=account).json()
+    applied = _apply(library, preview)   # well within the wait: the POST answers with the report, as before
+    assert applied.status_code == 200
+    assert _state(library, preview["preview_id"]).json() == _state(library, preview["preview_id"]).json() == applied.json()
+    late = _check(library, "Night_Drive.csv", _csv([_row(2)]), account_id=account).json()
+    monkeypatch.setattr(imports, "PREVIEW_SECONDS", -1)   # a run is kept as long as a preview
+    assert _apply(library, late).status_code == 200
+    assert _state(library, late["preview_id"]).status_code == 404

@@ -811,6 +811,8 @@ FOLLOWUP_ROUTES = [{
     ("GET", "/api/streaming/likes-snapshots", "test_a_superseded_likes_list_no_longer_makes_a_track_liked"),
     ("POST", "/api/streaming/imports/check", "test_a_file_imports_once_and_the_same_file_again_changes_only_imported_at"),
     ("POST", "/api/streaming/imports/apply", "test_a_file_imports_once_and_the_same_file_again_changes_only_imported_at"),
+    # The state of an import still running after its POST answered 202 (in memory, it writes nothing).
+    ("GET", "/api/streaming/imports/apply/{preview_id}", "test_a_long_import_answers_202_and_its_report_waits_for_the_poll"),
 )] + [{
     # «Πού το έχω» (api/identity.py places, services/library_places.py): one row per track with a mark per place, read
     # from the identity library in one read transaction. It writes nothing, fetches nothing and opens no audio file.

@@ -2,9 +2,11 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, MAX_FILE_BYTES, NEW_ACCOUNT, TOO_LARGE, actionLabel, canApply, canCheck, checkForm,
-  continuedLines, countLines, olderChoices, olderLabel, optionLabel, overlapLabel, replacesLabel, snapshotLabel, type Continued, type ImportPreview,
+  ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, MAX_FILE_BYTES, MAY_STILL_RUN, NEW_ACCOUNT, POLL_MS, POLL_TRIES, TOO_LARGE, actionLabel, canApply, canCheck,
+  checkForm, continuedLines, countLines, olderChoices, olderLabel, optionLabel, overlapLabel, replacesLabel, snapshotLabel, waitForImport,
+  type Continued, type ImportPreview, type ImportReport, type ImportRunning,
 } from "../src/lib/fileImport";
+import { API_UNREACHABLE, apiError } from "../src/lib/labels";
 
 const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 const file = new File(["Track URI,Track Name\n"], "liked.csv");
@@ -174,4 +176,45 @@ test("after an import the list browser starts again from its first page, and an 
   // The older-account rows: a title line and a detail line that wraps, both filling the row.
   expect(dialog).toContain('<span className="block truncate">{row.title}</span>');
   expect(dialog).toContain('<span className="block text-xs leading-4 text-cm-muted">{row.detail}</span>');
+});
+
+test("a long import: after a 202 the dialog asks every 2 s until the report or a refusal, and gives up only on lost polls", async () => {
+  const report = { service: "spotify", account: "Κύριος", backup: "b", counts: {}, lists: [], superseded: [] } as unknown as ImportReport;
+  const running: ImportRunning = { running: true, preview_id: "p" };
+  const answers = (...steps: (ImportReport | ImportRunning | Error)[]) => {
+    let polls = 0;
+    const poll = async () => { const step = steps[polls++]; if (step instanceof Error) throw step; return step; };
+    return { poll, polls: () => polls };
+  };
+  const slept: number[] = [];
+  const sleep = async (ms: number) => { slept.push(ms); };   // no real waiting
+  // A report on the POST itself: no poll.
+  const none = answers();
+  expect(await waitForImport(report, none.poll, sleep)).toBe(report);
+  expect(none.polls()).toBe(0);
+  // 202, still running once, then the report.
+  const later = answers(running, report);
+  expect(await waitForImport(running, later.poll, sleep)).toBe(report);
+  expect(later.polls()).toBe(2);
+  expect(slept).toEqual([POLL_MS, POLL_MS]);
+  expect(POLL_MS).toBe(2000);
+  // 202, then the refusal the POST would have given: its status, code and text reach the dialog as they are.
+  const stale = apiError(409, "Κάτι άλλαξε από τον έλεγχο — κάνε ξανά έλεγχο.", "stale");
+  await expect(waitForImport(running, answers(running, stale).poll, sleep)).rejects.toBe(stale);
+  // Polls that cannot reach the backend are tried again; a reached one resets the count.
+  const lost = () => new Error(API_UNREACHABLE);
+  const back = answers(lost(), lost(), running, ...Array.from({ length: POLL_TRIES - 1 }, lost), report);
+  expect(await waitForImport(running, back.poll, sleep)).toBe(report);
+  // POLL_TRIES lost polls in a row: the dialog says the import may still run and how to see whether it was applied.
+  const gone = answers(...Array.from({ length: POLL_TRIES + 3 }, lost));
+  await expect(waitForImport(running, gone.poll, sleep)).rejects.toThrow(MAY_STILL_RUN);
+  expect(gone.polls()).toBe(POLL_TRIES);
+  expect(POLL_TRIES).toBeGreaterThan(1);
+  expect(MAY_STILL_RUN).toContain("μπορεί να τρέχει ακόμη");
+  expect(MAY_STILL_RUN).toContain("Πάτα ξανά «Έλεγχος»");
+  expect(MAY_STILL_RUN).not.toMatch(/δεν (άλλαξε|έγινε) τίποτα|έμεινε όπως ήταν/);
+  // The dialog applies through it, and keeps the line about a large collection.
+  const dialog = read("components/collections/ImportFileDialog.tsx");
+  expect(dialog).toContain("waitForImport(await api.applyFileImport(previewId, answers, confirmOlder), () => api.fileImportState(previewId))");
+  expect(dialog).toContain("Σε μεγάλη συλλογή η εφαρμογή παίρνει λίγα λεπτά");
 });

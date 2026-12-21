@@ -11,6 +11,9 @@ commit (`worker.submission_lock`, as «Αφαίρεση από τη συλλογ
 (origin "file_import"), writes in one BEGIN IMMEDIATE (`ingest.write`), then asks for the names run; `library_stamp`
 moves by itself with the commit. The report (counts and the lists written) is one AuditLog row.
 
+`start` runs `apply` on its own thread and answers within APPLY_WAIT: a large import takes minutes, and the Mac app's
+web view drops a request that gets no answer for about a minute. `outcome` gives the run's state until it expires.
+
 Errors cross the boundary as allowlisted codes with Greek messages (`ImportError_.code`).
 """
 from __future__ import annotations
@@ -18,10 +21,12 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import secrets
 import sqlite3
 import threading
 import time
+from contextvars import copy_context
 from dataclasses import dataclass
 
 from .. import canonical_library as canonical
@@ -34,6 +39,9 @@ MAX_PREVIEWS = 4
 _previews: dict[str, dict] = {}
 _previews_lock = threading.Lock()
 _importing = threading.Lock()
+APPLY_WAIT = 15.0                       # seconds the POST waits for its import before it answers 202
+APPLY_THREAD = "streaming-file-import"  # the thread an import runs on (tests join it by name)
+_runs: dict[str, dict] = {}             # preview id -> its import: "done", then "report" or "refusal"; under _previews_lock
 
 MESSAGES = {
     "no_library": (409, "Οι «Πηγές» δεν έχουν ενεργοποιηθεί ακόμη· πάτησε πρώτα «Ενεργοποίηση»."),
@@ -53,6 +61,7 @@ MESSAGES = {
                          "επιβεβαίωσε ότι θέλεις να τα αντικαταστήσουν."),
     "busy_job": (409, "Εκτελείται άλλη εργασία (σάρωση, ανάλυση ή άλλη). Περίμενε να τελειώσει και δοκίμασε ξανά."),
     "busy_import": (409, "Τρέχει ήδη μια εισαγωγή αρχείου."),
+    "unknown_import": (404, "Δεν βρέθηκε αυτή η εισαγωγή. Πάτα ξανά «Έλεγχος» για να δεις αν έγινε."),
     "backup": (503, "Το αντίγραφο ασφαλείας δεν έγινε ή δεν επαληθεύτηκε, οπότε δεν άλλαξε τίποτα."),
     "failed": (500, "Η εισαγωγή σταμάτησε από σφάλμα· η συλλογή έμεινε όπως ήταν."),
 }
@@ -311,6 +320,80 @@ def apply(session, preview_id: str, answers: dict[str, str], confirm_older: bool
         session.rollback()
         logger.error("streaming file import audit failed: %s", type(exc).__name__)
     return report
+
+
+def start(preview_id: str, answers: dict[str, str], confirm_older: bool) -> dict | None:
+    """«Εφαρμογή»: `apply` on its own thread, waited for up to APPLY_WAIT. Returns the report, raises the refusal, or
+    returns None while it still runs (`outcome` answers then). The thread carries the request's maintenance admission,
+    so a restore or a transfer waits for the import as it waited for the request."""
+    from ...db import get_engine
+    from ..dataset_access import maintenance_coordinator
+    if _importing.locked():
+        raise ImportError_("busy_import")   # the running import keeps its lock; this one writes nothing
+    engine = get_engine()
+    reservation = maintenance_coordinator.start_operation("streaming-file-import")
+    run = {"done": threading.Event(), "report": None, "refusal": None, "expires": math.inf}
+    try:
+        with _previews_lock:
+            earlier = _live_run(preview_id)
+            if earlier is not None and earlier["refusal"] is None:   # still running, or used: its report stays readable
+                raise ImportError_("expired" if earlier["done"].is_set() else "busy_import")
+            _runs[preview_id] = run
+        threading.Thread(target=copy_context().run, args=(_work, run, reservation, engine, preview_id, answers, confirm_older),
+                         name=APPLY_THREAD, daemon=True).start()
+    except BaseException:
+        reservation.close()
+        with _previews_lock:
+            if _runs.get(preview_id) is run:
+                del _runs[preview_id]
+        raise
+    run["done"].wait(APPLY_WAIT)
+    return _result(run)
+
+
+def _work(run: dict, reservation, engine, preview_id: str, answers: dict[str, str], confirm_older: bool) -> None:
+    """The import thread: its own catalog session (the request's ends with the request); every end is kept for
+    `outcome`, after the session, the import lock and the admission are released."""
+    from sqlmodel import Session
+    try:
+        with reservation, Session(engine, expire_on_commit=False) as session:
+            run["report"] = apply(session, preview_id, answers, confirm_older)
+    except ImportError_ as exc:
+        run["refusal"] = (exc.code, exc.message, exc.status)
+    except accounts.SettingsError as exc:   # as the routes answer it
+        run["refusal"] = ("settings", str(exc), 409)
+    except Exception as exc:  # noqa: BLE001 - an unexpected end is the 'failed' refusal
+        logger.error("streaming file import failed: %s", type(exc).__name__)
+        run["refusal"] = ("failed", None, None)
+    finally:
+        run["expires"] = time.monotonic() + PREVIEW_SECONDS
+        run["done"].set()
+
+
+def _live_run(preview_id: str) -> dict | None:
+    """A run kept like a preview: PREVIEW_SECONDS after it ended. The caller holds _previews_lock."""
+    now = time.monotonic()
+    for key in [k for k, r in _runs.items() if r["expires"] <= now]:
+        del _runs[key]
+    return _runs.get(preview_id)
+
+
+def _result(run: dict) -> dict | None:
+    if not run["done"].is_set():
+        return None
+    if run["refusal"] is not None:
+        raise ImportError_(*run["refusal"])
+    return run["report"]
+
+
+def outcome(preview_id: str) -> dict | None:
+    """The import a POST started for this preview: None while it runs, then its report or its refusal, as often as
+    it is asked until it expires."""
+    with _previews_lock:
+        run = _live_run(preview_id)
+    if run is None:
+        raise ImportError_("unknown_import")
+    return _result(run)
 
 
 def snapshots(service: str) -> list[dict]:

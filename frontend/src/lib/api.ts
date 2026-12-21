@@ -9,7 +9,9 @@ import { reorderQuery, type OrderProposal, type ReorderOptions } from "./setReor
 import type { DjStats } from "./djStats";
 import type { LlmSettingsView, LlmTestResult } from "./llmSettings";
 import type { BackupsOverview, RestoreRequested } from "./backups";
-import { checkForm, type FileService, type ImportCheck, type ImportPreview, type ImportReport, type LikesSnapshot, type StreamingAccount } from "./fileImport";
+import {
+  checkForm, type FileService, type ImportCheck, type ImportPreview, type ImportReport, type ImportRunning, type LikesSnapshot, type StreamingAccount,
+} from "./fileImport";
 import type { Places } from "./wherePlaces";
 import type { ExportFolder, ExportFolderChoice } from "./exportFolder";
 import type { SimilarSoundResult } from "./similarSound";
@@ -723,15 +725,18 @@ export const api = {
   // «Πού το έχω» (backend api/identity.py places): one page of rows with a mark per place; reads only.
   places: (query: string, signal?: AbortSignal) => req<Places>(`/identity/places?${query}`, { signal }),
   // «Εισαγωγή αρχείου…» of «Πηγές» (backend api/streaming_sync.py): the accounts, the older Likes lists an import may
-  // supersede, a check that writes nothing (its preview lives 15 minutes, once) and the apply.
+  // supersede, a check that writes nothing (its preview lives 15 minutes, once) and the apply, which answers 202 while
+  // a large import still runs; its state is then asked for (waitForImport in lib/fileImport.ts).
   streamingAccounts: () => req<{ accounts: StreamingAccount[] }>("/streaming/accounts"),
   likesSnapshots: (service: FileService) =>
     req<{ items: LikesSnapshot[] }>(`/streaming/likes-snapshots?${new URLSearchParams({ service })}`),
   checkFileImport: (check: ImportCheck) => req<ImportPreview>("/streaming/imports/check", { method: "POST", body: checkForm(check) }),
   applyFileImport: (previewId: string, answers: Record<string, string>, confirmOlder: boolean) =>
-    req<ImportReport>("/streaming/imports/apply", { method: "POST", body: JSON.stringify({
+    req<ImportReport | ImportRunning>("/streaming/imports/apply", { method: "POST", body: JSON.stringify({
       preview_id: previewId, answers, confirm_older: confirmOlder,
     }) }),
+  fileImportState: (previewId: string) =>
+    req<ImportReport | ImportRunning>(`/streaming/imports/apply/${encodeURIComponent(previewId)}`),
 
   // Settings › «Σύστημα» › «Διαδρομές» (backend api/export_folder.py; desktop only, 501 on the web runner). The backend
   // opens the folder dialog itself, so the page never names a path; a change moves nothing and needs no restart.

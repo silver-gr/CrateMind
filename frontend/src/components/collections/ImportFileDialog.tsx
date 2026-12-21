@@ -2,8 +2,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
 import {
   ACTION_LABEL, FILE_ROUTE, FILE_SERVICES, MAX_FILE_BYTES, NEW_ACCOUNT, TOO_LARGE, actionLabel, askLabel, canApply, canCheck, continuedLines,
-  countLines, olderChoices, olderLabel, optionLabel, overlapLabel, positions, snapshotLabel, type FileService, type ImportPreview, type ImportReport,
-  type LikesSnapshot, type StreamingAccount,
+  countLines, olderChoices, olderLabel, optionLabel, overlapLabel, positions, snapshotLabel, waitForImport, type FileService, type ImportPreview,
+  type ImportReport, type LikesSnapshot, type StreamingAccount,
 } from "../../lib/fileImport";
 import { FileAudio, Loader2, Upload } from "../../lib/icons";
 import { cn } from "../../lib/cn";
@@ -110,8 +110,10 @@ export function ImportFileDialog({ open, onOpenChange, onImported }: {
     if (!preview || busy || !canApply(preview, answers, confirmOlder, continues)) return;
     setPhase("applying");
     setError("");
+    const previewId = preview.preview_id;
     try {
-      const result = await api.applyFileImport(preview.preview_id, answers, confirmOlder);
+      // A large import outlasts one request: after a 202 its state is asked for until the report or a refusal.
+      const result = await waitForImport(await api.applyFileImport(previewId, answers, confirmOlder), () => api.fileImportState(previewId));
       setReport(result);
       setPreview(null);
       onImported(result);

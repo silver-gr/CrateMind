@@ -1,5 +1,6 @@
 /** «Εισαγωγή αρχείου…» of «Πηγές» (backend api/streaming_sync.py): the shapes the routes answer and the words the dialog
  * shows for them. An account is chosen by its label; its id is a key the page sends back and never shows. */
+import { errorStatus } from "./labels";
 
 export type FileService = "spotify" | "soundcloud";
 export type StreamingAccount = { id: string; service: string; label: string };
@@ -47,6 +48,8 @@ export type ImportReport = {
   lists: { collection_id: string; name: string; kind: string; action: Exclude<ImportAction, "ask">; positions: number; skipped: number }[];
   superseded: string[];
 };
+/** The apply's answer (202) while the import still runs; GET /streaming/imports/apply/{preview_id} gives its state. */
+export type ImportRunning = { running: true; preview_id: string };
 export type ImportCheck = {
   service: FileService;
   accountId: string;          // "" for a new account
@@ -161,6 +164,35 @@ export function olderLabel(entry: AccountOverlap, overlap: ImportPreview["overla
   const lists = overlap.lists ? `${number(entry.matched ?? 0)} από ${number(overlap.lists)} λίστες του αρχείου · ` : "";
   return { title: `${entry.label}${entry.suggested ? " · Προτείνεται" : ""}`,
            detail: `${lists}${number(entry.held)} από ${number(overlap.total)} κομμάτια (${entry.percent}%)` };
+}
+
+/** A large import takes minutes, and the Mac app's web view drops a request that gets no answer for about a minute: the
+ * apply answers 202 while it runs, and the dialog asks for its state every POLL_MS. */
+export const POLL_MS = 2000;
+/** Polls in a row that cannot reach the backend before the dialog gives up; the import may still be running then. */
+export const POLL_TRIES = 5;
+export const MAY_STILL_RUN = "Χάθηκε η σύνδεση με την υπηρεσία του CrateMind όσο γινόταν η εισαγωγή, που μπορεί να τρέχει ακόμη. "
+  + "Πάτα ξανά «Έλεγχος» σε λίγο για να δεις αν έγινε.";
+
+/** Waits for an import the apply left running: the report, or the refusal the backend gives (thrown as the apply would
+ * throw it). A poll that cannot reach the backend is tried again, up to POLL_TRIES in a row. */
+export async function waitForImport(
+  answer: ImportReport | ImportRunning,
+  poll: () => Promise<ImportReport | ImportRunning>,
+  sleep: (ms: number) => Promise<unknown> = ms => new Promise(resolve => setTimeout(resolve, ms)),
+): Promise<ImportReport> {
+  let failed = 0;
+  while ("running" in answer) {
+    await sleep(POLL_MS);
+    try {
+      answer = await poll();
+      failed = 0;
+    } catch (cause) {
+      if (errorStatus(cause) !== undefined) throw cause;   // the backend answered: a refusal or an unknown import
+      if (++failed >= POLL_TRIES) throw new Error(MAY_STILL_RUN);
+    }
+  }
+  return answer;
 }
 
 export function checkForm(check: ImportCheck): FormData {

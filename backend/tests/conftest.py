@@ -80,6 +80,7 @@ def _end_background_work(timeout: float = 30.0) -> None:
     import app.db as dbmod
     from app.jobs import worker
     from app.services import gig_copy, milkdrop_presets, names_store, recorder
+    from app.services.streaming_sync.imports import APPLY_THREAD
 
     recorder.shutdown()  # a set recording: no encoder child or feeder thread outlives its test
     gig_copy.forget()  # «Αντιγραφή σε φάκελο / USB»: a copy thread (it never reaches the database) and its picked folder
@@ -93,7 +94,8 @@ def _end_background_work(timeout: float = 30.0) -> None:
         names_store._reset_queue()  # nothing waits, so the dispatcher's next turn ends it
         with worker.submission_lock:
             threads = list(worker._active_threads.values())
-        threads += [t for t in threading.enumerate() if t.name == worker.ANALYSIS_MONITOR]
+        # The analysis child's monitor, and «Εισαγωγή αρχείου…» running on after its POST answered.
+        threads += [t for t in threading.enumerate() if t.name in (worker.ANALYSIS_MONITOR, APPLY_THREAD)]
         threads.append(names_store._dispatcher)
         alive = [t for t in threads if t is not None and t.is_alive()]
         if not alive:

@@ -1,20 +1,18 @@
 """Music services in «Πηγές»: accounts (list, create, rename) and «Εισαγωγή αρχείου…» (services/streaming_sync).
 
-Both runtime profiles. GET and POST only (the desktop parity validator rejects PATCH); the handlers are sync so the
-backup of an apply runs in the threadpool. Every refusal is `{"detail": <Greek>, "code": <allowlisted code>}` and
-never repeats the file's content or an account id.
+Both runtime profiles. GET and POST only (the desktop parity validator rejects PATCH); the handlers are sync, so the
+check runs in the threadpool, and an apply runs on its own thread (`imports.start`) and is followed by its GET. Every
+refusal is `{"detail": <Greek>, "code": <allowlisted code>}` and never repeats the file's content or an account id.
 """
 from __future__ import annotations
 
 import json
 import logging
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from sqlmodel import Session
 
-from ..db import get_session
 from ..services.streaming_sync import accounts, imports, readers
 
 router = APIRouter(prefix="/streaming", tags=["streaming"])
@@ -109,6 +107,16 @@ def check_import(file: UploadFile = File(...), service: str = Form(..., max_leng
     return _answer(run)
 
 
+def _applied(preview_id: str, report: dict | None):
+    """The report, or 202 while the import still runs: the dialog then asks GET /imports/apply/{preview_id}."""
+    return report if report is not None else JSONResponse(status_code=202, content={"running": True, "preview_id": preview_id})
+
+
 @router.post("/imports/apply")
-def apply_import(req: ImportApply, session: Session = Depends(get_session)):
-    return _answer(lambda: imports.apply(session, req.preview_id, req.answers, req.confirm_older))
+def apply_import(req: ImportApply):
+    return _answer(lambda: _applied(req.preview_id, imports.start(req.preview_id, req.answers, req.confirm_older)))
+
+
+@router.get("/imports/apply/{preview_id}")
+def import_outcome(preview_id: str):
+    return _answer(lambda: _applied(preview_id, imports.outcome(preview_id)))
