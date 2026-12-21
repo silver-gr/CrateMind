@@ -8,6 +8,10 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ## [Unreleased]
 
+### Added
+
+- **A Claude Code skill that checks a recorded set** (`/set-health-check`, in the repository, not in the app). It finds your last recording and measures loudness, peaks, holes and stereo, compares each track with its own file, and names the control behind a hand-over that sank when «Καταγραφή μίξης» was on. It can then write a copy without the silence at both ends, not re-encoded and with every kept sample compared, and a tracklist timed to it. The recording, your music files and the collection are only read. It needs `uv` and `ffmpeg`.
+
 ---
 
 ## [1.3.0] - 2026-12-22 — CrateMind 1.3 «Genesis Aria»: your Spotify and SoundCloud lists from a file, where you have each track, and a debrief of your mixes

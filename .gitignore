@@ -49,6 +49,10 @@ desktop/CrateMind.app/
 .serena/
 .claude/*
 !.claude/rules/
+# Of the skills, only the project's own ship: the rest are links into the home folder
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/set-health-check/
 .agents/
 .codex/
 # ai-devkit and `npx skills` setup: links into the home folder, lockfiles, blank doc templates
