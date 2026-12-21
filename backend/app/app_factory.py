@@ -211,7 +211,7 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
                           set_plan, set_reorder, set_transitions, sets, sound_families, streaming_sync, tags, taste_conversions,
                           tracks, traktor)
 
-        app = FastAPI(title="CrateMind", version="1.2.0", lifespan=lifespan)
+        app = FastAPI(title="CrateMind", version="1.3.0", lifespan=lifespan)
         app.state.runtime_profile = profile
         from .runtime_errors import WebWorkflowRequired
 

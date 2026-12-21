@@ -1,7 +1,8 @@
 import {
-  Activity, AudioWaveform, BarChart3, Blend, ClipboardCheck, Clusters, Crosshair, DoubleTempo, Download, Gauge,
-  Heart, HistoryIcon, KeyRound, Layers, LayoutGrid, Link2, ListMusic, Monitor, Palette, RefreshCw, Restore,
-  ShieldCheck, SkipForward, SlidersHorizontal, Spiral, Spline, SplitView, Star, Sun, Tags, TextSpellcheck, Upload,
+  Activity, AudioWaveform, BarChart3, Blend, ClipboardCheck, CloudDownload, Clusters, Crosshair, DoubleTempo,
+  Download, Gauge, Heart, HistoryIcon, KeyRound, Layers, LayoutGrid, Link2, ListMusic, MapPin, Monitor, Palette,
+  RefreshCw, Restore, ShieldCheck, SkipForward, SlidersHorizontal, Spiral, Spline, SplitView, Star, Sun, Tags,
+  TextSpellcheck, Upload,
   type AppIcon,
 } from "./icons";
 
@@ -20,6 +21,50 @@ export interface ReleaseHistoryEntry {
 
 /** Greek highlights for the dated versions in CHANGELOG.md, newest first. */
 export const RELEASE_HISTORY: readonly ReleaseHistoryEntry[] = [
+  {
+    version: "1.3.0",
+    date: "2026-12-22",
+    title: "Οι λίστες σου από Spotify και SoundCloud, το «Πού το έχω» και ο απολογισμός της μίξης",
+    summary: "Οι «Πηγές» ανοίγουν σε κάθε συλλογή, και η «Εισαγωγή αρχείου…» φέρνει εκεί τα Likes και τις λίστες σου από ένα αρχείο που κατέβασες εσύ. Το «Πού το έχω» δείχνει σε μία σελίδα πού έχεις κάθε κομμάτι. Με την «Καταγραφή μίξης», το «Ιστορικό» μετρά πώς επικαλύφθηκαν τα decks σε κάθε μετάβαση.",
+    changes: [
+      {
+        icon: CloudDownload,
+        tone: "text-cm-cyan",
+        title: "Οι «Πηγές» σε κάθε συλλογή",
+        body: "Άνοιξε τις «Πηγές» και πάτησε «Ενεργοποίηση». Πρώτα κρατιέται αντίγραφο ασφαλείας της συλλογής και μετά χτίζεται ο κατάλογος από τα αρχεία σου. Κανένα αρχείο μουσικής δεν αλλάζει και τίποτα δεν στέλνεται.",
+      },
+      {
+        icon: Upload,
+        tone: "text-cm-amber",
+        title: "Τα Likes και οι λίστες σου από αρχείο",
+        body: "Στις «Πηγές», πάτησε «Εισαγωγή αρχείου…» και διάλεξε ένα αρχείο του Exportify ή του TuneMyMusic για το Spotify, ή του TuneMyMusic για το SoundCloud. Ο «Έλεγχος» δείχνει τι θα γίνει χωρίς να γράψει τίποτα· η «Εφαρμογή» κρατά πρώτα αντίγραφο ασφαλείας.",
+      },
+      {
+        icon: Link2,
+        tone: "text-cm-violet",
+        title: "Οι παλιότερες λίστες σου συνεχίζουν",
+        body: "Αν η συλλογή σου έχει παλιότερες λίστες της υπηρεσίας, μετά τον πρώτο έλεγχο διάλεξε στο «Συνέχεια παλιότερου λογαριασμού» ποιον λογαριασμό συνεχίζει το αρχείο. Κάθε λίστα φαίνεται μία φορά, και οι παλιές μένουν στο ιστορικό.",
+      },
+      {
+        icon: MapPin,
+        tone: "text-cm-chartreuse",
+        title: "Πού έχεις κάθε κομμάτι",
+        body: "Το «Πού το έχω», η πρώτη σελίδα κάτω από τις «Πηγές», δείχνει αν έχεις κάθε κομμάτι ως αρχείο, στο Spotify ή στο SoundCloud. Η καρδιά σημαίνει ότι είναι στα Likes σου· το ερωτηματικό ανοίγει μια πιθανή αντιστοίχιση για να την ελέγξεις.",
+      },
+      {
+        icon: Activity,
+        tone: "text-cm-magenta",
+        title: "Ο απολογισμός της μίξης",
+        body: "Άνοιξε την «Καταγραφή μίξης» («Ρυθμίσεις» › «Ήχος» › «Εγγραφή»). Μετά από ένα session, πάτησε «Απολογισμός μίξης» στο «Ιστορικό»: κάθε μετάβαση μετριέται, χωρίς βαθμό. Δεν γράφεται ήχος, και η καταγραφή μένει στον υπολογιστή σου.",
+      },
+      {
+        icon: Monitor,
+        tone: "text-cm-blue",
+        title: "Μικρότερο βίντεο για το set",
+        body: "Ένα βίντεο με σταθερό εξώφυλλο πιάνει πλέον περίπου τον μισό χώρο: κρατά ολόκληρη την εικόνα μία φορά το λεπτό αντί για κάθε δέκα δευτερόλεπτα, με την ίδια εικόνα και τον ίδιο ήχο.",
+      },
+    ],
+  },
   {
     version: "1.2.0",
     date: "2026-12-20",
