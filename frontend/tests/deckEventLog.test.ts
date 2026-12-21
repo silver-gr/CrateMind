@@ -6,6 +6,7 @@ import {
 } from "../src/lib/deckEventLog";
 import { registerDeckTransport, setTransportOwner, type DeckTransport } from "../src/lib/mix/deckTransport";
 import { createFlx4Decoder } from "../src/lib/midiFlx4";
+import { installLocation, setup, teardown } from "./stretchDeckFakes";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -83,6 +84,24 @@ describe("the deck log", () => {
       { at: 6000, text: "Deck B · εκκίνηση · θέση 27:03.41 · εγγραφή 27:05.00 · το deck το κρατά μετάβαση (mix) · 310 ms μετά από πλήκτρο Space" },
       { at: 7000, text: "Deck A · παύση · εγγραφή 27:05.00 · 2 ms μετά από κλικ" },
     ]);
+  });
+
+  test("a start the mix scheduled ahead says where in the track it begins and when it is heard, not 0:00", async () => {
+    installLocation();
+    const h = setup();
+    await h.load();
+    const off = registerDeckTransport("B", () => ({ onEngine: true, engine: h.deck, position: () => h.deck.currentTime }) as unknown as DeckTransport);
+    h.deck.addEventListener("play", () => noteDeck("B", "play"));
+    setRecordingClock(() => 700);
+    expect(h.deck.playAt(h.ctx.currentTime + 12.3, 23.41, 1)).not.toBeNull();
+    expect(getDeckEvents().at(-1)!.text).toBe("Deck B · εκκίνηση · θέση 0:23.41 · εγγραφή 11:40.00 · ακούγεται σε 12,3 s · καμία ενέργεια χρήστη ακόμη");
+    // A start by hand keeps its line: the place the deck stood at, heard at once.
+    h.deck.pause();
+    h.deck.currentTime = 40;
+    await h.deck.play();
+    expect(getDeckEvents().at(-1)!.text).toBe("Deck B · εκκίνηση · θέση 0:40.00 · εγγραφή 11:40.00 · καμία ενέργεια χρήστη ακόμη");
+    off();
+    teardown();
   });
 
   test("a recording takes the lines written after its mark, with their wall time; the ring keeps the newest", () => {

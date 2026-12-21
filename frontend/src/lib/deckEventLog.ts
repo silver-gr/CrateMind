@@ -33,21 +33,24 @@ export function eventWallTime(at: number): string {
   return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, "0")}`;
 }
 
-/** One line. `input`: the last input in words, with its age; null when the user has done nothing yet. */
+const secondsText = (s: number) => `${s.toFixed(1).replace(".", ",")} s`;
+/** One line. `input`: the last input in words, with its age; null when the user has done nothing yet. `inS`: a start the
+ * transition scheduled ahead sounds this many seconds after the line. */
 export function deckEventLine(e: {
   deck: DeckId; kind: DeckEventKind; position: number | null; recording: number | null; owner: string | null;
-  input: { text: string; ageMs: number } | null;
+  input: { text: string; ageMs: number } | null; inS?: number | null;
 }): string {
   const parts = [`Deck ${e.deck}`, KIND_LABEL[e.kind]];
   if (e.position != null && Number.isFinite(e.position)) parts.push(`θέση ${eventClock(e.position)}`);
   if (e.recording != null) parts.push(`εγγραφή ${eventClock(e.recording)}`);
+  if (e.inS != null) parts.push(`ακούγεται σε ${secondsText(e.inS)}`);
   if (e.owner) parts.push(`το deck το κρατά μετάβαση (${e.owner})`);
   // «N ms μετά από …» reads as the cause, which is the point for a pause or a start. A track's end has none: it only
   // names the last input, so a pad pressed just before the end is not blamed for it.
   const ms = e.input ? `${Math.max(0, Math.round(e.input.ageMs))} ms` : "";
   if (!e.input) parts.push("καμία ενέργεια χρήστη ακόμη");
   else if (e.input.ageMs < 1000 && e.kind !== "ended") parts.push(`${ms} μετά από ${e.input.text}`);
-  else parts.push(`τελευταία ενέργεια ${e.input.ageMs < 1000 ? ms : `${(e.input.ageMs / 1000).toFixed(1).replace(".", ",")} s`} πριν: ${e.input.text}`);
+  else parts.push(`τελευταία ενέργεια ${e.input.ageMs < 1000 ? ms : secondsText(e.input.ageMs / 1000)} πριν: ${e.input.text}`);
   return parts.join(" · ").slice(0, DECK_EVENT_CHARS);
 }
 
@@ -100,8 +103,11 @@ export function setRecordingClock(clock: () => number | null): void { recordingC
 /** A deck's source stopped, started or ended: called from the deck's own media handlers. */
 export function noteDeck(deck: DeckId, kind: DeckEventKind, now = performance.now(), wall = Date.now()): void {
   const transport = deckTransportOf(deck);
+  // A scheduled start fires its «play» before the playhead moves there: the engine says where it will begin.
+  const arming = kind === "play" && transport?.onEngine ? transport.engine?.arming ?? null : null;
   const text = deckEventLine({
-    deck, kind, position: transport ? transport.position() : null, recording: recordingClock(), owner: transportOwnerOf(deck),
+    deck, kind, position: arming ? arming.input : transport ? transport.position() : null, inS: arming?.inS,
+    recording: recordingClock(), owner: transportOwnerOf(deck),
     input: last ? { text: inputText(last), ageMs: now - last.at } : null,
   });
   events = [...events, { at: wall, text }].slice(-DECK_EVENTS_MAX);

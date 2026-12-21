@@ -192,6 +192,8 @@ export class StretchDeck extends EventTarget implements MediaLike {
   private _volume = 1;
   private _muted = false;
   defaultPlaybackRate = 1;
+  /** Set only while `playAt` fires its «play», before the anchor moves: where the deck starts and in how many seconds. */
+  arming: { input: number; inS: number } | null = null;
   /** The deck letter (stretchDeckFor), for «Καθαρή αναπαραγωγή στο 0%»'s indicator. */
   label = "";
   private onState = () => { if (this.ctx.state === "running") this.tryStart(); };
@@ -559,10 +561,13 @@ export class StretchDeck extends EventTarget implements MediaLike {
     this._rate = rate;
     this._paused = false;
     this._ended = false;
+    const from = Math.min(Math.max(input, 0), this.duration_);
+    this.arming = { input: from, inS: outputTime - now };
     this.fire("play");
+    this.arming = null;
     // A handler may have paused already.
     if (this._paused) return null;
-    this.start(node, now, outputTime, Math.min(Math.max(input, 0), this.duration_));
+    this.start(node, now, outputTime, from);
     return outputTime;
   }
 
