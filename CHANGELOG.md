@@ -28,6 +28,7 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 - **«Στο όριο του limiter» said two things.** The card counted only the time at the ceiling (0:13) while the rows counted whole stretches with pauses in them (0:27). The card now leads with the time, and in a new analysis each row says how much of its stretch was at the ceiling.
 - **The chart's hover box let the loudness line through its text,** and track names were cut to a few letters. The box is opaque, and a name shows whole or not at all.
 - **The deck log («Παύσεις και εκκινήσεις των decks») wrote «θέση 0:00.00»** for a track the mix starts part-way in. It now says where the track begins and in how many seconds it is heard.
+- **The Settings window's text was a little soft at odd window widths.** The window stood on half a pixel there; it now stands on whole ones at every width.
 
 ---
 

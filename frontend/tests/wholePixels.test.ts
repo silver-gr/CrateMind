@@ -24,6 +24,12 @@ test("the About emblem is rounded to whole pixels and placed from its box's corn
   expect(rule).not.toContain("translate");
 });
 
+test("the Settings window is centred to the whole pixel", () => {
+  // Measured in a WKWebView at 1x on 2026-12-22: at 1441 px flex centring put the whole window at x 195.5.
+  expect(read("src/styles/pages.css")).toContain("margin-left: max(0px, round(down, calc((100% - 1050px) / 2), 1px));");
+  for (const page of ["src/pages/Settings.tsx", "src/components/SettingsDialog.tsx"]) expect(read(page)).toMatch(/cm-settings-panel [^"]*max-w-\[1050px\]/);
+});
+
 test("the rule is binding in the root guide and listed in the rules index", () => {
   expect(read("../AGENTS.md")).toContain("**Whole pixels, without exception.**");
   expect(read("../docs/AGENT_REFERENCE.md")).toContain("[whole-pixels](../.claude/rules/whole-pixels.md)");

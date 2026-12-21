@@ -24,6 +24,11 @@
 @keyframes cm-settings-in {
   from { opacity: 0; }
 }
+/* Centred to the whole pixel: by flex alone the window stood on half of one at every odd width (whole-pixels.md). */
+.cm-settings-page > .cm-settings-panel {
+  align-self: flex-start;
+  margin-left: max(0px, round(down, calc((100% - 1050px) / 2), 1px));
+}
 .cm-settings-panel {
   animation: cm-settings-in 140ms var(--ease-out) both;
 }
