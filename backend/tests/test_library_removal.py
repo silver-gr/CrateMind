@@ -416,8 +416,9 @@ def test_a_switched_off_folder_gives_up_its_tracks_and_only_them(db, folders):
     windows = _track(db, "w", path="D:\\samples\\Kick.wav")        # a Windows folder compares without case
 
     assert library_removal.overview(db) == {"missing": 1, "folders": [
-        {"root_key": "off-key", "path": "/downloads", "count": 2},
-        {"root_key": "win-key", "path": "D:\\Samples", "count": 1}]}
+        {"root_key": "on-key", "path": "/music", "enabled": True, "count": 1},
+        {"root_key": "off-key", "path": "/downloads", "enabled": False, "count": 2},
+        {"root_key": "win-key", "path": "D:\\Samples", "enabled": False, "count": 1}]}
     dry = library_removal.run(db, "folder", root_key="off-key", dry_run=True)
     assert (dry["count"], dry["returning"], dry["missing"]) == (2, 0, 1)   # a switched-off folder is never scanned
     assert _remove(db, scope="folder", root_key="off-key")["track_ids"] == inside
@@ -428,7 +429,7 @@ def test_a_switched_off_folder_gives_up_its_tracks_and_only_them(db, folders):
 
 def test_a_folder_that_is_on_or_unknown_is_refused(db, folders):
     _track(db, "m", path="/music/m.mp3")
-    for key, status, words in (("on-key", 409, "Απενεργοποίησέ"), ("nope", 404, "δεν βρέθηκε"), (None, 422, "δεν βρέθηκε")):
+    for key, status, words in (("on-key", 409, "Αφαίρεσέ τον πρώτα"), ("nope", 404, "δεν βρέθηκε"), (None, 422, "δεν βρέθηκε")):
         with pytest.raises(library_removal.RemovalError) as refused:
             library_removal.run(db, "folder", root_key=key, dry_run=True)
         assert refused.value.status == status and words in refused.value.message

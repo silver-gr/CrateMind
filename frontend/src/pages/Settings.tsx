@@ -50,7 +50,7 @@ import { useVerifiedRead } from "../lib/useVerifiedRead";
 import { DjayBeatgridCard } from "../components/DjayBeatgridCard";
 import { TraktorKeyCard } from "../components/TraktorKeyCard";
 import { UpdateSettings } from "../components/UpdateSettings";
-import { DesktopLibrarySettings } from "../components/DesktopLibrarySettings";
+import { DesktopLibrarySettings, FOLDERS_DESCRIPTION, FOLDERS_TITLE } from "../components/DesktopLibrarySettings";
 import { LibraryRemovalSettings } from "../components/LibraryRemovalSettings";
 import { MusicMirrorSettings } from "../components/MusicMirrorSettings";
 import { LibraryExchangeSettings } from "../components/LibraryExchangeSettings";
@@ -120,6 +120,7 @@ import {
   Search,
   AudioWaveform,
   BookOpen,
+  Folder,
   HistoryIcon,
   Info,
   Signpost,
@@ -494,7 +495,22 @@ export default function Settings() {
   const connectionNote = connection === "retrying"
     ? "Η σύνδεση διακόπηκε. Γίνεται νέα προσπάθεια· η εργασία μπορεί να συνεχίζεται."
     : "Σύνδεση με την τρέχουσα εργασία…";
-  const showRootRanges = capabilities.analysis && !therapy;
+  // A folder's own BPM range says something only beside another folder, or when one was set: with one folder it is the
+  // general range of the analysis over again.
+  const showRootRanges = capabilities.analysis && !therapy && (roots.length > 1 || roots.some(root => isDjRangeKey(tempoRangeByRoot[root])));
+  const rootRange = (root: string) => (
+    <Select value={isDjRangeKey(tempoRangeByRoot[root]) ? tempoRangeByRoot[root] : "default"} onValueChange={value => setRootRange(root, value)}>
+      <SelectTrigger size="sm" className="w-[190px] max-w-full text-xs" aria-label={`Εύρος BPM για ${root}`}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="default">Όπως η προεπιλογή</SelectItem>
+        {DJ_RANGE_KEYS.map(key => (
+          <SelectItem key={key} value={key}>{TEMPO_RANGE_LABELS[key]}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 
   function renderSection() {
     switch (section.id) {
@@ -812,37 +828,25 @@ export default function Settings() {
         return (
           <>
             <div id={anchorDomId("folders")} className="flex scroll-mt-3 flex-col gap-5">
-              {capabilities.native_dialogs && <DesktopLibrarySettings connectedRoots={roots} />}
-              <SettingsCard title="Συνδεδεμένοι φάκελοι" description="Οι φάκελοι που σαρώνει το CrateMind. Τα αρχεία μένουν στη θέση τους και δεν αλλάζουν.">
-                {roots.length > 0 ? (
-                  roots.map(root => (
-                    <SettingRow key={root} label={<span className="break-all font-mono text-xs">{root}</span>}>
-                      {showRootRanges && (
-                        <Select value={isDjRangeKey(tempoRangeByRoot[root]) ? tempoRangeByRoot[root] : "default"} onValueChange={value => setRootRange(root, value)}>
-                          <SelectTrigger size="sm" className="w-[190px] max-w-full text-xs" aria-label={`Εύρος BPM για ${root}`}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="default">Όπως η προεπιλογή</SelectItem>
-                            {DJ_RANGE_KEYS.map(key => (
-                              <SelectItem key={key} value={key}>{TEMPO_RANGE_LABELS[key]}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    </SettingRow>
-                  ))
-                ) : (
-                  <p className="px-4 py-1.5 text-xs text-cm-muted">
-                    {capabilities.native_dialogs ? "Πρόσθεσε ή αντιστοίχισε έναν φάκελο μουσικής παραπάνω." : <>Δεν έχουν οριστεί φάκελοι μουσικής. Όρισε τη μεταβλητή{" "}
+              {capabilities.native_dialogs
+                ? <DesktopLibrarySettings connectedRoots={settings && roots} rangeOf={showRootRanges ? rootRange : undefined} />
+                : (
+                  // The web app takes its folders from its own settings file: they are listed here, not changed.
+                  <SettingsCard title={FOLDERS_TITLE} description={FOLDERS_DESCRIPTION}>
+                    {roots.map(root => (
+                      <SettingRow key={root} mark={<Folder aria-hidden className="size-4 text-cm-cyan" />}
+                        label={<span className="block font-mono text-xs leading-5 break-all">{root}</span>}
+                        help={showRootRanges ? "Το εύρος BPM ισχύει για νέες αναλύσεις των κομματιών του." : undefined}>
+                        {showRootRanges && rootRange(root)}
+                      </SettingRow>
+                    ))}
+                    <p className="px-4 text-xs text-cm-muted">
+                      {roots.length === 0 && "Δεν έχουν οριστεί φάκελοι μουσικής. "}Στη web εφαρμογή ορίζονται με τη μεταβλητή{" "}
                       <code className="rounded bg-cm-contrast/5 px-1 font-mono">CRATEMIND_LIBRARY_ROOTS</code> στο{" "}
-                      <code className="rounded bg-cm-contrast/5 px-1 font-mono">backend/.env</code> και επανεκκίνησε τον διακομιστή.</>}
-                  </p>
+                      <code className="rounded bg-cm-contrast/5 px-1 font-mono">backend/.env</code> και ισχύουν μετά από επανεκκίνηση του διακομιστή.
+                    </p>
+                  </SettingsCard>
                 )}
-                {roots.length > 0 && showRootRanges && (
-                  <p className="px-4 pt-0.5 pb-1 text-xs text-cm-muted">Το εύρος BPM ανά φάκελο ισχύει για νέες αναλύσεις των κομματιών του.</p>
-                )}
-              </SettingsCard>
             </div>
             {/* Finding the files and measuring them, side by side: each card ends with its own button. */}
             <SettingsPair>

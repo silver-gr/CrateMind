@@ -46,8 +46,8 @@ function lead(subject: RemovalSubject, n: number): string {
   }
   if (subject.scope === "folder") {
     return n === 1
-      ? `Θα αφαιρεθεί 1 κομμάτι του ανενεργού φακέλου «${subject.path}». ${FILE_STAYS}`
-      : `Θα αφαιρεθούν ${tracksText(n)} του ανενεργού φακέλου «${subject.path}». ${FILES_STAY}`;
+      ? `Θα αφαιρεθεί 1 κομμάτι του φακέλου «${subject.path}», που δεν χρησιμοποιείται πια. ${FILE_STAYS}`
+      : `Θα αφαιρεθούν ${tracksText(n)} του φακέλου «${subject.path}», που δεν χρησιμοποιείται πια. ${FILES_STAY}`;
   }
   if (n === 1) return `${subject.name ? `Το «${subject.name}»` : "Το κομμάτι"} θα αφαιρεθεί από τη συλλογή. ${FILE_STAYS}`;
   return `Θα αφαιρεθούν ${tracksText(n)} από τη συλλογή. ${FILES_STAY}`;

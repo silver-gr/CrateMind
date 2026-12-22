@@ -46,8 +46,8 @@ describe("Settings › «Συλλογή»", () => {
     const page = source("components/DesktopLibrarySettings.tsx");
     expect(page).toContain("await api.patchScanSkips(replaceSkips(");
     expect(page).toContain("Παράλειψη υποφακέλου…");
-    expect(page).toContain("Υποφάκελοι που δεν σαρώνονται");
-    expect(page).toContain("{SKIPS_HELP}");
+    expect(page).toContain("Υποφάκελοι που παραλείπονται");
+    expect(page).toContain("skips.length > 0 ? SKIPS_HELP : SKIP_BEFORE");
     expect(page).not.toMatch(/saveSkips[^\n]*setRestarting/);
     expect(SKIPS_HELP).toContain("Τα κομμάτια τους που είναι ήδη στη συλλογή μένουν όπως είναι");
     expect(SKIPS_HELP).toContain("«Αφαίρεση από τη συλλογή»");
@@ -56,9 +56,7 @@ describe("Settings › «Συλλογή»", () => {
   });
 
   test("the card says what a skip leaves before the first one is picked, not only under a list", () => {
-    const page = source("components/DesktopLibrarySettings.tsx");
-    expect(page).toMatch(/description=\{`[^`]*\$\{SKIP_BEFORE\}`\}/);
-    expect(SKIP_BEFORE).toContain("τα κομμάτια του που είναι ήδη στη συλλογή μένουν");
+    expect(SKIP_BEFORE).toContain("Τα κομμάτια τους που είναι ήδη στη συλλογή μένουν");
     expect(SKIP_BEFORE).toContain("«Αφαίρεση από τη συλλογή»");
   });
 

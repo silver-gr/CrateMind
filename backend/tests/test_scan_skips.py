@@ -265,7 +265,7 @@ def test_the_view_shows_only_the_skips_of_the_folders_that_are_there():
     value = {"version": 1, "revision": "r", "library_roots": [{"root_key": "R"}],
              "scan_skips": {"R": ["a", "../b"], "gone": ["c"]}, "likes_album": "x"}
     assert desktop_config.view(value) == {"version": 1, "revision": "r", "library_roots": [{"root_key": "R"}],
-                                          "scan_skips": {"R": ["a"]}}
+                                          "scanned": {}, "scan_skips": {"R": ["a"]}}
     assert desktop_config.view({"version": 1, "revision": "r", "library_roots": []})["scan_skips"] == {}
 
 

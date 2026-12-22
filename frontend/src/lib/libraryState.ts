@@ -13,7 +13,7 @@ export interface LibraryState {
   /** Music folders the library knows: on desktop every folder of the app's own config (a switched-off or unplugged one
    *  included), in the web runner the folders of the environment. */
   configured: number;
-  /** Folders the backend can read right now (what Settings lists as «Συνδεδεμένοι φάκελοι»). */
+  /** Folders the backend can read right now (in Settings: every folder but those «Δεν βρέθηκε»). */
   connected: number;
   /** Tracks in the library, missing ones included. */
   tracks: number;

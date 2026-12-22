@@ -1210,8 +1210,8 @@ export interface LibraryRemovalResult {
 }
 export interface LibraryRemovalOverview {
   missing: number;
-  /** Music folders that are switched off, each with the tracks the library still holds for it. */
-  folders: { root_key: string; path: string; count: number }[];
+  /** Every music folder with the tracks the library holds for it. */
+  folders: { root_key: string; path: string; enabled: boolean; count: number }[];
 }
 export interface TasteConversionUndo {
   batch_id: number;

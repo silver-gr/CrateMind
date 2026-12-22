@@ -12,8 +12,11 @@ export type LibraryRoot = {
   local_prefix: string | null;
   enabled: boolean;
 };
-/** `scan_skips`: per music folder (root_key), the subfolders the scan never walks (lib/scanSkips.ts). */
-export type DesktopConfig = { version: 1; revision: string; library_roots: LibraryRoot[]; scan_skips?: Record<string, string[]> };
+/** `scan_skips`: per music folder (root_key), the subfolders the scan never walks (lib/scanSkips.ts). `scanned`: the part
+ *  of a folder the scan reads, for one mapped by a wider place (its whole drive). */
+export type DesktopConfig = {
+  version: 1; revision: string; library_roots: LibraryRoot[]; scan_skips?: Record<string, string[]>; scanned?: Record<string, string[]>;
+};
 
 /** A folder the user just picked on this device, as a new music folder of the library. */
 export function newLibraryRoot(path: string): LibraryRoot {

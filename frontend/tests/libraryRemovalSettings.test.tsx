@@ -66,11 +66,9 @@ describe("Settings › Συλλογή › «Αφαίρεση από τη συλ�
 
   test("a switched-off folder's row offers its tracks, and only then", () => {
     const folders = source("components/DesktopLibrarySettings.tsx");
-    expect(folders).toContain("const held = root.enabled ? 0 : heldTracks[root.root_key] ?? 0;");
-    expect(folders).toContain("{held > 0 && <Button");
-    expect(folders).toContain('removal.request({ scope: "folder", root_key: root.root_key, path: root.logical_prefix })');
-    expect(folders).toContain("Αφαίρεση tracks…");
-    expect(folders).toContain("του μένουν στη συλλογή και δεν παίζουν.");
+    expect(folders).toMatch(/\{state === "off" \? <>[\s\S]*onClick=\{onRemoveTracks\}>Αφαίρεση κομματιών…/);
+    expect(folders).toContain('removal.request({ scope: "folder", root_key: root.root_key, path: places[0] })');
+    expect(source("lib/musicFolders.ts")).toContain("του μένουν στη συλλογή και δεν παίζουν.");
   });
 
   test("Duplicates offers the same removal for a copy's record, on its row and after a resolve", () => {

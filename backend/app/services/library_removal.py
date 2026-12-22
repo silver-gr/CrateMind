@@ -85,7 +85,7 @@ _PROFILE_SKIP = {"track_id", "updated_at", "human_confirmed"}
 BUSY = "Η συλλογή είναι απασχολημένη. Δεν αφαιρέθηκε τίποτα· δοκίμασε ξανά σε λίγο."
 JOB_RUNNING = ("Τρέχει σάρωση, ανάλυση ή άλλη εργασία (#{id}). Περίμενε να τελειώσει και δοκίμασε ξανά· "
                "δεν αφαιρέθηκε τίποτα.")
-FOLDER_ACTIVE = ("Ο φάκελος είναι ενεργός. Απενεργοποίησέ τον πρώτα από τους «Φακέλους μουσικής», αλλιώς η επόμενη "
+FOLDER_ACTIVE = ("Ο φάκελος χρησιμοποιείται. Αφαίρεσέ τον πρώτα από τους «Φακέλους μουσικής», αλλιώς η επόμενη "
                  "σάρωση θα ξαναπεράσει τα κομμάτια του.")
 FOLDER_UNKNOWN = "Ο φάκελος δεν βρέθηκε στις ρυθμίσεις."
 UNKNOWN_DATA = ("Η συλλογή έχει δεδομένα κομματιών που αυτή η έκδοση δεν ξέρει να αφαιρέσει. Δεν αφαιρέθηκε τίποτα· "
@@ -449,15 +449,15 @@ def _retire_identity(session: Session, ids: list[int], batch_id: int) -> int | N
 # --- run ------------------------------------------------------------------------------------
 
 def overview(session: Session) -> dict:
-    """How many tracks are missing, and each switched-off music folder with its tracks. Reads only."""
+    """How many tracks are missing, and each music folder with its tracks, switched off or on. Reads only."""
     paths = _all_paths(session)
     mappings, _strict = _mappings()
     return {
         "missing": sum(1 for row in paths if row[2]),
         "folders": [
-            {"root_key": mapping.root_key, "path": mapping.logical_prefix,
+            {"root_key": mapping.root_key, "path": mapping.logical_prefix, "enabled": mapping.enabled,
              "count": sum(1 for row in paths if _under(row[1], mapping))}
-            for mapping in mappings if not mapping.enabled
+            for mapping in mappings
         ],
     }
 

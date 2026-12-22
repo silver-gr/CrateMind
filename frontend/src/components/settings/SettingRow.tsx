@@ -81,7 +81,8 @@ export function SettingRow({
           <span className="flex shrink-0 items-center">{mark}</span>
           <div className="min-w-0">
             <div id={group["aria-labelledby"]} className="text-ui leading-5 font-medium text-cm-text">{label}</div>
-            {help && <div id={group["aria-describedby"]} className={HELP}>{help}</div>}
+            {/* Whole 20 px lines: the mark and the controls are centred on these two, and a 19 px one put them on half a pixel. */}
+            {help && <div id={group["aria-describedby"]} className={cn(HELP, "leading-5")}>{help}</div>}
           </div>
         </div>
         {children && <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">{children}</div>}

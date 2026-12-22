@@ -463,7 +463,8 @@ describe("the step's screens", () => {
   test("the folder is saved with the same record Settings writes, through the one armed save", () => {
     const step = read("components/FirstRun.tsx");
     const settings = read("components/DesktopLibrarySettings.tsx");
-    expect(settings).toContain("selected.value.map(newLibraryRoot)");
+    expect(settings).toContain("await save(withPicked(config.library_roots, picked, counts));");
+    expect(read("lib/musicFolders.ts")).toContain("newLibraryRoot(path)");
     expect(step).toContain("await saveFirstFolders([...config.library_roots, ...picked.map(newLibraryRoot)], dj ? range : undefined, stopMediaPlayback);");
     // Nothing else in the step saves the folders.
     expect(step).not.toContain("patchDesktopConfig");

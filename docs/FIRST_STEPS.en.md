@@ -19,7 +19,7 @@ Two things are worth knowing from the start:
    - «Αργά / downtempo (70–125)» (Slow / downtempo): downtempo, chill out, hip-hop, reggae.
 4. Press «Έναρξη σάρωσης» (Start scan). The app closes for a few seconds and reopens with your folder, and the scan starts by itself.
 
-With «Αργότερα» (Later) this screen closes; you can find it again from «Αρχεία» (Library) for as long as your collection is empty. You add more folders in Settings › «Συλλογή» (Collection) › «Φάκελοι μουσικής» (Music folders) › «Προσθήκη φακέλου» (Add folder).
+With «Αργότερα» (Later) this screen closes; you can find it again from «Αρχεία» (Library) for as long as your collection is empty. You add more folders in Settings › «Συλλογή» (Collection) › «Φάκελοι μουσικής» (Music folders) › «Προσθήκη φακέλου» (Add folder). If you move or rename a folder, the same card says «Δεν βρέθηκε» (Not found) and with «Βρες τον φάκελο…» (Find the folder) you show where it is now.
 
 ## 2. Scan and analysis
 

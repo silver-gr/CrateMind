@@ -32,7 +32,7 @@ describe("the dialog's words", () => {
     expect(missing.note).toContain("δεν αναιρείται");
 
     const folder = removalConfirm({ scope: "folder", root_key: "k", path: "/Users/me/Downloads" }, { count: 214, returning: 0, lost: NOTHING });
-    expect(folder.text).toStartWith("Θα αφαιρεθούν 214 κομμάτια του ανενεργού φακέλου «/Users/me/Downloads».");
+    expect(folder.text).toStartWith("Θα αφαιρεθούν 214 κομμάτια του φακέλου «/Users/me/Downloads», που δεν χρησιμοποιείται πια.");
     expect(folder.text).toContain("κανένα αρχείο ήχου δεν σβήνεται");
 
     const one = removalConfirm({ scope: "tracks", track_ids: [7], name: "Astrix – Deep Jungle Walk" }, { count: 1, returning: 0, lost: NOTHING });

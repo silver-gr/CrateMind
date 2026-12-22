@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import sys
 import threading
 import uuid
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -61,12 +63,59 @@ def restart_needed(patch: dict) -> bool:
     return "library_roots" in patch
 
 
+def _below(path: str, root) -> bool:
+    """Whether a stored path lies in this music folder (`root` is a LibraryRootMapping)."""
+    from ..services.library_paths import _logical
+    try:
+        return _logical(path, root.logical_flavor).is_relative_to(_logical(root.logical_prefix, root.logical_flavor))
+    except ValueError:
+        return False
+
+
+def _scanned(value: dict) -> dict[str, list[str]]:
+    """Per music folder, the part of it a scan reads, as this device names it: only for a folder that `scan_roots`
+    narrows (a collection that was brought over from the web app is mapped by its whole drive)."""
+    from ..services.library_paths import _logical, parse_mappings
+    found: dict[str, list[str]] = {}
+    for root in parse_mappings(value) if value.get("scan_roots") else ():
+        prefix = _logical(root.logical_prefix, root.logical_flavor)
+        local = root.local_prefix or root.logical_prefix
+        parts = [str(Path(local).joinpath(*_logical(path, root.logical_flavor).relative_to(prefix).parts))
+                 for path in value.get("scan_roots", []) if _below(path, root)]
+        if parts and parts != [local]:
+            found[root.root_key] = parts
+    return found
+
+
 def view(value: dict) -> dict:
-    """What GET and PATCH /api/desktop/config answer: the folders, and the skips of the folders that are there."""
+    """What GET and PATCH /api/desktop/config answer: the folders, what a scan reads of them where that is less, and
+    the skips of the folders that are there."""
     from ..services import scan_skips
     keys = {entry["root_key"] for entry in value.get("library_roots", []) if isinstance(entry, dict)}
-    return {**{key: value[key] for key in ("version", "revision", "library_roots")},
+    return {**{key: value[key] for key in ("version", "revision", "library_roots")}, "scanned": _scanned(value),
             scan_skips.KEY: scan_skips.lenient(value.get(scan_skips.KEY), keys)}
+
+
+def _forget_roots(value: dict, descriptors: dict[str, dict], catalog: Path) -> None:
+    """Drop from the collection every music folder the patch left out. Only one that holds no track can go: a track
+    would lose the folder that says where its file is. Changes `value` and `descriptors`; writes nothing."""
+    from ..services import scan_skips
+    from ..services.library_paths import LibraryRootMapping
+    kept = {entry["root_key"] for entry in value["library_roots"]}
+    gone = [LibraryRootMapping(**entry) for key, entry in descriptors.items() if key not in kept]
+    if not gone:
+        return
+    with closing(sqlite3.connect(f"{catalog.resolve().as_uri()}?mode=ro", uri=True)) as db:
+        paths = [row[0] for row in db.execute("SELECT absolute_path FROM tracks")]
+    for root in gone:
+        if held := sum(_below(path, root) for path in paths):
+            raise ValueError(f"Ο φάκελος {root.logical_prefix} έχει ακόμη "
+                             + ("1 κομμάτι" if held == 1 else f"{held} κομμάτια") + " στη συλλογή. Αφαίρεσέ τα πρώτα.")
+        descriptors.pop(root.root_key)
+        if "scan_roots" in value:
+            value["scan_roots"] = [path for path in value["scan_roots"] if not _below(path, root)]
+        if isinstance(value.get(scan_skips.KEY), dict):
+            value[scan_skips.KEY] = {key: skips for key, skips in value[scan_skips.KEY].items() if key != root.root_key}
 
 
 def patch_config(root: Path, patch: dict) -> dict:
@@ -94,6 +143,7 @@ def patch_config(root: Path, patch: dict) -> dict:
         dataset = resolve_active_dataset(root)
         state = load_state(dataset.exchange_state_path)
         descriptors = {entry["root_key"]: entry for entry in state["logical_roots"]}
+        _forget_roots(value, descriptors, dataset.catalog_path)
         for entry in value["library_roots"]:
             descriptor = {key: entry[key] for key in ("root_key", "logical_prefix", "logical_flavor")}
             if entry["root_key"] in descriptors and descriptors[entry["root_key"]] != descriptor:
