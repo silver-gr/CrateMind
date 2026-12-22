@@ -1657,3 +1657,131 @@ describe("conductor: the live override and passed anchors", () => {
     c.dispose();
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// A file that ends in silence: the hand-over comes at the sound's end, not at the file's.
+
+describe("conductor: a silent ending", () => {
+  const none = [blend(1, 2, { preset: "none", bars: 0 }), TR[1]];
+  /** A on its 200 s file with the sound gone at `end`, playing from `from` at ctx 10. */
+  function begin(from: number, o: { end?: number | null; transitions?: SetTransition[]; plain?: boolean; deps?: Partial<ConductorDeps> } = {}) {
+    decks.A.media = new FakeMedia("A").start(from);
+    slots = { A: { track: T[0], token: 5, autoPlay: true }, B: { track: T[1], token: 3, autoPlay: false } };
+    const asked: number[] = [];
+    const c = conduct({ ...makeDeps(), soundEnd: id => { asked.push(id); return o.end === undefined ? 190 : o.end; }, ...o.deps });
+    startMixSession({ mode: "set", setId: 7, setTitle: "x", tracks: T, transitions: o.transitions ?? none, startIndex: 0, restore, plain: o.plain });
+    at(10);
+    return { c, asked };
+  }
+  const cut = (s: number): Partial<PlannedWindow> => ({ kind: "cut", outStartS: s, outEndS: s });
+
+  test("«Χωρίς μίξη»: the cut at the sound end arms 8 s before it and really hands over there", async () => {
+    const { asked } = begin(170);
+    expect(new Set(asked)).toEqual(new Set([1]));   // the outgoing track's only
+    expect(getMixSession()).toMatchObject({ status: "playing", transitionAt: 30, window: cut(190) });
+    at(21.9);
+    expect(getMixSession().status).toBe("playing");
+    at(22);
+    expect(getMixSession()).toMatchObject({ status: "armed", transitionAt: 30, window: cut(190), forceCut: false, replans: 0 });
+    expect(writes("B", "playAt")).toEqual([["B", "playAt", 30, 0, 1]]);
+    at(30.01);
+    await flush();
+    at(30.01);
+    expect(getMixSession()).toMatchObject({ status: "playing", index: 1, currentDeck: "B", error: null });
+    expect(decks.A.media.paused).toBe(true);
+    expect(decks.A.media.currentTime).toBeLessThan(191);
+    expect(toasts).toEqual([]);
+  });
+
+  test("an element deck hands over at the sound end too", async () => {
+    const deps = makeDeps();
+    begin(170, { deps: { transport: d => { const t = deps.transport(d); return t && { ...t, onEngine: false, engine: null }; } } });
+    expect(getMixSession()).toMatchObject({ status: "playing", transitionAt: 30, window: cut(190) });
+    at(22);
+    expect(getMixSession()).toMatchObject({ status: "armed", window: cut(190) });
+    at(29.8);
+    await flush();
+    at(29.8);
+    expect(getMixSession()).toMatchObject({ status: "playing", index: 1, currentDeck: "B", error: null });
+    expect(decks.A.media.paused).toBe(true);
+    expect(decks.B.media.paused).toBe(false);
+  });
+
+  test("the default window ends before the silence, with structure timing off and in a plain session", () => {
+    begin(150, { transitions: TR, deps: { structure: () => null } });
+    expect(getMixSession()).toMatchObject({ transitionAt: 32, window: { kind: "mix", outStartS: 172, outEndS: 188, bars: 8 } });
+    settle();
+    clock = 10;
+    begin(150, { plain: true });
+    expect(getMixSession()).toMatchObject({ transitionAt: 40, window: { kind: "mix", outStartS: 180, outEndS: 188, bars: 4 } });
+  });
+
+  test("unknown (still loading, or an older row): today's plan at once, and the sound end as soon as it is there", () => {
+    let known = false;
+    begin(150, { transitions: TR, deps: { soundEnd: () => (known ? 190 : undefined) } });
+    expect(getMixSession()).toMatchObject({ transitionAt: 42, window: { kind: "mix", outStartS: 182 } });
+    known = true;
+    at(11);
+    expect(getMixSession()).toMatchObject({ transitionAt: 32, window: { kind: "mix", outStartS: 172 } });
+    settle();
+    clock = 10;
+    begin(150, { transitions: TR, end: null });
+    expect(getMixSession()).toMatchObject({ transitionAt: 42, window: { kind: "mix", outStartS: 182 } });
+  });
+
+  test("a saved window that ends inside the silent tail and a live override keep their place and bars", () => {
+    begin(150, { transitions: [blend(1, 2, { out_anchor_s: 183, persisted: true }), TR[1]] });
+    expect(getMixSession().window).toMatchObject({ kind: "mix", outStartS: 183, outEndS: 199, bars: 8 });
+    dispatchMix({ ...OV, type: "override", session: getMixSession().id, now: 10, outStartS: 184 });
+    at(10);
+    expect(getMixSession().window).toMatchObject({ kind: "mix", outStartS: 184, outEndS: 184 + 2 * OV.bars, bars: OV.bars });
+  });
+
+  test("a passed saved window cuts at the sound end while that is 1 s ahead, else at the file's end", () => {
+    const passed = [blend(1, 2, { out_anchor_s: 168, persisted: true }), TR[1]];
+    begin(180, { transitions: passed });   // the default window (172) is behind too
+    expect(getMixSession()).toMatchObject({ window: cut(190), transitionAt: 20, replans: 0, forceCut: false });
+    settle();
+    clock = 10;
+    begin(189, { transitions: passed });
+    expect(getMixSession()).toMatchObject({ window: cut(190), transitionAt: 11 });
+    settle();
+    clock = 10;
+    begin(189.1, { transitions: passed });
+    expect(getMixSession()).toMatchObject({ window: cut(200), replans: 0, forceCut: false });
+  });
+
+  test("a playhead inside the silence gets today's plan: «Χωρίς μίξη» still hands over at the file's end", () => {
+    begin(191);
+    expect(getMixSession()).toMatchObject({ window: cut(200), transitionAt: 19, error: null });
+  });
+
+  test("a seek between the default window's end and the sound end cuts at the sound end, without a failed arm", () => {
+    begin(188.5, { transitions: TR });
+    expect(getMixSession()).toMatchObject({ status: "armed", window: cut(190), transitionAt: 11.5, replans: 0, forceCut: false, error: null });
+  });
+
+  test("a next deck that is not ready keeps the file's end as its last chance", () => {
+    decks.B.ready = false;
+    begin(170);
+    expect(getMixSession()).toMatchObject({ transitionAt: 40, window: { ...cut(200), provisional: true } });
+    at(29);
+    expect(getMixSession()).toMatchObject({ status: "loading", forceCut: false, error: null });
+    decks.B.ready = true;
+    at(29);
+    expect(getMixSession()).toMatchObject({ status: "armed", window: cut(190), transitionAt: 30 });
+  });
+
+  test("preview: seeks for the window before the silence", () => {
+    const c = conduct({ ...makeDeps(), soundEnd: () => 190 });
+    decks.A.media = new FakeMedia("A");
+    startSet("preview");
+    at(10);
+    expect(writes("A", "seekTo")).toEqual([["A", "seekTo", 164]]);   // 172 less 4 bars
+    decks.A.media.emit("seeked");
+    decks.A.media.emit("playing");
+    at(10);
+    expect(getMixSession()).toMatchObject({ status: "armed", window: { ...mixWindow, outStartS: 172, outEndS: 188 } });
+    c.dispose();
+  });
+});

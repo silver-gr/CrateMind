@@ -1,6 +1,6 @@
 // Where a transition window sits when it is timed from the tracks' measured structure (pure): the incoming track's first
 // bass lands on the bass swap, and the swap sits on the outgoing phrase line where its bass stops. Times are source seconds.
-import { snapToBar, timeAfterBars, type BeatGrid } from "../beatGrid";
+import { beatPosition, snapToBar, timeAfterBars, timeAtBeat, type BeatGrid } from "../beatGrid";
 import { sectionKinds, type TrackStructure } from "../trackStructure";
 import { BARS_MAX, type EqCurve, type FilterCurve } from "./types";
 
@@ -8,7 +8,15 @@ import { BARS_MAX, type EqCurve, type FilterCurve } from "./types";
 export type LaneStructure = Pick<TrackStructure, "sections"> & { quality?: number };
 
 const EPS = 1e-6;
-const bar = (grid: BeatGrid, t: number) => snapToBar(grid, t, "nearest");
+
+/**
+ * A measured point as the planner times it: on its nearest bar line when it sits a beat or less off it; two beats off,
+ * it keeps its own beat, because there the phrase really starts in the middle of a bar.
+ */
+export function structureLine(grid: BeatGrid, t: number): number {
+  const beat = Math.round(beatPosition(grid, t));
+  return timeAtBeat(grid, beat % 2 === 0 ? beat : 4 * Math.round(beat / 4));
+}
 
 /**
  * The bars after the window start at which the incoming bass is heard. An incoming high-pass opens only at the end,
@@ -29,13 +37,16 @@ export function barsForIntro(k: number, eq: EqCurve, filter: FilterCurve): numbe
 }
 
 /**
- * The bar where the bass first comes in, when an intro precedes it and it is in the track's first half; else null.
+ * The line where the bass first comes in, when an intro precedes it and it is in the track's first half; else null.
  * With a build-up before it, this is the drop: the build-up's bass plays through the lead-in, as an intro would.
  */
 export function bassEntryS(s: LaneStructure, grid: BeatGrid, duration: number): number | null {
   const first = sectionKinds(s.sections).indexOf("main");
   if (first < 1) return null;
-  const t = bar(grid, s.sections[first].start_s);
+  const start = s.sections[first].start_s;
+  // The analysis can count from the bar line two beats from the section's start, where the bass really enters.
+  const counted = phraseBars(grid).find(line => Math.abs(beatPosition(grid, line) - beatPosition(grid, start)) < 2.5);
+  const t = counted ?? structureLine(grid, start);
   return t <= duration / 2 ? t : null;
 }
 
@@ -45,19 +56,20 @@ export function bassStopS(s: LaneStructure): number | null {
   return outro < 0 ? null : s.sections[outro].start_s;
 }
 
-/** The grid's phrase lines, each on its nearest bar line, sorted, without duplicates. */
+/** The grid's phrase lines where the planner puts them (`structureLine`), sorted, without duplicates. */
 export function phraseBars(grid: BeatGrid): number[] {
-  const bars = (grid.phrases ?? []).map(t => bar(grid, t)).sort((a, b) => a - b);
-  return bars.filter((t, i) => i === 0 || t - bars[i - 1] > EPS);
+  const lines = (grid.phrases ?? []).map(t => structureLine(grid, t)).sort((a, b) => a - b);
+  return lines.filter((t, i) => i === 0 || t - lines[i - 1] > EPS);
 }
 
 /**
- * The outgoing window start that puts the swap (`k` bars in) on the latest phrase line at or before the bass stop, in the
- * track's second half, with the whole window inside the track and not before `notBeforeS`; null when no line qualifies.
+ * The outgoing window start that puts the swap (`k` bars in) on the latest phrase line at or before the bass stop (a bass
+ * that stops up to two beats early still ends on its line), in the track's second half, with the whole window inside the
+ * track and not before `notBeforeS`; null when no line qualifies.
  */
 export function structureOutStart(grid: BeatGrid, duration: number, s: LaneStructure, bars: number, k: number, notBeforeS?: number): number | null {
   const stop = bassStopS(s);
-  const limit = stop == null ? Infinity : bar(grid, stop);
+  const limit = stop == null ? Infinity : timeAfterBars(grid, structureLine(grid, stop), 0.5);
   const earliest = Math.max(snapToBar(grid, 0, "up"), notBeforeS ?? -Infinity);
   const lines = phraseBars(grid);
   for (let i = lines.length - 1; i >= 0 && lines[i] >= duration / 2 - EPS; i--) {
@@ -68,10 +80,11 @@ export function structureOutStart(grid: BeatGrid, duration: number, s: LaneStruc
   return null;
 }
 
-/** The incoming start `leadS` before the first bass, on a bar line; null without a bass entry or when it is before today's start. */
+/** The incoming start about `leadS` before the first bass, a whole number of bars before it; null without a bass entry or when it is before today's start. */
 export function structureInStart(grid: BeatGrid, duration: number, s: LaneStructure, leadS: number, todayStartS: number): number | null {
   const entry = bassEntryS(s, grid, duration);
   if (entry == null) return null;
-  const start = bar(grid, entry - leadS);
+  const beat = Math.round(beatPosition(grid, entry));
+  const start = timeAtBeat(grid, beat + 4 * Math.round((beatPosition(grid, entry - leadS) - beat) / 4));
   return start >= todayStartS - EPS ? start : null;
 }

@@ -25,7 +25,8 @@ Method (measured on real tracks, see docs/TRACK_STRUCTURE.md):
    line. A stop of up to six bars between the two belongs to the build-up; before bass that is no build-up it
    stays a break. No count restarts inside a build-up; the entrance at its start is kept.
 8. With the grid's bar line known, an anchor one beat off it moves onto it (only for counting; the
-   sections stay where they were measured). Two beats off stays.
+   sections stay where they were measured). Two beats off, it moves onto the bar line before or after it only
+   where the low end clearly comes in there instead, and only on a bar line that is no guess.
 
 9. Inside the resulting sections, mark persistent changes of midrange, treble and rhythm on the
    bar line. These are detail for the maps and decks. They never restart the count.
@@ -43,11 +44,11 @@ from typing import Optional
 
 import numpy as np
 
-from .beatgrid_detect import FPS, _FRAME0_S, _ONSET_LEAD_S
+from .beatgrid_detect import BAR_LINE_SURE, FPS, _FRAME0_S, _ONSET_LEAD_S
 from .structure_changes import Change, arrange, beat_power
 from .tempo import SAME_TEMPO, positive_bpm
 
-VERSION = 7                      # version 7 stores entrance features alongside the version 6 structure
+VERSION = 8                      # version 8 moves some anchors by two beats onto the bar line and stores where the sound ends
 PHRASE_BEATS = 32                # 8 bars
 MIN_QUALITY = 0.7                # below this the low end does not split into loud and quiet (one bell curve gives 0.64)
 _MIN_BEATS = 64
@@ -73,6 +74,8 @@ _UNDER = 0.3                     # ... or one this far under both (log energy, 0
 _RISES = 0.5                     # ... whose level climbs this much across it, into the drop,
 _STEADY = 0.85                   # ... as a line (the share of the bars' variance the fitted line explains)
 _LONGEST = 128                   # beats: a longer run before a drop is a groove of its own, not a build-up
+_ENTERS = 0.35                   # an anchor two beats off counts from the bar line where the low end rises this share of the gap in one beat ...
+_CLEARER = 1.5                   # ... and this many times as far as at the anchor
 BUILD_UP = "buildup"             # Section.kind of a build-up
 
 
@@ -109,6 +112,7 @@ class Structure:
     phrases: tuple[float, ...]   # seconds: every phrase line, anchors included
     fills: tuple[Fill, ...] = ()  # bass stops under three bars inside a bass section, and the stop inside a build-up
     bpm: Optional[float] = None  # the tempo of the beats it was measured along (set by the caller)
+    sound_end_s: Optional[float] = None  # seconds: where the last audible sound ends; None when unknown (set by the caller)
     entrances: tuple[Entrance, ...] = field(default=(), compare=False)
 
 
@@ -232,6 +236,24 @@ def _drops_without_sub(on: np.ndarray, steady: np.ndarray, bass: np.ndarray, mid
 def _on_bar(a: int, downbeat: int) -> int:
     """Beat `a`, moved onto the bar line when it is one beat off it."""
     return a + {1: -1, 3: 1}.get((a - downbeat) % 4, 0)
+
+
+def _on_entrance(a: int, low: np.ndarray, gap: float, others: set[int]) -> int:
+    """Beat `a`, two beats off the bar line, moved onto the bar line before or after it when the low end comes in
+    there and not at `a`: of the two, the one it rises to more in a single beat, by `_ENTERS` of `gap` or more and
+    `_CLEARER` times its rise at `a`. Most such anchors are genuine mid-bar entrances and stay: on one sample of
+    200 tracks the largest rise was at the anchor in 159 of 267, and on a second this rule moved 28 of 283. Never
+    onto or past one of `others`, and not in the first or last two bars, which were not measured."""
+    if not _MIN_RUN <= a <= len(low) - _MIN_RUN:
+        return a
+
+    def rise(k: int) -> float:
+        return float(low[k] - low[k - 1]) / gap
+
+    to = max((a - 2, a + 2), key=rise)
+    if any(a < x <= to or to <= x < a for x in others):
+        return a
+    return to if rise(to) >= _ENTERS and rise(to) >= _CLEARER * max(rise(a), 0.0) else a
 
 
 def _bars(x: np.ndarray, at: np.ndarray) -> np.ndarray:
@@ -427,22 +449,33 @@ def structure_from_beats(per_beat: np.ndarray, times: np.ndarray, downbeat: Opti
             sections = arrange(sections, times, power, downbeat)
         # One beat off the bar line is the grid's bar line: the count starts on it (a kick roll, a late bass).
         anchors = sorted({_on_bar(a, downbeat) if 0 < a < n - 1 else a for a in anchors})
-    lines = list(range(anchors[0], -1, -PHRASE_BEATS))[::-1]           # the intro, counted back from the first bass
-    for a, nxt in zip(anchors, anchors[1:] + [n + _LATE_LINE]):
-        lines += [k for k in range(a + PHRASE_BEATS, nxt, PHRASE_BEATS) if nxt - k >= _LATE_LINE and k < n]
-        if nxt < n:
-            lines.append(nxt)
+
+    def count(anchors: list[int]) -> list[int]:
+        lines = list(range(anchors[0], -1, -PHRASE_BEATS))[::-1]       # the intro, counted back from the first bass
+        for a, nxt in zip(anchors, anchors[1:] + [n + _LATE_LINE]):
+            lines += [k for k in range(a + PHRASE_BEATS, nxt, PHRASE_BEATS) if nxt - k >= _LATE_LINE and k < n]
+            if nxt < n:
+                lines.append(nxt)
+        return lines
+
+    counted = anchors
+    if downbeat is not None and downbeat_confidence is not None and downbeat_confidence >= BAR_LINE_SURE:
+        counted = list(anchors)
+        for i, a in enumerate(anchors):
+            if (a - downbeat) % 4 == 2:
+                counted[i] = _on_entrance(a, low, gap, set(counted) - {a})
     structure = Structure(
         quality=round(quality, 3), sections=sections,
-        anchors=tuple(round(float(times[a]), 3) for a in anchors),
-        phrases=tuple(round(float(times[k]), 3) for k in lines),
+        anchors=tuple(round(float(times[a]), 3) for a in counted),
+        phrases=tuple(round(float(times[k]), 3) for k in count(counted)),
         fills=tuple(Fill(start_s=round(float(times[a]), 3), beats=b - a) for a, b in sorted(set(fills))))
     if (downbeat is not None and swing is not None and power is not None
             and grid_confidence is not None and downbeat_confidence is not None):
         from .drop_entrances import mark_entrances
 
+        # The fit was made on anchors two beats off as they were measured: it gets those, so no drop mark changes.
         return mark_entrances(structure, per_beat, times, downbeat, swing, power, grid_confidence, downbeat_confidence,
-                              bounds=bounds, anchors=anchors, phrases=lines, fills=fills)
+                              bounds=bounds, anchors=anchors, phrases=count(anchors), fills=fills)
     return structure
 
 

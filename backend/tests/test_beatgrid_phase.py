@@ -278,6 +278,44 @@ def _bass_frames(beat_s: float, seconds: float, first: float = 0.25) -> np.ndarr
     return np.vstack([np.where(bass, 5.0, 0.5), np.full((7, n_frames), 2.0)])
 
 
+def _audible(until_s: float, tail: float = 0.003, seconds: float = 120.0) -> np.ndarray:
+    """Audio at -0.5 up to `until_s`, then a tail: 0.003 is just under -50 dBFS, 0.0032 just over it."""
+    audio = np.full(round(seconds * bd.SAMPLE_RATE), tail, np.float32)
+    audio[:round(until_s * bd.SAMPLE_RATE)] = -0.5
+    return audio
+
+
+@pytest.mark.parametrize("audio, longest, end", [
+    (_audible(100.04), 1200, 100.1),                  # a silent tail: the end of the 100 ms the last sound falls in
+    (_audible(100.04, tail=0.0032), 1200, 120.0),     # a tail at -50 dBFS is still heard
+    (_audible(119.97, seconds=119.97), 1200, 119.97), # no tail: the end of the audio, not of a frame past it
+    (_audible(0.0), 1200, None),                      # silence
+    (_audible(100.04), 119, None),                    # a decode cut at the longest length: its end was not seen
+])
+def test_the_structure_carries_where_the_last_sound_ends(monkeypatch, audio, longest, end):
+    bands = _bass_frames(0.4, 120.0)
+    monkeypatch.setattr(bd, "MAX_SECONDS", longest)
+    monkeypatch.setattr(aa, "decode_audio", lambda *a, **k: audio)
+    monkeypatch.setattr(bd, "detect_with_bands", lambda audio, hint: (replace(GRID, bpm=150.0), bands))
+    monkeypatch.setattr(bd, "band_energies", lambda audio: bands)
+    _, fresh = aa._grid_for("/a.wav", None, 150.0)
+    reread = aa._structure_for("/a.wav", 150.0, 0.25, None, 0.97, None, 150.0)
+    assert len(fresh.sections) == len(reread.sections) == 4
+    assert fresh.sound_end_s == reread.sound_end_s == end
+
+
+def test_the_end_of_the_sound_is_stored_and_served_only_when_known(client):
+    from app.db import get_engine
+    with Session(get_engine(), expire_on_commit=False) as session:
+        track = Track(absolute_path="/x/tail.mp3", file_name="tail.mp3", duration=120.0)
+        session.add(track); session.commit()
+        url = f"/api/tracks/{track.id}/structure"
+        aa._store_structure(session, track.id, replace(STRUCTURE, sound_end_s=100.1)); session.commit()
+        assert client.get(url).json()["sound_end_s"] == 100.1
+        aa._store_structure(session, track.id, STRUCTURE); session.commit()
+        assert "sound_end_s" not in client.get(url).json()
+
+
 def test_fresh_and_reused_grids_classify_entrances_with_automatic_confidence(db, monkeypatch):
     from app.services import drop_entrances
 

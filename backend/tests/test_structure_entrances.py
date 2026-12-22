@@ -58,7 +58,7 @@ def test_round_trip_keeps_every_candidate_at_full_precision(db, highs, marked):
     beats = _two_entrances(highs)
     structure = ts.structure_from_beats(**beats, grid_confidence=0.8, downbeat_confidence=0.5)
     row = _write_and_read(db, _track_id(db), structure)
-    assert row.version == ts.VERSION == 7
+    assert row.version == ts.VERSION == 8
     if marked:
         assert row.data == V6_DATA
     payload = json.loads(row.entrances)

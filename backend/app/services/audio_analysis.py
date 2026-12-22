@@ -86,6 +86,7 @@ FALLBACK_METHOD = TEMPO_RANGES["psy"].fallback_method  # "ffmpeg+onset-autocorr-
 FALLBACK_EDGE = 1.03  # a fallback value within 3% past a window edge is kept as is
 OCTAVE_TOLERANCE = 0.03  # therapy sections fold only when within 3% of an octave
 ESSENTIA_METHOD = "essentia-rhythmextractor2013-multifeature-v1"
+SOUND_FLOOR = 10 ** (-50 / 20)  # -50 dBFS: a quieter tail counts as silence (_sound_end)
 
 @dataclass
 class AnalysisResult:
@@ -815,14 +816,28 @@ def _beat_times(bpm: float, anchor_s: float, beats: Optional[np.ndarray], second
     return anchor_s + np.arange(max(0, math.ceil((seconds - anchor_s) * bpm / 60.0))) * 60.0 / bpm
 
 
+def _sound_end(audio: np.ndarray) -> Optional[float]:
+    """Seconds where the last audible sound ends: the end of the last 100 ms whose peak reaches `SOUND_FLOOR`.
+    None when nothing does, or when the decode was cut at MAX_SECONDS (the end was not seen)."""
+    rate = beatgrid_detect.SAMPLE_RATE
+    if audio.size > beatgrid_detect.MAX_SECONDS * rate:
+        return None
+    heard = np.abs(audio[::-1]) >= SOUND_FLOOR
+    if not heard.any():
+        return None
+    last, frame = audio.size - 1 - int(np.argmax(heard)), rate // 10
+    return round(min((last // frame + 1) * frame, audio.size) / rate, 3)
+
+
 def _structure_of(bands: Optional[np.ndarray], bpm: Optional[float], anchor_s: Optional[float],
                   beats: Optional[np.ndarray], confidence: Optional[float], seconds: float,
                   downbeat: Optional[int], track_bpm: Optional[float], *,
-                  downbeat_confidence: Optional[float] = None) -> Optional[track_structure.Structure]:
+                  downbeat_confidence: Optional[float] = None,
+                  sound_end_s: Optional[float] = None) -> Optional[track_structure.Structure]:
     """The structure along a grid, only for a grid a deck would be served (confident, with an anchor).
     `downbeat`: a beat list's first downbeat (a steady grid's anchor is one). `track_bpm`: the track's
     resolved BPM; a grid an octave off it is folded onto it first, as the deck folds it, so a phrase
-    is 8 real bars. The structure carries the tempo it was measured at."""
+    is 8 real bars. The structure carries the tempo it was measured at, and `sound_end_s`."""
     if bands is None or not bpm or anchor_s is None or (confidence or 0) < beatgrid_detect.MIN_CONFIDENCE:
         return None
     factor = _structure_factor(bpm, track_bpm, beats is not None)
@@ -830,7 +845,7 @@ def _structure_of(bands: Optional[np.ndarray], bpm: Optional[float], anchor_s: O
                                              0 if beats is None else int(downbeat or 0), factor)
     structure = track_structure.detect_structure(bands, times, down, grid_confidence=confidence,
                                                  downbeat_confidence=downbeat_confidence)
-    return None if structure is None else replace(structure, bpm=round(bpm * factor, 2))
+    return None if structure is None else replace(structure, bpm=round(bpm * factor, 2), sound_end_s=sound_end_s)
 
 
 def _grid_for(path: str, duration: float | None, hint_bpm: float | None, octave_bpm: float | None = None,
@@ -851,7 +866,7 @@ def _grid_for(path: str, duration: float | None, hint_bpm: float | None, octave_
         # The hint folds onto the new grid exactly as the resolved BPM will once the grid is stored.
         return grid, _structure_of(bands, grid.bpm, grid.anchor_s, beats, grid.confidence,
                                    audio.size / beatgrid_detect.SAMPLE_RATE, grid.first_downbeat_index, hint_bpm,
-                                   downbeat_confidence=grid.downbeat_confidence)
+                                   downbeat_confidence=grid.downbeat_confidence, sound_end_s=_sound_end(audio))
     except Exception as exc:  # noqa: BLE001  the grid is good without it
         return grid, exc
 
@@ -864,7 +879,7 @@ def _structure_for(path: str, bpm: float, anchor_s: float, beats: Optional[np.nd
     audio = decode_audio(path, seconds=beatgrid_detect.MAX_SECONDS + 1, lead_in=mp3_timing.lead_in_shift(path))
     return _structure_of(beatgrid_detect.band_energies(audio), bpm, anchor_s, beats, confidence,
                          audio.size / beatgrid_detect.SAMPLE_RATE, downbeat, track_bpm,
-                         downbeat_confidence=downbeat_confidence)
+                         downbeat_confidence=downbeat_confidence, sound_end_s=_sound_end(audio))
 
 
 def _store_grid(session, track_id: int, grid: Optional[beatgrid_detect.GridResult]) -> None:
@@ -912,7 +927,8 @@ def _store_structure(session, track_id: int, structure: Optional[track_structure
     row.data = None if structure is None else json.dumps(
         {"sections": [asdict(section, dict_factory=compact) for section in structure.sections],
          "anchors": list(structure.anchors), "phrases": list(structure.phrases),
-         "fills": [asdict(fill) for fill in structure.fills], "bpm": structure.bpm}, separators=(",", ":"))
+         "fills": [asdict(fill) for fill in structure.fills], "bpm": structure.bpm,
+         **({} if structure.sound_end_s is None else {"sound_end_s": structure.sound_end_s})}, separators=(",", ":"))
     row.entrances = None if structure is None else json.dumps({
         "set": FEATURE_SET,
         "rows": [

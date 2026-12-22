@@ -169,6 +169,53 @@ def test_an_anchor_one_beat_after_the_bar_line_moves_back_and_beat_zero_never_mo
     assert _beat(structure_from_beats(per_beat, times, downbeat=1).anchors, times) == [0, 129]
 
 
+def _entrance(steps: list[tuple[int, float]], moves_from: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Beats whose low end climbs in `steps` of (beat, level from there on) and moves like a kick-bass from beat
+    `moves_from` on; a break from 160 to 192 and bass to the end. The bar line is beat 0."""
+    level, moving = np.full(288, 1.0), np.zeros(288)
+    for beat, to in steps:
+        level[beat:] = to
+    level[160:192] = 1.0
+    moving[moves_from:160] = moving[192:] = 1.0
+    per_beat = np.vstack([level, np.zeros(288), np.tile(2.0 + moving, (6, 1))])     # nothing at 60-120 Hz: the low end is `level`
+    return per_beat, 0.5 + np.arange(288) * BEAT_S, np.vstack([moving, np.zeros(288)])
+
+
+@pytest.mark.parametrize("steps, moves_from, counted", [
+    ([(40, 3.4), (48, 5.0)], 46, 48),     # a kick over a drone from 46, the bass itself on the bar line after it
+    ([(48, 5.0)], 50, 48),                # the low end comes in on the bar line, the kick two beats later
+    ([(50, 5.0)], 50, 50),                # a genuine mid-bar entrance
+    ([(50, 3.2), (52, 5.0)], 50, 50),     # it comes in at the anchor and again at the bar line: not clearly the later one
+    ([(40, 4.0), (48, 5.0)], 46, 46),     # a small step on the bar line is no entrance
+])
+def test_an_anchor_two_beats_off_counts_from_the_bar_line_where_the_low_end_comes_in(steps, moves_from, counted):
+    per_beat, times, swing = _entrance(steps, moves_from)
+    s = structure_from_beats(per_beat, times, 0, swing, downbeat_confidence=0.5)
+    assert _beat(s.anchors, times) == [counted, 192]
+    assert _beat(s.phrases, times)[:3] == [counted - 32, counted, counted + 32]
+    plain = structure_from_beats(per_beat, times, 0, swing)
+    assert _beat(plain.anchors, times) == [moves_from, 192]
+    assert (s.sections, s.fills, s.quality) == (plain.sections, plain.fills, plain.quality)    # only the count moves
+    assert s.sections[1].start_s == round(float(times[moves_from]), 3)
+
+
+@pytest.mark.parametrize("downbeat, confidence", [(0, None), (0, 0.499), (0, np.nan), (None, 1.0)])
+def test_without_a_trusted_bar_line_an_anchor_two_beats_off_stays(downbeat, confidence):
+    per_beat, times, swing = _entrance([(40, 3.4), (48, 5.0)], 46)
+    assert _beat(structure_from_beats(per_beat, times, downbeat, swing, downbeat_confidence=confidence).anchors, times) == [46, 192]
+
+
+def test_the_two_beat_move_never_reaches_another_anchor_or_the_edges():
+    low = np.zeros(40)
+    low[12:] = 1.0
+    assert track_structure._on_entrance(10, low, 1.0, {24}) == 12
+    assert track_structure._on_entrance(10, low, 1.0, {12}) == track_structure._on_entrance(10, low, 1.0, {11}) == 10
+    low[8:] = 1.0
+    assert track_structure._on_entrance(6, low, 1.0, set()) == 6            # the first two bars: not measured
+    low[34:] = 2.0
+    assert track_structure._on_entrance(36, low, 1.0, set()) == 36          # nor the last two
+
+
 def test_detect_structure_keeps_the_bar_line_when_beats_before_the_audio_are_dropped():
     fps = beatgrid_detect.FPS
     beat_times = -0.8 + np.arange(262) * BEAT_S                 # beats 0 and 1 lie before the audio

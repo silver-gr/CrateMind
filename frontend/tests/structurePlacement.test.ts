@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import { eqAt } from "../src/lib/transitions/curves";
-import { barsForIntro, bassEntryS, bassStopS, phraseBars, structureInStart, structureOutStart, swapBar, type LaneStructure } from "../src/lib/transitions/structurePlacement";
+import { barsForIntro, bassEntryS, bassStopS, phraseBars, structureInStart, structureLine, structureOutStart, swapBar, type LaneStructure } from "../src/lib/transitions/structurePlacement";
 import { EQ_CURVES, FILTER_CURVES, type EqCurve } from "../src/lib/transitions/types";
 
 /** 120 BPM: 2 s bars, 16 s phrases. */
@@ -63,6 +63,18 @@ describe("bass entry and stop", () => {
     expect(bassEntryS(built, grid(), 200)).toBe(48);
     expect(bassStopS(built)).toBe(150);
   });
+  test("a first bass two beats inside a bar keeps its beat", () => {
+    expect(bassEntryS(structure([0, false], [33, true], [150, false]), grid(), 200)).toBe(33);
+    expect(bassEntryS(structure([0, false], [33.5, true], [150, false]), grid(), 200)).toBe(34);
+  });
+  test("where the count starts two beats from the section (the analysis moved it), the entry is that phrase line", () => {
+    const late = structure([0, false], [33, true], [150, false]);
+    expect(bassEntryS(late, grid(every16(2, 192)), 200)).toBe(34);
+    expect(bassEntryS(late, grid(every16(0, 192)), 200)).toBe(32);
+    expect(bassEntryS(late, grid(every16(1, 192)), 200)).toBe(33);
+    expect(bassEntryS(late, grid([16, 31, 47]), 200)).toBe(33);   // four beats away is another phrase
+    expect(structureInStart(grid(every16(2, 192)), 200, late, 16, 0)).toBe(18);
+  });
   test("bass from the first beat, or past the track's half: none", () => {
     expect(bassEntryS(structure([0, true], [150, false]), grid(), 200)).toBeNull();
     expect(bassEntryS(structure([0, false], [102, true]), grid(), 200)).toBeNull();
@@ -74,9 +86,24 @@ describe("bass entry and stop", () => {
   });
 });
 
+describe("structureLine", () => {
+  test("a beat or less off the bar line goes to the bar line; two beats off keeps its nearest beat", () => {
+    for (const [t, at] of [[32, 32], [32.2, 32], [32.5, 32], [32.7, 32], [32.8, 33], [33, 33], [33.2, 33], [33.3, 34], [33.5, 34], [33.9, 34], [-1, -1], [-0.5, 0]]) {
+      expect(structureLine(grid(), t)).toBeCloseTo(at, 12);
+    }
+  });
+  test("a list grid keeps its own beat", () => {
+    const times = Array.from({ length: 80 }, (_, i) => i * 0.5 + (i % 3 === 0 ? 0.02 : 0));
+    const list: BeatGrid = { kind: "list", times, downIndex: 2, estimated: false, overridden: false };
+    expect(structureLine(list, times[44] + 0.1)).toBe(times[44]);
+    expect(structureLine(list, times[43])).toBe(times[42]);
+    expect(structureLine(list, times[45])).toBe(times[46]);
+  });
+});
+
 describe("phraseBars", () => {
-  test("each line on its nearest bar (an exact half rounds up), duplicates dropped", () => {
-    expect(phraseBars(grid([16, 32.5, 33, 47, 48.4, 63.9]))).toEqual([16, 32, 34, 48, 64]);
+  test("each line on its nearest bar, or on its own beat two beats off it, duplicates dropped", () => {
+    expect(phraseBars(grid([16, 32.5, 33, 47, 48.4, 63.9]))).toEqual([16, 32, 33, 47, 48, 64]);
     expect(phraseBars(grid())).toEqual([]);
   });
 });
@@ -94,6 +121,17 @@ describe("structureOutStart", () => {
   });
   test("an off-bar phrase line moves to its bar", () => {
     expect(structureOutStart(grid([128.5, 144.5, 160.5]), 200, s, 8, 8)).toBe(144);
+  });
+  test("phrase lines two beats inside the bars: the swap keeps their beat, wherever within half a bar the bass stops", () => {
+    const lines = every16(0, 192).map(t => t + 1);
+    for (const stop of [160, 160.5, 161, 161.5, 162]) {
+      expect(structureOutStart(grid(lines), 200, structure([0, false], [33, true], [stop, false]), 8, 8)).toBe(145);
+    }
+    expect(structureOutStart(grid(lines), 200, structure([0, false], [33, true], [161, false]), 8, 4)).toBe(153);
+  });
+  test("a bass that stops two beats before a phrase line still ends on that line, not a phrase earlier", () => {
+    expect(structureOutStart(grid(every16(0, 192)), 200, structure([0, false], [32, true], [159, false]), 8, 8)).toBe(144);
+    expect(structureOutStart(grid(every16(0, 192)), 200, structure([0, false], [32, true], [158, false]), 8, 8)).toBe(128);
   });
   test("bass that never stops: the latest line whose window fits", () => {
     // Swap at the end: 192 + 0 ≤ 200. Swap at the start of 8 bars: 192 + 16 > 200, so 176.
@@ -122,6 +160,13 @@ describe("structureInStart", () => {
     expect(structureInStart(grid(), 200, s, 16, 0)).toBe(16);
     expect(structureInStart(grid(), 200, s, 8.7, 0)).toBe(24);
     expect(structureInStart(grid(), 200, s, 0, 0)).toBe(32);
+  });
+  test("a bass two beats inside a bar: whole bars before it, so it lands on the swap", () => {
+    const half = structure([0, false], [33, true]);
+    expect(structureInStart(grid(), 200, half, 16, 0)).toBe(17);
+    expect(structureInStart(grid(), 200, half, 8.7, 0)).toBe(25);
+    expect(structureInStart(grid(), 200, half, 0, 0)).toBe(33);
+    expect(structureInStart(grid(), 200, half, 34, 0)).toBeNull();
   });
   test("none when the bass is closer than the lead, or there is no entry", () => {
     expect(structureInStart(grid(), 200, s, 40, 0)).toBeNull();

@@ -14,6 +14,8 @@ export interface LaneInput {
   structure?: LaneStructure | null;
   /** Outgoing lane: a structure window may not start before this (the playhead in a set mix). */
   notBeforeS?: number;
+  /** Outgoing lane: where its last audible sound ends (a file can end in silence); unknown: the file's end. */
+  soundEndS?: number | null;
   /** Incoming lane: whole bars of intro to play before its first bass, when structure timing can place them. */
   introBars?: 16 | 32;
 }
@@ -81,12 +83,22 @@ function inAnchor(inn: LaneInput, grid: BeatGrid | null, params: TransitionParam
   return s >= 0 ? s : snapToBar(grid, entry, "up");
 }
 
+/** Less silence than this after the last sound is no silent ending. */
+const SILENT_TAIL_S = 1;
+/** Where the outgoing sound ends: the file's end unless a silent ending follows it. */
+const soundEnd = (out: LaneInput) => (out.soundEndS != null && out.duration - out.soundEndS >= SILENT_TAIL_S ? out.soundEndS : out.duration);
+/** Where a cut hands over: the file's end or, before a silent ending, the first bar line at or after the sound's end (without a grid the sound's end). */
+export function cutPoint(out: LaneInput): number {
+  const end = soundEnd(out);
+  return out.grid && end < out.duration ? Math.min(snapToBar(out.grid, end, "up"), out.duration) : end;
+}
+
 /** The lane's structure, when its grid carries the phrase lines measured with it. */
 const structureOf = (lane: LaneInput) => (lane.structure && lane.grid?.phrases?.length ? lane.structure : null);
 /** Bars after the window start at which the incoming bass is heard. */
 const swapBarOf = (params: TransitionParams, bars: number) => swapBar(params.eq_curve, params.filter_curve, bars);
 
-/** Outgoing start for `bars`: the saved anchor, else the last exit cue after the midpoint, else the structure's phrase line, else the last bar line that fits the window. */
+/** Outgoing start for `bars`: the saved anchor, else the last exit cue after the midpoint, else the structure's phrase line, else the last bar line that fits the window before the sound's end. */
 function outAnchor(out: LaneInput, grid: BeatGrid, params: TransitionParams, bars: number, reasons: string[]): number {
   if (params.out_anchor_s != null) return clamp(params.out_anchor_s, 0, out.duration);
   const exits = cueTimes(out.cues, "exit").filter(t => t > out.duration / 2);
@@ -100,9 +112,10 @@ function outAnchor(out: LaneInput, grid: BeatGrid, params: TransitionParams, bar
     reasons.push("structure_out");
     return fromStructure;
   }
-  let s = snapToBar(grid, out.duration - barSeconds(grid, out.duration) * (bars + 1), "down");
+  const end = soundEnd(out);
+  let s = snapToBar(grid, end - barSeconds(grid, end) * (bars + 1), "down");
   // Irregular grids: step back a bar at a time (bounded) until the window ends inside the track.
-  for (let i = 0; i < BARS_MAX && s > 0 && timeAfterBars(grid, s, bars) > out.duration + EPS; i++) s = timeAfterBars(grid, s, -1);
+  for (let i = 0; i < BARS_MAX && s > 0 && timeAfterBars(grid, s, bars) > end + EPS; i++) s = timeAfterBars(grid, s, -1);
   return s;
 }
 
@@ -195,16 +208,16 @@ function fitWindow(out: LaneInput, inn: LaneInput, params: TransitionParams): { 
 /** Where the window sits in each track and how many bars fit (0 bars when it does not fit or a grid is missing). */
 export function resolveAnchors(out: LaneInput, inn: LaneInput, params: TransitionParams): { outStartS: number; inStartS: number; bars: number; reasons: string[]; intro?: number } {
   const { fit, inStartS, reasons } = fitWindow(out, inn, params);
-  return fit ? { outStartS: fit.outStartS, inStartS: fit.inStartS, bars: fit.bars, reasons, ...(fit.intro != null && { intro: fit.intro }) } : { outStartS: out.duration, inStartS, bars: 0, reasons };
+  return fit ? { outStartS: fit.outStartS, inStartS: fit.inStartS, bars: fit.bars, reasons, ...(fit.intro != null && { intro: fit.intro }) } : { outStartS: cutPoint(out), inStartS, bars: 0, reasons };
 }
 
 const cutPlan = (out: LaneInput, inStartS: number, reasons: string[]): TransitionPlan => ({
-  kind: "cut", outStartS: out.duration, outEndS: out.duration, inStartS, inEndS: inStartS, windowAudioS: 0, bars: 0,
+  kind: "cut", outStartS: cutPoint(out), outEndS: cutPoint(out), inStartS, inEndS: inStartS, windowAudioS: 0, bars: 0,
   rateIn: null, rampBackBars: 8, loop: null, curves: null, reasons,
 });
 
 /**
- * A mix plan, or a cut at the outgoing track's end when there is nothing to mix: preset «none», an element deck on either
+ * A mix plan, or a cut at the outgoing track's end (`cutPoint`) when there is nothing to mix: preset «none», an element deck on either
  * side, a missing grid (`no_grid`) or no room for even 1 bar (`no_room`).
  */
 export function planTransition(out: LaneInput, inn: LaneInput, params: TransitionParams): TransitionPlan {
