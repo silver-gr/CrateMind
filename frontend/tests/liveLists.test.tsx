@@ -6,14 +6,16 @@ import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, useLocation, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 import { ConnectForm, PullStep, SETUP, SPOTIFY_REDIRECT, WaitingStep, canConnect } from "../src/components/collections/ConnectDialog";
 import { LiveServiceRow } from "../src/components/collections/LiveServiceRow";
 import { api } from "../src/lib/api";
 import { canAccessRoute, parseCapabilities } from "../src/lib/capabilities";
 import {
-  ATTEMPT_STATES, COMPARING, FILTER_LABELS, FOR_SERVICE, LIST_GONE, LIST_STATES, LIVE_SERVICES, LONGEST_WAIT_MS, NO_LIBRARY, POLL_MS,
+  ATTEMPT_STATES, COMPARING, DECISIONS, FILTER_LABELS, FOR_SERVICE, LIST_GONE, LIST_STATES, LIVE_SERVICES, LONGEST_WAIT_MS, NO_LIBRARY, POLL_MS,
   SIGN_IN_ENDS, SIGN_IN_FAILURES, SIGN_IN_WARNING, STATES, WHY_MAYBE, WHY_SURE, attemptEnd, attentionHelp, clockText, itemsQuery, leftOutLine,
-  likelyFile, liveHref, liveParams, readLive, stateButton, stateSentence, useLiveItems, useLiveStatus, useLiveTable, verifiedItems, verifiedLists,
+  likelyFile, liveHref, liveParams, readLive, stateButton, stateSentence, useAnswer, useLiveItems, useLiveStatus, useLiveTable, verifiedItems,
+  verifiedLists,
   verifiedStatus, wakeAt, whatGoes, whenText, whyMaybe, whySure,
   type LiveCounts, type LiveItem, type LiveItems, type LiveListsAnswer, type LiveRun, type LiveStatus, type ServiceStatus,
 } from "../src/lib/liveLists";
@@ -68,6 +70,7 @@ describe("the words are those of the backend's live_shapes.py", () => {
     expect(phrases(block("LIST_STATES"))).toEqual(LIST_STATES);
     expect(phrases(block("WHY_SURE"))).toEqual(WHY_SURE);
     expect(phrases(block("WHY_MAYBE"))).toEqual(WHY_MAYBE);
+    expect(phrases(block("DECISIONS"))).toEqual(DECISIONS);
     expect(phrases(block("COUNTS"))).toMatchObject(FILTER_LABELS);
     expect(phrases(block("COMPARE"))).toEqual({ ready: "", running: COMPARING, other_library: COMPARING, no_library: NO_LIBRARY });
     expect(shapes).toContain(`"list_gone": (404, "${LIST_GONE}")`);
@@ -196,19 +199,24 @@ test("a list that was not read says so instead of zeros, and one without a compa
   expect(plain).toContain('href="/live?list=3"');
 });
 
-test("a ✓ opens the track and says why, a ? shows the likely file and the reason, with no button that does nothing", () => {
-  const have = markup(<ul><ItemRow service="youtube" item={item({ group: "have", why: "imported", file })} /></ul>);
+const itemRow = (service: "youtube" | "spotify", over: Partial<LiveItem>) => markup(<ul><ItemRow service={service} item={item(over)} refresh={() => {}} /></ul>);
+
+test("a ✓ opens the track and says why, a ? shows the likely file, the reason and the two answers", () => {
+  const have = itemRow("youtube", { group: "have", why: "imported", file });
+  expect(have).not.toContain("<button");   // a ✓ of the comparison is not his to take back
   expect(have).toContain('href="/unified?id=local%3A7"');
   expect(have).toContain('data-tip="Από κομμάτι που έχεις εισαγάγει."');
   expect(have).toMatch(/<a href="https:\/\/www\.youtube\.com\/watch\?v=made-up" target="_blank" rel="noreferrer"/);
   expect(whySure({ why: "same_track", file: { ...file, missing: true } })).toBe("Αρχείο σημειωμένο ως απόν στον κατάλογο.");
-  const maybe = markup(<ul><ItemRow service="youtube" item={item({ group: "maybe", why: "other_version", file })} /></ul>);
-  expect(text(maybe)).toBe("Aster - Signal Nightlabel 7:13 Μοιάζει με: ‹Aster – Signal› · 7:11 (στο YouTube 7:13) Ίσως άλλη εκδοχή");
-  expect(maybe).not.toContain("<button");
+  const maybe = itemRow("youtube", { group: "maybe", why: "other_version", file });
+  expect(text(maybe)).toBe("Aster - Signal Nightlabel 7:13 Μοιάζει με: ‹Aster – Signal› · 7:11 (στο YouTube 7:13) Ίσως άλλη εκδοχή Ναι, το ίδιο Όχι");
+  const confirmed = itemRow("youtube", { group: "have", why: "confirmed", file, answered: true });
+  expect(text(confirmed)).toBe("Aster - Signal Nightlabel 7:13 Αναίρεση");
+  expect(confirmed).toContain('data-tip="Το επιβεβαίωσες εσύ."');
   expect(likelyFile(item({ file: { ...file, artist: null, duration_ms: null }, duration_ms: null }), "youtube")).toBe("Μοιάζει με: ‹Signal›");
   for (const why of Object.keys(WHY_MAYBE)) expect(whyMaybe(why)).toMatch(/^[Α-ΩΆΈΉΊΌΎΏ]/);
   // Spotify names the performer first, and an address that is not the service's own opens nothing.
-  const spotify = markup(<ul><ItemRow service="spotify" item={item({ title: "Signal", by: "Aster", url: "javascript:alert(1)" })} /></ul>);
+  const spotify = itemRow("spotify", { title: "Signal", by: "Aster", url: "javascript:alert(1)" });
   expect(text(spotify)).toBe("Aster Signal 7:13");
   expect(spotify).not.toContain("<a ");
 });
@@ -318,15 +326,16 @@ const settle = () => act(async () => { for (let i = 0; i < 20; i += 1) await Pro
 const pass = async (ms: number) => { await act(async () => { jest.advanceTimersByTime(ms); }); await settle(); };
 const fire = async (target: EventTarget, name: string) => { await act(async () => { target.dispatchEvent(new Event(name)); }); await settle(); };
 
-async function mounted<T>(hook: () => T, body: (now: () => T) => Promise<void>, start = "/live") {
+async function mounted<T>(hook: () => T, body: (now: () => T, again: () => Promise<void>) => Promise<void>, start = "/live") {
   let current!: T;
   function Probe() { current = hook(); return null; }
   const container = Object.assign(new EventTarget(), { nodeType: 1, tagName: "DIV", namespaceURI: "http://www.w3.org/1999/xhtml", ownerDocument: doc });
   const root = createRoot(container as unknown as Element);
   try {
-    await act(async () => root.render(<MemoryRouter initialEntries={[start]}><Probe /></MemoryRouter>));
+    const draw = () => act(async () => root.render(<MemoryRouter initialEntries={[start]}><Probe /></MemoryRouter>));
+    await draw();
     await settle();
-    await body(() => current);
+    await body(() => current, draw);
   } finally {
     await act(async () => root.unmount());
   }
@@ -468,6 +477,37 @@ test("a list that is gone says so, and another refusal does not", async () => {
     await settle();
     expect(now().list).toMatchObject({ gone: true, items: null });
   }, "/live?list=9");
+});
+
+/* --- His answers -------------------------------------------------------------------------------------------------------- */
+
+test("an answer: off while it is out, its row at once, then the list's own; a refusal says why and reads again", async () => {
+  const maybe = item({ group: "maybe", why: "other_length", file }), next = { ...file, entity_id: "local:8", title: "Signal II" };
+  let reply!: (row: LiveItem) => void, list = maybe;
+  const asked = spyOn(api, "liveAnswer").mockImplementationOnce(() => new Promise<LiveItem>(resolve => { reply = resolve; }));
+  const refresh = mock(() => {}), told = spyOn(toast, "error").mockReturnValue("");
+  await mounted(() => useAnswer(list, refresh), async (now, again) => {
+    await act(async () => { void now().say("different"); });
+    expect(now()).toMatchObject({ working: true, item: maybe });
+    expect(asked.mock.calls[0]).toEqual([1, "local:7", "different"]);
+    await act(async () => reply({ ...maybe, file: next }));
+    expect(now()).toMatchObject({ working: false, item: { file: next } });   // the next likely file, before the list is read
+    expect(refresh).toHaveBeenCalledTimes(1);
+    asked.mockResolvedValueOnce({ ...maybe, group: "have", why: "confirmed", file: next, answered: true });
+    await act(async () => now().say("same"));
+    expect(asked.mock.calls[1]).toEqual([1, "local:8", "same"]);
+    expect(now().item.answered).toBe(true);
+    list = item({ group: "not_found" });   // the list has been read again: it is what stands
+    await again();
+    expect(now().item).toBe(list);
+    list = { ...maybe };
+    await again();
+    asked.mockRejectedValueOnce(new Error("Αυτό το κομμάτι δεν υπάρχει πια στη λίστα."));
+    await act(async () => now().say("same"));
+    expect(now()).toMatchObject({ working: false, item: maybe });   // as the list had it
+    expect(told).toHaveBeenCalledWith("Αυτό το κομμάτι δεν υπάρχει πια στη λίστα.");
+    expect(refresh).toHaveBeenCalledTimes(3);
+  });
 });
 
 /* --- Where it shows ---------------------------------------------------------------------------------------------------- */

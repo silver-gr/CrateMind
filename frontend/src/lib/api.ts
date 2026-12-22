@@ -12,7 +12,7 @@ import type { BackupsOverview, RestoreRequested } from "./backups";
 import {
   checkForm, type FileService, type ImportCheck, type ImportPreview, type ImportReport, type ImportRunning, type LikesSnapshot, type StreamingAccount,
 } from "./fileImport";
-import type { ConnectStarted, LiveAttempt, LiveItems, LiveListsAnswer, LiveService, LiveStatus } from "./liveLists";
+import type { ConnectStarted, LiveAttempt, LiveDecision, LiveItem, LiveItems, LiveListsAnswer, LiveService, LiveStatus } from "./liveLists";
 import type { Places } from "./wherePlaces";
 import type { ExportFolder, ExportFolderChoice } from "./exportFolder";
 import type { SimilarSoundResult } from "./similarSound";
@@ -740,6 +740,9 @@ export const api = {
   liveDisconnect: (service: LiveService) => req<object>(`/streaming/live/${service}/disconnect`, { method: "POST" }),
   liveLists: (signal?: AbortSignal) => req<LiveListsAnswer>("/streaming/live/lists", { signal }),
   liveItems: (query: string, signal?: AbortSignal) => req<LiveItems>(`/streaming/live/items?${query}`, { signal }),
+  /** The track's new row, matched again with his answer. */
+  liveAnswer: (item: number, entity_id: string, decision: LiveDecision) =>
+    req<LiveItem>("/streaming/live/answers", { method: "POST", body: JSON.stringify({ item, entity_id, decision }) }),
   // «Εισαγωγή αρχείου…» of «Πηγές» (backend api/streaming_sync.py): the accounts, the older Likes lists an import may
   // supersede, a check that writes nothing (its preview lives 15 minutes, once) and the apply, which answers 202 while
   // a large import still runs; its state is then asked for (waitForImport in lib/fileImport.ts).

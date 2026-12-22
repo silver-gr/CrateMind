@@ -495,18 +495,42 @@ def test_a_list_or_an_item_that_is_gone_says_so(rig):
         ('list_gone', lambda: rig.fill(playlist + 1, ok(1))),
         ('list_gone', lambda: rig.store.list_unreadable('youtube', rig.conn, playlist + 1)),
         ('item_gone', lambda: rig.store.save_answer('youtube', rig.conn, KEY, second['id'], A, 'same', FILE)),
-        ('item_gone', lambda: rig.store.replace_link(second['id'] + 1, None))]
+        ('item_gone', lambda: rig.store.replace_link(second['id'] + 1, None, 1))]
     for code, call in calls:
         with pytest.raises(Refused) as refused:
             call()
         assert refused.value.code == code
     assert rig.count('items') == 2 and rig.count('answers') == 0
     link = {'item_id': first['id'], 'entity_id': A, 'sure': False, 'why': 'other_length', 'delta': 3.0}
-    rig.store.replace_link(first['id'], link)
-    rig.store.replace_link(first['id'], {**link, 'entity_id': B})
+    rig.store.replace_link(first['id'], link, 1)
+    rig.store.replace_link(first['id'], {**link, 'entity_id': B}, 1)
     assert rig.rows('SELECT entity_id, sure, delta FROM links') == [(B, 0, 3.0)]
-    rig.store.replace_link(first['id'], None)
+    rig.store.replace_link(first['id'], None, 1)
     assert rig.count('links') == 0
+
+
+def test_a_comparison_stays_the_current_one_over_one_answer_alone(rig):
+    rig.fill(*rig.lists('One'), ok(1))
+    item = rig.store.items()[0]['id']
+
+    def answered(others=0, clear=False):
+        """Whether the comparison made just before the answer is still the current one after it."""
+        over = rig.store.comparison()['revision']
+        assert rig.store.publish([], over, 'stamp')
+        for _ in range(others):   # what else moved while the item was matched
+            rig.store.change('youtube', rig.conn, {'last_result': 'done'})
+        rig.store.save_answer('youtube', rig.conn, KEY, item, B if clear else A, 'clear' if clear else 'same', FILE)
+        rig.store.replace_link(item, None, over)
+        seen = rig.store.comparison()
+        return seen['compared'] == seen['revision']
+
+    assert answered() and answered(clear=True) and not answered(others=1)
+    # An old comparison is not made a current one.
+    rig.store.change('youtube', rig.conn, {'last_result': 'done'})
+    over = rig.store.comparison()['revision']
+    rig.store.save_answer('youtube', rig.conn, KEY, item, A, 'different', FILE)
+    rig.store.replace_link(item, None, over)
+    assert rig.store.comparison()['compared'] < over
 
 
 def test_another_account_and_a_disconnect_leave_nothing(rig):

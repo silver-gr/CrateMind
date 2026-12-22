@@ -139,13 +139,14 @@ def begin(app, service):
 
 
 def use_everything(app):
-    """Both services in every manner, and every kind of refused request with the word in it."""
+    """Both services in every manner, his answers among them, and every kind of refused request with the word in it."""
     for use in (connect_and_pull, fail):
         for number, service in enumerate(SERVICES):
             use(app, service, app.services[service], number)
         app.clock.now += 21 * 86400 if use is connect_and_pull else 0   # everything is read again
     paths = [(f"/{service}/pull", body) for service in SERVICES for body in ({"likes": WORD}, {})]
-    for path, body in (("/connect", {"service": WORD, "client_id": WORD, "client_secret": HIDDEN, "consent": True}), ("/connect", {"client_secret": [HIDDEN]}),
+    refused = [("/answers", {"item": WORD, "entity_id": WORD, "decision": WORD}), ("/answers", {"item": 1, "entity_id": WORD, "decision": "same"})]
+    for path, body in (*refused, ("/connect", {"service": WORD, "client_id": WORD, "client_secret": HIDDEN, "consent": True}), ("/connect", {"client_secret": [HIDDEN]}),
                        *paths, (f"/{WORD}/pull", {}), (f"/{WORD}/disconnect", {}), ("/stop", {"run": [WORD]})):
         assert app.client.post("/api/streaming/live" + path, json=body).status_code >= 400
     assert app.client.post("/api/streaming/live/connect", content=f'{{"{HIDDEN}').status_code == 422
@@ -170,6 +171,15 @@ def connect_and_pull(app, service, fake, number):
     everything = app.get("/lists")["services"][number]["all"]
     assert (everything["total"], everything["have"], everything["not_found"]) == (4, 3, 1)   # so there is something to leak
     assert app.get("/items", service=service, q=WORD)["total"] == 4
+    # He answers about two tracks, and a password store that is not there refuses the first try.
+    items = {item["duration_ms"]: item for item in app.get("/items", service=service)["items"]}
+    for seconds, entity, decision in ((434, "local:1", "same"), (200, "local:2", "different")):
+        said = {"item": items[seconds * 1000]["item"], "entity_id": entity, "decision": decision}
+        app.vault.refuse = {"get"}
+        assert app.post("/answers", said, 409)["code"] == "store_unavailable"
+        app.vault.refuse = set()
+        assert WORD in json.dumps(app.post("/answers", said, 200))
+    assert app.vault.names().count(f"{service}/answers") == 1
 
 
 def fail(app, service, fake, number):

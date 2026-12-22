@@ -847,6 +847,7 @@ DESKTOP_ONLY_ROUTES = [{
     ("POST", "/{service}/disconnect", "test_live_routes.py::test_stop_works_during_an_activation"),
     ("GET", "/lists", "test_live_routes.py::test_numbers_are_null_without_a_comparison"),
     ("GET", "/items", "test_live_routes.py::test_filters_search_and_pages"),
+    ("POST", "/answers", "test_live_answers.py::test_yes_no_a_second_no_and_undo"),
 )]
 # Separately authorized changes to a captured route's desktop disposition. They
 # are applied to copies by effective_routes(); the historical capture keeps its

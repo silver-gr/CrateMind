@@ -21,7 +21,7 @@ from fastapi.routing import APIRoute
 
 from ..services.streaming_sync import live_run, live_store, live_view
 from ..services.streaming_sync.live_run import Refusal
-from ..services.streaming_sync.live_shapes import REFUSALS, SERVICES, SIGN_IN_FAILURES
+from ..services.streaming_sync.live_shapes import DECISIONS, REFUSALS, SERVICES, SIGN_IN_FAILURES
 
 logger = logging.getLogger(__name__)
 MAX_BODY = 16 * 1024
@@ -157,6 +157,15 @@ def disconnect(service: str):
 @router.get("/lists")
 def lists():
     return live_view.lists(_live())
+
+
+@router.post("/answers")
+def answer(body: dict = Depends(_body)):
+    item, entity_id, decision, live = body.get("item"), _field(body, "entity_id"), _field(body, "decision"), _live()
+    if type(item) is not int or item.bit_length() > 63 or decision not in DECISIONS:
+        raise Refusal("incomplete")
+    live.answer(item, entity_id, decision)
+    return live_view.item(live, item)
 
 
 def _number(text: str | None) -> int | None:

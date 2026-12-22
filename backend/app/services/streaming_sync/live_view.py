@@ -23,6 +23,7 @@ PAGE = 100
 FILTERS = tuple(COUNTS)[:4]            # total, have, maybe, not_found
 GROUPS = FILTERS[1:]                   # they never overlap and add up to `total`
 _LIST = ("id", "service", "kind", "name", "url", "state", "read_at")
+_ENTRY = "entry_id, item_id, state, kind, music, title, artist, uploader, duration_ms, url"
 
 
 # --- The connections --------------------------------------------------------------------------------------------------
@@ -130,6 +131,10 @@ def _count(counts: dict, shown: Shown, item: int) -> None:
         counts[found.group if found else "not_found"] += 1
 
 
+def _group(shown: Shown, found: Match | None) -> str | None:
+    return (found.group if found else "not_found") if shown.match else None
+
+
 def _only_liked(row) -> bool:
     """A Like that is no music. In a playlist the same video is an entry like any other."""
     return row["kind"] == "likes" and row["music"] == 0
@@ -186,8 +191,7 @@ def items(live: Live, list_id: int | None, service: str, chosen: str, q: str, of
             raise Refusal("list_gone")
         where = "list_id" if list_id is not None else "service"
         entries = [dict(row) for row in db.execute(
-            "SELECT entry_id, item_id, state, kind, music, title, artist, uploader, duration_ms, url FROM visible_entries "
-            f"WHERE {where} = ? ORDER BY list_id, position", (value,))]
+            f"SELECT {_ENTRY} FROM visible_entries WHERE {where} = ? ORDER BY list_id, position", (value,))]
     shown = _shown(live, store)
     counts, rows, words = _counts(shown), [], fold_text(q).split()
     if list_id is None:
@@ -208,18 +212,34 @@ def items(live: Live, list_id: int | None, service: str, chosen: str, q: str, of
             continue
         _count(counts, shown, entry["item_id"])
         found = shown.match and shown.match(entry["item_id"])
-        group = (found.group if found else "not_found") if shown.match else None
+        group = _group(shown, found)
         if chosen in ("total", group):
             rows.append((entry, group, found))
     offset = min(offset, (len(rows) - 1) // PAGE * PAGE) if rows else 0
     page = rows[offset:offset + PAGE]
-    names = _names(shown, {found.entity_id for _, _, found in page if found})
     return {"compare": shown.compare, "list": head[0] if list_id is not None else None, "counts": counts, "total": len(rows),
-            "offset": offset, "limit": PAGE, "items": [{
-                "entry": entry["entry_id"] if list_id is not None else None, "item": entry["item_id"], "title": entry["title"],
-                "by": entry["artist"] or entry["uploader"], "duration_ms": entry["duration_ms"], "url": entry["url"],
-                "group": group, "why": found.why if found else None, "file": names[found.entity_id] if found else None,
-                "answered": bool(found and found.answered)} for entry, group, found in page]}
+            "offset": offset, "limit": PAGE, "items": _rows(shown, page, list_id is not None)}
+
+
+def item(live: Live, item_id: int) -> dict:
+    """One track's row, as `items` gives it for a whole service: the answer to his answer."""
+    store = live.store()
+    with store.reading() as db:
+        entry = db.execute(f"SELECT {_ENTRY} FROM visible_entries WHERE item_id = ? AND state = 'ok'", (item_id,)).fetchone()
+    if entry is None:
+        raise Refusal("item_gone")
+    shown = _shown(live, store)
+    found = shown.match and shown.match(item_id)
+    return _rows(shown, [(entry, _group(shown, found), found)], False)[0]
+
+
+def _rows(shown: Shown, page: list, of_a_list: bool) -> list[dict]:
+    names = _names(shown, {found.entity_id for _, _, found in page if found})
+    return [{
+        "entry": entry["entry_id"] if of_a_list else None, "item": entry["item_id"], "title": entry["title"],
+        "by": entry["artist"] or entry["uploader"], "duration_ms": entry["duration_ms"], "url": entry["url"],
+        "group": group, "why": found.why if found else None, "file": names[found.entity_id] if found else None,
+        "answered": bool(found and found.answered)} for entry, group, found in page]
 
 
 def _each_once(entries: list[dict]) -> list[dict]:

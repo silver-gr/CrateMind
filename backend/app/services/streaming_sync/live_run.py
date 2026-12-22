@@ -404,6 +404,34 @@ class Live:
             if library_stamp.identity_stamp() == stamp and store.publish(links, seen, json.dumps(stamp)):
                 return
 
+    # His answers.
+
+    def answer(self, item_id: int, entity_id: str, decision: str) -> None:
+        """«Ναι», «Όχι» or «Αναίρεση» for one track and one file, and that track matched again before this returns, so
+        that its row has the next likely file, or the ✓ that a refusal of the other of two leaves. Nothing is written
+        when the track, the file or the password store is not there."""
+        store = self.store()
+        rows = store.connections() if store else {}   # before anything else: another sign-in from here on refuses the answer
+        items = store.items(item_id) if store else []
+        service = items[0]["key"].split(":", 1)[0] if items else ""
+        if service not in rows:
+            raise Refusal("item_gone")
+        with library() as db:
+            records, files = snapshot(db), current_files(db)
+        if entity_id not in files:
+            raise Refusal("file_gone")
+        conn = rows[service]["conn"]
+        try:
+            key = self.signins.answers_key(service, conn, create=decision != "clear")
+        except oauth.Refused as refused:
+            raise Refusal("not_connected" if refused.reason == "stopped" else refused.reason) from None
+        over = store.comparison()["revision"]
+        store.save_answer(service, conn, key or b"", item_id, entity_id, decision, files[entity_id])
+        links = live_match.match(items, records, store.answers(files, item_id))
+        if links and links[0]["why"] == "similar_title":   # its file may be closer to another entry, as only all of them tell
+            links = live_match.match(store.items(), records, store.answers(files))
+        store.replace_link(item_id, next((link for link in links if link["item_id"] == item_id), None), over)
+
     @staticmethod
     def _tie(store: LiveStore) -> None:
         """Answers that outlived their item, for the items that are here again. Without the password store they wait."""
