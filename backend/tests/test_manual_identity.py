@@ -39,6 +39,7 @@ def test_rejection_and_stale_guards():
     db.rollback()
 
 
+@pytest.mark.usefixtures("db")   # retire() reads the catalog's audit log: it needs the tables, whatever ran before
 def test_whole_component_guards_and_no_autoretirement():
     db,a,b=prepared()
     x=entity('soundcloud:tracks:x','soundcloud',title='Song (Live)');put(db,x)
