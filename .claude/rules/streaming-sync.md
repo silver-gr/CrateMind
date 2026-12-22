@@ -36,3 +36,5 @@ The owner, 2026-12-20: "SoundCloud sync, YouTube Music and Spotify. two way libr
 - **The file import (slices 3, 3b and 3c: accounts, the readers, the writer, matching, continuing an older account)** is in [streaming-file-import](streaming-file-import.md), and its dialog in [streaming-import-dialog](streaming-import-dialog.md).
 
 - **«Πού το έχω» (slice 3d, 2026-12-21: one row per track, a mark per place)** is in [where-places](where-places.md).
+
+- **The live connections** (reading his YouTube and Spotify lists with his own developer app and comparing them with the library; desktop only, since 2026-12-22) are in [live-connections](live-connections.md).

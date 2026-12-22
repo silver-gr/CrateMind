@@ -1,6 +1,9 @@
 ---
 paths:
-  - "backend/app/services/streaming_sync/**"
+  - "backend/app/services/streaming_sync/accounts.py"
+  - "backend/app/services/streaming_sync/readers.py"
+  - "backend/app/services/streaming_sync/ingest.py"
+  - "backend/app/services/streaming_sync/imports.py"
   - "backend/app/api/streaming_sync.py"
   - "backend/tests/test_streaming_file_import.py"
   - "backend/tests/test_streaming_continue.py"
