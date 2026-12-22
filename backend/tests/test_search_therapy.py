@@ -128,6 +128,8 @@ def test_frozen_self_test_covers_json_each_and_fold():
     payload = json.loads(result.stdout.strip().splitlines()[-1])
     assert payload["json_each"] == 2
     assert payload["fold"] == "μανοσ"
+    # The password store of the live connections (none on Linux, where they do not exist).
+    assert payload["password_store"] == {"darwin": "keyring.backends.macOS", "win32": "keyring.backends.Windows"}.get(sys.platform)
 
 
 # --- valence, vocabulary tokens and folder (Task 6) ---------------------------

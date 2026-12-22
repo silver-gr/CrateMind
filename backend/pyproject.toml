@@ -13,6 +13,8 @@ dependencies = [
     "mutagen>=1.48.1",
     "python-multipart>=0.0.32",
     "numpy>=2.4",
+    # The system's password store, only where the desktop app runs: on Linux it would pull in cryptography.
+    "keyring>=25.7; sys_platform == 'darwin' or sys_platform == 'win32'",
 ]
 
 [dependency-groups]

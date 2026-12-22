@@ -65,6 +65,29 @@ def _keynet_off(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _live_connections_stay_inside(monkeypatch):
+    """No test of the live connections reaches a service or this computer's password store: their one way out to each
+    refuses, and the test fails even when the code under it swallowed the refusal or ran on a thread. A test that needs
+    one puts its own fake there (tests/test_live_http.py `Wire`, tests/test_live_keychain.py `Vault`). Servers a test
+    opens on 127.0.0.1 are not touched."""
+    from app.services.streaming_sync import keychain, live_http
+
+    asked = []
+
+    def refuse(what):
+        def refused(*_args, **_kwargs):
+            asked.append(what)
+            raise RuntimeError(f"a test asked for {what}")
+        return refused
+
+    monkeypatch.setattr(live_http, "_open", refuse("a live service"))
+    monkeypatch.setattr(keychain, "backend", refuse("the system's password store"))
+    yield
+    if asked:
+        pytest.fail(f"a test asked for {', '.join(sorted(set(asked)))}")
+
+
+@pytest.fixture(autouse=True)
 def _background_work_ends_with_its_test():
     """The app's background work (job threads, the analysis child and the thread that waits for it, the
     «Καθαρά ονόματα» queue) runs on daemon threads that end with the app's process. Here every test shares

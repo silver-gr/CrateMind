@@ -124,6 +124,9 @@ def self_test() -> int:
         fold = fold_text("Μάνος")
         if json_each != 2 or fold != "μανοσ":
             raise RuntimeError("SQLite json_each or text folding is unavailable")
+        # The live connections' password store: its backend and the system library behind it load; nothing is read.
+        from ..services.streaming_sync import keychain
+        password_store = type(keychain.backend()).__module__ if keychain.supported() else None
         forbidden = [name for name in ("scipy", "librosa", "essentia", "app.services.audio_analysis") if name in sys.modules]
         if forbidden:
             raise RuntimeError("Unexpected analysis dependencies")
@@ -142,7 +145,7 @@ def self_test() -> int:
                 f"{probe.get('child_log_tail', '')}" for probe in failed))
         print(json.dumps({"ok": True, "sqlite": sqlite3.sqlite_version,
                           "schema": load_schema_contract()["fingerprint"], "forbidden_imports": forbidden,
-                          "json_each": json_each, "fold": fold, "analysis": analysis,
+                          "json_each": json_each, "fold": fold, "password_store": password_store, "analysis": analysis,
                           "analysis_therapy": next(probe["result"]["therapy"] for probe in probes
                                                    if probe["name"] == "spawn-analysis"),
                           "spawn_probes": probes, "executable": sys.executable,
