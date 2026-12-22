@@ -1,8 +1,10 @@
 import { cn } from "../lib/cn";
-import { Clock, Gauge, KeyRound, ListMusic } from "../lib/icons";
+import { listQuality } from "../lib/fileQuality";
+import { Clock, FileAudio, Gauge, KeyRound, ListMusic } from "../lib/icons";
 import { formatSetDuration } from "../lib/setDuration";
 import { formatSetBpmRange, setKeyStats } from "../lib/setStats";
 import type { SetAnalysis, SetTrackRow } from "../lib/types";
+import { Tip } from "./ui/tooltip";
 
 /** The same four readings feed the Library's line and Set Builder's tiles. */
 export function setStats(analysis: SetAnalysis, rows: readonly SetTrackRow[]) {
@@ -20,6 +22,7 @@ export default function SetStatsLine({ analysis, rows, className }: {
   className?: string;
 }) {
   const { tracks, duration, bpm, keys } = setStats(analysis, rows);
+  const files = listQuality(rows.map(row => row.track));
   return (
     <div data-set-stats-line className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs tabular-nums text-cm-muted", className)}>
       {[tracks, duration, bpm, keys].map(({ icon: Icon, label, value }) => (
@@ -30,6 +33,14 @@ export default function SetStatsLine({ analysis, rows, className }: {
           {label === "BPM" && value !== "—" && <>{" "}<span className="text-cm-muted">BPM</span></>}
         </span>
       ))}
+      {files && (
+        <Tip text={files.text}>
+          <span role="group" aria-label={files.text} data-set-quality={files.suspect} className="inline-flex items-center gap-1 whitespace-nowrap">
+            <FileAudio aria-hidden="true" className="size-3.5 shrink-0 text-cm-amber" />
+            <span className="font-semibold text-cm-amber">{files.suspect}</span>
+          </span>
+        </Tip>
+      )}
     </div>
   );
 }

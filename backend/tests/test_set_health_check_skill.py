@@ -108,10 +108,10 @@ def collection(tmp_path: Path, ext: str) -> tuple[Path, Path]:
     (root / "active.json").write_text(json.dumps({"version": 1, "generation": "g1", "catalog": "catalog.sqlite"}))
     db = sqlite3.connect(generation / "catalog.sqlite")
     db.execute("CREATE TABLE tracks (id INTEGER, absolute_path TEXT, artist TEXT, title TEXT, loudness_lufs REAL, "
-               "loudness_peak_db REAL, bpm_grid REAL, quality TEXT, quality_cutoff_hz INTEGER)")
+               "loudness_peak_db REAL, bpm_grid REAL, quality TEXT, quality_cutoff_hz INTEGER, quality_before_change TEXT)")
     db.execute("CREATE TABLE play_events (track_id INTEGER, deck TEXT, played_at TEXT, ended_at TEXT, played_seconds REAL)")
-    for i, (name, a, b) in enumerate((("one", 3, 43), ("two", 58, 98)), 1):
-        db.execute("INSERT INTO tracks VALUES (?,?,?,?,-12,-3,180,'ok',20000)", (i, str(tmp_path / f"{name}.wav"), "Synthetic", name))
+    for i, (name, a, b, *quality) in enumerate((("one", 3, 43, "ok", 20000, None), ("two", 58, 98, None, None, "transcode")), 1):
+        db.execute("INSERT INTO tracks VALUES (?,?,?,?,-12,-3,180,?,?,?)", (i, str(tmp_path / f"{name}.wav"), "Synthetic", name, *quality))
         at = [(START + timedelta(seconds=s)).strftime("%Y-%m-%d %H:%M:%S.%f") for s in (a, b)]
         db.execute("INSERT INTO play_events VALUES (?,?,?,?,?)", (i, "AB"[i - 1], *at, b - a))
     db.commit()
@@ -143,6 +143,9 @@ def test_the_whole_check(tmp_path, ext):
     assert re.search(r"\| 1 \| 0:03 \| A \| Synthetic - one \|.*\| [+-]0\.[01] \|", done.stdout)
     assert re.search(r"\| 2 \| 0:58 \| B \| Synthetic - two \|.*\| -3\.[01] \|", done.stdout)
     assert "UNKNOWN causes" in done.stdout  # no mix log
+    # A file nobody measured is never passed over in silence (2026-12-22: 15 of 19 files were).
+    assert re.search(r"Synthetic - two \|.*file quality UNKNOWN \(the file changed since; it was transcode\)", done.stdout)
+    assert not re.search(r"Synthetic - one \|.*file quality", done.stdout)
     assert {p for p in tmp_path.rglob("*") if p.is_file()} == set(before)
 
     # Both ends go, the dead air stays.

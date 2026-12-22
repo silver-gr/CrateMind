@@ -36,6 +36,7 @@ It takes the newest recording of ten minutes or more from CrateMind's export fol
 | Correlation | median over 0.5 | minutes below zero: parts vanish on a mono system |
 | Silence | «in the file too» is music | «NOT in the source file», or dead air inside the set |
 | File vs mix | 0.0 | the same offset on every track of a deck: a knob or the crossfader sat off its place all night |
+| File quality, in the notes | no note | how many of the files are flagged, not only which; `UNKNOWN` is a file not measured since it changed, with what it was before |
 | Hand-overs that sank | none | each one: when, how long, automatic or by hand, and which control did it |
 
 `UNKNOWN` means it was not measured. Report it as that, never as passed. The causes come from «Καταγραφή μίξης»; when it

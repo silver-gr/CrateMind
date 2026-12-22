@@ -11,7 +11,8 @@ import { SetClockPanel } from "./SetClockPanel";
 import { setClock, withPlan } from "../lib/setClock";
 import { bandOf } from "../lib/tasteProfile";
 import { getPref, setPref, type Prefs, type SetClockPlan } from "../lib/prefs";
-import type { AppIcon as LucideIcon } from "../lib/icons";
+import { listQuality } from "../lib/fileQuality";
+import { FileAudio, type AppIcon as LucideIcon } from "../lib/icons";
 import type { SetAnalysis, SetTrackRow } from "../lib/types";
 
 function Stat({ label, value, icon: Icon }: { label: string; value: string | number; icon: LucideIcon }) {
@@ -44,6 +45,7 @@ export default function SetInfoCards({ setId, loadedSetId, rows, analysis, libra
 }) {
   const clockRows = loadedSetId === setId ? rows : NO_ROWS;
   const stats = analysis && showStatTiles ? setStats(analysis, clockRows) : null;
+  const files = listQuality(rows.map(row => row.track));
   const clock = clockPlan ? setClock(clockRows.map(row => row.track.duration), clockPlan) : null;
   return (
     <>
@@ -88,6 +90,12 @@ export default function SetInfoCards({ setId, loadedSetId, rows, analysis, libra
               <Stat {...stats.bpm} />
               <Stat {...stats.keys} />
             </div>
+          )}
+          {files && (
+            <p data-set-quality={files.suspect} className="mt-2.5 flex items-start gap-2 text-xs text-cm-amber">
+              <FileAudio aria-hidden="true" className="size-4 shrink-0" />
+              <span className="min-w-0 flex-1">{files.text}</span>
+            </p>
           )}
 
           <SetKeyPath key={setId} rows={rows} disabled={savingOrder}

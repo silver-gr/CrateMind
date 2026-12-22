@@ -21,6 +21,8 @@ import type { NoteEdit } from "../lib/transitionNote";
 import { carryRowKeys } from "../lib/setTimelineKeys";
 import PairNoteField from "./PairNoteField";
 import PairPills from "./PairPills";
+import { FileQualityMark } from "./FileQualityMark";
+import { suspectQuality } from "../lib/fileQuality";
 import { flagChips, stretchChip } from "../lib/transitions/copy";
 import { keyClashBars } from "../lib/transitions/flags";
 import { STRETCH_WARN, tempoDeviation } from "../lib/transitions/planner";
@@ -302,6 +304,7 @@ export default function SetTimeline({
 
   // Computed on the list as it stands, so the times follow a row while it is dragged.
   const clock = clockPlan ? setClock(localOrder.map(row => row.track.duration), clockPlan) : null;
+  const fileMarks = localOrder.some(row => suspectQuality(row.track) !== null);
 
   const commit = () => {
     const before = dragStartOrder.current;
@@ -451,6 +454,8 @@ export default function SetTimeline({
                 ))}
                 {libraryProfile === "dj" && <VoiceTag voice={row.profile?.vocal_density} />}
                 <StatusBadge status={row.profile?.personal_status} profile={libraryProfile} solid />
+                {/* A place of its own while any row has the mark, so the marks stand under one another. */}
+                {fileMarks && <span data-set-column="file" className="w-5 shrink-0"><FileQualityMark track={row.track} /></span>}
               </div>
 
               {/* Fixed metadata columns stay aligned across every track. */}

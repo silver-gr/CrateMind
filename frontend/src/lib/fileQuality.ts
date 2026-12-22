@@ -89,5 +89,30 @@ export function qualityTitle(track: Pick<Track, "quality" | "quality_cutoff_hz" 
   return numbers ? `${numbers}. ${QUALITY_MEANING[verdict]}` : QUALITY_MEANING[verdict];
 }
 
+/** The verdict that asks for a better copy; null for OK, for a file nothing could be read from, and before a measurement. */
+export function suspectQuality(track: Pick<Track, "quality">): Exclude<QualityVerdict, "ok" | "unknown"> | null {
+  const verdict = qualityVerdict(track);
+  return verdict === "ok" || verdict === "unknown" ? null : verdict;
+}
+
+/** A list's files in one line: «18 από 23 αρχεία ύποπτης ποιότητας: 14 ύποπτα transcode, 4 χαμηλής ποιότητας. …». Null
+ *  when none is suspect. The files without a measurement are named, never counted as fine. */
+export function listQuality(tracks: readonly Pick<Track, "quality">[]): { suspect: number; text: string } | null {
+  const found = tracks.map(suspectQuality);
+  const suspect = found.filter(verdict => verdict !== null).length;
+  if (!suspect) return null;
+  const parts = LIST_WORDS.flatMap(([verdict, one, many]) => {
+    const n = found.filter(v => v === verdict).length;
+    return n ? [`${n} ${n === 1 ? one : many}`] : [];
+  });
+  const unread = tracks.filter(track => qualityVerdict(track) === null).length;
+  return { suspect, text: `${suspect} από ${tracks.length} αρχεία ύποπτης ποιότητας: ${parts.join(", ")}.`
+    + (unread ? ` ${unread === 1 ? "1 δεν έχει μετρηθεί" : `${unread} δεν έχουν μετρηθεί`} ακόμη.` : "") };
+}
+const LIST_WORDS: readonly [QualityVerdict, one: string, many: string][] = [
+  ["damaged", "χαλασμένο", "χαλασμένα"], ["transcode", "ύποπτο transcode", "ύποπτα transcode"],
+  ["clipped", "με clipping", "με clipping"], ["low", "χαμηλής ποιότητας", "χαμηλής ποιότητας"],
+];
+
 /** Sort order for the column: the worst first when descending. Unmeasured tracks have no value. */
 export const QUALITY_RANK: Record<QualityVerdict, number> = { ok: 0, unknown: 1, low: 2, clipped: 3, transcode: 4, damaged: 5 };

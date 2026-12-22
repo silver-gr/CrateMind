@@ -162,6 +162,7 @@ def load_plays(catalog: Path, start: datetime, seconds: float) -> list[dict]:
         rows = con.execute(
             "SELECT p.track_id, p.deck, p.played_at, p.ended_at, p.played_seconds, t.absolute_path AS path, t.artist, "
             "t.title, t.loudness_lufs AS lufs, t.loudness_peak_db AS peak, t.bpm_grid AS bpm, t.quality, "
+            "t.quality_before_change AS quality_before, "
             "t.quality_cutoff_hz AS cutoff FROM play_events p JOIN tracks t ON t.id = p.track_id "
             "WHERE julianday(p.played_at) BETWEEN julianday(?) AND julianday(?) ORDER BY julianday(p.played_at)",
             ((start - timedelta(hours=2)).strftime("%F %T"),
@@ -622,6 +623,10 @@ def main() -> None:
             note.append(f"its peaks hold Auto Gain at {p['lufs'] + p['gain']:.1f} LUFS")
         if p["quality"] == "transcode":
             note.append(f"file made from a lossy one, highs stop near {(p['cutoff'] or 0) / 1000:.0f} kHz")
+        elif p["quality"] in ("low", "clipped", "damaged"):
+            note.append(f"file quality: {p['quality']}")
+        elif p["quality"] is None:
+            note.append("file quality UNKNOWN" + (f" (the file changed since; it was {p['quality_before']})" if p["quality_before"] else ""))
         print(f"| {i + 1} | {at(max(0, p['t0']))} | {p['deck'] or '?'} | {p['name']} | {'short' if lufs is None else f'{lufs:.1f}'} | "
               f"{'?' if diff is None else f'{round(diff, 1) + 0.0:+.1f}'} | {'; '.join(note)} |")
     for deck, rows in per_deck.items():
