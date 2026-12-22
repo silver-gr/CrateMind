@@ -79,7 +79,7 @@ def test_readings_that_agree_are_sure():
 
 
 @pytest.mark.parametrize('word', ['sped up', 'speed up', 'slowed', 'reverb', 'reverbed', 'nightcore', 'a cappella', 'acapella', 'Karaoke', 're-recorded', '8D',
-                                  'clean', 'dirty', 'club', 'lofi', 'lo-fi', 'Bass Boosted'])
+                                  'clean', 'dirty', 'club', 'lofi', 'lo-fi', 'Bass Boosted', '432 Hz', '432Hz', 'Reaction'])
 def test_a_word_of_another_version_on_one_side_only_is_a_question(word):
     plain, other = file(1), file(1, title=f'Signal ({word})')
     assert verdict(video(f'Aster - Signal ({word})'), library(plain)) == maybe('other_version')

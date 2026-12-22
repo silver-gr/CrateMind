@@ -41,7 +41,7 @@ _RANK = {rule: i for i, rule in enumerate((
     'fold', *source_keys.TITLE_ONLY_RULES, 'version', 'fuzzy'))}
 # The words that make another version and that source_keys does not know, as source_keys.norm leaves them.
 _OTHER_VERSION = re.compile(r'\b(?:spee?d ?up|slowed|reverb(?:ed)?|nightcore|a ?capp?ella|karaoke|re ?recorded|8d|clean|dirty|'
-                            r'club|lo ?fi|bass ?boosted)\b')
+                            r'club|lo ?fi|bass ?boosted|432 ?hz|reaction)\b')
 
 
 class _Candidate(NamedTuple):
