@@ -4,10 +4,12 @@ import sqlite3
 import threading
 import time
 from collections import Counter
+from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api import streaming_live
 from app.app_factory import create_app
 from app.runtime_profile import RuntimeProfile
 from app.services.dataset_access import maintenance_coordinator
@@ -299,6 +301,34 @@ def test_a_comparison_that_fails_is_not_tried_for_ever(app, caplog):
     assert app.idle()["compare"] == "ready" and app.store.comparison()["stamp"]
 
 
+def test_a_comparison_that_he_stops_stays_stopped_until_something_changes(app):
+    night(app)
+    app.launch().sign_in()
+    calls, gate, real = [], Gate(), live_match.match
+    app.patch.setattr(live_match, "match", lambda *values: (calls.append(1), gate()) and real(*values))
+    run = app.post("/youtube/pull", {"lists": True})["run"]
+    until(gate.reached.is_set)
+    assert app.get("/status")["run"]["phase"] == "compare"
+    app.post("/stop", {"run": run})
+    gate.open()
+    app.settle(live_run.RUN_THREAD)
+    for _ in range(3):
+        status, lists = app.get("/status"), app.get("/lists")
+        assert (status["run"], status["compare"], lists["services"][0]["all"]["have"]) == (None, "ready", None)
+    assert len(calls) == 1 and status["services"][0]["reason"] == "done"   # the lists were read; only the comparison was not made
+    # It is made when the library, his answers or the lists change, and by the next pull.
+    change_library(app.library, "UPDATE entities SET status = 'x' WHERE id = 'local:1'")
+    assert app.idle() and len(calls) == 2 and app.get("/lists")["services"][0]["all"]["have"] == 1
+    gate = Gate()
+    run = app.post("/youtube/pull", {"lists": True})["run"]
+    until(gate.reached.is_set)
+    app.post("/stop", {"run": run})
+    gate.open()
+    app.settle(live_run.RUN_THREAD)
+    assert app.get("/status")["compare"] == "ready" and app.get("/lists")["services"][0]["all"]["have"] == 1 and len(calls) == 3   # the old marks
+    assert app.pull(lists=True)["compare"] == "ready" and len(calls) == 4 and app.store.comparison()["compared"] == app.store.comparison()["revision"]
+
+
 def test_a_read_asks_todays_library_and_his_answers(app):
     night(app)
     app.launch().sign_in().pull()
@@ -464,6 +494,15 @@ def test_what_a_pull_refuses(app):
     assert app.pull(lists=True)["services"][0]["reason"] == "done"
     app.store.change("youtube", app.store.connections()["youtube"]["conn"], {"state": "signed_out", "reason": "signed_out"})
     assert app.post("/youtube/pull", {}, 409)["code"] == "not_connected"
+
+
+def test_a_pause_that_ends_another_day_is_refused_with_its_date():
+    evening = datetime(2026, 12, 22, 21, 30)
+    for ends, said in ((datetime(2026, 12, 22, 21, 40), "21:40"), (datetime(2026, 12, 23, 10, 0), "23 Δεκ, 10:00"), (datetime(2027, 5, 1, 0, 5), "1 Μαΐ, 00:05")):
+        assert streaming_live._when(ends.timestamp(), evening) == said
+    later = time.time() + 3 * DAY
+    said = streaming_live._refusal(live_run.Refusal("paused", later)).body.decode()
+    assert f"έως τις {streaming_live._when(later, evening)}." in said
 
 
 def test_a_pull_takes_the_place_of_a_comparison_alone(app):

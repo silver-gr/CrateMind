@@ -30,6 +30,18 @@ test("the Settings window is centred to the whole pixel", () => {
   for (const page of ["src/pages/Settings.tsx", "src/components/SettingsDialog.tsx"]) expect(read(page)).toMatch(/cm-settings-panel [^"]*max-w-\[1050px\]/);
 });
 
+test("the track card stands on whole pixels, and so does what is above it in its column", () => {
+  // Measured in a WKWebView at 1x on 2026-12-22: the 18.4 px switch, a notes line of 22.75 px and a table of 55% of the
+  // window's height put every box of the card at y .64, and its links were as wide as their text.
+  expect(read("src/components/ui/switch.tsx")).toContain("data-[size=default]:h-[18px]");
+  expect(read("src/components/TrackNotes.tsx")).toContain("leading-[23px]");
+  expect(read("src/pages/Library.tsx")).toContain("h-[round(min(55dvh,28rem),1px)]");
+  expect(read("src/components/InspectorSection.tsx")).toContain('<span className="min-w-0 flex-1 wrap-anywhere">');
+  const card = read("src/components/CanonicalTrackCard.tsx");
+  for (const part of ["flex-[1_1_190px]", '"flex w-40 gap-x-3"', "w-20 text-cm-cyan", "w-[68px] text-cm-cyan"]) expect(card).toContain(part);
+  expect(card).not.toContain("NumberCount");   // a number in a span of its own is as wide as its digits
+});
+
 test("the rule is binding in the root guide and listed in the rules index", () => {
   expect(read("../AGENTS.md")).toContain("**Whole pixels, without exception.**");
   expect(read("../docs/AGENT_REFERENCE.md")).toContain("[whole-pixels](../.claude/rules/whole-pixels.md)");

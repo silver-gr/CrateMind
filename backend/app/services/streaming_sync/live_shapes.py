@@ -239,6 +239,7 @@ OUTCOMES = (
     Outcome("youtube", (401,), "youtubeSignupRequired", None, "setup", "no_channel"),
     Outcome("youtube", (403,), "authenticatedUserNotChannel", None, "setup", "no_channel"),
     Outcome("youtube", (403,), "authenticatedUserAccountClosed", None, "sign_in", "signed_out"),
+    Outcome("youtube", (403,), "authenticatedUserAccountSuspended", None, "sign_in", "signed_out"),
     Outcome("youtube", (403,), "playlistItemsNotAccessible", None, "one_list", "unreadable"),
     Outcome("youtube", (404,), "playlistNotFound", None, "one_list", "unreadable"),
     Outcome("youtube", (403,), "quotaExceeded", None, "quota", "quota"),
@@ -345,12 +346,13 @@ COMPARE = {
 # `code` of a refused request (§3, §6, §7) -> HTTP status and phrase.
 REFUSALS = {
     "busy": (409, "Τρέχει ήδη μια ενημέρωση."),
-    "paused": (409, "Η ενημέρωση είναι σε παύση έως τις {time}."),
+    "paused": (409, "Η ενημέρωση είναι σε παύση έως τις {time}."),   # with the date when it ends another day
     "not_connected": (409, "Δεν έχει συνδεθεί."),
     "incomplete": (422, "Συμπλήρωσε όλα τα πεδία και σημείωσε ότι συμφωνείς."),   # of POST /connect, or no usable body
     "nothing_chosen": (422, "Διάλεξε τι θα ενημερωθεί: Likes, λίστες ή και τα δύο."),
     "list_gone": (404, "Αυτή η λίστα δεν υπάρχει πια εδώ."),
     "item_gone": (404, "Αυτό το κομμάτι δεν υπάρχει πια στη λίστα."),
+    "file_gone": (404, "Αυτό το αρχείο δεν υπάρχει πια στη συλλογή σου."),
     "store_unavailable": (409, "Η απάντηση δεν αποθηκεύτηκε: ο χώρος κωδικών του υπολογιστή δεν είναι διαθέσιμος."),
     "newer_file": (409, "Απαιτείται ενημέρωση του CrateMind"),
     "failed": (500, "Η ενέργεια σταμάτησε από σφάλμα. Δοκίμασε ξανά."),   # any unexpected exception

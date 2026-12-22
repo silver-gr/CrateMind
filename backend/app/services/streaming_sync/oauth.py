@@ -475,6 +475,17 @@ class SignIns:
                 keychain.save_sign_in(service, keychain.SignIn(held.refresh, held.conn, held.secret))
         held.access, held.fresh_until = tokens.access, tokens.fresh_until
 
+    def answers_key(self, service: str, conn: str, create: bool) -> bytes | None:
+        """The key of his answers, None when there is none and none is to be made. Under the lock of what removes it, so
+        that none is made for a connection that is going. Refused with stopped when the row is no longer this
+        sign-in's, or with store_unavailable when the password store could not look: then no key is made either."""
+        with self._locks[service]:
+            self._current(service, conn)
+            try:
+                return keychain.answers_key(service, create)
+            except keychain.KeychainError:
+                raise Refused("store_unavailable") from None
+
     # The end of a connection.
 
     def disconnect(self, service: str) -> None:

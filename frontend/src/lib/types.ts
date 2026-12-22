@@ -381,6 +381,8 @@ export interface SoundCloudConfirmedMetadata {
  */
 export interface SoundCloudTrackDetail extends TrackDetail {
   canonical?: import("../components/CanonicalTrackCard").Canonical;
+  /** Where the live connections have the track; the desktop app's alone, and missing when their cache cannot be read. */
+  live?: import("./liveLists").LiveCardLine[];
   legacy_soundcloud?: SoundCloudConfirmedMetadata | null;
   soundcloud: SoundCloudConfirmedMetadata | null;
   soundcloud_candidates: SoundCloudCandidate[];

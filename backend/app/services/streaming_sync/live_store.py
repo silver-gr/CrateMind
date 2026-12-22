@@ -635,21 +635,25 @@ class LiveStore:
             db.executemany("UPDATE meta SET value = ? WHERE key = ?", [(revision, "compared"), (stamp, "stamp")])
             return True
 
-    def replace_link(self, item_id: int, link: Link | None) -> None:
-        """The link of one item, matched again after an answer."""
+    def replace_link(self, item_id: int, link: Link | None, over: int) -> None:
+        """The link of one item, matched again after an answer. `over` is the revision from before that answer: a
+        comparison made from it stays the current one, because an answer moves the row of its own item alone."""
         with self._session() as db, _transaction(db):
             if not db.execute("SELECT 1 FROM items WHERE id = ?", (item_id,)).fetchone():
                 raise Refused("item_gone")
             db.execute("DELETE FROM links WHERE item_id = ?", (item_id,))
             if link is not None:
                 db.execute("INSERT INTO links VALUES(:item_id, :entity_id, :sure, :why, :delta)", link)
+            db.execute("UPDATE meta SET value = ?1 WHERE key = 'compared' AND value = ?2 "
+                       "AND (SELECT value FROM meta WHERE key = 'revision') = ?1", (over + 1, over))
 
     # --- His answers --------------------------------------------------------------------------------------------------
 
     def save_answer(self, service: str, conn: str, key: bytes, item_id: int, entity_id: str, decision: str,
                     file: File) -> None:
         """«Ναι» (`same`), «Όχι» (`different`) or «Αναίρεση» (`clear`) for one item and one file. A second answer to the
-        same pair takes the first one's place; answers about other files stand beside it."""
+        same pair takes the first one's place, also one made with a key that the password store has lost since; answers
+        about other files stand beside it."""
         if decision not in DECISIONS:
             raise ValueError("not an answer")
         with self._write(service, conn, VISIBLE) as db:
@@ -658,11 +662,10 @@ class LiveStore:
             if item is None:
                 raise Refused("item_gone")
             remote = answer_key(key, item["key"])
-            if decision == "clear":
-                db.execute("DELETE FROM answers WHERE service = ? AND remote_key = ? AND entity_id = ?",
-                           (service, remote, entity_id))
-            else:
-                db.execute("INSERT OR REPLACE INTO answers VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            db.execute("DELETE FROM answers WHERE service = ? AND entity_id = ? AND (remote_key = ? OR item_id = ?)",
+                       (service, entity_id, remote, item_id))
+            if decision != "clear":
+                db.execute("INSERT INTO answers VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
                            (service, remote, entity_id, decision, self.now(), file["quick_hash"],
                             _path_hash(file["path"]), file["duration_s"], item_id))
 

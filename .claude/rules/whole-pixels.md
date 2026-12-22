@@ -30,6 +30,7 @@ Measured cases:
 - **The top bar's meter, 2026-12-02** ([top-bar](top-bar.md)): `scale-125` put every edge at 1.25 px per px; text and borders were soft and 1 px gaps drew 1 or 2 px wide.
 - **The coverage tiles of «Ενοποιημένη συλλογή», 2026-12-20** ([streaming-sync](streaming-sync.md)): `sm:grid-cols-3` made each tile 426.33 px wide at a 1441 px window, the second from x 542.33. Three tracks of `round(down, calc((100% - 24px) / 3), 1px)` keep every tile, label and row whole at 1440, 1441, 2300, 2301 and 1099 px; a fourth service's tile wraps to a second row.
 - **The Settings window, 2026-12-22** (`styles/pages.css`): 1,050 px centred by flex stood at x 195.5 in a 1441 px window, all its text with it. A rounded left margin keeps it whole at every width.
+- **The track card, 2026-12-22** (`CanonicalTrackCard.tsx`, under «Λεπτομέρειες»): what stands above a box moves it too. The shared switch was 18.4 px high (`1.15rem`, now 18 px), a line of the notes field 22.75 px (now 23) and the Library's table in a narrow window 55% of the window's height (now rounded), so every box of the card stood at y .64.
 - **Dialogs, 2026-12-10** (`ui/dialog.tsx`, `tests/dialogPixels.test.ts`): a dialog is a layer of its own through its backdrop blur, and on half a pixel WebKit drew its text soft.
 
 ## What puts a box on a fraction

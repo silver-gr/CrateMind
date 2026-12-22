@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { api } from "./api";
 import { formatClock } from "./trackStructure";
 import { verifiedCount, verifiedList } from "./readWithTimeout";
@@ -42,6 +43,9 @@ export type LiveItem = {
   entry: number | null; item: number; title: string | null; by: string | null; duration_ms: number | null; url: string | null;
   group: "have" | "maybe" | "not_found" | "not_music" | null; why: string | null; file: LiveFile | null; answered: boolean;
 };
+export type LiveDecision = "same" | "different" | "clear";
+/** One service's line on a track's card (backend streaming_sync/live_card.py): where the track is there, until when. */
+export type LiveCardLine = { service: LiveService; url: string | null; liked: boolean; lists: (string | null)[]; expires_at: number };
 export type LiveItems = {
   compare: LiveCompare; list: (LiveListHead & { service: LiveService }) | null; counts: LiveCounts; total: number; offset: number;
   limit: number; items: LiveItem[];
@@ -126,6 +130,8 @@ export const WHY_MAYBE: Record<string, string> = {
   similar_title: "παρόμοιος τίτλος",
   two_files: "ταιριάζουν δύο αρχεία",
 };
+/** His answers on a «Ίσως» row, and what takes back a «Ναι». */
+export const DECISIONS: Record<LiveDecision, string> = { same: "Ναι, το ίδιο", different: "Όχι", clear: "Αναίρεση" };
 export const COMPARING = "Σύγκριση με τη συλλογή σου…";
 export const NO_LIBRARY = "Για τη σύγκριση χρειάζονται οι «Πηγές»· πάτησε «Ενεργοποίηση» εκεί.";
 export const LIST_GONE = "Αυτή η λίστα δεν υπάρχει πια εδώ.";
@@ -228,6 +234,12 @@ export function whyMaybe(why: string | null): string {
 export const listName = (list: Pick<LiveListHead, "name">) => list.name || "Λίστα χωρίς όνομα";
 export const allOf = (service: LiveService) => `Όλα από το ${LIVE_SERVICES[service]}`;
 
+/** «YouTube · στα Likes · στη λίστα «Χ» και σε 2 ακόμη». */
+export function cardLine({ service, liked, lists }: LiveCardLine): string {
+  const more = lists.length > 1 ? ` και σε ${lists.length - 1} ακόμη` : "";
+  return [LIVE_SERVICES[service], liked && "στα Likes", lists.length > 0 && `στη λίστα «${listName({ name: lists[0] })}»${more}`].filter(Boolean).join(" · ");
+}
+
 /** What a disconnect takes: the lists and every entry of theirs; without numbers while the lists are not known. */
 export function whatGoes(lists: LiveList[] | null, service: LiveService, fmt: (n: number) => string): string {
   const forgotten = "ξεχνιούνται τα «Ναι» και «Όχι» σου";
@@ -318,6 +330,22 @@ export function wakeAt(at: number, wake: () => void, clock: Clock = CLOCK): () =
   };
   wait();
   return () => clock.clear(timer);
+}
+
+/** The lines of a track's card that have not reached their deadline: each goes at its own, also with the card left open,
+ *  and the window's return looks again. */
+export function useCardLines(lines: LiveCardLine[] | undefined): LiveCardLine[] {
+  const [now, setNow] = useState(() => Date.now());
+  const left = (lines ?? []).filter(line => line.expires_at * 1000 > now);
+  const next = Math.min(...left.map(line => line.expires_at));
+  useEffect(() => {
+    if (next === Infinity) return;
+    const look = () => setNow(Date.now());
+    const giveUp = wakeAt(next, look);
+    window.addEventListener("focus", look);
+    return () => { giveUp(); window.removeEventListener("focus", look); };
+  }, [next]);
+  return left;
 }
 
 const comparing = (compare: LiveCompare | undefined) => compare === "running" || compare === "other_library";
@@ -432,6 +460,29 @@ export function useLiveItems(view: LiveView, live: LiveStatusRead) {
     q, setQ, other, showOther: () => setOther(true), state, error, reload, gone: data?.gone ?? false, head: data?.items ?? null,
     counts: data?.words === words ? data.items?.counts ?? null : null, items: data?.query === query ? data.items : null,
   };
+}
+
+/**
+ * A row and his answers to it. Until the list has been read again (`refresh`) the row is the one that the answer
+ * brought, so the next likely file is there at once; `working` while the request is out. A refusal, for a track or a
+ * file that is gone, reads the list again too.
+ */
+export function useAnswer(read: LiveItem, refresh: () => unknown) {
+  const [answer, setAnswer] = useState<{ to: LiveItem; row: LiveItem } | null>(null);
+  const [working, setWorking] = useState(false);
+  const item = answer?.to === read ? answer.row : read;
+  async function say(decision: LiveDecision) {
+    setWorking(true);
+    try {
+      setAnswer({ to: read, row: await api.liveAnswer(item.item, item.file!.entity_id, decision) });
+    } catch (cause) {
+      toast.error((cause as Error).message);
+    } finally {
+      setWorking(false);
+      void refresh();
+    }
+  }
+  return { item, working, say };
 }
 
 /** Scroll positions by the router's location key, given back once on Back, Forward or the list's own back link. */

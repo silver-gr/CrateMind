@@ -103,7 +103,7 @@ def test_runtime_comparison_requires_retained_routes_and_classifies_new_routes()
 DESKTOP_ONLY = {"GET /api/streaming/live/status", "POST /api/streaming/live/connect", "GET /api/streaming/live/connect/{str}",
                 "POST /api/streaming/live/connect/{str}/cancel", "POST /api/streaming/live/connect/{str}/replace",
                 "POST /api/streaming/live/{str}/pull", "POST /api/streaming/live/stop", "POST /api/streaming/live/{str}/disconnect",
-                "GET /api/streaming/live/lists", "GET /api/streaming/live/items"}
+                "GET /api/streaming/live/lists", "GET /api/streaming/live/items", "POST /api/streaming/live/answers"}
 
 
 def test_desktop_only_routes_are_required_on_the_desktop_and_refused_on_web():

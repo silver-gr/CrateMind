@@ -148,8 +148,9 @@ def track_detail(session,track_id,legacy):
             e=identity_library.current_local_entity(db,track_id)
             if not e:return legacy
             canonical=canonical_library.detail(db,e['recording_id'])
+            from .streaming_sync import live_card
             return {**legacy,'legacy_soundcloud':legacy.get('soundcloud'),
-                    'soundcloud':soundcloud_card(canonical,track_id,e['id']), 'canonical':canonical}
+                    'soundcloud':soundcloud_card(canonical,track_id,e['id']), 'canonical':canonical, **live_card.of(db,e['recording_id'])}
     except sqlite3.OperationalError:return legacy
 
 

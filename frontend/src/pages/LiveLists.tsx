@@ -12,9 +12,9 @@ import { Tip } from "../components/ui/tooltip";
 import { cn } from "../lib/cn";
 import { Check, ChevronLeft, LiveSignal, Loader2, QuestionMark } from "../lib/icons";
 import {
-  COMPARING, ESTIMATES, FILTERS, FILTER_LABELS, LIST_GONE, LIST_STATES, LIVE_SERVICES, NO_LIBRARY, allOf, dayText, leftOutLine, lengthText,
-  likelyFile, listName, liveHref, liveParams, readLive, scrolls, useLiveItems, useLiveStatus, useLiveTable, whenText, whyMaybe, whySure,
-  type LiveCompare, type LiveCounts, type LiveFilter, type LiveItem, type LiveList, type LiveService, type LiveServiceLists,
+  COMPARING, DECISIONS, ESTIMATES, FILTERS, FILTER_LABELS, LIST_GONE, LIST_STATES, LIVE_SERVICES, NO_LIBRARY, allOf, dayText, leftOutLine, lengthText,
+  likelyFile, listName, liveHref, liveParams, readLive, scrolls, useAnswer, useLiveItems, useLiveStatus, useLiveTable, whenText, whyMaybe, whySure,
+  type LiveCompare, type LiveCounts, type LiveDecision, type LiveFilter, type LiveItem, type LiveList, type LiveService, type LiveServiceLists,
   type LiveStatusRead, type LiveView,
 } from "../lib/liveLists";
 import { isProviderLink } from "../lib/providers";
@@ -171,7 +171,13 @@ function Mark({ item }: { item: LiveItem }) {
   );
 }
 
-export function ItemRow({ item, service }: { item: LiveItem; service: LiveService }) {
+export function ItemRow({ item: read, service, refresh }: { item: LiveItem; service: LiveService; refresh: () => unknown }) {
+  const { item, working, say } = useAnswer(read, refresh);
+  const button = (decision: LiveDecision, look: "outline" | "ghost", width: string) => (
+    <Button type="button" variant={look} size="xs" className={width} disabled={working} onClick={() => void say(decision)} data-live-answer={decision}>
+      {DECISIONS[decision]}
+    </Button>
+  );
   const title = item.title || "Χωρίς τίτλο", by = item.by ?? "";
   // Spotify names the performer first; on YouTube the title comes first and the channel after it.
   const [first, second] = service === "spotify" ? [by, title] : [title, by];
@@ -193,15 +199,20 @@ export function ItemRow({ item, service }: { item: LiveItem; service: LiveServic
         ) : <span className={box}>{names}</span>}
       </div>
       <span role="cell" className="block h-12 pr-4 text-right text-xs leading-[48px] text-cm-muted tabular-nums">{lengthText(item.duration_ms)}</span>
-      <span role="cell" className="flex h-12 items-center"><Mark item={item} /></span>
+      <span role="cell" className="flex h-12 items-center">
+        <Mark item={item} />
+        {item.answered && button("clear", "ghost", "w-16 px-1 text-cm-muted")}
+      </span>
       {item.group === "maybe" && item.file && (
         <div role="cell" className="col-span-full flex flex-col gap-2 px-4 pb-2 text-xs leading-4 @min-[720px]/live:flex-row @min-[720px]/live:items-center" data-live-maybe>
           <div className="min-w-0 @min-[720px]/live:flex-1">
             <p className="text-cm-muted">{likelyFile(item, service)}</p>
             <p className="text-cm-faint">{whyMaybe(item.why)}</p>
           </div>
-          {/* ANSWERS (slice L6, POST /answers): «Ναι, το ίδιο» and «Όχι» stand here, beside the text and under it in a narrow
-              window; «Αναίρεση» of a row with `answered` stands with its ✓. Until the route exists there is no button. */}
+          <div className="flex h-6 shrink-0 gap-2">
+            {button("same", "outline", "w-24")}
+            {button("different", "outline", "w-14")}
+          </div>
         </div>
       )}
     </li>
@@ -305,7 +316,7 @@ function OneList({ view, live }: { view: LiveView; live: LiveStatusRead }) {
                     <span role="columnheader" className="block h-8 micro-caption leading-8! text-cm-faint">Αρχείο</span>
                   </div>
                   <ul role="rowgroup" className="divide-y divide-cm-border" aria-busy={state === "loading"}>
-                    {items.items.map(item => <ItemRow key={item.entry ?? `item ${item.item}`} item={item} service={service} />)}
+                    {items.items.map(item => <ItemRow key={item.entry ?? `item ${item.item}`} item={item} service={service} refresh={live.refresh} />)}
                   </ul>
                 </div>
               </section>

@@ -55,13 +55,16 @@ def library() -> Iterator[sqlite3.Connection]:
         yield db
 
 
-def current_files(db: sqlite3.Connection) -> dict[str, dict]:
-    """Today's files by record id: what a row shows of one, and the live_store.File by which an answer knows it."""
+def current_files(db: sqlite3.Connection, recording_id: str | None = None) -> dict[str, dict]:
+    """Today's files by record id, of the library or of one recording: what a row shows of one, and the live_store.File
+    by which an answer knows it."""
+    one = "" if recording_id is None else " AND e.recording_id = ?"
     return {row["id"]: {**row, "duration_s": row["duration_ms"] / 1000 if row["duration_ms"] else None}
             for row in map(dict, db.execute(
                 "SELECT e.id, e.recording_id, e.title, e.artist, e.duration_ms, json_extract(e.metadata_json, '$.quick_hash') AS quick_hash, "
                 "json_extract(e.metadata_json, '$.absolute_path') AS path, json_extract(e.metadata_json, '$.file_name') AS file_name, "
-                "json_extract(e.metadata_json, '$.missing') AS missing FROM entities e WHERE " + identity_library.current_local_predicate()))}
+                "json_extract(e.metadata_json, '$.missing') AS missing FROM entities e WHERE " + identity_library.current_local_predicate() + one,
+                () if recording_id is None else (recording_id,)))}
 
 
 def snapshot(db: sqlite3.Connection) -> live_match.Library:
@@ -156,9 +159,9 @@ class Live:
         self._store: LiveStore | None = None
         self._opening = threading.Lock()
         self._launched = False
-        self._lock = threading.Lock()          # which run is on, and what the last comparison failed over
+        self._lock = threading.Lock()          # which run is on, and what is not to be compared again
         self._run: Run | None = None
-        self._failed: tuple | None = None
+        self._given_up: tuple | None = None    # (revision, stamp) of a comparison that failed or that he stopped
         self._reading = threading.Lock()       # held while a comparison reads the library
         self._closing = threading.Event()
         self.signins = oauth.SignIns(_Rows(self.store), self._who)
@@ -263,10 +266,13 @@ class Live:
             return self._run
 
     def stop(self, run_id: str) -> None:
-        """Only that run: a click that comes late stops no newer one."""
+        """Only that run: a click that comes late stops no newer one. A comparison that he stops does not start again by
+        itself over the same lists, answers and library."""
         with self._lock:
             if self._run and self._run.id == run_id:
                 self._run.stop.set()
+                if self._run.phase == "compare":
+                    self._given_up = (self._store.comparison()["revision"], library_stamp.identity_stamp())
 
     def pull(self, service: str, likes: bool | None, lists: bool | None) -> str:
         """Starts a pull and gives its id. Without any tick (both None) it takes them as he last left them."""
@@ -366,10 +372,10 @@ class Live:
             return "ready", True
         run = Run(None)
         with self._lock:
-            failed = self._failed == (seen["revision"], stamp)
-        if not failed:   # over the very same it would only fail again, every time somebody looks
+            given_up = self._given_up == (seen["revision"], stamp)
+        if not given_up:   # else it would only fail, or be stopped, again every time somebody looks
             self._start(run, lambda: self._compare(run, store))
-        if failed and self.running() is None:
+        if given_up and self.running() is None:
             return "ready", same_file
         return ("running" if same_file or then is None else "other_library"), same_file
 
@@ -394,12 +400,40 @@ class Live:
                 return   # the next reader starts again
             except Exception:
                 with self._lock:
-                    self._failed = (seen, stamp)
+                    self._given_up = (seen, stamp)
                 raise
             if run.stop.is_set():
                 return
             if library_stamp.identity_stamp() == stamp and store.publish(links, seen, json.dumps(stamp)):
                 return
+
+    # His answers.
+
+    def answer(self, item_id: int, entity_id: str, decision: str) -> None:
+        """«Ναι», «Όχι» or «Αναίρεση» for one track and one file, and that track matched again before this returns, so
+        that its row has the next likely file, or the ✓ that a refusal of the other of two leaves. Nothing is written
+        when the track, the file or the password store is not there."""
+        store = self.store()
+        rows = store.connections() if store else {}   # before anything else: another sign-in from here on refuses the answer
+        items = store.items(item_id) if store else []
+        service = items[0]["key"].split(":", 1)[0] if items else ""
+        if service not in rows:
+            raise Refusal("item_gone")
+        with library() as db:
+            records, files = snapshot(db), current_files(db)
+        if entity_id not in files:
+            raise Refusal("file_gone")
+        conn = rows[service]["conn"]
+        try:
+            key = self.signins.answers_key(service, conn, create=decision != "clear")
+        except oauth.Refused as refused:
+            raise Refusal("not_connected" if refused.reason == "stopped" else refused.reason) from None
+        over = store.comparison()["revision"]
+        store.save_answer(service, conn, key or b"", item_id, entity_id, decision, files[entity_id])
+        links = live_match.match(items, records, store.answers(files, item_id))
+        if links and links[0]["why"] == "similar_title":   # its file may be closer to another entry, as only all of them tell
+            links = live_match.match(store.items(), records, store.answers(files))
+        store.replace_link(item_id, next((link for link in links if link["item_id"] == item_id), None), over)
 
     @staticmethod
     def _tie(store: LiveStore) -> None:

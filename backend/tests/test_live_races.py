@@ -142,6 +142,42 @@ def test_a_token_that_is_being_saved_does_not_survive(app, how):
     nothing_of_the_old(app, how)
 
 
+@pytest.mark.parametrize("how", ["disconnect", "replace"])
+@pytest.mark.parametrize("while_", ["the library is read", "its key is made"])
+def test_an_answer_that_is_being_given_leaves_nothing(app, how, while_):
+    """Also no key in the password store, which nothing would remove any more."""
+    ready(app)
+    begun = app.begin() if how == "replace" else None
+    item, gate, said = next(item for item in app.store.items() if item["title"] == "Nova - Horizon"), Gate(), []
+    if while_ == "its key is made":
+        keychain.delete_answers_key("youtube")
+        plain = app.vault.set_password
+
+        def slowly(name, *entry):
+            if name.endswith("/answers"):
+                app.vault.set_password = plain
+                gate()
+            plain(name, *entry)
+        app.vault.set_password = slowly
+    else:
+        real = live_run.snapshot
+        app.patch.setattr(live_run, "snapshot", lambda db: gate() or real(db))
+    answer = threading.Thread(target=lambda: said.append(app.client.post(
+        "/api/streaming/live/answers", json={"item": item["id"], "entity_id": "local:2", "decision": "different"}).json().get("code")))
+    answer.start()
+    until(gate.reached.is_set)
+    if while_ == "its key is made":   # what removes a key waits until it is made
+        threading.Timer(0.2, gate.open).start()
+    if how == "replace":
+        another_account(app)
+    ends(app, how, begun)
+    gate.open()
+    answer.join(10)
+    # Another account waits for the key, so the answer may still have been one of the old account's, and gone with it.
+    assert said and said[0] in ("item_gone", "not_connected", *([None] if (how, while_) == ("replace", "its key is made") else []))
+    nothing_of_the_old(app, how)
+
+
 @pytest.mark.parametrize("known", [False, True])
 def test_a_late_exchange_writes_nothing(app, known):
     if known:
@@ -227,6 +263,11 @@ def test_two_clicks_on_each_button(app):
     gate.open()
     assert app.idle()["services"][0]["reason"] == "stopped"
     assert app.pull(lists=True)["services"][0]["reason"] == "done"
+    # «Όχι»: the first one makes the key, and there is one answer
+    item = app.get("/items", service="youtube")["items"][0]
+    answers = together(*[click("/answers", {"item": item["item"], "entity_id": "local:1", "decision": "different"})] * 2)
+    assert [(answer.status_code, answer.json()["group"]) for answer in answers] == [(200, "not_found")] * 2
+    assert kept(app)["answers"] == 1 and app.vault.names() == ["youtube/answers", "youtube/sign-in"]
     # «Άκυρο»
     begun = app.begin()
     assert [answer.status_code for answer in together(*[click(f"/connect/{begun['attempt']}/cancel")] * 2)] == [202] * 2

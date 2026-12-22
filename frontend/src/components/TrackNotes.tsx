@@ -25,7 +25,7 @@ export function TrackNotes({ track, notes, onChange, onBlur, plain = false }: {
           onBlur={onBlur}
           rows={3}
           placeholder="Ιδέες για το set, cue points, σημεία προσοχής…"
-          className="resize-none text-sm leading-relaxed text-cm-text placeholder:text-cm-faint focus-visible:border-cm-cyan/40 focus-visible:ring-cm-cyan/20"
+          className="resize-none text-sm leading-[23px] text-cm-text placeholder:text-cm-faint focus-visible:border-cm-cyan/40 focus-visible:ring-cm-cyan/20"
         />
       </div>
       {(track.comment || sourceComments.length > 0) && (
