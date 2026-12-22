@@ -1,4 +1,8 @@
-"""Read-only import of djay Pro beatgrids into CrateMind's own table.
+"""Read-only import of djay Pro's keys, tempos and beatgrids into CrateMind's own table.
+
+The key and the tempo come from djay's database. The beat positions come from the per-track files djay 5
+wrote: djay 6 encrypts its own (never decrypted here), so a track without a djay 5 file gets a row with
+its key and tempo and no grid.
 
 Data safety: djay's files are never written, moved or locked. The YapDatabase
 (`MediaLibrary.db`) is only ever read from a private copy (db + `-wal`, never
@@ -304,23 +308,35 @@ def _manual_factor(native_bpm: float, manual_bpm: float) -> float | None:
     return None
 
 
+def _beat_list(analysis: Analysis, factor: float | None, first_downbeat: float | None) -> GridFit:
+    """djay's raw beats as they are, or with one more between every two when djay counts twice as fast now. For any
+    other factor there are no positions to give (`edited`): half of a list could start on either beat."""
+    beats, index = analysis.beats, analysis.first_down
+    if factor == 2.0:
+        beats, index = np.interp(np.arange(2 * len(beats) - 1) / 2, np.arange(len(beats)), beats), index * 2
+    elif factor != 1.0:
+        return GridFit(False, None, None, index, None, None, edited=True)
+    bpm = analysis.bpm * factor
+    if first_downbeat is not None:
+        nearest = int(np.argmin(np.abs(beats - first_downbeat)))
+        if abs(beats[nearest] - first_downbeat) <= 30.0 / max(bpm, 1.0):
+            index = nearest
+    return GridFit(False, bpm, float(beats[index]), index, beats, None)
+
+
 def fit_grid(analysis: Analysis, manual_bpm: float | None, first_downbeat: float | None,
              other_edits: bool) -> GridFit:
-    """Fit at the native tempo first; apply manual BPM x2/x1/2 afterwards."""
+    """Fit at the native tempo first; apply x2/x1/2 afterwards. `manual_bpm` is the tempo djay has now
+    (`DjayItem.tempo`): any other factor means the file's beats no longer fit it (`edited`, no positions)."""
     beats = analysis.beats
-    has_manual = manual_bpm is not None and manual_bpm > 0
     if other_edits:
         return GridFit(False, None, None, analysis.first_down, None, None, edited=True)
-    if not analysis.straight_grid:
-        # djay's own flag wins: dynamic grids keep their raw beats.
-        if has_manual and _manual_factor(analysis.bpm, manual_bpm) != 1.0:
-            return GridFit(False, None, None, analysis.first_down, None, None, edited=True)
-        index = analysis.first_down
-        if first_downbeat is not None:
-            nearest = int(np.argmin(np.abs(beats - first_downbeat)))
-            if abs(beats[nearest] - first_downbeat) <= 30.0 / max(analysis.bpm, 1.0):
-                index = nearest
-        return GridFit(False, analysis.bpm, float(beats[index]), index, beats, None)
+
+    def factor(native_bpm: float) -> float | None:
+        return _manual_factor(native_bpm, manual_bpm) if manual_bpm is not None and manual_bpm > 0 else 1.0
+
+    if not analysis.straight_grid:  # djay's own flag wins: dynamic grids keep their raw beats
+        return _beat_list(analysis, factor(analysis.bpm), first_downbeat)
     period = 60.0 / analysis.straight_bpm
     t0 = beats[analysis.first_down]
     numbers = np.round((beats - t0) / period)
@@ -330,21 +346,16 @@ def fit_grid(analysis: Analysis, manual_bpm: float | None, first_downbeat: float
     if first_downbeat is not None:
         anchor = first_downbeat
     if typical_ms > RESIDUAL_GATE_MS:
-        if has_manual and _manual_factor(analysis.bpm, manual_bpm) != 1.0:
-            return GridFit(False, None, None, analysis.first_down, None, typical_ms, edited=True)
-        index = analysis.first_down
-        if first_downbeat is not None:
-            nearest = int(np.argmin(np.abs(beats - first_downbeat)))
-            if abs(beats[nearest] - first_downbeat) <= 30.0 / max(analysis.bpm, 1.0):
-                index = nearest
-        return GridFit(False, analysis.bpm, anchor, index, beats, typical_ms)
-    bpm = analysis.straight_bpm
-    if has_manual:
-        factor = _manual_factor(analysis.straight_bpm, manual_bpm)
-        if factor is None:
-            return GridFit(False, None, None, analysis.first_down, None, typical_ms, edited=True)
-        bpm = analysis.straight_bpm * factor  # keeps the downbeat timestamp (anchor)
-    return GridFit(True, bpm, anchor, analysis.first_down, None, typical_ms)
+        fit = _beat_list(analysis, factor(analysis.bpm), first_downbeat)
+        fit.residual_ms = typical_ms
+        if not fit.edited:
+            fit.anchor_s = anchor
+        return fit
+    steady = factor(analysis.straight_bpm)
+    if steady is None:
+        return GridFit(False, None, None, analysis.first_down, None, typical_ms, edited=True)
+    # keeps the downbeat timestamp (anchor)
+    return GridFit(True, analysis.straight_bpm * steady, anchor, analysis.first_down, None, typical_ms)
 
 
 # ---- library database ----------------------------------------------------------
@@ -360,6 +371,13 @@ class DjayItem:
     key_index: int | None = None
     first_downbeat: float | None = None
     other_edits: bool = False
+    in_library: bool = False  # still a song in djay's library; its database also keeps those that left
+    earlier: tuple[str, ...] = ()  # leftover ids of the same track (a renamed song gets a new id): set by match_items
+
+    @property
+    def tempo(self) -> float | None:
+        """The tempo djay has for the song now: the one set by hand, else its latest measurement."""
+        return next((value for value in (self.manual_bpm, self.bpm) if value is not None and value > 0), None)
 
 
 def _location_duration(blob: bytes) -> float | None:
@@ -396,6 +414,9 @@ def read_library(copy: Path) -> dict[str, DjayItem]:
         ):
             if key in items:
                 items[key].first_downbeat, items[key].other_edits = tsaf_beatgrid_edits(blob)
+        for (key,) in connection.execute("SELECT key FROM database2 WHERE collection = 'mediaItems'"):
+            if key in items:
+                items[key].in_library = True
         return items
     except sqlite3.Error as error:
         raise DjayImportError("Η βιβλιοθήκη του djay έχει μη αναγνωρίσιμη μορφή.") from error
@@ -404,7 +425,8 @@ def read_library(copy: Path) -> dict[str, DjayItem]:
 
 
 def index_metadata(root: Path) -> dict[str, Path]:
-    """uuid -> `.djayMetadata` path. The shard rule is not relied upon."""
+    """uuid -> `.djayMetadata` path. The shard rule is not relied upon. Empty without the folder: a Mac that
+    only ever had djay 6 has no such files, and the keys and tempos are in the database."""
     found: dict[str, Path] = {}
     try:
         with os.scandir(root) as shards:
@@ -417,8 +439,8 @@ def index_metadata(root: Path) -> dict[str, Path]:
                             found[entry.name[:-len(".djayMetadata")]] = Path(entry.path)
     except PermissionError as error:
         raise DjayImportError(denied_message()) from error
-    except FileNotFoundError as error:
-        raise DjayImportError(f"Δεν βρέθηκε ο φάκελος ανάλυσης του djay: {root}") from error
+    except FileNotFoundError:
+        pass
     return found
 
 
@@ -428,57 +450,66 @@ def _norm_name(name: str) -> str:
     return unicodedata.normalize("NFC", name).casefold()
 
 
+def _tail(path: str) -> tuple[str, ...]:
+    """Artist folder, album folder and file name: what stays the same when the music folder moves."""
+    return tuple(_norm_name(part) for part in path.split("/")[-3:])
+
+
 def match_items(items: dict[str, DjayItem], tracks: list[tuple]) -> tuple[dict[str, int], dict[str, str]]:
     """(uuid -> track id, uuid -> skip reason). `tracks` rows are
     (id, absolute_path, file_name, duration). One uuid maps to at most one track
-    and one track to at most one uuid; competing uuids are all skipped."""
+    and one track to at most one uuid. A uuid is matched by its file's path, else by the path's last three
+    parts and the duration (djay keeps the old path of a music folder that moved), else by name and duration.
+    Of several uuids for one track, one found by its place goes before one found by name, then a song of
+    djay's library before a leftover of its database (kept in `earlier`); equals are all skipped."""
     from .library_paths import logical_source_path
 
     by_path: dict[str, int] = {}
+    by_tail: dict[tuple[str, ...], list[tuple[int, float | None]]] = defaultdict(list)
     by_name: dict[str, list[tuple[int, float | None]]] = defaultdict(list)
     for track_id, path, name, duration in tracks:
         if path:
             by_path[unicodedata.normalize("NFC", path)] = track_id
+            by_tail[_tail(path)].append((track_id, duration))
         by_name[_norm_name(name or "")].append((track_id, duration))
 
-    candidate: dict[str, int] = {}
+    def same_length(options: list[tuple[int, float | None]], item: DjayItem) -> set[int]:
+        return {track_id for track_id, duration in options if duration is not None and item.duration is not None
+                and abs(duration - item.duration) <= DURATION_TOLERANCE_S}
+
+    candidate: dict[str, tuple[int, bool]] = {}  # uuid -> (track id, found by its name only)
     reasons: dict[str, str] = {}
-    bookmarked: set[str] = set()
     for uuid, item in items.items():
-        if not item.path:
-            continue
-        try:
-            logical = logical_source_path(item.path)
-        except Exception:  # unmapped / invalid: fall through to the name rule
-            continue
-        track_id = by_path.get(unicodedata.normalize("NFC", logical))
+        track_id = None
+        if item.path:
+            try:
+                track_id = by_path.get(unicodedata.normalize("NFC", logical_source_path(item.path)))
+            except Exception:  # unmapped / invalid: fall through to the other rules
+                pass
+            if track_id is None:
+                same_place = same_length(by_tail.get(_tail(item.path), []), item)
+                track_id = next(iter(same_place)) if len(same_place) == 1 else None
         if track_id is not None:
-            candidate[uuid] = track_id
-            bookmarked.add(uuid)
-    for uuid, item in items.items():
-        if uuid in candidate:
+            candidate[uuid] = track_id, False
             continue
-        if item.duration is None:
-            reasons[uuid] = "unmatched"
-            continue
-        options = {track_id for track_id, duration in by_name.get(_norm_name(item.file_name), [])
-                   if duration is not None and abs(duration - item.duration) <= DURATION_TOLERANCE_S}
+        options = same_length(by_name.get(_norm_name(item.file_name), []), item)
         if len(options) == 1:
-            candidate[uuid] = next(iter(options))
+            candidate[uuid] = next(iter(options)), True
         else:
             reasons[uuid] = "ambiguous" if options else "unmatched"
-    # Identical files share one uuid: a track claimed by bookmark is not
-    # also claimed by name for the same uuid; only the first rule applies.
     owners: dict[int, list[str]] = defaultdict(list)
-    for uuid, track_id in candidate.items():
+    for uuid, (track_id, _by_name) in candidate.items():
         owners[track_id].append(uuid)
     matched: dict[str, int] = {}
     for track_id, uuids in owners.items():
-        if len(uuids) == 1:
-            matched[uuids[0]] = track_id
-        else:
-            for uuid in uuids:
-                reasons[uuid] = "ambiguous"
+        rank = {uuid: (candidate[uuid][1], not items[uuid].in_library) for uuid in uuids}
+        first = [uuid for uuid in uuids if rank[uuid] == min(rank.values())]
+        if len(first) == 1:
+            matched[first[0]] = track_id
+            items[first[0]].earlier = tuple(uuid for uuid in uuids if uuid != first[0])
+        for uuid in uuids:
+            if uuid not in matched:
+                reasons[uuid] = "ambiguous" if len(first) > 1 else "superseded"
     return matched, reasons
 
 
@@ -494,8 +525,7 @@ def _upsert(session: Session, track_id: int, content: dict) -> str:
             TrackBeatgrid.source == SOURCE, TrackBeatgrid.source_uuid == content["source_uuid"],
             TrackBeatgrid.track_id != track_id)).all():
         session.delete(stale)  # the uuid's match moved to another track
-    row = session.exec(select(TrackBeatgrid).where(
-        TrackBeatgrid.track_id == track_id, TrackBeatgrid.source == SOURCE)).first()
+    row = _row(session, track_id)
     if row is None:
         session.add(TrackBeatgrid(track_id=track_id, source=SOURCE, **content))
         return "added"
@@ -508,12 +538,25 @@ def _upsert(session: Session, track_id: int, content: dict) -> str:
     return "updated"
 
 
-def _delete_row(session: Session, track_id: int) -> bool:
-    row = session.exec(select(TrackBeatgrid).where(
+def _row(session: Session, track_id: int) -> TrackBeatgrid | None:
+    return session.exec(select(TrackBeatgrid).where(
         TrackBeatgrid.track_id == track_id, TrackBeatgrid.source == SOURCE)).first()
+
+
+def _delete_row(session: Session, track_id: int) -> bool:
+    row = _row(session, track_id)
     if row is not None:
         session.delete(row)
     return row is not None
+
+
+def _without_grid(item: DjayItem) -> dict | None:
+    """The row of a song whose beat positions cannot be read, or no longer fit the tempo djay has for it: its key
+    and tempo alone. No deck uses it as a grid (served_grid.choose). None when djay has neither."""
+    if item.key_index is None and item.tempo is None:
+        return None
+    return {**dict.fromkeys(_CONTENT_FIELDS), "source_uuid": item.uuid, "bpm": item.tempo, "straight": False,
+            "edited": False, "key_index": item.key_index}
 
 
 _KEY_PITCHES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
@@ -553,8 +596,48 @@ def remove_djay_beatgrids(session: Session) -> int:
 
 # ---- the import ----------------------------------------------------------------------
 
-_COUNTERS = ("matched", "ambiguous", "unmatched", "edited", "non_straight", "unknown_version",
-             "denied", "transient", "added", "updated", "unchanged", "removed")
+def _song_row(item: DjayItem, files: dict[str, Path], kept: TrackBeatgrid | None) -> tuple[dict | None, str, str]:
+    """What the import stores for one matched song: (its row or None, the report's counter or "", the reason).
+    `kept` is the row the track has from an earlier import."""
+    try:
+        path = next((files[key] for key in (item.uuid, *item.earlier) if key in files), None)
+        if path is None:
+            raise TransientSourceError("missing")
+        analysis = read_analysis(path)
+    except TransientSourceError as error:
+        gone = error.reason == "missing"
+        if kept is not None and kept.anchor_s is not None:  # an imported grid outlives a file that is gone
+            content = {field: getattr(kept, field) for field in _CONTENT_FIELDS}
+            if item.key_index is not None:
+                content["key_index"] = item.key_index
+            return content, "denied" if error.denied else "transient", "kept" if gone else error.reason
+        content = _without_grid(item)
+        if content is None:
+            return None, "denied" if error.denied else "transient", "not_analyzed" if gone else error.reason
+        return content, "denied" if error.denied else "key_only", error.reason
+    except UnsupportedAnalysis as error:
+        return _without_grid(item), "unknown_version", error.reason
+    fit = fit_grid(analysis, item.tempo, item.first_downbeat, item.other_edits)
+    if fit.edited and not (item.manual_bpm or item.other_edits):  # djay itself has measured another tempo since
+        return _without_grid(item), "key_only", "tempo"
+    content = {
+        "source_uuid": item.uuid, "bpm": fit.bpm, "straight": fit.straight, "anchor_s": fit.anchor_s,
+        "first_downbeat_index": fit.first_downbeat_index,
+        "beats": fit.beats.astype("<f4").tobytes() if fit.beats is not None else None,
+        "residual_ms": fit.residual_ms, "confidence": analysis.confidence, "edited": fit.edited,
+        "key_index": item.key_index, "source_version": analysis.version,
+    }
+    if fit.edited:
+        return content, "edited", ""
+    if not fit.straight:
+        return content, "non_straight", "residual" if analysis.straight_grid else "dynamic"
+    return content, "", ""
+
+
+# `key_only`: matched songs that brought a key and a tempo but no beat positions. `superseded`: leftovers of djay's
+# database whose track another song already has.
+_COUNTERS = ("matched", "ambiguous", "unmatched", "superseded", "key_only", "edited", "non_straight",
+             "unknown_version", "denied", "transient", "added", "updated", "unchanged", "removed")
 
 
 def run_import(session: Session, job=None, *, settings=None, library: Path | None = None,
@@ -591,35 +674,18 @@ def run_import(session: Session, job=None, *, settings=None, library: Path | Non
 
     for number, (uuid, track_id) in enumerate(matched.items(), 1):
         item = items[uuid]
+        for old in (items[key] for key in item.earlier):  # not analysed again since its name changed
+            item.key_index = old.key_index if item.key_index is None else item.key_index
+            item.bpm = old.bpm if item.bpm is None else item.bpm
         report["matched"] += 1
-        try:
-            path = files.get(uuid)
-            if path is None:
-                raise TransientSourceError("missing")
-            analysis = read_analysis(path)
-        except TransientSourceError as error:
-            report["denied" if error.denied else "transient"] += 1
-            note("denied" if error.denied else "transient", item, error.reason)
-            continue  # transient: the old row (if any) is kept
-        except UnsupportedAnalysis as error:
-            report["unknown_version"] += 1
-            note("unknown_version", item, error.reason)
-            report["removed"] += _delete_row(session, track_id)  # authoritative
+        content, counter, reason = _song_row(item, files, _row(session, track_id))
+        if counter:
+            report[counter] += 1
+            note(counter, item, reason)
+        if content is None:
+            if counter == "unknown_version":
+                report["removed"] += _delete_row(session, track_id)  # authoritative
             continue
-        fit = fit_grid(analysis, item.manual_bpm, item.first_downbeat, item.other_edits)
-        if fit.edited:
-            report["edited"] += 1
-            note("edited", item)
-        elif not fit.straight:
-            report["non_straight"] += 1
-            note("non_straight", item, "residual" if analysis.straight_grid else "dynamic")
-        content = {
-            "source_uuid": uuid, "bpm": fit.bpm, "straight": fit.straight, "anchor_s": fit.anchor_s,
-            "first_downbeat_index": fit.first_downbeat_index,
-            "beats": fit.beats.astype("<f4").tobytes() if fit.beats is not None else None,
-            "residual_ms": fit.residual_ms, "confidence": analysis.confidence, "edited": fit.edited,
-            "key_index": item.key_index, "source_version": analysis.version,
-        }
         report[_upsert(session, track_id, content)] += 1
         if number % 200 == 0:
             session.commit()

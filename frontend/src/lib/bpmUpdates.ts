@@ -7,10 +7,10 @@ export const ANALYSIS_FINISHED = "cratemind:analysis-finished";
 
 const followedAnalysisJobs = new Set<number>();
 
-/** Follow a running analyze or scan job to its end, outside any page's lifetime, and then
- * dispatch ANALYSIS_FINISHED once. A job already followed is not followed twice. */
+/** Follow a running analyze, scan or djay import job (its keys may move the shown key) to its end, outside any page's
+ * lifetime, and then dispatch ANALYSIS_FINISHED once. A job already followed is not followed twice. */
 export function followAnalysisJob(job: Pick<Job, "id" | "kind" | "status">, read: (jobId?: number) => Promise<Job | null>): void {
-  if (job.kind !== "analyze" && job.kind !== "scan") return;
+  if (job.kind !== "analyze" && job.kind !== "scan" && job.kind !== "djay_import") return;
   if (job.status !== "pending" && job.status !== "running") return;
   if (followedAnalysisJobs.has(job.id)) return;
   followedAnalysisJobs.add(job.id);

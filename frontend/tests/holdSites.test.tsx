@@ -45,7 +45,7 @@ describe("the five held deletes", () => {
     expect(hints).toEqual({
       crate: "Κράτα πατημένο για διαγραφή του crate",
       session: "Κράτα πατημένο για διαγραφή όλου του session",
-      djay: "Κράτα πατημένο για αφαίρεση όλων των beatgrid djay",
+      djay: "Κράτα πατημένο για αφαίρεση όλων των beatgrid και key του djay",
       key: "Κράτα πατημένο για διαγραφή του κλειδιού",
       cue: "Κράτα πατημένο για διαγραφή του cue",
     });

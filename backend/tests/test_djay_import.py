@@ -111,6 +111,9 @@ def build_library(source: Path, items: list[dict], wal_only: list[dict] = ()) ->
                                    "('mediaItemAnalyzedData',?,?)", (item["uuid"], b"TSAF")).lastrowid
         connection.execute('INSERT INTO "secondaryIndex_mediaItemAnalyzedDataIndex" VALUES (?,?,?,?)',
                            (rowid, item.get("bpm"), item.get("manual"), item.get("key", 3)))
+        if item.get("library"):
+            connection.execute("INSERT INTO database2(collection,key,data) VALUES ('mediaItems',?,?)",
+                               (item["uuid"], b"TSAF"))
         if item.get("edits") is not None:
             connection.execute("INSERT INTO database2(collection,key,data) VALUES "
                                "('mediaItemUserData',?,?)", (item["uuid"], item["edits"]))
@@ -286,6 +289,15 @@ def test_manual_bpm_double_half_keep_the_downbeat_timestamp():
     other = dj.fit_grid(analysis_for(beats, bpm=70.0), 93.0, None, False)
     assert other.edited and other.anchor_s is None and other.beats is None
     assert dj.fit_grid(analysis_for(beats, straight=False, bpm=70.0), 93.0, None, False).edited
+
+
+def test_a_beat_list_at_double_tempo_gets_a_beat_between_every_two():
+    beats = drifting_beats()
+    for analysis in (analysis_for(beats, 4), analysis_for(beats, 4, straight=False)):
+        fit = dj.fit_grid(analysis, 240.0, None, False)
+        assert not fit.straight and not fit.edited and fit.bpm == pytest.approx(240.0)
+        assert fit.beats[::2] == pytest.approx(beats) and fit.beats[1] == pytest.approx((beats[0] + beats[1]) / 2)
+        assert len(fit.beats) == 2 * len(beats) - 1 and fit.first_downbeat_index == 8
 
 
 def test_first_downbeat_edit_overrides_anchor_and_other_edits_flag_edited():
@@ -477,6 +489,27 @@ def test_shared_uuid_is_not_claimed_by_name_when_a_bookmark_matched():
     assert matched == {"U1": 1} and reasons == {}
 
 
+def test_a_moved_music_folder_still_matches_by_the_end_of_the_path():
+    tracks = [(1, "/new/Artist/Album/01 Intro.mp3", "01 Intro.mp3", 100.0),
+              (2, "/new/Artist/Other/01 Intro.mp3", "01 Intro.mp3", 100.0),
+              (3, "/new/Artist/Album/02.mp3", "02.mp3", 100.0)]
+    matched, reasons = dj.match_items({
+        "U1": djay_item("U1", "01 Intro.mp3", "/old/place/artist/Album/01 Intro.mp3"),  # its name alone fits two
+        "U2": djay_item("U2", "02.mp3", "/old/place/Artist/Album/02.mp3", 130.0),  # another recording by now
+    }, tracks)
+    assert matched == {"U1": 1} and reasons == {"U2": "unmatched"}
+
+
+def test_a_song_of_the_library_goes_before_a_leftover_and_place_before_name():
+    tracks = [(1, "/m/x/a.mp3", "a.mp3", 100.0), (2, "/m/x/b.mp3", "b.mp3", 100.0)]
+    items = {"old": djay_item("old", "a.mp3", "/m/x/a.mp3"), "live": djay_item("live", "a.mp3", "/m/x/a.mp3"),
+             "place": djay_item("place", "b.mp3", "/m/x/b.mp3"), "name": djay_item("name", "b.mp3", "/z/b.mp3")}
+    items["live"].in_library = items["name"].in_library = True
+    matched, reasons = dj.match_items(items, tracks)
+    assert matched == {"live": 1, "place": 2} and reasons == {"old": "superseded", "name": "superseded"}
+    assert items["live"].earlier == ("old",)
+
+
 # ---- end to end -------------------------------------------------------------------------------
 
 @pytest.fixture
@@ -505,7 +538,8 @@ def world(client, tmp_path, monkeypatch):
             track = Track(absolute_path=str(path), file_name=path.name, duration=100.0)
             session.add(track)
             uuid = f"{number:02d}" * 16
-            extra = {"manual": 140.0} if name == "manual" else {}
+            extra = {"dynamic": {"bpm": 100.0}, "manual": {"bpm": 70.0, "manual": 140.0},
+                     "edited": {"bpm": 128.0}}.get(name, {})
             if name == "edited":
                 extra["edits"] = edits_blob(None, shift=3)
             if name == "straight":
@@ -548,8 +582,8 @@ def test_import_job_end_to_end_and_remove(world):
     assert status["job"]["status"] == "done", status
     report = status["report"]
     assert report["items"] == 6 and report["matched"] == 6
-    assert report["added"] == 5 and report["edited"] == 1 and report["non_straight"] == 1
-    assert report["transient"] == 1  # "ghost" has no analysis file
+    assert report["added"] == 6 and report["edited"] == 1 and report["non_straight"] == 1
+    assert report["key_only"] == 1 and report["transient"] == 0  # "ghost" has no analysis file
     rows = {r.source_uuid: r for r in grids().values()}
     straight = rows["00" * 16]
     assert straight.straight and straight.bpm == pytest.approx(120.0) and straight.beats is None
@@ -563,21 +597,73 @@ def test_import_job_end_to_end_and_remove(world):
 
     imported = {r.source_uuid: r.imported_at for r in grids().values()}
     again = run_job(client)["report"]
-    assert again["added"] == 0 and again["updated"] == 0 and again["unchanged"] == 5
+    assert again["added"] == 0 and again["updated"] == 0 and again["unchanged"] == 6
     assert {r.source_uuid: r.imported_at for r in grids().values()} == imported  # no churn
 
-    # Authoritative: the source now says "unsupported" -> row removed.
+    # Authoritative: the source now says "unsupported" -> the grid goes, djay's key and tempo stay.
     # Transient: the file is missing -> the row is kept.
     ver_path = next(world["meta"].glob("02/*.djayMetadata"))
     ver_path.write_bytes(make_plist(straight_beats(), version=9))
     next(world["meta"].glob("00/*.djayMetadata")).unlink()
     third = run_job(client)["report"]
-    assert third["unknown_version"] == 1 and third["removed"] == 1  # "ver" lost its row
-    assert third["transient"] == 2
-    assert "00" * 16 in {r.source_uuid for r in grids().values()}
+    assert third["unknown_version"] == 1 and third["removed"] == 0
+    assert third["transient"] == 1 and third["key_only"] == 1
+    assert [s["reason"] for s in third["samples"]["transient"]] == ["kept"]
+    rows = {r.source_uuid: r for r in grids().values()}
+    assert rows["00" * 16].anchor_s is not None
+    assert (rows["02" * 16].anchor_s, rows["02" * 16].bpm, rows["02" * 16].key_index) == (None, 120.0, 3)
     status = client.get("/api/import/djay").json()
-    assert status["grids"] == 4 and status["sources"]["library"] == str(world["live"])
+    assert status["grids"] == 3 and status["keys"] == 6 and status["sources"]["library"] == str(world["live"])
     assert status["mac_only"] is False  # the folders are set by hand here, whatever the system
+
+
+def _import(db, tmp_path, items, plists):
+    """One import of hand-built items ({name: item extras}) with djay 5 files for `plists`; its report and rows by name."""
+    meta = tmp_path / "meta"
+    entries = []
+    for name, extra in items.items():
+        path = f"/m/x/{extra.pop('track', name)}.mp3"
+        if db.exec(select(Track).where(Track.absolute_path == path)).first() is None:
+            db.add(Track(absolute_path=path, file_name=Path(path).name, duration=100.0))
+        entries.append(item(name, Path(path).name, path, **extra))
+    db.commit()
+    for name, plist in plists.items():
+        (meta / "s").mkdir(parents=True, exist_ok=True)
+        (meta / "s" / f"{name}.djayMetadata").write_bytes(plist)
+    library = build_library(tmp_path / "djay", entries)
+    report = dj.run_import(db, library=library, metadata=meta)
+    return report, {row.source_uuid: row for row in db.exec(select(TrackBeatgrid)).all()}
+
+
+def test_the_tempo_djay_has_now_corrects_or_drops_the_older_grid(db, tmp_path):
+    old = make_plist(straight_beats(75.0, 0.3), 0, straight_bpm=75.0)
+    report, rows = _import(db, tmp_path, {"same": {"bpm": 75.0}, "double": {"bpm": 150.0}, "other": {"bpm": 100.0}},
+                           {name: old for name in ("same", "double", "other")})
+    assert [(rows[n].bpm, rows[n].straight) for n in ("same", "double")] == [(75.0, True), (150.0, True)]
+    assert rows["double"].anchor_s == pytest.approx(0.3, abs=0.002)
+    other = rows["other"]  # the old beats do not fit the new tempo: its key and tempo alone
+    assert (other.bpm, other.anchor_s, other.beats, other.edited, other.key_index) == (100.0, None, None, False, 3)
+    assert report["key_only"] == 1 and report["edited"] == 0
+    assert report["samples"]["key_only"] == [{"uuid": "other", "file_name": "other.mp3", "reason": "tempo"}]
+
+
+def test_a_library_of_djay_6_alone_brings_keys_and_tempos_without_the_folder_of_djay_5(db, tmp_path):
+    report, rows = _import(db, tmp_path, {"a": {"bpm": 145.0, "key": 1}, "b": {"bpm": None, "key": None}}, {})
+    assert report["key_only"] == 1 and report["transient"] == 1  # nothing is known about "b"
+    assert [s["reason"] for s in report["samples"]["transient"]] == ["not_analyzed"]
+    assert set(rows) == {"a"} and rows["a"].bpm == 145.0
+    assert {t.file_name: t.key_djay for t in db.exec(select(Track)).all()} == {"a.mp3": "A minor", "b.mp3": None}
+
+
+def test_a_renamed_song_uses_the_file_and_the_reading_of_its_earlier_id(db, tmp_path):
+    report, rows = _import(db, tmp_path, {
+        "old": {"track": "song", "bpm": 75.0, "key": 1}, "new": {"track": "song", "bpm": 150.0, "key": 3, "library": True},
+        "old2": {"track": "song2", "bpm": 75.0, "key": 1},
+        "new2": {"track": "song2", "bpm": None, "key": None, "library": True},
+    }, {name: make_plist(straight_beats(75.0, 0.3), 0, straight_bpm=75.0) for name in ("old", "old2")})
+    assert set(rows) == {"new", "new2"} and report["superseded"] == 2 and report["matched"] == 2
+    assert (rows["new"].bpm, rows["new"].key_index) == (150.0, 3)
+    assert (rows["new2"].bpm, rows["new2"].key_index) == (75.0, 1)
 
 
 def test_default_djay_folders_count_only_on_a_mac(tmp_path):
@@ -606,7 +692,8 @@ def test_remove_deletes_only_djay_rows_and_is_rejected_while_busy(world):
         session.commit()
         worker._starting_jobs.clear()
     removed = client.delete("/api/import/djay")
-    assert removed.status_code == 200 and removed.json()["removed"] == 5
+    assert removed.status_code == 200 and removed.json()["removed"] == 6
+    assert client.get("/api/import/djay").json()["keys"] == 0
     with Session(get_engine()) as session:
         left = session.exec(select(TrackBeatgrid)).all()
         assert [(row.source, row.bpm) for row in left] == [("other", 99.0)]
@@ -625,7 +712,7 @@ def test_beatgrid_route_returns_stored_grid_or_404(world):
     assert body["first_downbeat_index"] == 2 and body["bpm"] == pytest.approx(120.0)
     dynamic = client.get(f"/api/tracks/{by_uuid['01' * 16].track_id}/beatgrid").json()
     assert dynamic["straight"] is False and len(dynamic["beats"]) == 200
-    # An edited grid has no usable beats, and an unimported track has no row.
+    # An edited grid has no usable beats, and a row with a key and a tempo alone is no grid.
     assert client.get(f"/api/tracks/{by_uuid['04' * 16].track_id}/beatgrid").status_code == 404
     with Session(__import__("app.db", fromlist=["get_engine"]).get_engine()) as session:
         ghost = session.exec(select(Track).where(Track.file_name == "ghost.mp3")).one()

@@ -1,11 +1,11 @@
-"""djay beatgrid import (read-only on djay's files) and the stored beatgrid."""
+"""djay key, tempo and beatgrid import (read-only on djay's files) and the stored beatgrid."""
 from __future__ import annotations
 
 import json
 
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException
-from sqlmodel import Session, select
+from sqlmodel import Session, func, select
 
 from .. import config
 from ..db import get_session
@@ -29,8 +29,10 @@ def djay_import_status(session: Session = Depends(get_session)):
         "job": job,
         "report": json.loads(last.after_json) if last and last.after_json else None,
         "report_at": last.created_at if last else None,
-        "grids": len(session.exec(select(TrackBeatgrid.id).where(
-            TrackBeatgrid.source == djay_import.SOURCE)).all()),
+        # A row without an anchor holds a key and a tempo, no grid (djay 6 encrypts its beat positions).
+        "grids": session.exec(select(func.count()).select_from(TrackBeatgrid).where(
+            TrackBeatgrid.source == djay_import.SOURCE, TrackBeatgrid.anchor_s.is_not(None))).one(),
+        "keys": session.exec(select(func.count()).select_from(Track).where(Track.key_djay.is_not(None))).one(),
     }
 
 
@@ -45,7 +47,7 @@ def start_djay_import(session: Session = Depends(get_session)):
 
 @router.delete("/import/djay")
 def remove_djay_beatgrids(session: Session = Depends(get_session)):
-    """«Αφαίρεση beatgrid djay»: deletes only the source='djay' rows."""
+    """«Αφαίρεση στοιχείων djay»: deletes only the source='djay' rows, and with them the keys."""
     with worker.submission_lock:
         _require_idle(session)
         removed = djay_import.remove_djay_beatgrids(session)

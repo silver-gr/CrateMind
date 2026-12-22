@@ -139,7 +139,7 @@ const JOB_KIND_LABELS: Record<string, string> = {
   duplicate_scan: "Διπλότυπα",
   analyze: "Ανάλυση",
   artist_enrich: "Εμπλουτισμός καλλιτεχνών",
-  djay_import: "Import beatgrid djay",
+  djay_import: "Εισαγωγή από djay",
 };
 
 export function statusLabel(

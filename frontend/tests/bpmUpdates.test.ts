@@ -137,6 +137,19 @@ describe("source contracts", () => {
 });
 
 describe("analysis job follower", () => {
+  test("a djay import is followed too: its keys may move the shown key", async () => {
+    const savedWindow = globalThis.window;
+    const events: string[] = [];
+    globalThis.window = { dispatchEvent: (event: Event) => { events.push(event.type); return true; } } as any;
+    try {
+      followAnalysisJob({ id: 51, kind: "djay_import", status: "running" }, async () => ({ id: 51, kind: "djay_import", status: "done", processed: 3 }) as Job);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(events).toEqual([ANALYSIS_FINISHED]);
+    } finally {
+      globalThis.window = savedWindow;
+    }
+  });
+
   test("a Settings job is followed to its end outside the page and announces ANALYSIS_FINISHED once", async () => {
     const savedWindow = globalThis.window;
     const events: string[] = [];

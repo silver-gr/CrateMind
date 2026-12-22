@@ -469,6 +469,8 @@ export interface DjayImportReport {
   matched: number;
   ambiguous: number;
   unmatched: number;
+  /** Matched songs with a key and a tempo but no beat positions; missing in reports from before 2026-12-22. */
+  key_only?: number;
   edited: number;
   non_straight: number;
   unknown_version: number;
@@ -489,6 +491,7 @@ export interface DjayImportStatus {
   report: DjayImportReport | null;
   report_at: string | null;
   grids: number;
+  keys: number;
 }
 
 export interface BpmAnalysisSummary {
