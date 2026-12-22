@@ -13,11 +13,11 @@ import { api } from "../src/lib/api";
 import { canAccessRoute, parseCapabilities } from "../src/lib/capabilities";
 import {
   ATTEMPT_STATES, COMPARING, DECISIONS, FILTER_LABELS, FOR_SERVICE, LIST_GONE, LIST_STATES, LIVE_SERVICES, LONGEST_WAIT_MS, NO_LIBRARY, POLL_MS,
-  SIGN_IN_ENDS, SIGN_IN_FAILURES, SIGN_IN_WARNING, STATES, WHY_MAYBE, WHY_SURE, attemptEnd, attentionHelp, clockText, itemsQuery, leftOutLine,
-  likelyFile, liveHref, liveParams, readLive, stateButton, stateSentence, useAnswer, useLiveItems, useLiveStatus, useLiveTable, verifiedItems,
-  verifiedLists,
+  SIGN_IN_ENDS, SIGN_IN_FAILURES, SIGN_IN_WARNING, STATES, WHY_MAYBE, WHY_SURE, attemptEnd, attentionHelp, cardLine, clockText, itemsQuery,
+  leftOutLine, likelyFile, liveHref, liveParams, readLive, stateButton, stateSentence, useAnswer, useCardLines, useLiveItems, useLiveStatus,
+  useLiveTable, verifiedItems, verifiedLists,
   verifiedStatus, wakeAt, whatGoes, whenText, whyMaybe, whySure,
-  type LiveCounts, type LiveItem, type LiveItems, type LiveListsAnswer, type LiveRun, type LiveStatus, type ServiceStatus,
+  type LiveCardLine, type LiveCounts, type LiveItem, type LiveItems, type LiveListsAnswer, type LiveRun, type LiveStatus, type ServiceStatus,
 } from "../src/lib/liveLists";
 import { ItemRow, ListRow } from "../src/pages/LiveLists";
 
@@ -269,7 +269,8 @@ test("the wait names the time left, Spotify's address, and asks about another ac
 });
 
 test("nothing of a service is kept outside the page's own state", () => {
-  for (const path of ["lib/liveLists.ts", "pages/LiveLists.tsx", "components/collections/ConnectDialog.tsx", "components/collections/LiveServiceRow.tsx"]) {
+  for (const path of ["lib/liveLists.ts", "pages/LiveLists.tsx", "components/collections/ConnectDialog.tsx", "components/collections/LiveServiceRow.tsx",
+    "components/CanonicalTrackCard.tsx"]) {
     expect(read(`../src/${path}`)).not.toMatch(/localStorage|sessionStorage|preferenceStorage|libraryListCache|setPref|usePref/);
   }
 });
@@ -479,7 +480,7 @@ test("a list that is gone says so, and another refusal does not", async () => {
   }, "/live?list=9");
 });
 
-/* --- His answers -------------------------------------------------------------------------------------------------------- */
+/* --- His answers, and the track card ------------------------------------------------------------------------------------ */
 
 test("an answer: off while it is out, its row at once, then the list's own; a refusal says why and reads again", async () => {
   const maybe = item({ group: "maybe", why: "other_length", file }), next = { ...file, entity_id: "local:8", title: "Signal II" };
@@ -507,6 +508,44 @@ test("an answer: off while it is out, its row at once, then the list's own; a re
     expect(now()).toMatchObject({ working: false, item: maybe });   // as the list had it
     expect(told).toHaveBeenCalledWith("Αυτό το κομμάτι δεν υπάρχει πια στη λίστα.");
     expect(refresh).toHaveBeenCalledTimes(3);
+  });
+});
+
+const line = (over: Partial<LiveCardLine> = {}): LiveCardLine => ({ service: "youtube", url: "https://www.youtube.com/watch?v=made-up", liked: true,
+  lists: ["Πρωινό set", "Forest", "Goa"], expires_at: NOW + 30 * 86400, ...over });
+
+test("a line of the track card names the Likes, the first list and how many more", () => {
+  expect(cardLine(line())).toBe("YouTube · στα Likes · στη λίστα «Πρωινό set» και σε 2 ακόμη");
+  expect(cardLine(line({ service: "spotify", liked: false, lists: ["Forest"] }))).toBe("Spotify · στη λίστα «Forest»");
+  expect(cardLine(line({ lists: [] }))).toBe("YouTube · στα Likes");
+  expect(cardLine(line({ liked: false, lists: [null] }))).toBe("YouTube · στη λίστα «Λίστα χωρίς όνομα»");
+});
+
+test("a line of the card goes at its own deadline, thirty days ahead or found behind on the window's return", async () => {
+  const lines = [line(), line({ service: "spotify", expires_at: NOW + 7200 })];
+  await mounted(() => useCardLines(lines), async now => {
+    const left = () => now().map(row => row.service);
+    expect(left()).toEqual(["youtube", "spotify"]);
+    for (let hour = 0; hour < 2; hour += 1) await pass(LONGEST_WAIT_MS);
+    expect(left()).toEqual(["youtube", "spotify"]);
+    await pass(1000);
+    expect(left()).toEqual(["youtube"]);
+    for (let hour = 2; hour < 30 * 24 - 1; hour += 1) await pass(LONGEST_WAIT_MS);
+    await pass(LONGEST_WAIT_MS - 2000);
+    expect(left()).toEqual(["youtube"]);   // to the second before
+    await pass(2000);
+    expect(left()).toEqual([]);
+  });
+  // A Mac that slept: its timers stood still, and the window comes back after the deadline.
+  await mounted(() => useCardLines(lines), async now => {
+    expect(now()).toEqual([]);
+  });
+  jest.setSystemTime(NOW * 1000);
+  await mounted(() => useCardLines(lines), async now => {
+    expect(now()).toHaveLength(2);
+    jest.setSystemTime((NOW + 31 * 86400) * 1000);
+    await fire(win, "focus");
+    expect(now()).toEqual([]);
   });
 });
 

@@ -44,6 +44,8 @@ export type LiveItem = {
   group: "have" | "maybe" | "not_found" | "not_music" | null; why: string | null; file: LiveFile | null; answered: boolean;
 };
 export type LiveDecision = "same" | "different" | "clear";
+/** One service's line on a track's card (backend streaming_sync/live_card.py): where the track is there, until when. */
+export type LiveCardLine = { service: LiveService; url: string | null; liked: boolean; lists: (string | null)[]; expires_at: number };
 export type LiveItems = {
   compare: LiveCompare; list: (LiveListHead & { service: LiveService }) | null; counts: LiveCounts; total: number; offset: number;
   limit: number; items: LiveItem[];
@@ -232,6 +234,12 @@ export function whyMaybe(why: string | null): string {
 export const listName = (list: Pick<LiveListHead, "name">) => list.name || "Λίστα χωρίς όνομα";
 export const allOf = (service: LiveService) => `Όλα από το ${LIVE_SERVICES[service]}`;
 
+/** «YouTube · στα Likes · στη λίστα «Χ» και σε 2 ακόμη». */
+export function cardLine({ service, liked, lists }: LiveCardLine): string {
+  const more = lists.length > 1 ? ` και σε ${lists.length - 1} ακόμη` : "";
+  return [LIVE_SERVICES[service], liked && "στα Likes", lists.length > 0 && `στη λίστα «${listName({ name: lists[0] })}»${more}`].filter(Boolean).join(" · ");
+}
+
 /** What a disconnect takes: the lists and every entry of theirs; without numbers while the lists are not known. */
 export function whatGoes(lists: LiveList[] | null, service: LiveService, fmt: (n: number) => string): string {
   const forgotten = "ξεχνιούνται τα «Ναι» και «Όχι» σου";
@@ -322,6 +330,22 @@ export function wakeAt(at: number, wake: () => void, clock: Clock = CLOCK): () =
   };
   wait();
   return () => clock.clear(timer);
+}
+
+/** The lines of a track's card that have not reached their deadline: each goes at its own, also with the card left open,
+ *  and the window's return looks again. */
+export function useCardLines(lines: LiveCardLine[] | undefined): LiveCardLine[] {
+  const [now, setNow] = useState(() => Date.now());
+  const left = (lines ?? []).filter(line => line.expires_at * 1000 > now);
+  const next = Math.min(...left.map(line => line.expires_at));
+  useEffect(() => {
+    if (next === Infinity) return;
+    const look = () => setNow(Date.now());
+    const giveUp = wakeAt(next, look);
+    window.addEventListener("focus", look);
+    return () => { giveUp(); window.removeEventListener("focus", look); };
+  }, [next]);
+  return left;
 }
 
 const comparing = (compare: LiveCompare | undefined) => compare === "running" || compare === "other_library";

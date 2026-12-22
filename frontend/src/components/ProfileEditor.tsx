@@ -513,7 +513,7 @@ export default function ProfileEditor({
             )}
           </div>
           {nameWhyReady && <NameWhy trackId={detail.track.id} onChanged={() => void onSaved()} className="border-t border-cm-border pt-3 empty:hidden" />}
-          {detail.canonical && <CanonicalTrackCard value={detail.canonical} soundcloud={detail.soundcloud} />}
+          {detail.canonical && <CanonicalTrackCard value={detail.canonical} soundcloud={detail.soundcloud} live={detail.live} />}
         </GlassPanel>
 
         <SoundCloudCard

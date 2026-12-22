@@ -73,7 +73,7 @@ test("«Πηγές» offers the dialog; it describes a file in the plan's words 
   for (const words of ["Συνεχίζει τα παλιότερα στοιχεία;", "«Πριν από εισαγωγή αρχείου υπηρεσίας»", ">Likes<", ">Λίστες<"]) {
     expect(dialog).toContain(words);
   }
-  // Whole pixels: full-width selects (a text-sized one is a fraction wide) and the 14 px switch, never the 18.4 px one.
+  // Whole pixels: full-width selects (a text-sized one is a fraction wide) and the 14 px switch, never the 18 px one.
   expect(dialog.match(/<SelectTrigger className="w-full"/g)?.length).toBe(3);
   expect(dialog.match(/<Switch size="sm"/g)?.length).toBe(2);
 });

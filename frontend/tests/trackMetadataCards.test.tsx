@@ -7,6 +7,7 @@ import { TrackFileFacts } from "../src/components/TrackFileFacts";
 import { TrackNotes } from "../src/components/TrackNotes";
 import { SoundCloudCard } from "../src/components/SoundCloudCard";
 import { getPref, setPref } from "../src/lib/prefs";
+import type { LiveCardLine } from "../src/lib/liveLists";
 import type { SoundCloudConfirmedMetadata, Track } from "../src/lib/types";
 
 const file: Track = {
@@ -52,6 +53,21 @@ const soundcloud: SoundCloudConfirmedMetadata = {
     reasons: ["local:9 ↔ soundcloud:7"],
   },
 };
+
+const canonical = { artist: "Paper Sea", title: "Glass Current", recording_id: "local:21", credits: [], providers: [{
+  id: "local:21", service: "local", url: null, popularity: null, liked_in: [] }] };
+const live = { service: "youtube" as const, url: "https://www.youtube.com/watch?v=made-up", liked: true, lists: ["Πρωινό set", "Forest"], expires_at: Date.now() / 1000 + 86400 };
+
+test("«Άλλες πηγές» shows the live line of each service, also with no other source, and no line that has expired", () => {
+  const draw = (lines?: LiveCardLine[]) => renderToStaticMarkup(<MemoryRouter><CanonicalTrackCard value={canonical} live={lines} /></MemoryRouter>);
+  expect(draw()).not.toContain("Άλλες πηγές");
+  expect(draw([])).not.toContain("Άλλες πηγές");
+  const html = draw([live, { ...live, service: "spotify", url: "javascript:alert(1)", liked: false, lists: ["Goa"] }]);
+  expect(html).toContain("Άλλες πηγές");
+  expect(html).toMatch(/<a href="https:\/\/www\.youtube\.com\/watch\?v=made-up" target="_blank" rel="noreferrer"[^>]*>YouTube · στα Likes · στη λίστα «Πρωινό set» και σε 1 ακόμη<\/a>/);
+  expect(html).toContain("Spotify · στη λίστα «Goa»</span>");   // an address that is not the service's own opens nothing
+  expect(draw([{ ...live, expires_at: Date.now() / 1000 - 1 }])).not.toContain("Άλλες πηγές");
+});
 
 const inspectorSource = (snapshot: SoundCloudConfirmedMetadata | null) =>
   renderToStaticMarkup(<SoundCloudCard embedded soundcloud={snapshot} candidates={[]} fallbackSeed={9} />);

@@ -1501,7 +1501,7 @@ export default function Library() {
           {splitPref && !splitShown && available > 0 && <p role="note" data-split-no-room className="mt-2 text-xs leading-5 text-cm-muted">{splitLabels.noRoom}</p>}
         </div>
         {/* The stacked table leaves room for the four fixed parts and one full view button. */}
-        <div className={cn("relative flex", wide ? "min-h-0 flex-1" : "h-[min(55dvh,28rem)] min-h-56")}>
+        <div className={cn("relative flex", wide ? "min-h-0 flex-1" : "h-[round(min(55dvh,28rem),1px)] min-h-56")}>
         {/* Without a sidebar column and side by side: in the shell's left column, from under the top bar down. */}
         <PageLeftRail inline={!leftRailed} empty={!leftShown}>
         <LibrarySidePanel

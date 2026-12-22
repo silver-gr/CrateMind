@@ -322,7 +322,7 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   expect(library.indexOf("<LibraryViewSwitch value={libView} profile={profile} onChange={showView}")).toBeGreaterThan(column);
   expect(library).toContain('<div data-library-column className="flex min-h-0 min-w-0 flex-1">');
   expect(library).toContain('<div ref={viewsBar} data-library-views className="flex min-h-0 w-11 shrink-0 justify-center pb-1">');
-  expect(library).toContain('wide ? "min-h-0 flex-1" : "h-[min(55dvh,28rem)] min-h-56"');
+  expect(library).toContain('wide ? "min-h-0 flex-1" : "h-[round(min(55dvh,28rem),1px)] min-h-56"');
   expect(library).toMatch(/onPartToggle=\{togglePart\} \/>\s*<\/div>\s*<div ref=\{tableBox\} className="relative flex min-h-0 min-w-0 flex-1">/);
   expect(library).toMatch(/<LibraryViewSwitch value=\{libView\} profile=\{profile\} onChange=\{showView\}\s+drawer=\{isLibraryDrawerPart\(drawer\) \? drawer : null\} split=\{splitPref \? splitPart : null\} onPartToggle=\{togglePart\} \/>/);
   // The table stays mounted while a view shows: invisible, inert, out of the flow.

@@ -55,13 +55,16 @@ def library() -> Iterator[sqlite3.Connection]:
         yield db
 
 
-def current_files(db: sqlite3.Connection) -> dict[str, dict]:
-    """Today's files by record id: what a row shows of one, and the live_store.File by which an answer knows it."""
+def current_files(db: sqlite3.Connection, recording_id: str | None = None) -> dict[str, dict]:
+    """Today's files by record id, of the library or of one recording: what a row shows of one, and the live_store.File
+    by which an answer knows it."""
+    one = "" if recording_id is None else " AND e.recording_id = ?"
     return {row["id"]: {**row, "duration_s": row["duration_ms"] / 1000 if row["duration_ms"] else None}
             for row in map(dict, db.execute(
                 "SELECT e.id, e.recording_id, e.title, e.artist, e.duration_ms, json_extract(e.metadata_json, '$.quick_hash') AS quick_hash, "
                 "json_extract(e.metadata_json, '$.absolute_path') AS path, json_extract(e.metadata_json, '$.file_name') AS file_name, "
-                "json_extract(e.metadata_json, '$.missing') AS missing FROM entities e WHERE " + identity_library.current_local_predicate()))}
+                "json_extract(e.metadata_json, '$.missing') AS missing FROM entities e WHERE " + identity_library.current_local_predicate() + one,
+                () if recording_id is None else (recording_id,)))}
 
 
 def snapshot(db: sqlite3.Connection) -> live_match.Library:

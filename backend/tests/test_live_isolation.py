@@ -139,7 +139,8 @@ def begin(app, service):
 
 
 def use_everything(app):
-    """Both services in every manner, his answers among them, and every kind of refused request with the word in it."""
+    """Both services in every manner, his answers and the track card among them, and every kind of refused request with
+    the word in it."""
     for use in (connect_and_pull, fail):
         for number, service in enumerate(SERVICES):
             use(app, service, app.services[service], number)
@@ -180,6 +181,10 @@ def connect_and_pull(app, service, fake, number):
         app.vault.refuse = set()
         assert WORD in json.dumps(app.post("/answers", said, 200))
     assert app.vault.names().count(f"{service}/answers") == 1
+    # The card of the first one names his lists, beside what the rest of the app knows of it.
+    card = app.client.get("/api/tracks/1").json()
+    line = card.pop("live")[number]
+    assert line["liked"] and WORD in line["url"] and line["lists"] == [f"{WORD} list"] and WORD not in json.dumps(card)
 
 
 def fail(app, service, fake, number):
@@ -234,7 +239,8 @@ def test_a_review_backups_exports_and_archives_carry_nothing(planted, tmp_path, 
         canonical_library.review(db, canonical_library.detail(db, "local:1")["recording_id"], "keep_local")
         db.commit()
         assert db.execute("SELECT count(*) FROM canonical_events WHERE before_json LIKE '%Pulse%'").fetchone()[0]
-    assert client.get("/api/tracks/1").json()["track"]["title"] == "Pulse"
+    card = client.get("/api/tracks/1").json()
+    assert card["track"]["title"] == "Pulse" and [line["service"] for line in card["live"]] == list(SERVICES)
     for path, body in (("csv", {"all_tracks": True}), ("m3u", {"track_ids": [3, 4]}), ("markdown", {"set_id": planted.set}), ("json-backup", {}),
                        ("rekordbox", {"all_sets": True})):
         answer = client.post(f"/api/export/{path}", json=body)
@@ -259,6 +265,7 @@ def test_a_review_backups_exports_and_archives_carry_nothing(planted, tmp_path, 
     assert lists["compare"] == "other_library" and [row["all"]["have"] for row in lists["services"]] == [None, None]
     planted.idle()
     assert [row["all"]["have"] for row in planted.get("/lists")["services"]] == [3, 3]
+    assert len(planted.client.get("/api/tracks/1").json()["live"]) == 2
 
 
 def test_nothing_is_told_to_an_ai_model(planted, monkeypatch):
@@ -285,6 +292,7 @@ LIVE = re.compile(r"app\.(services\.streaming_sync\.(live_\w+|youtube|spotify|oa
 ALLOWED = {   # who of the rest of the app imports which live modules
     "app.app_factory": {"app.api.streaming_live", "app.services.streaming_sync.live_run"},     # mounts, launches and ends it
     "app.desktop_runtime.bootstrap": {"app.services.streaming_sync.keychain"},                 # the self-test of a packaged app
+    "app.services.provider_resolution": {"app.services.streaming_sync.live_card"},             # the track card
 }
 
 
@@ -317,7 +325,7 @@ def test_no_module_outside_the_live_set_imports_one_of_it():
         assert not re.search(r"import_module|__import__", text) or module == "app.services.names", module   # no way round it
     assert found == ALLOWED
     assert {"app.api.streaming_live", *(f"app.services.streaming_sync.{name}" for name in (
-        "keychain", "live_http", "live_match", "live_pull", "live_run", "live_shapes", "live_store", "live_view", "loopback", "oauth", "spotify",
+        "keychain", "live_card", "live_http", "live_match", "live_pull", "live_run", "live_shapes", "live_store", "live_view", "loopback", "oauth", "spotify",
         "youtube"))} == live
 
 

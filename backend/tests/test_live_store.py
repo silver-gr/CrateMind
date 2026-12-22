@@ -773,11 +773,12 @@ def test_each_hot_query_uses_its_index(rig):
             (f'SELECT * FROM visible_entries WHERE list_id = {first} ORDER BY position LIMIT 100', 'sqlite_autoindex_list_items_1 (list_id=?)'),
             (f'SELECT list_id, state FROM visible_entries WHERE item_id = {item}', 'list_items_item (item_id=?)'),
             ("SELECT * FROM visible_lists WHERE service = 'youtube'", 'lists_service (service=?)'),
-            ("SELECT e.key, e.list_name FROM links k JOIN visible_entries e ON e.item_id = k.item_id "
-             "WHERE k.entity_id = 'local:1' AND k.sure = 1 AND e.state = 'ok'", 'links_entity (entity_id=? AND sure=?)')):
+            ("SELECT item_id, entity_id FROM links WHERE sure = 1 AND entity_id IN (SELECT value FROM json_each('[]'))", 'links_entity (entity_id=? AND sure=?)'),
+            ("SELECT list_name, leaves_at FROM visible_entries WHERE state = 'ok' AND item_id IN (SELECT value FROM json_each('[]')) ORDER BY item_id",
+             'list_items_item (item_id=?)')):
         steps = plan(sql)
         assert any(index in step for step in steps), steps
-        assert not any(step.startswith('SCAN') or 'TEMP B-TREE' in step for step in steps), steps
+        assert not any(step.startswith('SCAN') and 'json_each' not in step or 'TEMP B-TREE' in step for step in steps), steps
 
     # What the store runs by itself, as it runs it.
     ran = []
