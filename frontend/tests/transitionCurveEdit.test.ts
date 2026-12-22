@@ -422,7 +422,7 @@ describe("source pins of the stage and the dialog", () => {
   });
 
   test("the dialog redraws the curves when points change and shapes all three families", () => {
-    expect(dialog).toMatch(/sampleCurves\(p, 128,[^\n]*\n\s*}, \[[^\]]*p\.curve_points\]/);
+    expect(dialog).toMatch(/sampleCurves\(p, [^\n]*\n\s*}, \[[^\]]*p\.curve_points\]/);
     expect(dialog).toContain('const EDITABLE_CURVES: readonly CurveFamily[] = ["volume", "eq", "filter"];');
     expect(dialog).toContain("ensureAnchors();\n    dispatch({ type: \"curvePoints\"");
   });
@@ -574,13 +574,13 @@ describe("«Εισαγωγή σχήματος»: shapes over one bar (Stage 4)",
     expect(insertShape(top, "square", 0.5, four, "eq", "out")).toBeNull();
     expect(insertShape(top, "square", 0, [0, 1], "eq", "out")).toBeNull();
     // One point short of POINTS_MAX, all of them after the first bar: a square there replaces one point with three.
-    const crowded: CurveLine = [[0, 0], ...Array.from({ length: POINTS_MAX - 3 }, (_, i): [number, number] => [0.5 + (i + 1) / 256, -0.5]), [1, 0]];
+    const crowded: CurveLine = [[0, 0], ...Array.from({ length: POINTS_MAX - 3 }, (_, i): [number, number] => [0.5 + (i + 1) / 512, -0.5]), [1, 0]];
     expect(crowded.length).toBe(POINTS_MAX - 1);
     expect(lineError(crowded, "eq_lo", "out")).toBeNull();
-    expect(insertShape(crowded, "square", 0, halves(32), "eq", "out")).toBeNull();
+    expect(insertShape(crowded, "square", 0, halves(64), "eq", "out")).toBeNull();
     // One point fewer and the square fits exactly.
     const roomy = [...crowded.slice(0, 1), ...crowded.slice(2)];
-    expect(insertShape(roomy, "square", 0, halves(32), "eq", "out")).toHaveLength(POINTS_MAX);
+    expect(insertShape(roomy, "square", 0, halves(64), "eq", "out")).toHaveLength(POINTS_MAX);
   });
 
   test("every shape on every seeded line of a named preset is a valid line", () => {

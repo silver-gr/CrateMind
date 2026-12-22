@@ -1,18 +1,19 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TransitionOverview, overviewLayout, overviewViewport, clampViewCenter } from "../src/components/transitions/TransitionOverview";
 import { TransitionParams, PARAM_FIELDS, loopOptions } from "../src/components/transitions/TransitionParams";
-import { TransitionPresets } from "../src/components/transitions/TransitionPresets";
+import { TransitionPresets, type PresetGuide } from "../src/components/transitions/TransitionPresets";
 import { TransitionStructureTiming } from "../src/components/transitions/TransitionStructureTiming";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import { resetFxRack, setAvailable } from "../src/lib/fxRack";
 import { readFileSync } from "node:fs";
 import { STRUCTURE_COPY } from "../src/lib/transitions/copy";
-import { CONTROL_COPY, EDITOR_COPY, EQ_LABELS, FILTER_LABELS, PRESET_BLURBS, PRESET_GROUP_LABELS, PRESET_LABELS, VOLUME_LABELS } from "../src/lib/transitions/copy";
+import { CONTROL_COPY, EDITOR_COPY, EQ_LABELS, FILTER_LABELS, GUIDE_COPY, PRESET_BLURBS, PRESET_GROUP_LABELS, PRESET_LABELS, VOLUME_LABELS } from "../src/lib/transitions/copy";
 import type { LaneSpec } from "../src/lib/transitions/dualWaveform";
-import * as presetGroups from "../src/lib/transitions/presetGroups";
+import { OPTIONS_HEIGHT } from "../src/lib/transitions/editorLayout";
+import type { Verdict } from "../src/lib/transitions/presetGuide";
 import { GRID_GAP, GRID_ROW_HEIGHT, PRESET_COLUMNS, PRESET_GRID, PRESET_GROUPS, PRESET_PICKER_HEIGHT, PRESET_SKETCH } from "../src/lib/transitions/presetGroups";
-import { EQ_CURVES, FILTER_CURVES, LOOP_BEATS, PRESET_KEYS, VOLUME_CURVES, type Preset, type TransitionParams as Params } from "../src/lib/transitions/types";
+import { EQ_CURVES, FILTER_CURVES, LOOP_BEATS, VOLUME_CURVES, type Preset, type TransitionParams as Params } from "../src/lib/transitions/types";
 
 const noop = () => {};
 
@@ -29,34 +30,48 @@ const presetButton = (html: string, preset: Preset) => {
 
 const heading = (html: string) => html.slice(html.indexOf("data-preset-heading"), html.indexOf("data-preset-column"));
 
+/** A guidance in which every type has its own verdict, as `presetGuide.ts` gives it. */
+const judged = (verdict: Verdict, why: string) => ({ verdict, why });
+const verdicts = {
+  bass_swap: judged("good", "Γιατί 1."), journey: judged("good", "Γιατί 2."), top_first: judged("avoid", "Γιατί 3."), borrowed_drop: judged("ok", "Γιατί 4."),
+  cut_on_one: judged("avoid", "Γιατί 5."), short_lull: judged("ok", "Γιατί 6."), echo_tail: judged("ok", "Γιατί 7."), fade: judged("unknown", "Γιατί 8."), afterglow: judged("ok", "Γιατί 9."),
+};
+const guide = (over: Partial<PresetGuide["card"]> = {}): PresetGuide => ({
+  verdicts, suggested: "bass_swap",
+  card: { verdict: "good", suggested: true, why: "Γιατί 1.", rows: [{ label: GUIDE_COPY.where, text: "Στο 5:06." }, { label: GUIDE_COPY.listen, text: "Ένα μπάσο." }], ...over },
+});
+
 describe("TransitionPresets", () => {
-  test("15 named cells run down six columns: «Γενικά» (Auto, None) first, then the five groups", () => {
-    const html = renderToStaticMarkup(<TransitionPresets value="blend" onChange={noop} />);
+  test("11 named cells run down five columns of at most three: «Γενικά» (Auto, None) first, then the four families", () => {
+    const html = renderToStaticMarkup(<TransitionPresets value="bass_swap" onChange={noop} />);
     expect(PRESET_GRID).toEqual([
-      ["auto", "none"], ["fade", "afterglow"], ["blend", "band_by_band", "long_blend"], ["rise", "wave", "melt"],
-      ["dissolve", "surge", "lull_drop"], ["slam", "echo_out"],
+      ["auto", "none"], ["bass_swap", "journey", "top_first"], ["borrowed_drop", "cut_on_one", "short_lull"], ["echo_tail"], ["fade", "afterglow"],
     ]);
     expect(PRESET_COLUMNS.map(c => c.label)).toEqual([PRESET_GROUP_LABELS.general, ...PRESET_GROUPS.map(g => g.label)]);
     const cells = [...html.matchAll(/data-preset="([^"]+)"/g)].map(match => match[1]);
     expect(cells).toEqual(PRESET_GRID.flat());
-    const keys = PRESET_KEYS.filter(k => k !== "custom");
-    expect(cells.toSorted()).toEqual(keys.toSorted());
-    for (const key of keys) expect(presetButton(html, key)).toContain(`>${PRESET_LABELS[key]}</span>`);
+    for (const key of PRESET_GRID.flat()) expect(presetButton(html, key)).toContain(`>${PRESET_LABELS[key]}</span>`);
     expect(presetButton(html, "fade")).toContain(`data-tip="${PRESET_BLURBS.fade}"`);
     expect(presetButton(html, "auto")).toContain(`data-tip="${PRESET_BLURBS.auto}"`);
-    expect(html).not.toMatch(/>(blend|auto|slam|none)</);
-    expect(html).toContain('role="group"');
-    expect(html).toContain(`aria-label="${CONTROL_COPY.presets}"`);
-    expect(html).toContain(`data-transition-presets="true" class="flex min-w-0 flex-col" style="height:${PRESET_PICKER_HEIGHT}px;gap:8px"`);
-    expect(html.match(/data-preset-column/g)).toHaveLength(6);
-    expect([GRID_ROW_HEIGHT, GRID_GAP, PRESET_PICKER_HEIGHT]).toEqual([34, 2, 156]);
+    expect(html).not.toMatch(/>(bass_swap|auto|journey|none)</);
+    expect(html).toContain(`role="group" aria-label="${CONTROL_COPY.presets}" data-transition-presets="true"`);
+    expect(html).toMatch(new RegExp(`^<div class="flex min-w-0 gap-4" style="height:${PRESET_PICKER_HEIGHT}px">`));
+    expect(html.match(/data-preset-column/g)).toHaveLength(5);
+    // As tall as the options column beside it, so the band keeps its height.
+    expect([GRID_ROW_HEIGHT, GRID_GAP, PRESET_PICKER_HEIGHT]).toEqual([52, 6, OPTIONS_HEIGHT]);
     expect(PRESET_PICKER_HEIGHT).toBe(20 + 8 + 20 + Math.max(...PRESET_GRID.map(c => c.length)) * (GRID_ROW_HEIGHT + GRID_GAP));
   });
 
-  test("each column is headed by a dot in its group's token; the numeric hues are gone", () => {
-    expect(PRESET_GROUPS.map(({ token }) => token)).toEqual(["--cm-blue", "--cm-amber", "--cm-magenta", "--cm-violet", "--cm-chartreuse"]);
+  test("the columns are whole pixels wide at any width", () => {
+    const html = renderToStaticMarkup(<TransitionPresets value="auto" onChange={noop} />);
+    expect(html).toContain("grid-cols-[repeat(5,round(down,calc((100%-48px)/5),1px))] gap-3");
+    expect(html).toContain("editor:grid-cols-[repeat(5,round(down,calc((100%-24px)/5),1px))]");
+  });
+
+  test("each column is headed by a dot in its group's token", () => {
+    expect(PRESET_GROUPS.map(({ token }) => token)).toEqual(["--cm-amber", "--cm-chartreuse", "--cm-violet", "--cm-blue"]);
     expect(PRESET_COLUMNS[0].token).toBe("--cm-faint");
-    const html = renderToStaticMarkup(<TransitionPresets value="blend" onChange={noop} />);
+    const html = renderToStaticMarkup(<TransitionPresets value="fade" onChange={noop} />);
     for (const { label, token } of PRESET_COLUMNS) {
       const at = html.indexOf(`style="--group:var(${token})"`);
       expect(at).toBeGreaterThan(0);
@@ -64,11 +79,10 @@ describe("TransitionPresets", () => {
       expect(column).toContain('class="size-1.5 shrink-0 rounded-full bg-(--group)"');
       expect(column).toContain(`<span class="truncate">${label}</span>`);
     }
-    for (const gone of ["presetHue", "presetInk", "LEGEND_HEIGHT"]) expect(gone in presetGroups).toBe(false);
   });
 
   test("each type has a 24 × 12 sketch: outgoing faint, incoming in the group's colour, Auto dashed", () => {
-    expect(Object.keys(PRESET_SKETCH).toSorted()).toEqual(PRESET_GRID.flat().toSorted());
+    for (const cell of PRESET_GRID.flat()) expect(PRESET_SKETCH[cell]).toBeDefined();
     for (const [preset, { out, in: inn, dashed }] of Object.entries(PRESET_SKETCH)) {
       for (const line of [out, inn]) {
         for (const point of line.split(" ")) {
@@ -78,7 +92,7 @@ describe("TransitionPresets", () => {
       }
       expect([preset, !!dashed]).toEqual([preset, preset === "auto"]);
     }
-    const html = renderToStaticMarkup(<TransitionPresets value="blend" onChange={noop} />);
+    const html = renderToStaticMarkup(<TransitionPresets value="fade" onChange={noop} />);
     const auto = presetButton(html, "auto");
     expect(auto).toContain('<svg width="24" height="12" viewBox="0 0 24 12" aria-hidden="true"');
     expect(auto).toContain(`<polyline points="${PRESET_SKETCH.auto.out}" stroke-width="1.5" stroke-dasharray="2 2" class="stroke-cm-faint">`);
@@ -87,12 +101,12 @@ describe("TransitionPresets", () => {
   });
 
   test("the pressed type is selected with a cyan inset ring and set semibold; the others are muted until hovered", () => {
-    for (const value of ["blend", "auto", "none"] as const) {
+    for (const value of ["bass_swap", "auto", "none"] as const) {
       const html = renderToStaticMarkup(<TransitionPresets value={value} onChange={noop} />);
       expect(html.match(/aria-pressed="true"/g)?.length).toBe(1);
       const pressed = presetButton(html, value);
       expect(pressed).toContain('aria-pressed="true"');
-      expect(pressed).toContain("h-8.5");
+      expect(pressed).toContain("h-13");
       expect(pressed).toContain("bg-(--cm-selected) font-semibold text-cm-text inset-ring inset-ring-cm-cyan");
       for (const key of PRESET_GRID.flat().filter(p => p !== value)) {
         const resting = presetButton(html, key);
@@ -103,13 +117,14 @@ describe("TransitionPresets", () => {
   });
 
   test("one heading line: the label, the chosen type's name and description, and «Προσαρμογή» only while custom", () => {
-    const blend = heading(renderToStaticMarkup(<TransitionPresets value="blend" onChange={noop} />));
-    expect(blend).toContain(`<span class="micro-label shrink-0 text-cm-muted">${CONTROL_COPY.presets}</span>`);
-    expect(blend).toContain(`<span class="shrink-0 text-ui font-semibold text-cm-text">${PRESET_LABELS.blend}</span>`);
-    expect(blend).toContain(`<span class="min-w-0 truncate text-ui text-cm-faint">${PRESET_BLURBS.blend}</span>`);
-    expect(blend).not.toContain('data-preset="custom"');
-    const auto = heading(renderToStaticMarkup(<TransitionPresets value="auto" resolved="blend" onChange={noop} />));
-    expect(auto).toContain(">Αυτόματο → Ανάμειξη</span>");
+    const swap = heading(renderToStaticMarkup(<TransitionPresets value="bass_swap" onChange={noop} />));
+    expect(swap).toContain(`<span class="micro-label w-25 shrink-0 text-cm-muted">${CONTROL_COPY.presets}</span>`);
+    expect(swap).toContain(`<span class="font-semibold text-cm-text">${PRESET_LABELS.bass_swap}</span>`);
+    expect(swap).toContain(`<span class="ml-2.5">${PRESET_BLURBS.bass_swap}</span>`);
+    expect(swap).not.toContain('data-preset="custom"');
+    expect(swap).not.toContain(GUIDE_COPY.oldType);
+    const auto = heading(renderToStaticMarkup(<TransitionPresets value="auto" resolved="bass_swap" onChange={noop} />));
+    expect(auto).toContain(">Αυτόματο → Αλλαγή μπάσου</span>");
     expect(heading(renderToStaticMarkup(<TransitionPresets value="auto" onChange={noop} />))).toContain(`>${PRESET_LABELS.auto}</span>`);
     const html = renderToStaticMarkup(<TransitionPresets value="custom" onChange={noop} />);
     const custom = heading(html);
@@ -117,26 +132,60 @@ describe("TransitionPresets", () => {
     expect(custom).toContain(`>${EDITOR_COPY.customBlurb}</span>`);
     const chip = presetButton(custom, "custom");
     expect(chip).toContain('aria-pressed="true"');
-    expect(chip).toContain("ml-auto");
     expect(chip).not.toContain("data-tip");
     expect(html.match(/aria-pressed="true"/g)?.length).toBe(1);
-    expect(html.match(/data-preset=/g)?.length).toBe(16);
+    expect(html.match(/data-preset=/g)?.length).toBe(12);
+  });
+
+  test("a saved older type is named «παλιός τύπος» with no cell pressed, also as Auto's stored choice", () => {
+    const html = renderToStaticMarkup(<TransitionPresets value="blend" onChange={noop} />);
+    expect(heading(html)).toMatch(new RegExp(`>${PRESET_LABELS.blend}</span><span data-old-type="true"[^>]*>${GUIDE_COPY.oldType}</span>`));
+    expect(html).not.toContain('aria-pressed="true"');
+    const auto = renderToStaticMarkup(<TransitionPresets value="auto" resolved="blend" onChange={noop} />);
+    expect(heading(auto)).toContain(GUIDE_COPY.oldType);
+    expect(presetButton(auto, "auto")).toContain('aria-pressed="true"');
   });
 });
 
-describe("TransitionPresets: the hand presets", () => {
-  const cell = (preset: Preset) => presetButton(renderToStaticMarkup(<TransitionPresets value="blend" onChange={noop} />), preset);
+describe("TransitionPresets: the guidance", () => {
+  const render = (value: Preset, g = guide()) => renderToStaticMarkup(<TransitionPresets value={value} onChange={noop} guide={g} />);
+  beforeEach(() => setAvailable(true));
   afterEach(() => resetFxRack());
 
-  test("each says what it does; without the FX rack «Έξοδος με echo» says it plays as a plain cut", () => {
-    setAvailable(true);
-    expect(cell("echo_out")).toContain(`data-tip="${CONTROL_COPY.echoOut}"`);
-    expect(cell("long_blend")).toContain(`data-tip="${CONTROL_COPY.longBlend}"`);
-    expect(cell("lull_drop")).toContain(`data-tip="${CONTROL_COPY.lullDrop}"`);
-    expect(cell("band_by_band")).toContain(`data-tip="${CONTROL_COPY.bandByBand}"`);
+  test("each guided type shows its verdict in words with its own shape; one is «Προτείνεται»", () => {
+    const html = render("journey");
+    const mark = (p: Preset) => presetButton(html, p).match(/data-verdict="(\w+)"[\s\S]*?<svg[^>]*tabler-icon-([\w-]+)[\s\S]*?<span[^>]*>([^<]+)</)?.slice(1, 4);
+    expect(mark("bass_swap")).toEqual(["suggested", "thumb-up", "Προτείνεται"]);
+    expect(mark("journey")).toEqual(["good", "check", "Ταιριάζει"]);
+    expect(mark("borrowed_drop")).toEqual(["ok", "circle-dot", "Γίνεται"]);
+    expect(mark("top_first")).toEqual(["avoid", "alert-triangle", "Όχι εδώ"]);
+    expect(mark("fade")).toEqual(["unknown", "help", "Άγνωστο"]);
+    expect(html.match(/data-verdict="suggested"/g)).toHaveLength(2); // its cell, and here the card's title
+    for (const p of ["auto", "none"] as const) expect(presetButton(html, p)).not.toContain("data-verdict");
+    expect(presetButton(html, "top_first")).toContain(`data-tip="${PRESET_BLURBS.top_first}. Γιατί 3."`);
+  });
+
+  test("the card stands beside the types, or opens from «Οδηγίες» in an editor under 1,400 px", () => {
+    const html = render("bass_swap");
+    const card = html.slice(html.lastIndexOf("<section"));
+    expect(card).toContain(`aria-label="${GUIDE_COPY.card}"`);
+    expect(card).toContain("@max-[1400px]/editor:hidden");
+    expect(card).toContain(GUIDE_COPY.title.suggested);
+    expect(card.indexOf("Γιατί 1.")).toBeLessThan(card.indexOf("Στο 5:06."));
+    expect(card).toMatch(new RegExp(`<dt[^>]*>${GUIDE_COPY.listen}</dt><dd[^>]*>Ένα μπάσο.</dd>`));
+    const button = html.slice(html.lastIndexOf("<button", html.indexOf("data-guide-button")), html.indexOf("</button>", html.indexOf("data-guide-button")));
+    expect(button).toContain("@min-[1400px]/editor:hidden");
+    expect(button).toContain(GUIDE_COPY.open);
+    expect(renderToStaticMarkup(<TransitionPresets value="bass_swap" onChange={noop} />)).not.toContain("data-guide");
+  });
+
+  test("without the FX rack «Έξοδος με echo» says it plays as a plain cut, in its tooltip and on its card", () => {
+    expect(presetButton(render("echo_tail"), "echo_tail")).toContain("Γιατί 7.");
     setAvailable(false);
-    expect(cell("echo_out")).toContain(`data-tip="${CONTROL_COPY.echoNoFx}"`);
-    expect(cell("echo_out")).not.toContain("disabled");
+    const html = render("echo_tail");
+    expect(presetButton(html, "echo_tail")).toContain(`data-tip="${CONTROL_COPY.echoNoFx}"`);
+    expect(html.slice(html.lastIndexOf("<section"))).toContain(CONTROL_COPY.echoNoFx);
+    expect(presetButton(html, "echo_tail")).not.toContain("disabled");
     expect(CONTROL_COPY.echoNoFx).toContain("απλό cut");
   });
 });

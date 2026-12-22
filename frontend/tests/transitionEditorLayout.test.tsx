@@ -61,6 +61,8 @@ describe("the editor fits its lanes to the app window", () => {
     expect(dialog).toContain("height: fit.height, maxWidth: EDITOR_MAX_WIDTH");
     expect(EDITOR_MAX_WIDTH).toBe(1920);
     expect(dialog).toContain("cm-dense right-4 left-4 mx-auto");
+    // On whole pixels at an odd window width too (measured 190.5 at 2,301 px before).
+    expect(dialog).toContain("marginLeft: `max(0px, round(down, calc((100% - 2rem - ${EDITOR_MAX_WIDTH}px) / 2), 1px))`");
     expect(dialog).toContain('fit.scroll && "overflow-y-auto"');
     expect(dialog).toContain("style={{ padding: `${BODY_PAD_TOP}px ${BODY_PAD_X}px ${BODY_PAD_BOTTOM}px` }}");
     expect(dialog).not.toContain("min-h-40");
@@ -77,7 +79,7 @@ describe("the editor fits its lanes to the app window", () => {
     expect(band).toContain("height: BAND_HEIGHT, paddingTop: BAND_PAD_TOP, \"--options\": `${OPTIONS_WIDTH}px`, \"--options-compact\": `${OPTIONS_WIDTH_COMPACT}px`");
     expect(dialog).toContain('<div data-editor-options className="flex min-w-0 flex-col gap-2.5 border-l border-cm-border pl-4">');
     const options = dialog.slice(dialog.indexOf("data-editor-options"), dialog.indexOf("</div>\n            </div>", dialog.indexOf("<TransitionStructureTiming")));
-    expect(options).toMatch(new RegExp(`<div className="flex h-5 [^"]*@max-\\[${COMPACT_BELOW}px\\]/editor:hidden">\\s*<span className="micro-label shrink-0 text-cm-muted">\\{CONTROL_COPY\\.settings\\}</span>\\s*<span className="truncate text-2xs text-cm-faint">\\{CONTROL_COPY\\.settingsHint\\}</span>`));
+    expect(options).toMatch(new RegExp(`<div className="flex h-5 [^"]*@max-\\[${COMPACT_BELOW}px\\]/editor:hidden">\\s*<span className="micro-label w-20 shrink-0 text-cm-muted">\\{CONTROL_COPY\\.settings\\}</span>\\s*<span className="min-w-0 flex-1 truncate text-right text-2xs text-cm-faint">\\{CONTROL_COPY\\.settingsHint\\}</span>`));
     expect(options).toContain("<TransitionParams value={p} lit={family}");
     const switches = options.slice(options.indexOf("<div data-editor-switches"));
     expect(switches.slice(0, switches.indexOf(">"))).toContain("mt-0.5 flex h-7 shrink-0 items-center justify-between");
@@ -97,15 +99,37 @@ describe("the editor fits its lanes to the app window", () => {
     expect(rows + 10 + (2 * 28 + 4)).toBe(OPTIONS_HEIGHT);
   });
 
-  test("at the app's narrowest window (800 px) a picker column keeps at least 56 px, and the picker's compact rules are there", () => {
+  test("at the app's narrowest window (800 px) a picker column keeps at least 72 px, and the picker's compact rules are there", () => {
     const content = 800 - 2 * 16 - 2 * BODY_PAD_X;
     const picker = content - 16 - OPTIONS_WIDTH_COMPACT;
     expect(content).toBeLessThan(COMPACT_BELOW);
-    expect((picker - 5 * 6) / 6).toBeGreaterThanOrEqual(56);
+    expect((picker - 4 * 6) / 5).toBeGreaterThanOrEqual(72);
     const html = renderToStaticMarkup(<TransitionPresets value="blend" onChange={noop} />);
-    expect(html).toContain(`grid-cols-6 gap-3 @max-[${COMPACT_BELOW}px]/editor:gap-1.5`);
-    expect(html.match(new RegExp(`<svg[^>]*class="shrink-0 fill-none @max-\\[${COMPACT_BELOW}px\\]/editor:hidden"`, "g"))).toHaveLength(15);
-    expect(html.match(new RegExp(`<button[^>]*px-2\\.5[^"]*@max-\\[${COMPACT_BELOW}px\\]/editor:px-1\\.5`, "g"))).toHaveLength(15);
+    // The sketches need the width of a large window; under it every cell keeps its name and its verdict.
+    expect(html).toContain("@max-[1700px]/editor:gap-1.5");
+    expect(html.match(/<svg[^>]*class="shrink-0 fill-none @max-\[1700px\]\/editor:hidden"/g)).toHaveLength(11);
+    expect(html.match(/<button[^>]*px-2\.5[^"]*@max-\[1700px\]\/editor:px-1\.5/g)).toHaveLength(11);
+  });
+
+  test("while the draft has no anchors the planner's fitted window is what the editor shows, plays and saves", () => {
+    expect(dialog).toContain("const bars = fitted?.bars ?? Math.max(1, p.bars);");
+    expect(dialog).toContain("bars: fitted?.bars });");
+    expect(dialog).toContain("savePayload(state, fitted)");
+    expect(dialog).toContain("beatOf(grids.out, outStartS) / span, bars) : null;");
+    expect(dialog).toContain("seedLine(litKey, side, p, beatFraction, halfBars, bars);");
+  });
+
+  test("picking a type that brings its place freezes the window on screen first, then makes one edit; «Εισαγωγή» goes with a recipe", () => {
+    const pick = dialog.slice(dialog.indexOf("const pickPreset ="), dialog.indexOf("// ---- guidance"));
+    expect(pick.indexOf("ensureAnchors()")).toBeGreaterThan(0);
+    expect(pick.indexOf("ensureAnchors()")).toBeLessThan(pick.indexOf("dispatch({"));
+    expect(pick.match(/dispatch\(/g)).toHaveLength(1);
+    expect(pick).toContain("setViewState(null)");
+    expect(dialog).toContain("onChange={pickPreset}");
+    expect(dialog).toContain("const intro = timing && !cut && firstBass != null && !isRecipe(played) ? (");
+    // A recipe picked by hand reads the structure whatever the switch says.
+    expect(dialog).toContain("planLanes(timing || handRecipe)");
+    expect(dialog).toContain("planLanes(timing || isRecipe(preset))");
   });
 
   test("the warnings live only on the rail, which never wraps; the placeholder keeps the length unless cut", () => {
@@ -490,5 +514,5 @@ test("the band is its hairline, its padding and the taller of the picker and the
   const { BAND_HEIGHT, BAND_PAD_TOP, OPTIONS_HEIGHT } = await import("../src/lib/transitions/editorLayout");
   const { PRESET_PICKER_HEIGHT } = await import("../src/lib/transitions/presetGroups");
   expect(BAND_HEIGHT).toBe(1 + BAND_PAD_TOP + Math.max(PRESET_PICKER_HEIGHT, OPTIONS_HEIGHT));
-  expect([PRESET_PICKER_HEIGHT, OPTIONS_HEIGHT, BAND_HEIGHT]).toEqual([156, 222, 237]);
+  expect([PRESET_PICKER_HEIGHT, OPTIONS_HEIGHT, BAND_HEIGHT]).toEqual([222, 222, 237]);
 });

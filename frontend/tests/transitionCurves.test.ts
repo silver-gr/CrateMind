@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { eqAt, filterAt, sampleCurves, volumeAt, type Lane } from "../src/lib/transitions/curves";
+import { eqAt, filterAt, leadBars, ringLeadBars, sampleCurves, volumeAt, type Lane } from "../src/lib/transitions/curves";
 import { EQ_CURVES, FILTER_CURVES, VOLUME_CURVES, type EqCurve, type FilterCurve, type VolumeCurve } from "../src/lib/transitions/types";
 
 const N = 101;
@@ -124,6 +124,47 @@ describe("filter curves", () => {
     expect(filterAt("lpf_in_hpf_out", 1)).toEqual({ out: 1, in: 0 });
     expect(filterAt("hpf_in_lpf_out", 1)).toEqual({ out: -1, in: 0 });
     expect(filterAt("none", 0.5)).toEqual({ out: 0, in: 0 });
+  });
+});
+
+describe("the recipes' curves", () => {
+  const at32 = (bars: number, bar: number) => bar / bars;
+  test("the bars before the swap", () => {
+    expect([1, 2, 4, 8, 16, 24, 32, 48, 64].map(leadBars)).toEqual([1, 1, 2, 4, 8, 16, 16, 32, 40]);
+    expect([4, 5, 8, 11, 12, 16, 23, 24, 32, 36, 64].map(ringLeadBars)).toEqual([2, 1, 4, 7, 4, 8, 15, 8, 16, 20, 48]);
+  });
+  test("«Αλλαγή μπάσου»: the basses change inside the last beat before the swap, the volumes never sink together", () => {
+    for (const bars of [8, 16, 24, 32, 48, 64]) {
+      const beat = 1 / (4 * bars), s = at32(bars, leadBars(bars));
+      expect(eqAt("bass_swap_beat", s - beat, beat, bars).out.lo).toBeCloseTo(0, 9);
+      expect(eqAt("bass_swap_beat", s, beat, bars)).toEqual({ out: { lo: -1, mid: 0, hi: 0 }, in: { lo: 0, mid: 0, hi: 0 } });
+      for (let u = 0; u <= 1; u += 1 / 64) { const v = volumeAt("carry", u, beat, bars); expect(v.out ** 2 + v.in ** 2).toBeGreaterThanOrEqual(1); }
+      expect(volumeAt("carry", 1, beat, bars)).toEqual({ out: 0, in: 1 });
+    }
+  });
+  test("«Ταξίδι»: the outro plays full until 60% of its tail, and its bass leaves at the swap", () => {
+    expect(volumeAt("ring", at32(32, 25), 1 / 128, 32).out).toBe(1);
+    expect(volumeAt("ring", 1, 1 / 128, 32).out).toBe(0);
+    expect(eqAt("bass_swap_ring", at32(32, 16), 1 / 128, 32).out.lo).toBe(-1);
+    expect(filterAt("lpf_tail", at32(32, 16), 1 / 128, 32).out).toBe(0);
+    expect(filterAt("lpf_tail", 1, 1 / 128, 32).out).toBeCloseTo(-0.35, 9);
+  });
+  test("the silent types: nothing of the next track before the end, a beat of silence only where one is meant", () => {
+    const beat = 1 / 8;
+    expect(volumeAt("enter_end", 1 - beat - 0.01, beat)).toEqual({ out: 1, in: 0 });
+    expect(volumeAt("enter_end", 1 - beat, beat)).toEqual({ out: 0, in: 0 });
+    expect(volumeAt("enter_end", 1, beat)).toEqual({ out: 0, in: 1 });
+    expect(volumeAt("enter_build", 0.99, beat)).toEqual({ out: 1, in: 0 });
+    expect(eqAt("bass_out_last", 1 - 2 * beat, beat).out.lo).toBe(-1);
+    for (const u of [0, 0.49, 0.5, 1]) expect(volumeAt("echo_line", u)).toEqual(volumeAt("center_cut", u));
+  });
+  test("«Πρίμα πρώτα»: highs, then mids, then the bass inside the last beat", () => {
+    const beat = 1 / 64, half = eqAt("top_first", 0.55, beat);
+    expect(eqAt("top_first", 0.3, beat).in).toMatchObject({ lo: -1, hi: 0 });
+    expect(half.out.hi).toBe(-1);
+    expect(half.out.mid).toBeCloseTo(half.in.mid, 9);
+    expect(eqAt("top_first", 1 - beat, beat).out.lo).toBeCloseTo(0, 9);
+    expect(eqAt("top_first", 1, beat).in.lo).toBe(0);
   });
 });
 

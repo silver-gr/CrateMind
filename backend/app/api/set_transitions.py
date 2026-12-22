@@ -20,7 +20,8 @@ from ..schemas import SetTransitionIn, SetTransitionOut
 from ..services import audit, automix
 from ..services.recommender import effective_bpm, effective_key
 from ..services.set_reorder import summary
-from ..services.set_transitions import PairInput, ProfileHints, anchor_error, curve_points_error, resolve_auto
+from ..services.set_transitions import (PairInput, ProfileHints, anchor_error, curve_points_error, resolve_auto,
+                                        stored_preset)
 from ..services.sql_ids import ids_in
 from . import set_reorder as reorder_api
 from .sets import _ordered_tracks
@@ -65,9 +66,9 @@ def _read_fields(row: SetTransition) -> dict:
 def _out(session: Session, set_id: int, a: Track, b: Track, row: SetTransition | None, dj: bool = True) -> dict:
     """A saved row as stored, or the Auto resolution for an unsaved pair.
 
-    A saved Auto row keeps only its anchors: curves, bars, loop and tempo
-    match are re-resolved on every read so they always agree with
-    ``resolved_preset`` (Decision 6c).
+    A saved Auto row with an anchor plays the bars, curves, loop and tempo match saved with it (what Auto
+    meant when the DJ placed it), and ``resolved_preset`` names them. Without an anchor, or with curves no
+    preset has, the pair is resolved again on every read. The reasons are always the pair's today.
     """
     if row is None or row.preset == "auto":
         resolved = _resolve(session, a, b, dj)
@@ -77,6 +78,10 @@ def _out(session: Session, set_id: int, a: Track, b: Track, row: SetTransition |
                   "loop_beats": resolved.loop_beats, "tempo_match": resolved.tempo_match,
                   "out_anchor_s": row.out_anchor_s if row else None,
                   "in_anchor_s": row.in_anchor_s if row else None}
+        if row is not None and _carries(row):
+            name = stored_preset(row.volume_curve, row.eq_curve, row.filter_curve, row.loop_beats)
+            if name is not None:
+                resolved_preset, values = name, _read_fields(row)
     else:
         resolved_preset, reasons = None, []
         values = _read_fields(row)

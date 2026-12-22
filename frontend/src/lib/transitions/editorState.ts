@@ -19,14 +19,15 @@ export type EditorAction =
   | { type: "reset"; row: SetTransition }
   /** The server's row after a save; `sent` is the draft used for the request, so edits made during the save stay. */
   | { type: "saved"; row: SetTransition; sent: TransitionParams }
-  | { type: "preset"; preset: Preset }
+  /** `outBpm` sets a recipe's length; `place` is the window it was found (the draft then holds real anchors and bars). */
+  | { type: "preset"; preset: Preset; outBpm?: number | null; place?: { outStartS: number; inStartS: number; bars: number } | null }
   /** A curve or loop change from the parameter rows; the preset follows (`presetFor`). */
   | { type: "params"; patch: Partial<Omit<TransitionParams, "curve_points">> }
   | { type: "curvePoints"; family: CurvePointKey; side: "out" | "in"; line: CurveLine; foldKey?: string }
   | { type: "bars"; bars: number }
   | { type: "window"; outStartS: number; bars: number; inStartS?: number }
   | { type: "tempoMatch"; on: boolean }
-  /** The planner's anchors and intro length, filled in as part of the baseline. */
+  /** The planner's anchors and length, filled in as part of the baseline when that holds the same type. */
   | { type: "setAnchors"; outStartS: number; inStartS: number; bars?: number };
 
 const KEYS = ["preset", "bars", "volume_curve", "eq_curve", "filter_curve", "loop_beats", "out_anchor_s", "in_anchor_s", "tempo_match"] as const;
@@ -74,12 +75,13 @@ export function editorReducer(s: EditorState, a: EditorAction): EditorState {
       if (a.preset === s.draft.preset || a.preset === "custom") return s;
       if (a.preset === "auto") {
         // A saved non-Auto row does not know what Auto resolves to: «Επαναφορά σε Αυτόματο» loads it from the server.
-        if (!s.auto) return s;
-        // A frozen intro belongs to its longer window. Let Auto place it again from the preference.
-        if (s.clean.bars !== s.auto.bars) return withDraft(s, { ...s.auto, out_anchor_s: null, in_anchor_s: null, curve_points: null });
-        return withDraft(s, { ...s.auto, out_anchor_s: s.draft.out_anchor_s, in_anchor_s: s.draft.in_anchor_s, curve_points: null });
+        // An Auto row goes back to the window it opened with: the draft's own may be another type's place.
+        return s.auto ? withDraft(s, s.clean) : s;
       }
-      return withDraft(s, applyPreset(a.preset, s.draft));
+      // «Έξοδος με echo» turned the tempo match off for itself; the next type mixes in time again.
+      const from = s.draft.preset === "echo_tail" ? { ...s.draft, tempo_match: true } : s.draft;
+      const next = applyPreset(a.preset, from, a.outBpm);
+      return withDraft(s, a.place ? { ...next, out_anchor_s: a.place.outStartS, in_anchor_s: a.place.inStartS, bars: a.place.bars } : next);
     }
     case "params": {
       const points = s.draft.curve_points;
@@ -111,8 +113,9 @@ export function editorReducer(s: EditorState, a: EditorAction): EditorState {
     case "setAnchors": {
       if (s.draft.out_anchor_s != null && s.draft.in_anchor_s != null) return s;
       const fill = (p: TransitionParams): TransitionParams =>
-        ({ ...p, out_anchor_s: p.out_anchor_s ?? a.outStartS, in_anchor_s: p.in_anchor_s ?? a.inStartS, bars: a.bars ?? p.bars });
-      return { ...s, clean: fill(s.clean), draft: fill(s.draft) };
+        fitLoop({ ...p, out_anchor_s: p.out_anchor_s ?? a.outStartS, in_anchor_s: p.in_anchor_s ?? a.inStartS, bars: a.bars ?? p.bars });
+      // Another type's window is not the baseline's: that one stays without anchors and finds its own again.
+      return { ...s, clean: s.clean.preset === s.draft.preset ? fill(s.clean) : s.clean, draft: fill(s.draft) };
     }
   }
 }
@@ -162,8 +165,8 @@ export function historyReducer(h: EditorHistory, a: HistoryAction): EditorHistor
   }
   if (a.type === "saved") return { ...h, state, last: null };
   if (a.type === "setAnchors") {
-    // The baseline gained its anchors: the earlier drafts gain the same ones, or undoing to them would read as a change.
-    const fill = (draft: TransitionParams) => editorReducer({ ...h.state, clean: draft, draft }, a).draft;
+    // The baseline gained its anchors: the earlier drafts of the same type gain the same ones, or undoing to them would read as a change.
+    const fill = (draft: TransitionParams) => draft.preset === h.state.draft.preset ? editorReducer({ ...h.state, clean: draft, draft }, a).draft : draft;
     return { ...h, state, past: h.past.map(fill), future: h.future.map(fill) };
   }
   if (!EDITS.has(a.type)) return { ...h, state };
@@ -179,10 +182,10 @@ export function historyReducer(h: EditorHistory, a: HistoryAction): EditorHistor
   };
 }
 
-/** Freeze a visible intro for the request even when the edit only touched curves or tempo. */
-export function savePayload(s: EditorState, intro?: { outStartS: number; inStartS: number; bars: number }):
+/** Freeze the window on screen for the request even when the edit only touched curves or tempo. */
+export function savePayload(s: EditorState, window?: { outStartS: number; inStartS: number; bars: number }):
   TransitionParams & { from_track_id: number; to_track_id: number } {
-  const draft = intro ? editorReducer(s, { type: "setAnchors", ...intro }).draft : s.draft;
+  const draft = window ? editorReducer(s, { type: "setAnchors", ...window }).draft : s.draft;
   const preset = draft.preset === "auto" && draft.bars !== s.auto?.bars ? presetFor(draft) : draft.preset;
   const curve_points = normalisePoints(draft.curve_points);
   return { ...baseParamsOf(draft), ...(curve_points && { curve_points }), preset, from_track_id: s.row.from_track_id, to_track_id: s.row.to_track_id };

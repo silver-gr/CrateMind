@@ -115,8 +115,8 @@ def test_profile_therapy_reads_no_melody(client):
            _track(bpm=141.0, key_text="3B", duration=300.0, melody=2)]
     dj = _plan(client, ids).json()["transitions"][0]
     therapy = _plan(client, ids, profile="therapy").json()["transitions"][0]
-    assert dj["resolved_preset"] == "blend"
-    assert therapy["resolved_preset"] == "fade"
+    assert (dj["resolved_preset"], dj["bars"]) == ("bass_swap", 48)
+    assert (therapy["resolved_preset"], therapy["bars"]) == ("bass_swap", 8)
 
 
 def _problem(pair: list[list[float]]) -> Problem:

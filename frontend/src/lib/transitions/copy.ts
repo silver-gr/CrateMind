@@ -6,7 +6,9 @@ import type { EqCurve, FilterCurve, LoopBeats, NamedPreset, Preset, ReasonCode, 
 export const PRESET_LABELS: Record<Preset, string> = {
   auto: "Αυτόματο", custom: "Προσαρμογή", fade: "Ξεθώριασμα", rise: "Άνοδος", blend: "Ανάμειξη", wave: "Κύμα",
   melt: "Λιώσιμο", slam: "Κόψιμο", dissolve: "Διάλυση", surge: "Έκρηξη", afterglow: "Απόηχος",
-  echo_out: "Έξοδος με echo", long_blend: "Μακριά ανάμειξη", lull_drop: "Ηρεμία και drop", band_by_band: "Μία ζώνη τη φορά",
+  echo_out: "Έξοδος με echo (παλιά)", long_blend: "Μακριά ανάμειξη", lull_drop: "Ηρεμία και drop (παλιά)", band_by_band: "Μία ζώνη τη φορά",
+  bass_swap: "Αλλαγή μπάσου", journey: "Ταξίδι", borrowed_drop: "Ξένο drop", top_first: "Πρίμα πρώτα",
+  cut_on_one: "Κοφτό στο «1»", echo_tail: "Έξοδος με echo", short_lull: "Ηρεμία και drop",
   none: "Χωρίς μετάβαση",
 };
 
@@ -25,22 +27,29 @@ export const PRESET_BLURBS: Record<Exclude<Preset, "custom">, string> = {
   lull_drop: "HP σε αυτό που φεύγει, μικρή ηρεμία, μετά το επόμενο γεμάτο",
   slam: "Cut στη μέση του παραθύρου, τα μπάσα φεύγουν μετά το πρώτο beat",
   echo_out: "Ηχώ σε αυτό που φεύγει, cut στη μέση",
+  bass_swap: "Το επόμενο μπαίνει χωρίς μπάσο, τα μπάσα αλλάζουν μέσα σε 1 beat",
+  journey: "Το outro σβήνει μόνο του και το intro ακούγεται από την αρχή του",
+  borrowed_drop: "Χτίζει αυτό που φεύγει, πέφτει το drop του επόμενου",
+  top_first: "Πρώτα τα πρίμα, μετά τα μεσαία, τελευταίο το μπάσο",
+  cut_on_one: "Μικρή παύση και cut ακριβώς στο «1»",
+  echo_tail: "Η ηχώ αυτού που φεύγει σκεπάζει την αλλαγή",
+  short_lull: "Τέσσερα bars αδυνάτισμα, μετά όλο το βάρος του επόμενου",
   none: "Cut στο τέλος, χωρίς επικάλυψη",
 };
 
 export const PRESET_GROUP_LABELS = {
   general: "Γενικά",
-  smooth: "Ομαλές",
-  eq: "Με EQ",
-  bothFilters: "Φίλτρο και στα δύο",
-  oneFilter: "Φίλτρο στο ένα",
-  cuts: "Κοφτές",
+  flow: "Ροή",
+  drops: "Πάνω σε drop",
+  rescue: "Δύσκολο ζευγάρι",
+  simple: "Απλές",
 } as const;
 
 export const VOLUME_LABELS: Record<VolumeCurve, string> = {
   smooth: "Ομαλό crossfade", overlap: "Επικάλυψη", fade_fade: "Fade in / fade out", cut_fade: "Cut in / fade out",
   fade_cut: "Fade in / cut out", center_cut: "Κεντρικό cut", linear: "Γραμμικό crossfade", fade_fast: "Fade in / γρήγορο out",
   echo_out: "Echo και cut στη μέση", lull_drop: "Ηρεμία και είσοδος στο τέλος",
+  carry: "Κάτω από το groove, μετά αλλαγή", ring: "Το outro σβήνει μόνο του", enter_end: "Μικρή παύση και είσοδος στο τέλος", enter_build: "Είσοδος στο τέλος", echo_line: "Echo και cut στη γραμμή",
 };
 
 export const EQ_LABELS: Record<EqCurve, string> = {
@@ -48,13 +57,14 @@ export const EQ_LABELS: Record<EqCurve, string> = {
   bass_swap_start: "Εναλλαγή μπάσων στην αρχή", three_band: "Fade 3 ζωνών", bass_cut_quick: "Γρήγορο κόψιμο μπάσων",
   bass_cut_long: "Αργό κόψιμο μπάσων", fade_out_start: "Fade out από την αρχή", bass_fade_out: "Fade out μπάσων",
   bass_swap_staged: "Σταδιακά: μπάσα στη μέση, μεσαία και πρίμα στο τέλος",
-  band_by_band: "Μία ζώνη τη φορά: πρίμα, μεσαία, μπάσα στο τέλος", none: "Καμία",
+  band_by_band: "Μία ζώνη τη φορά: πρίμα, μεσαία, μπάσα στο τέλος", bass_swap_beat: "Εναλλαγή μπάσων σε 1 beat", bass_swap_ring: "Εναλλαγή σε 1 beat, πριν από την ουρά",
+  top_first: "Πρίμα, μεσαία, μπάσα στο τελευταίο beat", bass_out_last: "Χωρίς μπάσο στα 2 τελευταία beats", none: "Καμία",
 };
 
 export const FILTER_LABELS: Record<FilterCurve, string> = {
   lpf_out: "LP έξοδος", lpf_in: "LP είσοδος", lpf_in_lpf_out: "LP είσοδος / LP έξοδος", lpf_in_hpf_out: "LP είσοδος / HP έξοδος",
   hpf_out: "HP έξοδος", hpf_in: "HP είσοδος", hpf_in_hpf_out: "HP είσοδος / HP έξοδος", hpf_in_lpf_out: "HP είσοδος / LP έξοδος",
-  hpf_half_out: "HP μισή έξοδος", none: "Κανένα",
+  hpf_half_out: "HP μισή έξοδος", lpf_tail: "LP στην ουρά", none: "Κανένα",
 };
 
 export const REASON_LABELS: Record<ReasonCode, string> = {
@@ -64,6 +74,7 @@ export const REASON_LABELS: Record<ReasonCode, string> = {
   no_grid: "χωρίς beatgrid", no_room: "δεν χωρά παράθυρο", exit_cue: "από το exit cue", entry_cue: "στο entry cue",
   grid_estimated: "εκτιμώμενο grid", structure_out: "έξοδος από τη δομή", structure_in: "είσοδος από τη δομή",
   structure_intro: "με εισαγωγή πριν το μπάσο", intro_skipped: "χωρίς εισαγωγή",
+  no_drop: "χωρίς drop στο δεύτερο μισό", no_intro: "το επόμενο δεν έχει εισαγωγή",
 };
 
 /** Status strip, pill and editor strings. */
@@ -101,11 +112,7 @@ export const CONTROL_COPY = {
   settings: "Ρυθμίσεις", settingsHint: "Μια αλλαγή εδώ γίνεται «Προσαρμογή»",
   zoom: "Ζουμ προβολής", zoomIn: "Μεγέθυνση", zoomOut: "Σμίκρυνση", zoomReset: "Επαναφορά προβολής", zoomWheel: "Shift + ροδέλα",
   zoomAll: "Όλο το ζεύγος",
-  echoOut: "Το κομμάτι που φεύγει παίζει μόνο του, η ηχώ του δυναμώνει στα τελευταία beats και στη μέση του παραθύρου κόβεται: το επόμενο κομμάτι ακούγεται από εκεί, πάνω στην ουρά της ηχούς",
   echoNoFx: "Τα εφέ δεν είναι διαθέσιμα: αυτή η μετάβαση θα παίξει ως απλό cut στη μέση του παραθύρου, χωρίς ηχώ",
-  longBlend: "Μεγάλη επικάλυψη 32 bars: το επόμενο κομμάτι μπαίνει χωρίς μπάσα, τα μπάσα αλλάζουν στη μέση και τα μεσαία και τα πρίμα του κομματιού που φεύγει σβήνουν τελευταία",
-  lullDrop: "Το κομμάτι που φεύγει αδυνατίζει (ένα φίλτρο του κόβει τα μπάσα) και χαμηλώνει ως ένα bar ηρεμίας, και το επόμενο κομμάτι μπαίνει με όλη του την ένταση στο τέλος του παραθύρου: με «Χρονισμός από τη δομή» εκεί πέφτει και το πρώτο του μπάσο",
-  bandByBand: "Οι ζώνες του EQ αλλάζουν μία μία: πρώτα τα πρίμα, μετά τα μεσαία, και τα μπάσα αλλάζουν μαζί στο τέλος του παραθύρου, ώστε να μην ακούγονται ποτέ δύο μπάσα μαζί",
 } as const;
 
 /** Editor dialog strings beyond MIX_COPY (toasts, lane labels, the no-grid notice, preview states). */
@@ -166,6 +173,99 @@ export const structureHint = (reasons: readonly string[], anchored: boolean, int
     : reasons.includes("structure_in") ? STRUCTURE_COPY.inBass : STRUCTURE_COPY.inSame;
   return `${reasons.includes("structure_out") ? STRUCTURE_COPY.outPhrase : STRUCTURE_COPY.outSame} · ${incoming}${reasons.includes("intro_skipped") ? ` · ${STRUCTURE_COPY.introSkipped}` : ""}`;
 };
+
+/** The guidance beside the types (`presetGuide.ts`): what each says for the pair on screen, in plain words for a DJ who is learning. */
+const lead = (bars: number, end: "bass" | "drop") => (end === "drop" ? `${bars} bars ως το drop του` : `${bars} bars χωρίς μπάσο`);
+const SIDE = { out: "αυτού που φεύγει", in: "του επόμενου", both: "των δύο" } as const;
+export const GUIDE_COPY = {
+  open: "Οδηγίες", card: "Οδηγίες για αυτό το ζευγάρι", oldType: "παλιός τύπος",
+  where: "Πού", listen: "Άκου", notWhen: "Όχι όταν", suggestion: "Πρόταση",
+  noPair: "Η αλλαγή θα γίνει cut, οπότε δεν υπάρχει κάτι να κριθεί για αυτό το ζευγάρι.",
+  loading: "Διαβάζεται η δομή των δύο κομματιών…",
+  /** The line under a type's name in the picker, and the card's title. */
+  verdict: { good: "Ταιριάζει", ok: "Γίνεται", avoid: "Όχι εδώ", unknown: "Άγνωστο", suggested: "Προτείνεται" },
+  title: { good: "Ταιριάζει εδώ", ok: "Γίνεται, χωρίς να ξεχωρίζει", avoid: "Όχι σε αυτό το ζευγάρι", unknown: "Δεν μπορεί να κριθεί ακόμα", suggested: "Προτείνεται εδώ" },
+  autoLine: "Διαλέγει για σένα", noneLine: "Απλό cut",
+  unknown: {
+    missing: (side: keyof typeof SIDE) => `Δεν έχει μετρηθεί η δομή ${SIDE[side]}: τρέξε «Ανάλυση · μόνο νέα» για να κριθεί.`,
+    unsure: (side: keyof typeof SIDE) => `Η δομή ${SIDE[side]} δεν είναι σίγουρη: βρες με το αυτί πού αλλάζει το μπάσο.`,
+    lines: (side: keyof typeof SIDE) => `Το beatgrid ${SIDE[side]} δεν έχει γραμμές φράσης: βρες με το αυτί πού αλλάζει το μπάσο.`,
+    noBass: "Δεν βρέθηκε μπάσο στο πρώτο μισό του επόμενου: άκου πού μπαίνει πριν διαλέξεις.",
+    window: "Το παράθυρο δεν χωράει εδώ, οπότε δεν μπορεί να κριθεί.",
+  },
+  why: {
+    bassFirst: "Το επόμενο έχει μπάσο από το πρώτο bar: δεν έχει intro για να μπει κάτω από το groove.",
+    swapGood: (n: number, end: "bass" | "drop") => `Το επόμενο έχει ${lead(n, end)}: χωράει κάτω από το groove ως την αλλαγή.`,
+    swapOk: (n: number, end: "bass" | "drop") => `Το επόμενο έχει μόνο ${lead(n, end)}: η αλλαγή θα έρθει γρήγορα.`,
+    swapAvoid: (n: number) => `Το επόμενο έχει μόνο ${n} bars πριν από το μπάσο: δεν προλαβαίνει να μπει από κάτω.`,
+    journeyGood: (n: number, end: "bass" | "drop", tail: number) => `Το επόμενο έχει ${lead(n, end)} και αυτό που φεύγει ${tail} bars κλείσιμο: ακούγονται και τα δύο.`,
+    journeyOk: (n: number, end: "bass" | "drop") => `Το επόμενο έχει μόνο ${lead(n, end)}: το ταξίδι θα είναι σύντομο.`,
+    journeyShort: (n: number) => `Το επόμενο μπαίνει στο μπάσο μετά από ${n} bars: το ταξίδι θέλει τουλάχιστον 9.`,
+    journeyBass: "Το επόμενο έχει μπάσο από το πρώτο bar: δεν έχει intro να ακουστεί.",
+    journeyTail: (tail: number) => tail > 0 ? `Αυτό που φεύγει έχει μόνο ${tail} bars κλείσιμο: δεν μένει κάτι να σβήσει.` : "Αυτό που φεύγει έχει μπάσο ως το τέλος του: δεν μένει κλείσιμο να σβήσει.",
+    dropGood: (at: string) => `Αυτό που φεύγει έχει drop στο ${at}: στη θέση του πέφτει το επόμενο.`,
+    dropAvoid: (half: string) => `Αυτό που φεύγει δεν έχει drop στο δεύτερο μισό του, μετά το ${half}.`,
+    topGood: (n: number, end: "bass" | "drop", keys: string) => `Το επόμενο έχει ${lead(n, end)} και τα κλειδιά ταιριάζουν (${keys}).`,
+    topTexture: (n: number, end: "bass" | "drop") => `Το επόμενο έχει ${lead(n, end)} και τα δύο είναι «υφή», χωρίς μελωδίες να συγκρουστούν.`,
+    topKey: "Δεν είναι σίγουρα τα κλειδιά: άκου αν ταιριάζουν οι μελωδίες πριν το κρατήσεις.",
+    topShort: (n: number, end: "bass" | "drop") => `Το επόμενο έχει μόνο ${lead(n, end)}: πρίμα και μεσαία αλλάζουν γρήγορα.`,
+    topBass: "Το επόμενο έχει μπάσο από το πρώτο bar: μένει κλειστό 8 bars, ως την αλλαγή.",
+    topClash: (keys: string) => `Τα κλειδιά συγκρούονται (${keys}) και εδώ οι μελωδίες ακούγονται μαζί.`,
+    cutGood: (bpm: number) => `Στα ${bpm} BPM ένα beat παύσης κρατάει την ορμή.`,
+    cutOk: (bpm: number) => `Στα ${bpm} BPM είναι στο όριο: από 145 και πάνω δένει καλύτερα.`,
+    cutAvoid: (bpm: number) => `Στα ${bpm} BPM ακούγεται απότομο: ταιριάζει από 145 BPM και πάνω.`,
+    echoTempo: (pct: number) => `Τα tempo απέχουν ${pct}%: η ηχώ σκεπάζει την αλλαγή και δεν χρειάζεται ταίριασμα.`,
+    echoKey: (keys: string) => `Τα κλειδιά συγκρούονται (${keys}): με την ηχώ οι μελωδίες δεν παίζουν μαζί.`,
+    echoOk: (pct: number) => `Δεν το χρειάζεσαι εδώ: ${pct > 0 ? `τα tempo απέχουν μόνο ${pct}%` : "έχουν το ίδιο tempo"}, άρα τα beats ταιριάζουν.`,
+    lullGood: (at: string) => `Το επόμενο ανοίγει με drop στο ${at}, μετά από build-up (το ανέβασμα πριν από το drop).`,
+    lullOk: "Κρατάει μόνο 4 bars και κάνει για κάθε ζευγάρι, αλλά το επόμενο δεν ανοίγει με build-up (ανέβασμα) και drop.",
+    fadeGood: (n: number) => `Κανένα από τα δύο δεν έχει μπάσο στα ${n} bars της αλλαγής.`,
+    fadeOk: (n: number) => `Μόνο το ένα έχει μπάσο στα ${n} bars της αλλαγής: δεν θολώνει, αλλά ακούγεται η αλλαγή στο βάρος.`,
+    fadeAvoid: (n: number) => `Έχουν μπάσο και τα δύο στα ${n} bars της αλλαγής: θα ακουστούν μαζί και θα θολώσει.`,
+    afterglow: "Απλή λύση 8 bars για κάθε ζευγάρι, όταν τίποτα άλλο δεν ταιριάζει καλύτερα.",
+  },
+  old: "Είναι παλιός τύπος: παίζει ακριβώς όπως τον αποθήκευσες, αλλά δεν προσφέρεται πια.",
+  custom: "Άλλαξες ρυθμίσεις ή καμπύλες με το χέρι, οπότε οι οδηγίες των τύπων δεν ισχύουν πια ακριβώς.",
+  none: "Το επόμενο μπαίνει μόλις τελειώσει αυτό που παίζει, χωρίς επικάλυψη.",
+  auto: "Το «Αυτόματο» διαλέγει τύπο από τα tempo και τα κλειδιά των δύο.",
+  place: {
+    swap: (at: string, rel: string) => `Τα μπάσα αλλάζουν στο ${at}${rel}.`,
+    journey: (at: string, gap: number) => gap > 0
+      ? `Το μπάσο κλείνει στο ${at} και το νέο έρχεται ${gap} bars μετά: το κενό είναι η ανάσα του.`
+      : `Το μπάσο κλείνει στο ${at} και αμέσως μπαίνει το νέο.`,
+    top: (at: string) => `Τα μπάσα αλλάζουν τελευταία, στο ${at}.`,
+    drop: (at: string, onDrop: boolean) => `Το επόμενο πέφτει στο ${at}${onDrop ? ", στη θέση του drop αυτού που φεύγει" : ""}.`,
+    cut: (at: string) => `Το cut γίνεται στο ${at}, πάνω στο «1» (το πρώτο beat του bar).`,
+    lull: (at: string) => `Το επόμενο μπαίνει με όλο του το βάρος στο ${at}.`,
+    echo: (at: string) => `Το cut γίνεται στο ${at} και η ηχώ σβήνει πάνω στο επόμενο.`,
+    fade: (from: string, to: string) => `Τα δύο αλλάζουν σιγά σιγά, από το ${from} ως το ${to}.`,
+    atStop: ", εκεί που σταματά το μπάσο αυτού που φεύγει",
+    beforeStop: (n: number) => `, ${n} bars πριν σταματήσει το μπάσο αυτού που φεύγει`,
+    afterStop: (n: number) => `, ${n} bars αφού σταμάτησε το μπάσο αυτού που φεύγει`,
+  },
+  listenFor: {
+    bass_swap: "Ως την αλλαγή ακούς ένα μόνο μπάσο. Το νέο πρέπει να πέσει πάνω στο «1», χωρίς κενό.",
+    journey: "Το outro (το κλείσιμο χωρίς μπάσο) σβήνει και από κάτω ακούγεται καθαρά το intro του επόμενου.",
+    top_first: "Πρώτα αλλάζουν τα πιατίνια, μετά οι μελωδίες, και στο τελευταίο beat το μπάσο.",
+    borrowed_drop: "Ακούς το break ή το build-up (το ανέβασμα) αυτού που φεύγει, και μετά σκάει το άλλο κομμάτι.",
+    cut_on_one: "Ένα beat σιωπής και μετά όλο το επόμενο. Πρέπει να ακούγεται σαν απόφαση, όχι σαν λάθος.",
+    echo_tail: "Η ηχώ γεμίζει το κενό. Αν ακούς δύο ρυθμούς μαζί, κάτι δεν πάει καλά.",
+    short_lull: "Το groove αδυνατίζει, ένα beat σιωπής, και μετά όλο το μπάσο του επόμενου.",
+    fade: "Αν το μπάσο θολώνει, παίζουν δύο μπάσα μαζί: δοκίμασε «Αλλαγή μπάσου».",
+    afterglow: "Στη μέση το μπάσο χάνεται για λίγο, όσο αλλάζουν τα δύο.",
+  },
+  avoidWhen: {
+    bass_swap: "το επόμενο έχει μπάσο από την αρχή του.",
+    journey: "θέλεις μπάσο χωρίς διακοπή: εδώ λείπει για λίγο.",
+    top_first: "τα κλειδιά συγκρούονται: οι μελωδίες παίζουν μαζί.",
+    borrowed_drop: "αυτό που φεύγει δεν έχει drop προς το τέλος του.",
+    cut_on_one: "το set κυλάει αργά, κάτω από 143 BPM.",
+    echo_tail: "tempo και κλειδιά ταιριάζουν: κόβεις μια ροή που θα κρατούσε.",
+    short_lull: "το επόμενο μπαίνει μαλακά: η παύση ακούγεται σαν κενό.",
+    fade: "παίζει μπάσο σε κάποιο από τα δύο.",
+    afterglow: "δεν θέλεις να φύγει καθόλου το μπάσο.",
+  },
+} as const;
 
 export interface StretchChip { tone: "amber" | "rose"; label: string; title: string }
 /**

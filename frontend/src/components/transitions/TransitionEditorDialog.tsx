@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
-import { barSeconds, buildBeatGrid, timeAfterBars, useBeatGridDto, type BeatGrid } from "../../lib/beatGrid";
+import { barSeconds, buildBeatGrid, timeAfterBars, useBeatGridDtoState, type BeatGrid } from "../../lib/beatGrid";
 import { shownKey, uncertainKey } from "../../lib/camelot";
 import { cn } from "../../lib/cn";
 import { TOP_BAR_HEIGHT } from "../../lib/deckView";
@@ -18,9 +18,9 @@ import { usePref, type Prefs } from "../../lib/prefs";
 import { effectiveBpm } from "../../lib/tempo";
 import { useTrackCues } from "../../lib/trackCues";
 import { useDownbeat } from "../../lib/trackDownbeat";
-import { useTrackStructure } from "../../lib/trackStructureStore";
+import { useTrackStructureState } from "../../lib/trackStructureStore";
 import { PAIR_COPY, bracketEdges, bracketWindow } from "../../lib/transitions/brackets";
-import { CONTROL_COPY, CURVE_EDIT_COPY, EDITOR_COPY, LOCK_COPY, MIX_COPY, STRUCTURE_COPY, flagChips, stretchChip, structureHint } from "../../lib/transitions/copy";
+import { CONTROL_COPY, CURVE_EDIT_COPY, EDITOR_COPY, GUIDE_COPY, LOCK_COPY, MIX_COPY, STRUCTURE_COPY, flagChips, stretchChip, structureHint } from "../../lib/transitions/copy";
 import { escapeStep, halfBarUs, type CurveSelection, type CurveSide } from "../../lib/transitions/curveEdit";
 import { lineError } from "../../lib/transitions/curvePoints";
 import { sampleCurves, seedLine } from "../../lib/transitions/curves";
@@ -38,8 +38,11 @@ import { introFor, withIntro } from "../../lib/transitions/introLead";
 import { laneParts, laneUnsure } from "../../lib/transitions/laneParts";
 import { isMixable } from "../../lib/transitions/mixable";
 import { resolveAnchors, tempoDeviation, tempoMatchRate, type LaneInput } from "../../lib/transitions/planner";
+import { guideFor, pairFacts, pairVerdicts, suggestedPreset } from "../../lib/transitions/presetGuide";
+import { applyPreset, presetFor } from "../../lib/transitions/presets";
+import { recipeWindow } from "../../lib/transitions/recipePlacement";
 import { bassEntryS, bassStopS, structureLine } from "../../lib/transitions/structurePlacement";
-import { FAMILY_KEY, pairKey, type CurveLine, type SetTransition } from "../../lib/transitions/types";
+import { FAMILY_KEY, isRecipe, pairKey, type CurveLine, type Preset, type SetTransition } from "../../lib/transitions/types";
 import type { SetTrackRow, Track } from "../../lib/types";
 import { usePartChips } from "../../lib/usePartChips";
 import type { StripBracket } from "../structure/PartStrip";
@@ -82,17 +85,21 @@ function readEditorFit() {
 /** The grid a deck would build for this track: imported grid, else BPM + entry cue, with the user's downbeat. */
 function useLaneData(track: Track, dropGapBars: Prefs["dropGapBars"]) {
   const { cues } = useTrackCues(track.id);
-  const dto = useBeatGridDto(track.id);
+  const dtoState = useBeatGridDtoState(track.id);
+  const dto = dtoState ?? null;
   const downbeat = useDownbeat(track.id).value;
   const bpm = effectiveBpm(track);
   const entryMs = cues.find(c => c.kind === "entry")?.position_ms;
   const grid = useMemo(() => buildBeatGrid(dto, bpm, entryMs != null ? entryMs / 1000 : null, downbeat), [dto, bpm, entryMs, downbeat]);
   const duration = track.duration ?? 0;
-  const structure = useTrackStructure(track.id);
+  const structureState = useTrackStructureState(track.id);
+  const structure = structureState ?? null;
   // The deck helper reads the current drop-gap preference when naming the parts.
   const parts = useMemo(() => laneParts(structure, grid, duration), [structure, grid, duration, dropGapBars]);
   const chips = usePartChips(structure, grid, duration);
-  return { grid, cues, bpm, duration, structure, parts, chips };
+  /** The grid and the structure have both answered: until then nothing is said about them. */
+  const read = dtoState !== undefined && structureState !== undefined;
+  return { grid, cues, bpm, duration, structure, parts, chips, read };
 }
 
 /** A track's card over its end of the overview: its deck's letter, «Έξοδος» / «Είσοδος» over title · artist, then BPM
@@ -199,19 +206,35 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   const [timing, setTiming] = usePref("transitionStructureTiming");
   const [introLeads, setIntroLeads] = usePref("transitionIntroLeads");
   const introBars = timing ? introFor(introLeads, to.track.id) : null;
+  const sampleRate = playbackContext()?.sampleRate ?? 48000;
+  const mixable = isMixable(from.track, sampleRate) && isMixable(to.track, sampleRate);
   // Two «υφή» tracks get no key-change flag, in the DJ profile only.
   const dj = usePref("libraryProfile")[0] === "dj";
 
-  const resolved = useMemo(() => {
+  /** The planner's two lanes; `structured`: read the structure (a recipe picked by hand does, whatever the switch says). */
+  const planLanes = useMemo(() => {
     if (!grids) return null;
-    const lane = (d: typeof out, grid: BeatGrid, id: number): LaneInput =>
-      ({ trackId: id, grid, duration: d.duration, cues: d.cues, rate: 1, onEngine: true, structure: timing ? d.structure : null });
-    return resolveAnchors({ ...lane(out, grids.out, from.track.id), soundEndS: out.structure?.sound_end_s }, { ...lane(inn, grids.in, to.track.id), introBars: introBars ?? undefined }, p);
-  }, [grids?.out, grids?.in, out.duration, inn.duration, out.cues, inn.cues, p, from.track.id, to.track.id, timing, introBars, out.structure, inn.structure]); // eslint-disable-line react-hooks/exhaustive-deps
-  const introWindow = p.in_anchor_s == null && resolved?.reasons.includes("structure_intro") ? resolved : undefined;
+    const lane = (d: typeof out, grid: BeatGrid, id: number, structured: boolean): LaneInput =>
+      ({ trackId: id, grid, duration: d.duration, cues: d.cues, rate: 1, onEngine: true, structure: structured ? d.structure : null });
+    return (structured: boolean) => ({
+      out: { ...lane(out, grids.out, from.track.id, structured), soundEndS: out.structure?.sound_end_s },
+      in: { ...lane(inn, grids.in, to.track.id, structured), introBars: introBars ?? undefined },
+    });
+  }, [grids?.out, grids?.in, out.duration, inn.duration, out.cues, inn.cues, from.track.id, to.track.id, introBars, out.structure, inn.structure]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The type the draft plays: Auto's own choice under «Αυτόματο». */
+  const played = p.preset === "auto" ? presetFor(p) : p.preset;
+  const handRecipe = isRecipe(p.preset);
+  const resolved = useMemo(() => {
+    if (!planLanes) return null;
+    const lane = planLanes(timing || handRecipe);
+    return resolveAnchors(lane.out, lane.in, p);
+  }, [planLanes, timing, handRecipe, p]);
+  // Without anchors of its own the draft is the planner's window as fitted: its place and its length, everywhere below.
+  const fitted = resolved && !cut && resolved.bars > 0
+    && (p.out_anchor_s == null && p.in_anchor_s == null || p.in_anchor_s == null && resolved.reasons.includes("structure_intro")) ? resolved : undefined;
   const outStartS = p.out_anchor_s ?? resolved?.outStartS ?? 0;
   const inStartS = p.in_anchor_s ?? resolved?.inStartS ?? 0;
-  const bars = introWindow?.bars ?? Math.max(1, p.bars);
+  const bars = fitted?.bars ?? Math.max(1, p.bars);
   const rateIn = grids && p.tempo_match ? tempoMatchRate(60 / beatOf(grids.out, outStartS), 1, 60 / beatOf(grids.in, inStartS)) : null;
   const firstBass = useMemo(() => inn.grid && inn.structure ? bassEntryS(inn.structure, inn.grid, inn.duration) : null,
     [inn.grid, inn.structure, inn.duration]);
@@ -253,7 +276,8 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   const curves = useMemo(() => {
     if (!grids || cut) return null;
     const span = timeAfterBars(grids.out, outStartS, bars) - outStartS;
-    return span > 0 ? sampleCurves(p, 128, beatOf(grids.out, outStartS) / span) : null;
+    // Two samples a beat, so a recipe's one-beat swap is drawn in its place in a long window too.
+    return span > 0 ? sampleCurves(p, Math.max(128, bars * 8), beatOf(grids.out, outStartS) / span, bars) : null;
   }, [grids?.out, cut, outStartS, bars, p.volume_curve, p.eq_curve, p.filter_curve, p.curve_points]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- curves shaped by hand ------------------------------------------------------------------------------------
@@ -270,7 +294,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     if (!(span > 0)) return null;
     const beatFraction = beatOf(grids.out, outStartS) / span;
     const stored = p.curve_points?.[litKey];
-    const line = (side: CurveSide): CurveLine => stored?.[side]?.length ? stored[side] : seedLine(litKey, side, p, beatFraction, halfBars);
+    const line = (side: CurveSide): CurveLine => stored?.[side]?.length ? stored[side] : seedLine(litKey, side, p, beatFraction, halfBars, bars);
     return { out: line("out"), in: line("in") };
   }, [litKey, grids?.out, cut, outStartS, bars, halfBars, p.volume_curve, p.eq_curve, p.filter_curve, p.curve_points]); // eslint-disable-line react-hooks/exhaustive-deps
   // A selection whose point is gone, or whose lanes went, is not shown.
@@ -294,7 +318,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   /** Freeze the planner's window into the draft before the first window edit, as part of the baseline. */
   const ensureAnchors = () => {
     if ((p.out_anchor_s == null || p.in_anchor_s == null) && resolved) {
-      dispatch({ type: "setAnchors", outStartS: resolved.outStartS, inStartS: resolved.inStartS, bars: introWindow?.bars });
+      dispatch({ type: "setAnchors", outStartS: resolved.outStartS, inStartS: resolved.inStartS, bars: fitted?.bars });
     }
   };
   /** Snap the window onto both grids and keep it inside both tracks. */
@@ -326,6 +350,45 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     setSelected(null);
     dispatch({ type });
   };
+  /** Where picking `preset` puts the window, null where it keeps its place: a recipe has its own (the planner's for it when
+   *  the structure gives none); a simple type after a recipe goes back to the planner's, since a recipe's long window is no
+   *  place for its few bars. */
+  const placeOf = (preset: Preset) => {
+    if (!planLanes || preset === "none" || !(isRecipe(preset) || isRecipe(played))) return null;
+    // As the reducer: «Έξοδος με echo» had turned the tempo match off for itself.
+    const from = p.preset === "echo_tail" ? { ...p, tempo_match: true } : p;
+    const next = { ...applyPreset(preset, from, out.bpm), out_anchor_s: null, in_anchor_s: null };
+    const lane = planLanes(timing || isRecipe(preset));
+    const place = (isRecipe(preset) ? recipeWindow(lane.out, lane.in, preset, next.bars, next) : null) ?? resolveAnchors(lane.out, lane.in, next);
+    return place.bars > 0 ? { outStartS: place.outStartS, inStartS: place.inStartS, bars: place.bars } : null;
+  };
+  const pickPreset = (preset: Preset) => {
+    if (preset === "auto" && !state.auto) { toast.info(CONTROL_COPY.autoLocked); return; }
+    setSelected(null);
+    const place = preset === "auto" ? null : placeOf(preset);
+    if (place) {
+      // The window on screen first, as part of the baseline: undo goes back to it.
+      if (!cut) ensureAnchors();
+      setViewState(null);
+    }
+    dispatch({ type: "preset", preset, outBpm: out.bpm, ...(place && { place }) });
+  };
+
+  // ---- guidance: what the two tracks' measurements say about every type -----------------------------------------
+  const facts = useMemo(() => (grids && out.read && inn.read ? pairFacts(
+    { track: { ...from.track, melody: dj ? from.profile?.melody : null }, bpm: out.bpm, grid: grids.out, duration: out.duration, structure: out.structure },
+    { track: { ...to.track, melody: dj ? to.profile?.melody : null }, bpm: inn.bpm, grid: grids.in, duration: inn.duration, structure: inn.structure },
+  ) : null), [grids?.out, grids?.in, out.read, inn.read, from, to, dj, out.bpm, inn.bpm, out.duration, inn.duration, out.structure, inn.structure]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onScreen = { outStartS, inStartS, bars: cut ? 0 : bars, rateIn };
+  const guide = (() => {
+    if (!facts || !mixable) {
+      const card = guideFor(played, null, null, null, null);
+      return { verdicts: null, suggested: null, card: mixable && !(out.read && inn.read) ? { ...card, why: GUIDE_COPY.loading } : card };
+    }
+    const fade = p.preset === "fade" ? onScreen : { ...(placeOf("fade") ?? { ...onScreen, bars: 4 }), rateIn };
+    const verdicts = pairVerdicts(facts, fade), suggested = suggestedPreset(facts, verdicts);
+    return { verdicts, suggested, card: guideFor(played, facts, verdicts, suggested, onScreen) };
+  })();
   const setBars = (n: number) => {
     if (grids) commitWindow({ outStartS, bars: n, inStartS }, "beat");
     else dispatch({ type: "bars", bars: n });
@@ -345,7 +408,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     if (saving || !dirty) return !dirty;
     setSaving(true);
     try {
-      const body = savePayload(state, introWindow);
+      const body = savePayload(state, fitted);
       const row = await api.saveSetTransition(setId, body);
       dispatch({ type: "saved", row, sent: p });
       announceSaved(row, MIX_COPY.saved);
@@ -400,8 +463,6 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   const previewing = useSyncExternalStore(subscribeMix, readPreviewing, readPreviewing);
   const previewingRef = useRef(previewing);
   previewingRef.current = previewing;
-  const sampleRate = playbackContext()?.sampleRate ?? 48000;
-  const mixable = isMixable(from.track, sampleRate) && isMixable(to.track, sampleRate);
   const gate = useRef(createSecondPress());
 
   const togglePreview = () => {
@@ -485,7 +546,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     </Tip>
   );
   const duration = <DurationPicker bars={liveBars ?? bars} onBars={setBars} />;
-  const intro = timing && !cut && firstBass != null ? (
+  const intro = timing && !cut && firstBass != null && !isRecipe(played) ? (
     <IntroLead bars={introBars} ownWindow={p.in_anchor_s != null} onChange={n => {
       setIntroLeads(withIntro(introLeads, to.track.id, n));
       setViewState(null);
@@ -511,7 +572,8 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
         // A toast over the editor is closed or acted on, never a press outside it: without this a press on a toast (a
         // swipe to dismiss it, a misclick) would close a clean editor or raise the unsaved-changes card.
         onInteractOutside={e => { const at = e.target; if (at instanceof Element && at.closest("[data-sonner-toaster]")) e.preventDefault(); }}
-        style={{ top: EDITOR_TOP, height: fit.height, maxWidth: EDITOR_MAX_WIDTH }}
+        // The left margin is rounded: centred by half, an odd window width put the whole editor on half a pixel.
+        style={{ top: EDITOR_TOP, height: fit.height, maxWidth: EDITOR_MAX_WIDTH, marginLeft: `max(0px, round(down, calc((100% - 2rem - ${EDITOR_MAX_WIDTH}px) / 2), 1px))` }}
         className={cn(
           "cm-dense right-4 left-4 mx-auto flex w-auto translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0",
           // Reduced motion: the sheet only fades.
@@ -640,20 +702,18 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                 value={p.preset}
                 resolved={state.row.resolved_preset}
                 autoLocked={!state.auto}
-                onChange={preset => {
-                  if (preset === "auto" && !state.auto) toast.info(CONTROL_COPY.autoLocked);
-                  else { setSelected(null); dispatch({ type: "preset", preset }); }
-                }}
+                guide={guide}
+                onChange={pickPreset}
               />
               <div data-editor-options className="flex min-w-0 flex-col gap-2.5 border-l border-cm-border pl-4">
                 <div className="flex h-5 shrink-0 items-baseline justify-between gap-3 overflow-hidden whitespace-nowrap @max-[1100px]/editor:hidden">
-                  <span className="micro-label shrink-0 text-cm-muted">{CONTROL_COPY.settings}</span>
-                  <span className="truncate text-2xs text-cm-faint">{CONTROL_COPY.settingsHint}</span>
+                  <span className="micro-label w-20 shrink-0 text-cm-muted">{CONTROL_COPY.settings}</span>
+                  <span className="min-w-0 flex-1 truncate text-right text-2xs text-cm-faint">{CONTROL_COPY.settingsHint}</span>
                 </div>
                 <TransitionParams value={p} lit={family} onChange={patch => { setSelected(null); dispatch({ type: "params", patch }); }}
                   onFocusCurve={f => { if ((lineCurve ?? f) !== family) setSelected(null); setFocusCurve(f); }} />
                 {/* One row of two at full width; stacked in the compact column (2 × 28 + 4), the same height. */}
-                <div data-editor-switches className="mt-0.5 flex h-7 shrink-0 items-center justify-between gap-3 *:min-h-7 @max-[1100px]/editor:mt-0 @max-[1100px]/editor:h-15 @max-[1100px]/editor:flex-col @max-[1100px]/editor:items-stretch @max-[1100px]/editor:justify-center @max-[1100px]/editor:gap-1">
+                <div data-editor-switches className="mt-0.5 flex h-7 shrink-0 items-center justify-between gap-3 *:min-h-7 *:last:w-[170px] @max-[1100px]/editor:mt-0 @max-[1100px]/editor:h-15 @max-[1100px]/editor:flex-col @max-[1100px]/editor:items-stretch @max-[1100px]/editor:justify-center @max-[1100px]/editor:gap-1">
                   <TempoMatch on={p.tempo_match} disabled={cut} onChange={on => dispatch({ type: "tempoMatch", on })} rateText={formatRate(p.tempo_match ? rateIn : 1)} />
                   {/* A global switch: it stays usable on a «Χωρίς μετάβαση» pair. */}
                   <TransitionStructureTiming

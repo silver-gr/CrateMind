@@ -45,10 +45,10 @@ describe("«Έξοδος με echo»: the plan", () => {
     // The incoming deck runs silent under the first half, so it is heard 8 bars after its start: its next phrase line.
     expect(plan.inStartS + (plan.inEndS - plan.inStartS) / 2).toBeCloseTo(plan.inStartS + 16, 9);
   });
-  test("the echo follows the volume curve: a custom transition keeps it, every other preset has no echo key", () => {
+  test("the echo follows the volume curve: a custom transition keeps it, only «Έξοδος με echo», old and new, has an echo key", () => {
     expect(planTransition(lane(), lane(), hand("echo_out", { preset: "custom", eq_curve: "bass_cut_long", bars: 4 })).echo).toEqual({ fromU: 0, toU: 0.5 });
     for (const p of Object.keys(PRESETS) as NamedPreset[]) {
-      expect("echo" in planTransition(lane(), lane(), { ...PRESETS[p], preset: p, out_anchor_s: null, in_anchor_s: null, tempo_match: true })).toBe(false);
+      expect("echo" in planTransition(lane(), lane(), { ...PRESETS[p], preset: p, out_anchor_s: null, in_anchor_s: null, tempo_match: true })).toBe(p === "echo_tail");
     }
     expect("echo" in planTransition(lane(), lane(), hand("long_blend"))).toBe(false);
     expect(volumeAt("echo_out", 0.3)).toEqual(volumeAt("center_cut", 0.3));

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { BeatGrid } from "../src/lib/beatGrid";
-import { eqAt } from "../src/lib/transitions/curves";
+import { eqAt, leadBars, ringLeadBars } from "../src/lib/transitions/curves";
 import { barsForIntro, bassEntryS, bassStopS, phraseBars, structureInStart, structureLine, structureOutStart, swapBar, type LaneStructure } from "../src/lib/transitions/structurePlacement";
 import { EQ_CURVES, FILTER_CURVES, type EqCurve } from "../src/lib/transitions/types";
 
@@ -16,10 +16,14 @@ describe("swapBar", () => {
   const HALF: EqCurve[] = ["bass_swap_center", "bass_swap_staged", "three_band"], START: EqCurve[] = ["bass_swap_start", "fade_out_start"];
   test("every EQ curve at 8, 4, 2 and 1 bars", () => {
     for (const bars of [8, 4, 2, 1]) for (const eq of EQ_CURVES) {
-      expect(swapBar(eq, "none", bars)).toBe(START.includes(eq) ? 0 : HALF.includes(eq) ? Math.floor(bars / 2) : bars);
+      const recipe = eq === "bass_swap_beat" ? leadBars(bars) : eq === "bass_swap_ring" ? ringLeadBars(bars) : null;
+      expect(swapBar(eq, "none", bars)).toBe(recipe ?? (START.includes(eq) ? 0 : HALF.includes(eq) ? Math.floor(bars / 2) : bars));
     }
     expect(swapBar("bass_swap_center", "lpf_in_lpf_out", 8)).toBe(4);
     expect(swapBar("bass_swap_center", "none", 1)).toBe(0);
+    // An echo cut at the middle has no EQ to read it from; the older one keeps the window end it was placed by.
+    expect(swapBar("none", "none", 8, "echo_line")).toBe(4);
+    expect(swapBar("none", "none", 8, "echo_out")).toBe(8);
   });
   test("an incoming high-pass puts the bass at the window end, whatever the EQ", () => {
     for (const filter of ["hpf_in", "hpf_in_hpf_out", "hpf_in_lpf_out"] as const) for (const eq of EQ_CURVES) {
@@ -27,7 +31,7 @@ describe("swapBar", () => {
     }
   });
   test("the swap curves agree with eqAt: the incoming lows pass the outgoing's near k / bars", () => {
-    for (const eq of ["bass_swap_start", "fade_out_start", "bass_swap_center", "bass_swap_staged", "three_band", "bass_swap_end"] as const) {
+    for (const eq of ["bass_swap_start", "fade_out_start", "bass_swap_center", "bass_swap_staged", "three_band", "bass_swap_end", "bass_swap_beat", "bass_swap_ring", "top_first"] as const) {
       let cross = 1;
       for (let i = 0; i <= 1000; i++) {
         const e = eqAt(eq, i / 1000, 1 / 32);
@@ -44,6 +48,7 @@ describe("barsForIntro", () => {
       const end = ["hpf_in", "hpf_in_hpf_out", "hpf_in_lpf_out"].includes(filter);
       const start = ["bass_swap_start", "fade_out_start"].includes(eq);
       const centre = ["bass_swap_center", "bass_swap_staged", "three_band"].includes(eq);
+      if (!end && (eq === "bass_swap_beat" || eq === "bass_swap_ring")) continue;   // the recipes place themselves (recipePlacement)
       const bars = end ? k : start ? null : centre ? 2 * k : k;
       expect(barsForIntro(k, eq, filter)).toBe(bars != null && bars <= 32 ? bars : null);
     }

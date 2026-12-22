@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { HAND_PRESETS, PRESETS, applyPreset, presetFor } from "../src/lib/transitions/presets";
-import { pairKey, type Preset, type TransitionParams } from "../src/lib/transitions/types";
+import { HAND_PRESETS, HAND_RECIPES, PRESETS, applyPreset, presetFor, swapBars } from "../src/lib/transitions/presets";
+import { RECIPES, isRecipe, pairKey, type Preset, type TransitionParams } from "../src/lib/transitions/types";
 import { readFileSync } from "node:fs";
 import { isMixable } from "../src/lib/transitions/mixable";
 import { api } from "../src/lib/api";
@@ -10,10 +10,12 @@ const base: TransitionParams = {
   loop_beats: null, out_anchor_s: 120.5, in_anchor_s: 3.25, tempo_match: false,
 };
 const NAMED = ["fade", "rise", "blend", "wave", "melt", "slam", "dissolve", "surge", "afterglow", "none"] as const;
+/** The recipes «Αυτόματο» resolves to: in the mirrored table with the older types. */
+const AUTO = ["bass_swap", "cut_on_one", "echo_tail"] as const;
 
 describe("presets", () => {
-  test("presets.json holds the Appendix B table", () => {
-    expect(Object.keys(PRESETS).sort()).toEqual([...NAMED].sort());
+  test("presets.json holds the Appendix B table and Auto's recipes", () => {
+    expect(Object.keys(PRESETS).sort()).toEqual([...NAMED, ...AUTO].sort());
     expect(PRESETS.blend).toEqual({ volume_curve: "overlap", eq_curve: "three_band", filter_curve: "none", bars: 8, loop_beats: null });
     expect(PRESETS.surge).toEqual({ volume_curve: "overlap", eq_curve: "bass_swap_start", filter_curve: "hpf_in", bars: 4, loop_beats: 4 });
     expect(PRESETS.slam.bars).toBe(1);
@@ -24,9 +26,22 @@ describe("presets", () => {
     for (const p of NAMED) expect(presetFor(applyPreset(p, base))).toBe(p);
   });
 
-  test("named presets differ in curves + loop, so the round trip is unambiguous", () => {
-    const sigs = NAMED.filter(p => p !== "none").map(p => {
-      const s = PRESETS[p];
+  test("a recipe brings its own place, length by tempo and tempo match, and answers to its name", () => {
+    expect([...Object.keys(HAND_RECIPES), ...AUTO].sort()).toEqual([...RECIPES].sort());
+    for (const p of RECIPES) {
+      const next = applyPreset(p, base, 138);
+      expect(next).toMatchObject({ preset: p, out_anchor_s: null, in_anchor_s: null, tempo_match: p !== "echo_tail", curve_points: null });
+      expect(presetFor(next)).toBe(p);
+      expect(isRecipe(p)).toBe(true);
+    }
+    expect(applyPreset("bass_swap", base, 138).bars).toBe(48);
+    expect(applyPreset("journey", base, 138).bars).toBe(32);
+    expect([118, 125, 142.9, 143, 172.9, 173, 190, null, undefined, 0].map(swapBars)).toEqual([16, 48, 48, 24, 24, 16, 16, 24, 24, 24]);
+    for (const p of [...NAMED, ...Object.keys(HAND_PRESETS)] as Preset[]) expect(isRecipe(p)).toBe(false);
+  });
+
+  test("every type differs in curves + loop, so the round trip is unambiguous", () => {
+    const sigs = Object.entries({ ...PRESETS, ...HAND_PRESETS, ...HAND_RECIPES }).filter(([p]) => p !== "none").map(([, s]) => {
       return `${s.volume_curve}|${s.eq_curve}|${s.filter_curve}|${s.loop_beats}`;
     });
     expect(new Set(sigs).size).toBe(sigs.length);

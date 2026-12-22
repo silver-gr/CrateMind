@@ -36,7 +36,7 @@ describe("D3 point validation", () => {
     expect(check({ volume: { out } })).toBeNull();
     expect(check(points)).toBeNull();
     expect(lineError(filter, "filter", "in")).toBeNull();
-    expect(POINTS_MAX).toBe(130);
+    expect(POINTS_MAX).toBe(258);
     const capped = Array.from({ length: POINTS_MAX }, (_, i) => [i / (POINTS_MAX - 1), 0]);
     expect(lineError(capped, "volume", "out")).toBeNull();
     expect(lineError([...capped, [1, 0]], "volume", "out")).not.toBeNull();
@@ -112,11 +112,11 @@ test("named curves are unchanged sample for sample with null or absent points", 
       const us = Array.from({ length: n }, (_, i) => i / (n - 1));
       const namedEq = us.map(u => eqAt(p.eq_curve, u, beat)[side]);
       expect(actual[side]).toEqual({
-        volume: Float32Array.from(us, u => volumeAt(p.volume_curve, u)[side]),
+        volume: Float32Array.from(us, u => volumeAt(p.volume_curve, u, beat)[side]),
         eqLo: Float32Array.from(namedEq, e => e.lo),
         eqMid: Float32Array.from(namedEq, e => e.mid),
         eqHi: Float32Array.from(namedEq, e => e.hi),
-        filter: Float32Array.from(us, u => filterAt(p.filter_curve, u)[side]),
+        filter: Float32Array.from(us, u => filterAt(p.filter_curve, u, beat)[side]),
       });
     }
   }
@@ -157,8 +157,8 @@ test("linear and stepped seeds preserve every named shape and the end locks over
   for (const side of SIDES) {
     const grid = halfBars(16);
     for (const name of VOLUME_CURVES) {
-      if (name === "smooth") continue;
-      checkSeed("volume", side, seedLine("volume", side, { ...params, volume_curve: name }, 0.125, grid), u => volumeAt(name, u)[side], 1e-6);
+      if (name === "smooth" || name === "carry") continue;
+      checkSeed("volume", side, seedLine("volume", side, { ...params, volume_curve: name }, 0.125, grid), u => volumeAt(name, u, 0.125)[side], 1e-6);
     }
     for (const name of EQ_CURVES) {
       for (const beat of name === "bass_cut_quick" ? [0.25, 0.125, 0.0625] : [0.125]) {
@@ -166,7 +166,7 @@ test("linear and stepped seeds preserve every named shape and the end locks over
       }
     }
     for (const name of FILTER_CURVES) {
-      checkSeed("filter", side, seedLine("filter", side, { ...params, filter_curve: name }, 0.125, grid), u => filterAt(name, u)[side], 1e-6);
+      checkSeed("filter", side, seedLine("filter", side, { ...params, filter_curve: name }, 0.125, grid), u => filterAt(name, u, 0.125)[side], 1e-6);
     }
   }
 });
@@ -180,6 +180,17 @@ test("smooth seeds follow the half-bar stride and the error bounds on straight g
       expect(line.map(([u]) => u)).toEqual(grid.filter((_, i) => i % stride === 0 || i === grid.length - 1));
       checkSeed("volume", side, line, u => volumeAt("smooth", u)[side], bars === 1 ? 0.071 : bars === 2 ? 0.02 : 0.0086);
     }
+  }
+});
+
+test("a recipe's seeds follow its swap at every length: «carry» within 2% of its power curve from 8 bars on, the rest exactly", () => {
+  for (const side of SIDES) for (let bars = 1; bars <= BARS_MAX; bars++) {
+    const beat = 1 / (4 * bars), seed = (key: CurvePointKey, p: Partial<TransitionParams>) => seedLine(key, side, { ...params, ...p }, beat, halfBars(bars), bars);
+    if (bars >= 4) checkSeed("volume", side, seed("volume", { volume_curve: "carry" }), u => volumeAt("carry", u, beat, bars)[side], bars < 8 ? 0.0705 : 0.02);
+    checkSeed("volume", side, seed("volume", { volume_curve: "ring" }), u => volumeAt("ring", u, beat, bars)[side], 1e-6);
+    checkSeed("eq_lo", side, seed("eq_lo", { eq_curve: "bass_swap_beat" }), u => eqAt("bass_swap_beat", u, beat, bars)[side].lo, 1e-6);
+    checkSeed("eq_lo", side, seed("eq_lo", { eq_curve: "bass_swap_ring" }), u => eqAt("bass_swap_ring", u, beat, bars)[side].lo, 1e-6);
+    checkSeed("filter", side, seed("filter", { filter_curve: "lpf_tail" }), u => filterAt("lpf_tail", u, beat, bars)[side], 1e-6);
   }
 });
 

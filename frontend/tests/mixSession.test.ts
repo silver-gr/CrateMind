@@ -15,7 +15,7 @@ import { NEUTRAL_FX, type MixerState } from "../src/lib/mixer";
 import type { DeckId, DeckSlots } from "../src/lib/player";
 import { resetPrefs } from "../src/lib/prefs";
 import { MIX_COPY } from "../src/lib/transitions/copy";
-import { HAND_PRESETS } from "../src/lib/transitions/presets";
+import { HAND_PRESETS, PRESETS } from "../src/lib/transitions/presets";
 import type { SetTransition } from "../src/lib/transitions/types";
 import type { Track, TrackCue } from "../src/lib/types";
 
@@ -1025,6 +1025,52 @@ describe("conductor: timed from the structure", () => {
     at(88);
     expect(getMixSession().status).toBe("armed");
     expect(writes("B", "playAt")).toEqual([["B", "playAt", 92, 24, 1]]);
+    expect(toasts).toEqual([]);
+    c.dispose();
+  });
+
+  /** «Αυτόματο» as the resolver gives it at 120 BPM and up: 48 bars asked, no anchors. */
+  const autoSwap = () => startMixSession({ mode: "set", setId: 7, setTitle: "Βράδυ", tracks: T, startIndex: 0, restore,
+    transitions: [blend(1, 2, { ...PRESETS.bass_swap, preset: "auto", bars: 48 }), TR[1]] });
+
+  test("a long recipe asks for no earlier deck: while the next one loads its window counts 8 bars, then the real one", () => {
+    withGrids(100);
+    decks.B.ready = false;
+    const c = conduct({ ...makeDeps(), structure: () => sections });
+    autoSwap();
+    at(10);
+    // 48 bars before the end start at 102 s, 2 s away: a deck still loading would have turned the mix into a cut.
+    expect(getMixSession()).toMatchObject({ transitionAt: 92, forceCut: false });
+    at(20);
+    decks.B.ready = true;
+    at(20);
+    // From 110 s on: 32 bars, its bass swap 16 bars in on the line at 160 and the incoming bass (32 s) on it.
+    expect(getMixSession()).toMatchObject({ status: "playing", transitionAt: 38, forceCut: false, window: { outStartS: 128, inStartS: 0, bars: 32 } });
+    at(34);
+    expect(writes("B", "playAt")).toEqual([["B", "playAt", 38, 0, 1]]);
+    c.dispose();
+  });
+
+  test("«Παράλειψη» on an unplaced recipe mixes over 8 bars, not the 48 it asks for", () => {
+    withGrids(60);
+    const c = conduct({ ...makeDeps(), structure: () => sections });
+    autoSwap();
+    at(10);
+    expect(getMixSession().window?.bars).toBe(32);
+    skipToTransition();
+    at(10);
+    expect(getMixSession()).toMatchObject({ status: "armed", window: { kind: "mix", bars: 8 } });
+    c.dispose();
+  });
+
+  test("a recipe whose place went by mixes over what is left instead of cutting", () => {
+    withGrids(160);
+    const c = conduct({ ...makeDeps(), structure: () => sections });
+    autoSwap();
+    at(10);
+    expect(getMixSession()).toMatchObject({ status: "playing", transitionAt: 24, window: { kind: "mix", outStartS: 174, bars: 12 } });
+    at(20);
+    expect(getMixSession()).toMatchObject({ status: "armed", forceCut: false, replans: 0 });
     expect(toasts).toEqual([]);
     c.dispose();
   });

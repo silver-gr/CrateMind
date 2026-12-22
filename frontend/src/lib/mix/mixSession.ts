@@ -8,6 +8,7 @@ import { getCrossfaderCurve, mixCentreRoom } from "../mixer";
 import { MIX_COPY } from "../transitions/copy";
 import { cutPoint, planTransition, type LaneInput, type TransitionPlan } from "../transitions/planner";
 import { PRESETS } from "../transitions/presets";
+import { recipeOf } from "../transitions/recipePlacement";
 import type { LaneStructure } from "../transitions/structurePlacement";
 import type { Preset, SetTransition, TransitionParams } from "../transitions/types";
 import type { Track } from "../types";
@@ -422,6 +423,9 @@ export const laneOf = (t: DeckTransport): LaneInput =>
 export function pairParams(s: MixSession): TransitionParams {
   return s.plain ? PLAIN_PARAMS : s.queue[s.index]?.transition ?? DEFAULT_PARAMS;
 }
+/** A recipe's length away from its own place. «Αυτόματο» can ask 48 bars: while the next deck loads, counting them back from
+ *  the track's end would call that deck late, and cut, a minute early; and a «Παράλειψη» asks for the next track now. */
+const UNPLACED_BARS = 8;
 /** A cut where the mix window would have ended, or at `atS`. */
 const asCut = (p: TransitionPlan, atS = p.outEndS): TransitionPlan => p.kind === "cut" ? p
   : { ...p, kind: "cut", outStartS: atS, outEndS: atS, inEndS: p.inStartS, windowAudioS: 0, bars: 0, rateIn: null, loop: null, curves: null };
@@ -593,6 +597,7 @@ export function runConductor(deps: ConductorDeps): Conductor {
       params = { ...params, out_anchor_s: null };
       dropped = true;
     }
+    if ((outAnchor != null || !inReady) && params.out_anchor_s == null && recipeOf(params)) params = { ...params, bars: Math.min(params.bars, UNPLACED_BARS) };
     if (outAnchor != null) params = { ...params, out_anchor_s: outAnchor };
     const outLane = s.plain ? { ...laneOf(out), cues: [] } : laneOf(out);
     // The sound's end only once the incoming deck is ready (until then the file's end stays its last chance) and while it

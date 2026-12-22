@@ -15,7 +15,7 @@ import { Switch } from "../ui/switch";
 import { Tip } from "../ui/tooltip";
 
 // Every drag on the waveform has a single-pointer alternative here (WCAG 2.5.7):
-// ±1 bar reaches every length 1..32, the nudges move by a bar or a beat.
+// ±1 bar reaches every length 1..64, the nudges move by a bar or a beat.
 
 type Dir = 1 | -1;
 type Unit = "bar" | "beat";
@@ -26,7 +26,7 @@ export function parseBars(text: string): number | null {
   return n === null ? null : Math.round(n);
 }
 
-/** The length field: every whole length from 1 to 32 bars. The arrows move a bar, Shift (and PageUp/PageDown) four,
+/** The length field: every whole length from 1 to 64 bars. The arrows move a bar, Shift (and PageUp/PageDown) four,
  *  a sideways drag a bar every 8 px, Home and End go to the ends; Option does nothing (no part bars). */
 export const BARS_FIELD = {
   min: BARS_MIN,
@@ -151,7 +151,7 @@ export function TempoMatch({ on, onChange, rateText, disabled }: { on: boolean; 
   return (
     <div className={cn("flex h-7 items-center gap-2 whitespace-nowrap", disabled && "opacity-50")}>
       <Switch id={switchId} size="sm" checked={on} onCheckedChange={onChange} disabled={disabled} />
-      <label htmlFor={switchId} className={cn("text-ui text-cm-text", !disabled && "cursor-pointer")}>{MIX_COPY.tempoMatch}</label>
+      <label htmlFor={switchId} className={cn("w-[103px] text-ui text-cm-text", !disabled && "cursor-pointer")}>{MIX_COPY.tempoMatch}</label>
       <Tip text={CONTROL_COPY.rate}>
         <span className="font-mono text-xs tabular-nums text-cm-faint">{rateText}</span>
       </Tip>

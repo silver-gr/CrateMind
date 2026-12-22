@@ -7,7 +7,7 @@ import { describeAuto, flagChips, presetLabel, reasonLabel, stretchChip } from "
 import { bassClashBars, keyClashBars, transitionFlags, type FlagLane, type FlagParams, type FlagWindow } from "../src/lib/transitions/flags";
 import { planTransition, tempoDeviation, type LaneInput } from "../src/lib/transitions/planner";
 import { applyPreset, HAND_PRESETS, PRESETS, presetFor } from "../src/lib/transitions/presets";
-import { PRESET_KEYS, type NamedPreset, type TransitionParams } from "../src/lib/transitions/types";
+import { PRESET_KEYS, isRecipe, type NamedPreset, type TransitionParams } from "../src/lib/transitions/types";
 import type { TrackCue } from "../src/lib/types";
 
 /** 120 BPM: 2 s bars, 16 s phrases. */
@@ -99,7 +99,8 @@ describe("chips and labels", () => {
   test("the preset label names the resolved preset only under Auto", () => {
     expect(presetLabel("auto", null)).toBe("Αυτόματο");
     expect(presetLabel("blend", "fade")).toBe("Ανάμειξη");
-    expect(presetLabel("echo_out", null)).toBe("Έξοδος με echo");
+    expect(presetLabel("echo_out", null)).toBe("Έξοδος με echo (παλιά)");
+    expect(presetLabel("echo_tail", null)).toBe("Έξοδος με echo");
   });
   test.each<[number, number, boolean, string | null]>([
     [70, 140, true, null], // half time is no stretch
@@ -120,7 +121,9 @@ describe("presets", () => {
     const once = applyPreset(preset, base);
     expect(applyPreset(preset, once)).toEqual(once);
     expect(base).toEqual(copy);
-    expect(once).toMatchObject({ preset, out_anchor_s: 120.5, in_anchor_s: 3.25, tempo_match: false });
+    // A recipe brings its own place (no anchors) and its own tempo match; every other type keeps what the draft has.
+    expect(once).toMatchObject(isRecipe(preset) ? { preset, out_anchor_s: null, in_anchor_s: null, tempo_match: preset !== "echo_tail" }
+      : { preset, out_anchor_s: 120.5, in_anchor_s: 3.25, tempo_match: false });
   });
   const lane = (): LaneInput => ({ trackId: 1, grid: { kind: "straight", anchor: 0, period: 0.5, estimated: false, overridden: false }, duration: 300, cues: [], rate: 1, onEngine: true });
   const fresh = { out_anchor_s: null, in_anchor_s: null, tempo_match: true };

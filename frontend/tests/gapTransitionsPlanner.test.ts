@@ -28,11 +28,11 @@ test("a missing or non-numeric bars value plans one bar instead of looping forev
   }
 });
 
-describe("bars: rounded, clamped to 1..32, then halved (floor) until both tracks hold the window", () => {
+describe("bars: rounded, clamped to 1..64, then halved (floor) until both tracks hold the window", () => {
   // Incoming starts at 0:00 at rate 1, so it holds `inDuration / 2` bars of a 120 BPM window.
   test.each([
-    [100, 300, 32],
-    [33, 300, 32],
+    [100, 300, 64],
+    [33, 300, 33],
     [7.6, 300, 8],
     [0.4, 300, 1],
     [0, 300, 1],
