@@ -107,7 +107,8 @@ def test_every_code_has_greek():
     families = {'attempt': shapes.ATTEMPT_STATES, 'sign-in': shapes.SIGN_IN_FAILURES, 'list': shapes.LIST_STATES, 'count': shapes.COUNTS,
                 'sure': shapes.WHY_SURE, 'maybe': shapes.WHY_MAYBE, 'decision': shapes.DECISIONS, 'compare': shapes.COMPARE,
                 'refusal': {code: phrase for code, (_, phrase) in shapes.REFUSALS.items()},
-                **{state: row.reasons for state, row in shapes.STATES.items()}}
+                'ends': shapes.SIGN_IN_ENDS, **{state: row.reasons for state, row in shapes.STATES.items()},
+                **{f'for {service}': own for service, own in shapes.FOR_SERVICE.items()}}
     # Only these say nothing: the page shows its next step, its numbers or its rows, or the failure's own code speaks.
     assert {(family, code) for family, codes in families.items() for code, phrase in codes.items() if not phrase} == {
         ('attempt', 'done'), ('attempt', 'failed'), ('list', 'ok'), ('compare', 'ready')}
@@ -117,6 +118,9 @@ def test_every_code_has_greek():
         assert greek.search(phrase) and set(re.findall(r'{(\w*)}', phrase)) <= blanks, phrase
     assert list(shapes.STATES) == ['disconnecting', 'running', 'not_connected', 'needs_attention', 'paused', 'ready']
     assert all(row.button and (row.lead or row.reasons) for row in shapes.STATES.values())
+    told = {code for row in shapes.STATES.values() for code in row.reasons}   # a service only words what all of them can say
+    assert all(service in shapes.SERVICES and set(own) <= told for service, own in shapes.FOR_SERVICE.items())
+    assert 'secret' not in shapes.FOR_SERVICE['spotify']['bad_client'] and shapes.SIGN_IN_WARNING == 14
     assert not set(shapes.WHY_SURE) & set(shapes.WHY_MAYBE) and set(shapes.ENTRY_STATES.values()) <= set(shapes.COUNTS)
 
     # Every answer of a service ends in a code the user can be told, and the lookup finds each row of the table.

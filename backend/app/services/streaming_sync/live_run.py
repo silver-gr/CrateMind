@@ -24,7 +24,7 @@ from contextlib import contextmanager
 
 from .. import auto_link, identity_library, library_stamp
 from ..dataset_access import DatasetBusyError, maintenance_coordinator
-from . import keychain, live_http, live_match, live_pull, live_store, oauth, youtube
+from . import keychain, live_http, live_match, live_pull, live_store, oauth, spotify, youtube
 from .live_shapes import CONNECTION_STATES, outcome
 from .live_store import VISIBLE, Closed, LiveStore
 
@@ -32,7 +32,8 @@ logger = logging.getLogger(__name__)
 RUN_THREAD = "live-run"
 ATTEMPTS = 3                       # comparisons in a row that something may overtake; the next reader starts again
 READ_SECONDS = 1.5                 # how long a closing app waits for a snapshot of the library to end
-READERS: dict[str, type[live_pull.Reader]] = {"youtube": youtube.Reader}   # the services that can be connected
+# The services that can be connected.
+READERS: dict[str, type[live_pull.Reader]] = {"youtube": youtube.Reader, "spotify": spotify.Reader}
 
 
 class Refusal(Exception):

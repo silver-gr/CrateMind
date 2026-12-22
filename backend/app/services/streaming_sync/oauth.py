@@ -87,7 +87,7 @@ class NewRow:
     conn: str
     client_id: str
     remote_user: str
-    account_name: str = field(repr=False)
+    account_name: str | None = field(repr=False)
     signed_in_at: int              # UTC seconds; also `consent_at` and `account_seen_at`
     sign_in_ends_at: int | None
 
@@ -117,7 +117,7 @@ class Rows(Protocol):
 @dataclass(frozen=True)
 class Account:
     remote_id: str = field(repr=False)      # YouTube's channel id, Spotify's account_id
-    name: str = field(repr=False)
+    name: str | None = field(repr=False)    # None when the service names none
 
 
 Who = Callable[[str, str], Account]   # (service, access token); raises Refused, `no_channel` among its reasons

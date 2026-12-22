@@ -1,8 +1,8 @@
 """One pull of one service, from the account check to the last length: what is alike for every service.
 
 Plan `.omc/plans/2026-12-22-connections-pull-and-compare.md` §5 (slice L4). The service's own calls and shapes are in its
-`Reader` (youtube.py). This module decides what is read, believes an answer only when it is whole, waits and stops as
-`live_shapes.OUTCOMES` says, and writes each list in one transaction of the store.
+`Reader` (youtube.py, spotify.py). This module decides what is read, believes an answer only when it is whole, waits and
+stops as `live_shapes.OUTCOMES` says, and writes each list in one transaction of the store.
 
 There is no state of a run anywhere: the work comes from the cache, so a pull that was cut goes on by starting again.
 No line here logs or raises anything of a request or an answer.
@@ -10,12 +10,13 @@ No line here logs or raises anything of a request or an answer.
 from __future__ import annotations
 
 import threading
-from collections.abc import Collection, Iterator, Mapping
+import time
+from collections.abc import Callable, Collection, Iterator, Mapping
 from datetime import datetime
 from typing import Protocol
 
 from . import live_http
-from .live_shapes import STATES, outcome
+from .live_shapes import STATES, outcome, remote_key
 from .live_store import LiveStore, pacific_day
 from .oauth import Account, Refused, SignIns, remote_user
 
@@ -48,11 +49,37 @@ class Unreadable(Exception):
     """The service refuses this one list."""
 
 
+# What the readers take an answer apart with.
+
+def field(value, *path):
+    """`value["a"]["b"]…`, or None where a step is missing or no object."""
+    for name in path:
+        value = value.get(name) if isinstance(value, dict) else None
+    return value
+
+
+def need(kind: type, value, *path):
+    """A field that every whole answer has."""
+    value = field(value, *path)
+    if type(value) is not kind:
+        raise Odd
+    return value
+
+
+def key_of(service: str, kind: str, remote_id: str) -> str:
+    """`remote_key` of an id that a service gave."""
+    try:
+        return remote_key(service, kind, remote_id)
+    except ValueError:
+        raise Odd from None
+
+
 class Reader(Protocol):
     """The calls of one service, made for one pull. `ask(url, params, on_list=False)` gives the body of a good answer
     and raises everything else; a reader raises Odd for a body that lacks what it must have."""
     units: bool                    # whether each request takes one of the day's units
-    details_at_once: int           # items asked for together; 0 where an entry already carries everything
+    spacing: float                 # seconds from one request to the next, at least
+    details_at_once: int           # items asked for together; 0 where an entry already carries everything (no `details`)
     likes_list: Mapping            # `key`, `name` and `url` of the Likes
 
     def account(self) -> Account | None: ...           # first of all; None when there is no channel
@@ -70,14 +97,16 @@ def _end_of(day: str) -> int:
 class Pull:
     """`run()` once, on the run's thread, inside `store.pulling()`. `stop` ends it between two requests and inside a
     wait; `closing` says that the app is going, and is always followed by `stop`. `progress(done, total)` is told after
-    each list."""
+    each list. `clock` measures the spacing of the requests alone; every time that is kept is the store's."""
 
     def __init__(self, store: LiveStore, signins: SignIns, reader: type[Reader], service: str, conn: str,
-                 kinds: Collection[str], stop: threading.Event, closing: threading.Event, progress):
+                 kinds: Collection[str], stop: threading.Event, closing: threading.Event, progress,
+                 clock: Callable[[], float] = time.monotonic):
         self._store, self._signins, self._reader = store, signins, reader(self.ask)
         self._service, self._conn, self._kinds = service, conn, kinds
         self._stop, self._closing, self._progress = stop, closing, progress
         self._began = store.now()          # of every list this run reads (LiveStore.save_list)
+        self._clock, self._next = clock, clock()   # when the next request may go out
         self._slowed = 0
         self._asked: set[str] = set()      # items whose details this run has, or waits to ask for
         self._waiting: list[str] = []
@@ -125,7 +154,7 @@ class Pull:
                 reason, retry_after = refused.reason, refused.retry_after
                 name = "down" if reason == "offline" else reason
             else:
-                self._go_on()
+                self._pace()
                 if self._reader.units:
                     day = self._unit()
                 answer = live_http.get(url, token, params)
@@ -167,6 +196,12 @@ class Pull:
             raise Ended("quota", pacific_day(self._store.now())[1])
         self.units += 1
         return day
+
+    def _pace(self) -> None:
+        if (early := self._next - self._clock()) > 0:
+            self._stop.wait(early)
+        self._go_on()
+        self._next = self._clock() + self._reader.spacing
 
     def _go_on(self) -> None:
         if self._stop.is_set():

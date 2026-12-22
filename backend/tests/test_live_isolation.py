@@ -21,11 +21,12 @@ from app.services import artist_genre_research, backup, canonical_library, llm_c
 from app.services.active_dataset import resolve_active_dataset
 from app.services.streaming_sync import oauth
 from tests.conftest import make_wav
-from tests.live_service import App, refused
+from tests.live_service import App
 from tests.test_identity_activation import _launch
 from tests.test_mix_debrief import enable_written, preview, record_session, set_tags
 
 WORD = "zqxmark"                     # in ids, titles, channels, addresses, names, and in the bodies of failures
+SERVICES = ("youtube", "spotify")    # each is used in every manner, and what holds for one holds for the other
 HIDDEN = "zqxhidden"                 # in the secret, the code and the tokens: these are not even in the cache
 
 
@@ -71,7 +72,7 @@ class Dataset(App):
 
 @pytest.fixture
 def planted(tmp_path, monkeypatch, caplog, capfd):
-    """A library of four tracks with a set and a recorded mix, «Πηγές» activated; a service full of the word."""
+    """A library of four tracks with a set and a recorded mix, «Πηγές» activated; two services full of the word."""
     caplog.set_level(logging.DEBUG)
     caplog.set_level(logging.WARNING, "httpx2")   # the test's own client writes each address it asks for
     monkeypatch.setattr(names_store, "request_run", lambda *_values, **_more: True)
@@ -100,14 +101,22 @@ def planted(tmp_path, monkeypatch, caplog, capfd):
         assert made.client.post(f"/api/sets/{made.set}/tracks", json={"track_id": n}).is_success
     assert made.client.post("/api/identity/activate").json()["activated"] is True
 
-    s = made.service
+    s, other = made.service, made.spotify
     s.channel = {"id": f"UC-{WORD}", "title": f"{WORD} channel"}
-    s.grant.update(access_token=f"access-{HIDDEN}", refresh_token=f"refresh-{HIDDEN}")
-    for n, (title, seconds) in enumerate((("Fixture - Pulse", 434), ("Nova - Horizon", 303), ("Zed - Moon Garden", 304), ("Quite - Elsewhere", 200)), 1):
-        s.videos[f"{WORD}video{n}"] = {"title": f"{title} | {WORD} label", "uploader": f"{WORD} uploader", "category": "10",
+    other.user = {"account_id": f"acc-{WORD}", "display_name": f"{WORD} listener", "id": WORD}
+    for fake in (s, other):
+        fake.grant.update(access_token=f"access-{HIDDEN}", refresh_token=f"refresh-{HIDDEN}")
+    songs = ("Fixture", "Pulse", 434), ("Nova", "Horizon", 303), ("Zed", "Moon Garden", 304), ("Quite", "Elsewhere", 200)
+    for n, (artist, title, seconds) in enumerate(songs, 1):
+        s.videos[f"{WORD}video{n}"] = {"title": f"{artist} - {title} | {WORD} label", "uploader": f"{WORD} uploader", "category": "10",
                                        "duration": f"PT{seconds}S", "description": f"{WORD} description"}
+        other.tracks[f"{WORD}track{n}"] = other.tracks.pop(other.track(
+            n, title, artist, f"{WORD} guest", seconds=seconds, isrc=WORD, album=f"{WORD} album", id=f"{WORD}track{n}", uri=f"spotify:track:{WORD}",
+            external_urls={"spotify": f"https://open.spotify.com/track/{WORD}"}, linked_from={"id": f"{WORD}original{n}"}))
     s.playlists[f"PL{WORD}"] = {"title": f"{WORD} list", "etag": f"{WORD}-etag", "entries": list(s.videos)}
     s.liked = [f"{WORD}video1"]
+    other.playlists[f"SP{WORD}"] = {"name": f"{WORD} list", "snapshot": f"{WORD}-snapshot", "owner": WORD, "entries": [*other.tracks, "local", None]}
+    other.liked = [f"{WORD}track1"]
     made.errors = []      # the text of every refused request
     real = made.client.request
 
@@ -121,47 +130,57 @@ def planted(tmp_path, monkeypatch, caplog, capfd):
     made.quit()
 
 
-def begin(app):
+def begin(app, service):
     """A sign-in up to the browser. What only exists for a moment (`state`, the address) is looked for as well."""
-    begun = app.begin(client=f"{WORD}-client", secret=f"{HIDDEN}-secret")
+    begun = app.begin(service, client=f"{WORD}-client", secret=f"{HIDDEN}-secret")
     assert WORD in begun["authorize_url"]
     app.states = [*getattr(app, "states", []), re.search(r"state=([\w-]+)", begun["authorize_url"])[1]]
     return begun
 
 
 def use_everything(app):
-    """Refused sign-ins, one that works, a pull with its comparison, and pulls that fail in every manner."""
-    noise = {"error": WORD, "error_description": WORD, "message": HIDDEN}
-    for answer in ((400, noise), (200, {"access_token": f"{HIDDEN}\nX: y"}), RuntimeError(HIDDEN), (500, HIDDEN.encode())):
-        app.service.instead["token"] = [answer]
-        begun = begin(app)
-        app.back(begun, code=f"code-{HIDDEN}")
-        app.attempt(begun, "failed")
-    app.back(begin(app), error=WORD)
-    begun = begin(app)
-    app.back(begun, code=f"code-{HIDDEN}")
-    app.attempt(begun, "done")
-    assert app.pull()["services"][0]["reason"] == "done"
-    everything = app.get("/lists")["services"][0]["all"]
-    assert (everything["total"], everything["have"], everything["not_found"]) == (4, 3, 1)   # so there is something to leak
-    assert app.get("/items", service="youtube", q=WORD)["total"] == 4
-
-    app.clock.now += 21 * 86400
-    for answer, reason in ((refused(403, WORD), "unknown"), (refused(500, WORD), "down"), ((200, {"items": [{"id": WORD}]}), "unknown"),
-                           (RuntimeError(f"{WORD} {HIDDEN}"), "stopped")):
-        app.service.instead["playlistItems"] = [answer] * 4
-        assert app.pull()["services"][0]["reason"] == reason
-        app.service.instead.clear()
-    app.service.instead["channels"] = [refused(403, "quotaExceeded")]
-    app.pull()
-    # Every kind of refused request, with the word in it.
+    """Both services in every manner, and every kind of refused request with the word in it."""
+    for use in (connect_and_pull, fail):
+        for number, service in enumerate(SERVICES):
+            use(app, service, app.services[service], number)
+        app.clock.now += 21 * 86400 if use is connect_and_pull else 0   # everything is read again
+    paths = [(f"/{service}/pull", body) for service in SERVICES for body in ({"likes": WORD}, {})]
     for path, body in (("/connect", {"service": WORD, "client_id": WORD, "client_secret": HIDDEN, "consent": True}), ("/connect", {"client_secret": [HIDDEN]}),
-                       ("/youtube/pull", {"likes": WORD}), ("/youtube/pull", {}), (f"/{WORD}/pull", {}), (f"/{WORD}/disconnect", {}), ("/stop", {"run": [WORD]})):
+                       *paths, (f"/{WORD}/pull", {}), (f"/{WORD}/disconnect", {}), ("/stop", {"run": [WORD]})):
         assert app.client.post("/api/streaming/live" + path, json=body).status_code >= 400
     assert app.client.post("/api/streaming/live/connect", content=f'{{"{HIDDEN}').status_code == 422
     for query in (f"list={WORD}", f"service={WORD}", f"list=99999&q={WORD}"):
         assert app.client.get(f"/api/streaming/live/items?{query}").status_code == 404
     assert app.client.get(f"/api/streaming/live/{WORD}").status_code == 404
+
+
+def connect_and_pull(app, service, fake, number):
+    """Refused sign-ins, one that works, and a pull with its comparison."""
+    noise = {"error": WORD, "error_description": WORD, "message": HIDDEN}
+    for answer in ((400, noise), (200, {"access_token": f"{HIDDEN}\nX: y"}), RuntimeError(HIDDEN), (500, HIDDEN.encode())):
+        fake.instead["token"] = [answer]
+        begun = begin(app, service)
+        app.back(begun, code=f"code-{HIDDEN}")
+        app.attempt(begun, "failed")
+    app.back(begin(app, service), error=WORD)
+    begun = begin(app, service)
+    app.back(begun, code=f"code-{HIDDEN}")
+    app.attempt(begun, "done")
+    assert app.pull(service)["services"][number]["reason"] == "done"
+    everything = app.get("/lists")["services"][number]["all"]
+    assert (everything["total"], everything["have"], everything["not_found"]) == (4, 3, 1)   # so there is something to leak
+    assert app.get("/items", service=service, q=WORD)["total"] == 4
+
+
+def fail(app, service, fake, number):
+    """Pulls that fail in every manner."""
+    for answer, reason in ((fake.refusal(418, WORD), "unknown"), (fake.refusal(500, WORD), "down"), ((200, {"items": [{"id": WORD}]}), "unknown"),
+                           (RuntimeError(f"{WORD} {HIDDEN}"), "stopped")):
+        fake.instead[fake.holds] = [answer] * 4
+        assert app.pull(service)["services"][number]["reason"] == reason
+        fake.instead.clear()
+    fake.instead[fake.whose] = [fake.refusal(*fake.used_up)]
+    assert app.pull(service)["services"][number]["reason"] == "quota"
 
 
 def outside_the_cache(app, root=None) -> list[str]:
@@ -185,10 +204,12 @@ def test_the_databases_and_the_folder_are_as_before(planted, caplog, capfd):
     assert found_in(cache, (WORD,)) and outside_the_cache(planted) == []
     assert found_in(planted.folder, (HIDDEN, *map(str.lower, planted.states))) == []
     text = said(planted, caplog, capfd)
-    assert planted.errors and "live pull: service=youtube" in text and "runtimeerror" in text   # it does speak, of counts and types
+    assert planted.errors and "runtimeerror" in text   # it does speak, of counts and types
+    assert all(f"live pull: service={service}" in text for service in SERVICES)
     assert not [word for word in (WORD, HIDDEN, *map(str.lower, planted.states)) if word in text]
     # After a disconnect it is not in the cache either.
-    planted.post("/youtube/disconnect")
+    for service in SERVICES:
+        planted.post(f"/{service}/disconnect")
     planted.settle(oauth.CLEAN_UP_THREAD)
     assert found_in(planted.folder) == [] and planted.vault.kept == {}
     assert not any(word in said(planted, caplog, capfd) for word in (WORD, HIDDEN))
@@ -225,9 +246,9 @@ def test_a_review_backups_exports_and_archives_carry_nothing(planted, tmp_path, 
     # After the restore the library is another file: the old marks are not shown over it.
     planted.launch()
     lists = planted.get("/lists")
-    assert lists["compare"] == "other_library" and lists["services"][0]["all"]["have"] is None
+    assert lists["compare"] == "other_library" and [row["all"]["have"] for row in lists["services"]] == [None, None]
     planted.idle()
-    assert planted.get("/lists")["services"][0]["all"]["have"] == 3
+    assert [row["all"]["have"] for row in planted.get("/lists")["services"]] == [3, 3]
 
 
 def test_nothing_is_told_to_an_ai_model(planted, monkeypatch):
@@ -286,7 +307,8 @@ def test_no_module_outside_the_live_set_imports_one_of_it():
         assert not re.search(r"import_module|__import__", text) or module == "app.services.names", module   # no way round it
     assert found == ALLOWED
     assert {"app.api.streaming_live", *(f"app.services.streaming_sync.{name}" for name in (
-        "keychain", "live_http", "live_match", "live_pull", "live_run", "live_shapes", "live_store", "live_view", "loopback", "oauth", "youtube"))} == live
+        "keychain", "live_http", "live_match", "live_pull", "live_run", "live_shapes", "live_store", "live_view", "loopback", "oauth", "spotify",
+        "youtube"))} == live
 
 
 def test_the_look_itself_finds_what_is_there(tmp_path):

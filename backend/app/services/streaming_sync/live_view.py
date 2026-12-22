@@ -37,6 +37,8 @@ def _state(row: dict | None, run: Run | None, now: int) -> tuple[str, str, int |
         return "running", run.phase, None
     if row["reason"]:   # it stays with a connection that is signed out or set up wrong, and with a store that was not there
         return "needs_attention", row["reason"], None
+    if row["sign_in_ends_at"] and row["sign_in_ends_at"] <= now:   # over, though no request has met it yet
+        return "needs_attention", "signed_out", None
     result = row["last_result"]
     if not result:
         return "ready", "never", None

@@ -7,7 +7,7 @@ import pytest
 from app.services.streaming_sync import keychain, live_match, live_run, loopback, oauth
 from app.services.streaming_sync.keychain import SignIn
 from app.services.streaming_sync.live_store import LiveStore
-from app.services.streaming_sync.oauth import Account, remote_user
+from app.services.streaming_sync.oauth import remote_user
 from tests.live_service import SECRET, Gate, app, save_library, until  # noqa: F401 - `app` is a fixture
 
 TABLES = ("lists", "list_items", "items", "links", "answers")
@@ -163,33 +163,10 @@ def test_a_late_exchange_writes_nothing(app, known):
     nothing_of_the_old(app, "disconnect")   # at most the unit of the question whose account it was
 
 
-class Second:
-    """A second service as live_pull takes one: no units, and entries that carry everything."""
-    units, details_at_once = False, 0
-    likes_list = {"key": "spotify:likes", "name": "Likes", "url": None}
-
-    def __init__(self, ask):
-        pass
-
-    def account(self):
-        return Account("made-up-spotify", "Second name")
-
-    def likes(self):
-        return [{**self.likes_list, "seen_count": 1, "seen_mark": "1"}]
-
-    def playlists(self):
-        return []
-
-    def entries(self, key):
-        yield [("ok", {"key": "spotify:track:t1", "title": "Signal", "artist": "Aster", "duration_ms": 433000, "music": None}), ("local", None)]
-
-
 def test_disconnecting_one_service_does_not_wait_for_the_other(app):
     ready(app)
-    app.patch.setitem(live_run.READERS, "spotify", Second)
-    app.patch.setitem(oauth.PROVIDERS, "spotify", oauth.PROVIDERS["spotify"]._replace(port=0))
-    app.service.grant["scope"] = oauth.PROVIDERS["spotify"].scope
-    app.sign_in("spotify", secret="").pull("spotify", likes=True)
+    app.spotify.playlist("Second", app.spotify.track(1, "Signal", "Aster"), "local")
+    app.sign_in("spotify", secret="").pull("spotify", lists=True)
     spotify = app.row("spotify")
     assert (spotify["state"], spotify["reason"], spotify["has_secret"]) == ("ready", "done", False)
     assert spotify["sign_in_ends_at"] and app.row()["reason"] == "done"

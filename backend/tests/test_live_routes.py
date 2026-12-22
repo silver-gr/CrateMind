@@ -43,9 +43,9 @@ def test_connecting_pulling_and_reading(app):
     app.launch()
     status = app.get("/status")
     assert status == {"services": [{
-        "service": "youtube", "state": "not_connected", "reason": "", "until": None, "client_id": None, "has_secret": False,
+        "service": service, "state": "not_connected", "reason": "", "until": None, "client_id": None, "has_secret": False,
         "account_name": None, "sign_in_ends_at": None, "want": {"likes": False, "lists": False}, "last_pull_at": None, "lists_done": None,
-        "lists_total": None}], "run": None, "compare": "ready", "next_wake": None}
+        "lists_total": None} for service in ("youtube", "spotify")], "run": None, "compare": "ready", "next_wake": None}
     assert app.get("/lists") == {"compare": "ready", "services": []} and not app.cache.exists()
 
     begun = app.begin()

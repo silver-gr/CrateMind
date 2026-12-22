@@ -188,6 +188,24 @@ STATES = {
     }, "Ενημέρωση…"),
 }
 
+# Where a phrase above does not fit a service, its own: looked for here first, by service and reason.
+FOR_SERVICE = {
+    "spotify": {
+        "bad_client": "το Client ID δεν γίνεται δεκτό",   # it has no secret
+        "no_scope": "λείπει η άδεια ανάγνωσης ή ο λογαριασμός δεν έχει προστεθεί στην εφαρμογή σου (User Management)",
+        "quota": "Το όριο του {service} τελείωσε· συνέχισε μετά τις {when}.",   # no day's quota: its end may be another day
+        "slow_down": "Το {service} ζήτησε παύση έως τις {when}.",   # as above
+    },
+}
+
+# After the reason of `ready`, from SIGN_IN_WARNING days before `sign_in_ends_at` (Spotify: 180 days after the sign-in).
+# {n} is the days left, rounded up; `last_day` stands for 1. A sign-in whose time has passed is `signed_out`.
+SIGN_IN_WARNING = 14
+SIGN_IN_ENDS = {
+    "days": "η σύνδεση λήγει σε {n} ημέρες",
+    "last_day": "η σύνδεση λήγει σε λιγότερο από μία ημέρα",
+}
+
 # `connections.state`. `connections.reason` is a reason of STATES: signed_out or no_scope with `signed_out`; bad_client,
 # api_off or no_channel with `setup`; working or not_removed with `disconnecting`; store_unavailable with any, because
 # a store that could not be looked at signs nobody out; else empty.

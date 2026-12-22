@@ -31,14 +31,16 @@ class Stop(threading.Event):
 
 
 class Rig:
+    name, reader, made, whose = "youtube", youtube.Reader, YouTube, "UC-made-up"
+
     def __init__(self, folder):
-        self.clock, self.service = Clock(), YouTube()
+        self.clock, self.service = Clock(), self.made()
         self.path = folder / "cache" / "streaming.sqlite"
         self.store = LiveStore(self.path, clock=self.clock, timer=Timers())
         self.conn, self.current = new_conn(), "access-1-NEVER"
-        self.store.begin("youtube", self.conn, None, client_id="made-up-client", remote_user=remote_user("youtube", "UC-made-up"),
+        self.store.begin(self.name, self.conn, None, client_id="made-up-client", remote_user=remote_user(self.name, self.whose),
                          account_name="Made-up channel")
-        self.store.change("youtube", self.conn, {"state": "connected"}, was=("pending",))
+        self.store.change(self.name, self.conn, {"state": "connected"}, was=("pending",))
         self.service.before = self.counted
         self.counted_to = 0
         self.refusals, self.renewed = [], 0
@@ -46,7 +48,7 @@ class Rig:
 
     def token(self, service, conn, stale=""):
         """In the place of SignIns.token."""
-        assert (service, conn) == ("youtube", self.conn)
+        assert (service, conn) == (self.name, self.conn)
         if self.refusals:
             raise self.refusals.pop(0)
         if stale == self.current:
@@ -66,8 +68,8 @@ class Rig:
         """One pull of the kinds, both when none is named, and how it ended."""
         self.stop, self.counted_to = stop or Stop(), self.used()
         with self.store.pulling():
-            return Pull(self.store, self, youtube.Reader, "youtube", self.conn, kinds or BOTH, self.stop, self.closing,
-                        lambda done, total: self.told.append((done, total))).run()
+            return Pull(self.store, self, self.reader, self.name, self.conn, kinds or BOTH, self.stop, self.closing,
+                        lambda done, total: self.told.append((done, total)), self.clock).run()
 
     def used(self):
         return self.rows("SELECT coalesce(sum(used), 0) FROM quota")[0][0]
@@ -87,7 +89,7 @@ class Rig:
         return found[0] if found else None
 
     def row(self):
-        return self.store.connections()["youtube"]
+        return self.store.connections()[self.name]
 
 
 @pytest.fixture
