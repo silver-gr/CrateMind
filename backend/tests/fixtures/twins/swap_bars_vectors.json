@@ -1,0 +1,18 @@
+{
+  "about": "The length of «Αλλαγή μπάσου» in bars by the outgoing track's BPM. Read by backend/tests/test_set_transitions_resolve.py (services/set_transitions.py swap_bars) and frontend/tests/swapBarsTwin.test.ts (lib/transitions/presets.ts swapBars). \"nan\" stands for the non-finite number.",
+  "vectors": [
+    {"bpm": 98, "bars": 16},
+    {"bpm": 124.9, "bars": 16},
+    {"bpm": 125, "bars": 48},
+    {"bpm": 140, "bars": 48},
+    {"bpm": 142.9, "bars": 48},
+    {"bpm": 143, "bars": 24},
+    {"bpm": 172.9, "bars": 24},
+    {"bpm": 173, "bars": 16},
+    {"bpm": 200, "bars": 16},
+    {"bpm": null, "bars": 24},
+    {"bpm": 0, "bars": 24},
+    {"bpm": -140, "bars": 24},
+    {"bpm": "nan", "bars": 24}
+  ]
+}

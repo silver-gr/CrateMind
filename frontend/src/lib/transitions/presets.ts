@@ -1,6 +1,6 @@
 import table from "./presets.json";
 import { hasPoints } from "./curvePoints";
-import type { EqCurve, FilterCurve, HandPreset, LoopBeats, NamedPreset, Preset, TransitionParams, VolumeCurve } from "./types";
+import { isRecipe, type AutoRecipe, type EqCurve, type FilterCurve, type HandPreset, type LoopBeats, type NamedPreset, type Preset, type Recipe, type TransitionParams, type VolumeCurve } from "./types";
 
 export interface PresetSpec { volume_curve: VolumeCurve; eq_curve: EqCurve; filter_curve: FilterCurve; bars: number; loop_beats: LoopBeats | null }
 
@@ -21,8 +21,23 @@ export const HAND_PRESETS: Record<HandPreset, PresetSpec> = {
   band_by_band: { volume_curve: "overlap", eq_curve: "band_by_band", filter_curve: "none", bars: 16, loop_beats: null },
 };
 
-const SPECS: Record<NamedPreset | HandPreset, PresetSpec> = { ...PRESETS, ...HAND_PRESETS };
-const NAMED = Object.keys(SPECS) as (NamedPreset | HandPreset)[];
+/** The recipes only a DJ picks (Auto's three are in the mirrored table). */
+export const HAND_RECIPES: Record<Exclude<Recipe, AutoRecipe>, PresetSpec> = {
+  journey: { volume_curve: "ring", eq_curve: "bass_swap_ring", filter_curve: "lpf_tail", bars: 32, loop_beats: null },
+  borrowed_drop: { volume_curve: "enter_build", eq_curve: "none", filter_curve: "none", bars: 8, loop_beats: null },
+  top_first: { volume_curve: "overlap", eq_curve: "top_first", filter_curve: "none", bars: 16, loop_beats: null },
+  short_lull: { volume_curve: "enter_end", eq_curve: "none", filter_curve: "hpf_half_out", bars: 4, loop_beats: null },
+};
+
+/** «Αλλαγή μπάσου» by the outgoing tempo: progressive has long intros, hi-tech short ones (measured on the owner's library).
+ *  Under 125 BPM bars are long in seconds. Mirrored by the backend's `swap_bars`. */
+export function swapBars(bpm: number | null | undefined): number {
+  if (bpm == null || !(bpm > 0)) return PRESETS.bass_swap.bars;
+  return bpm < 125 ? 16 : bpm < 143 ? 48 : bpm < 173 ? 24 : 16;
+}
+
+const SPECS: Record<NamedPreset | HandPreset | Recipe, PresetSpec> = { ...PRESETS, ...HAND_PRESETS, ...HAND_RECIPES };
+const NAMED = Object.keys(SPECS) as (NamedPreset | HandPreset | Recipe)[];
 
 /** The named preset whose curves + loop match (bars are free), `none` for zero bars, else `custom`. Never `auto`. */
 export function presetFor(params: TransitionParams): Preset {
@@ -37,9 +52,14 @@ export function presetFor(params: TransitionParams): Preset {
 }
 
 /** A named preset sets its curves, bars and loop and keeps anchors + tempo match. Auto and named presets clear hand
- *  shapes. Auto's resolved parameters come from the server row. */
-export function applyPreset(preset: Preset, current: TransitionParams): TransitionParams {
+ *  shapes. Auto's resolved parameters come from the server row. A recipe also brings its own place (no anchors: the planner
+ *  finds it), its length for `outBpm` and its tempo match: after an echo the next track starts at its own tempo. */
+export function applyPreset(preset: Preset, current: TransitionParams, outBpm?: number | null): TransitionParams {
   if (preset === "custom") return { ...current, preset };
+  if (isRecipe(preset)) {
+    const bars = preset === "bass_swap" ? swapBars(outBpm) : SPECS[preset].bars;
+    return { ...current, ...SPECS[preset], bars, preset, curve_points: null, out_anchor_s: null, in_anchor_s: null, tempo_match: preset !== "echo_tail" };
+  }
   const spec = preset === "auto" ? {} : SPECS[preset];
   return { ...current, ...spec, preset, curve_points: null };
 }

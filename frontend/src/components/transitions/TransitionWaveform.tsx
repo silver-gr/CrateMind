@@ -22,7 +22,7 @@ import { editorLaneGeometry, editorLaneStyle, lanePartRects, laneUnsure, type La
 import { BAND_ALPHA, bandLayers, laneGains } from "../../lib/transitions/laneWave";
 import { formatSeconds, railLayout } from "../../lib/transitions/railLayout";
 import { phraseBars } from "../../lib/transitions/structurePlacement";
-import { FAMILY_KEY, type CurveLine, type CurvePointKey, type LoopBeats } from "../../lib/transitions/types";
+import { BARS_MAX, FAMILY_KEY, type CurveLine, type CurvePointKey, type LoopBeats } from "../../lib/transitions/types";
 import {
   applyWheel, audioToSource, audioToX, curveLevel, curvePolyline, DRAG_THRESHOLD_PX, GRID_BAR_EVERY, gridDensity, hitTestWindow, LABEL_ROW, LANE_GAP,
   laneBeats, laneColumns, markLabelPlacement, NARROW_WINDOW_PX, nudgeInLane, nudgeInLaneBar, playheadXs, rubberband, snapWindow, sourceToAudio,
@@ -1009,7 +1009,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       } else {
         // The start edge moves in whole bars and keeps the end where it is (snapWindow keeps it inside the track).
         const end = timeAfterBars(P.out.grid, o.outStartS, o.bars);
-        const bars = Math.max(1, Math.min(32, Math.round((end - atS) / bar)));
+        const bars = Math.max(1, Math.min(BARS_MAX, Math.round((end - atS) / bar)));
         pending.current = snapWindow({ ...o, outStartS: timeAfterBars(P.out.grid, end, -bars), bars }, bounds.out, bounds.in, "beat");
       }
       const nowBars = pending.current.bars;

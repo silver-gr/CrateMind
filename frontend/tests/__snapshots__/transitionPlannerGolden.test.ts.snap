@@ -2887,3 +2887,663 @@ exports[`planTransition and resolveAnchors over the fixed matrix: element deck 1
   },
 }
 `;
+
+exports[`planTransition and resolveAnchors over the fixed matrix: bass_swap · straight 1`] = `
+{
+  "anchors": {
+    "bars": 24,
+    "inStartS": 0.31,
+    "outStartS": 190,
+    "reasons": [],
+    "swapBar": 16,
+  },
+  "plan": {
+    "bars": 24,
+    "curves": {
+      "in": {
+        "eqHi": {
+          "n": 1440,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 1440,
+          "sum": -952.3384294733405,
+        },
+        "eqMid": {
+          "n": 1440,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 1440,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 1440,
+          "sum": 1205.8373870253563,
+        },
+      },
+      "n": 1440,
+      "out": {
+        "eqHi": {
+          "n": 1440,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 1440,
+          "sum": -487.66157061606646,
+        },
+        "eqMid": {
+          "n": 1440,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 1440,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 1440,
+          "sum": 1265.1983448895626,
+        },
+      },
+    },
+    "inEndS": 46.76161290322581,
+    "inStartS": 0.31,
+    "kind": "mix",
+    "loop": null,
+    "outEndS": 238,
+    "outStartS": 190,
+    "rampBackBars": 8,
+    "rateIn": 0.967741935483871,
+    "reasons": [],
+    "windowAudioS": 48,
+  },
+}
+`;
+
+exports[`planTransition and resolveAnchors over the fixed matrix: bass_swap · list 1`] = `
+{
+  "anchors": {
+    "bars": 24,
+    "inStartS": 1,
+    "outStartS": 246.16,
+    "reasons": [],
+    "swapBar": 16,
+  },
+  "plan": {
+    "bars": 24,
+    "curves": {
+      "in": {
+        "eqHi": {
+          "n": 1492,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 1492,
+          "sum": -986.9435342922807,
+        },
+        "eqMid": {
+          "n": 1492,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 1492,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 1492,
+          "sum": 1249.3873912096024,
+        },
+      },
+      "n": 1492,
+      "out": {
+        "eqHi": {
+          "n": 1492,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 1492,
+          "sum": -505.0564657864161,
+        },
+        "eqMid": {
+          "n": 1492,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 1492,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 1492,
+          "sum": 1310.8997633703984,
+        },
+      },
+    },
+    "inEndS": 50.84269841269869,
+    "inStartS": 1,
+    "kind": "mix",
+    "loop": null,
+    "outEndS": 295.90400000000005,
+    "outStartS": 246.16,
+    "rampBackBars": 8,
+    "rateIn": 1.0019841269841314,
+    "reasons": [],
+    "windowAudioS": 49.74400000000006,
+  },
+}
+`;
+
+exports[`planTransition and resolveAnchors over the fixed matrix: bass_swap · saved anchors 1`] = `
+{
+  "anchors": {
+    "bars": 24,
+    "inStartS": 12.25,
+    "outStartS": 150,
+    "reasons": [],
+    "swapBar": 16,
+  },
+  "plan": {
+    "bars": 24,
+    "curves": {
+      "in": {
+        "eqHi": {
+          "n": 1440,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 1440,
+          "sum": -952.3384294733405,
+        },
+        "eqMid": {
+          "n": 1440,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 1440,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 1440,
+          "sum": 1205.8373870253563,
+        },
+      },
+      "n": 1440,
+      "out": {
+        "eqHi": {
+          "n": 1440,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 1440,
+          "sum": -487.66157061606646,
+        },
+        "eqMid": {
+          "n": 1440,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 1440,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 1440,
+          "sum": 1265.1983448895626,
+        },
+      },
+    },
+    "inEndS": 60.25,
+    "inStartS": 12.25,
+    "kind": "mix",
+    "loop": null,
+    "outEndS": 198,
+    "outStartS": 150,
+    "rampBackBars": 8,
+    "rateIn": 1,
+    "reasons": [],
+    "windowAudioS": 48,
+  },
+}
+`;
+
+exports[`planTransition and resolveAnchors over the fixed matrix: cut_on_one · straight 1`] = `
+{
+  "anchors": {
+    "bars": 2,
+    "inStartS": 0.31,
+    "outStartS": 234,
+    "reasons": [],
+    "swapBar": 2,
+  },
+  "plan": {
+    "bars": 2,
+    "curves": {
+      "in": {
+        "eqHi": {
+          "n": 120,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 120,
+          "sum": 0,
+        },
+        "eqMid": {
+          "n": 120,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 120,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 120,
+          "sum": 1,
+        },
+      },
+      "n": 120,
+      "out": {
+        "eqHi": {
+          "n": 120,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 120,
+          "sum": -30,
+        },
+        "eqMid": {
+          "n": 120,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 120,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 120,
+          "sum": 105,
+        },
+      },
+    },
+    "inEndS": 4.180967741935484,
+    "inStartS": 0.31,
+    "kind": "mix",
+    "loop": null,
+    "outEndS": 238,
+    "outStartS": 234,
+    "rampBackBars": 8,
+    "rateIn": 0.967741935483871,
+    "reasons": [],
+    "windowAudioS": 4,
+  },
+}
+`;
+
+exports[`planTransition and resolveAnchors over the fixed matrix: cut_on_one · list 1`] = `
+{
+  "anchors": {
+    "bars": 2,
+    "inStartS": 1,
+    "outStartS": 291.71200000000005,
+    "reasons": [],
+    "swapBar": 2,
+  },
+  "plan": {
+    "bars": 2,
+    "curves": {
+      "in": {
+        "eqHi": {
+          "n": 126,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 126,
+          "sum": 0,
+        },
+        "eqMid": {
+          "n": 126,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 126,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 126,
+          "sum": 1,
+        },
+      },
+      "n": 126,
+      "out": {
+        "eqHi": {
+          "n": 126,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 126,
+          "sum": -32,
+        },
+        "eqMid": {
+          "n": 126,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 126,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 126,
+          "sum": 110,
+        },
+      },
+    },
+    "inEndS": 5.04,
+    "inStartS": 1,
+    "kind": "mix",
+    "loop": null,
+    "outEndS": 295.90400000000005,
+    "outStartS": 291.71200000000005,
+    "rampBackBars": 8,
+    "rateIn": 0.9637404580152655,
+    "reasons": [],
+    "windowAudioS": 4.192000000000007,
+  },
+}
+`;
+
+exports[`planTransition and resolveAnchors over the fixed matrix: cut_on_one · saved anchors 1`] = `
+{
+  "anchors": {
+    "bars": 2,
+    "inStartS": 12.25,
+    "outStartS": 150,
+    "reasons": [],
+    "swapBar": 2,
+  },
+  "plan": {
+    "bars": 2,
+    "curves": {
+      "in": {
+        "eqHi": {
+          "n": 120,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 120,
+          "sum": 0,
+        },
+        "eqMid": {
+          "n": 120,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 120,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 120,
+          "sum": 1,
+        },
+      },
+      "n": 120,
+      "out": {
+        "eqHi": {
+          "n": 120,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 120,
+          "sum": -30,
+        },
+        "eqMid": {
+          "n": 120,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 120,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 120,
+          "sum": 105,
+        },
+      },
+    },
+    "inEndS": 16.25,
+    "inStartS": 12.25,
+    "kind": "mix",
+    "loop": null,
+    "outEndS": 154,
+    "outStartS": 150,
+    "rampBackBars": 8,
+    "rateIn": 1,
+    "reasons": [],
+    "windowAudioS": 4,
+  },
+}
+`;
+
+exports[`planTransition and resolveAnchors over the fixed matrix: echo_tail · straight 1`] = `
+{
+  "anchors": {
+    "bars": 8,
+    "inStartS": 0.31,
+    "outStartS": 222,
+    "reasons": [],
+    "swapBar": 4,
+  },
+  "plan": {
+    "bars": 8,
+    "curves": {
+      "in": {
+        "eqHi": {
+          "n": 480,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 480,
+          "sum": 0,
+        },
+        "eqMid": {
+          "n": 480,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 480,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 480,
+          "sum": 240,
+        },
+      },
+      "n": 480,
+      "out": {
+        "eqHi": {
+          "n": 480,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 480,
+          "sum": 0,
+        },
+        "eqMid": {
+          "n": 480,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 480,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 480,
+          "sum": 240,
+        },
+      },
+    },
+    "echo": {
+      "fromU": 0.25,
+      "toU": 0.5,
+    },
+    "inEndS": 15.793870967741936,
+    "inStartS": 0.31,
+    "kind": "mix",
+    "loop": null,
+    "outEndS": 238,
+    "outStartS": 222,
+    "rampBackBars": 8,
+    "rateIn": 0.967741935483871,
+    "reasons": [],
+    "windowAudioS": 16,
+  },
+}
+`;
+
+exports[`planTransition and resolveAnchors over the fixed matrix: echo_tail · list 1`] = `
+{
+  "anchors": {
+    "bars": 8,
+    "inStartS": 1,
+    "outStartS": 279.136,
+    "reasons": [],
+    "swapBar": 4,
+  },
+  "plan": {
+    "bars": 8,
+    "curves": {
+      "in": {
+        "eqHi": {
+          "n": 503,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 503,
+          "sum": 0,
+        },
+        "eqMid": {
+          "n": 503,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 503,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 503,
+          "sum": 252,
+        },
+      },
+      "n": 503,
+      "out": {
+        "eqHi": {
+          "n": 503,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 503,
+          "sum": 0,
+        },
+        "eqMid": {
+          "n": 503,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 503,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 503,
+          "sum": 251,
+        },
+      },
+    },
+    "echo": {
+      "fromU": 0.25,
+      "toU": 0.5,
+    },
+    "inEndS": 17.16,
+    "inStartS": 1,
+    "kind": "mix",
+    "loop": null,
+    "outEndS": 295.90400000000005,
+    "outStartS": 279.136,
+    "rampBackBars": 8,
+    "rateIn": 0.9637404580152655,
+    "reasons": [],
+    "windowAudioS": 16.76800000000003,
+  },
+}
+`;
+
+exports[`planTransition and resolveAnchors over the fixed matrix: echo_tail · saved anchors 1`] = `
+{
+  "anchors": {
+    "bars": 8,
+    "inStartS": 12.25,
+    "outStartS": 150,
+    "reasons": [],
+    "swapBar": 4,
+  },
+  "plan": {
+    "bars": 8,
+    "curves": {
+      "in": {
+        "eqHi": {
+          "n": 480,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 480,
+          "sum": 0,
+        },
+        "eqMid": {
+          "n": 480,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 480,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 480,
+          "sum": 240,
+        },
+      },
+      "n": 480,
+      "out": {
+        "eqHi": {
+          "n": 480,
+          "sum": 0,
+        },
+        "eqLo": {
+          "n": 480,
+          "sum": 0,
+        },
+        "eqMid": {
+          "n": 480,
+          "sum": 0,
+        },
+        "filter": {
+          "n": 480,
+          "sum": 0,
+        },
+        "volume": {
+          "n": 480,
+          "sum": 240,
+        },
+      },
+    },
+    "echo": {
+      "fromU": 0.25,
+      "toU": 0.5,
+    },
+    "inEndS": 28.25,
+    "inStartS": 12.25,
+    "kind": "mix",
+    "loop": null,
+    "outEndS": 166,
+    "outStartS": 150,
+    "rampBackBars": 8,
+    "rateIn": 1,
+    "reasons": [],
+    "windowAudioS": 16,
+  },
+}
+`;

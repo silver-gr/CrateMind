@@ -188,13 +188,13 @@ describe('snapping the window', () => {
     expect(snapToBeat(outGrid, 10.5, 'up')).toBeCloseTo(10.5, 9);
   });
 
-  test('the window start lands on a bar line and bars stay in 1..32', () => {
+  test('the window start lands on a bar line and bars stay in 1..64', () => {
     const w = snapWindow({ outStartS: 101.2, bars: 8.4, inStartS: 30.1 }, out, inn);
     expect(w.outStartS).toBeCloseTo(100.5, 9);
     expect(w.bars).toBe(8);
     expect(w.inStartS).toBeCloseTo(30.25, 9); // incoming offset snaps to its own beats
     expect(snapWindow({ outStartS: 100, bars: 0, inStartS: 30 }, out, inn).bars).toBe(1);
-    expect(snapWindow({ outStartS: 100, bars: 40, inStartS: 30 }, out, inn).bars).toBe(32);
+    expect(snapWindow({ outStartS: 100, bars: 99, inStartS: 30 }, out, inn).bars).toBe(64);
   });
 
   test('beat units keep a beat-aligned start', () => {
@@ -227,10 +227,12 @@ describe('snapping the window', () => {
     expect(w.inStartS + windowAudioS(outGrid, w.outStartS, w.bars, 1)).toBeLessThanOrEqual(5 + 1e-9);
   });
 
-  test('stepBars walks 1, 2, 4, 8, 16, 32 and snaps odd values onto the ladder', () => {
+  test('stepBars walks 1, 2, 4, 8, 16, 32, 64 and snaps odd values onto the ladder', () => {
     expect(stepBars(8, 1)).toBe(16);
     expect(stepBars(8, -1)).toBe(4);
-    expect(stepBars(32, 1)).toBe(32);
+    expect(stepBars(32, 1)).toBe(64);
+    expect(stepBars(64, 1)).toBe(64);
+    expect(stepBars(48, -1)).toBe(32);
     expect(stepBars(1, -1)).toBe(1);
     expect(stepBars(6, 1)).toBe(8);
     expect(stepBars(6, -1)).toBe(4);

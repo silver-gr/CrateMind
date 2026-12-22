@@ -2,7 +2,8 @@
 // bass lands on the bass swap, and the swap sits on the outgoing phrase line where its bass stops. Times are source seconds.
 import { beatPosition, snapToBar, timeAfterBars, timeAtBeat, type BeatGrid } from "../beatGrid";
 import { sectionKinds, type TrackStructure } from "../trackStructure";
-import { BARS_MAX, type EqCurve, type FilterCurve } from "./types";
+import { leadBars, ringLeadBars } from "./curves";
+import type { EqCurve, FilterCurve, VolumeCurve } from "./types";
 
 /** What the planner reads of a structure; the phrase lines come from the lane's own grid (`grid.phrases`). */
 export type LaneStructure = Pick<TrackStructure, "sections"> & { quality?: number };
@@ -21,19 +22,30 @@ export function structureLine(grid: BeatGrid, t: number): number {
 /**
  * The bars after the window start at which the incoming bass is heard. An incoming high-pass opens only at the end,
  * whatever the EQ does; curves without a bass swap count the window end as theirs (a decision, not read from the curves).
+ * A recipe's swap is where its curves have it; «Έξοδος με echo» cuts at the middle, which only its volume says.
  */
-export function swapBar(eq: EqCurve, filter: FilterCurve, bars: number): number {
+export function swapBar(eq: EqCurve, filter: FilterCurve, bars: number, volume?: VolumeCurve): number {
   if (filter === "hpf_in" || filter === "hpf_in_hpf_out" || filter === "hpf_in_lpf_out") return bars;
   if (eq === "bass_swap_start" || eq === "fade_out_start") return 0;
+  if (eq === "bass_swap_beat") return leadBars(bars);
+  if (eq === "bass_swap_ring") return ringLeadBars(bars);
+  if (volume === "echo_line") return Math.floor(bars / 2);
   if (eq === "bass_swap_center" || eq === "bass_swap_staged" || eq === "three_band") return Math.floor(bars / 2);
   return bars;
 }
 
+/** «Εισαγωγή» keeps the longest window it had when it was built, so a saved intro choice places its pairs as before. */
+const INTRO_BARS_MAX = 32;
 /** Smallest supported window with `k` bars before its swap; a swap at the start cannot hold an intro. */
 export function barsForIntro(k: number, eq: EqCurve, filter: FilterCurve): number | null {
   if (!Number.isInteger(k) || k < 1) return null;
-  for (let bars = 1; bars <= BARS_MAX; bars++) if (swapBar(eq, filter, bars) === k) return bars;
+  for (let bars = 1; bars <= INTRO_BARS_MAX; bars++) if (swapBar(eq, filter, bars) === k) return bars;
   return null;
+}
+
+/** A section's start as the planner times it. The analysis can count from the bar line two beats from the section's start, where the bass really enters. */
+export function sectionLine(grid: BeatGrid, startS: number): number {
+  return phraseBars(grid).find(line => Math.abs(beatPosition(grid, line) - beatPosition(grid, startS)) < 2.5) ?? structureLine(grid, startS);
 }
 
 /**
@@ -43,10 +55,7 @@ export function barsForIntro(k: number, eq: EqCurve, filter: FilterCurve): numbe
 export function bassEntryS(s: LaneStructure, grid: BeatGrid, duration: number): number | null {
   const first = sectionKinds(s.sections).indexOf("main");
   if (first < 1) return null;
-  const start = s.sections[first].start_s;
-  // The analysis can count from the bar line two beats from the section's start, where the bass really enters.
-  const counted = phraseBars(grid).find(line => Math.abs(beatPosition(grid, line) - beatPosition(grid, start)) < 2.5);
-  const t = counted ?? structureLine(grid, start);
+  const t = sectionLine(grid, s.sections[first].start_s);
   return t <= duration / 2 ? t : null;
 }
 
@@ -62,19 +71,22 @@ export function phraseBars(grid: BeatGrid): number[] {
   return lines.filter((t, i) => i === 0 || t - lines[i - 1] > EPS);
 }
 
-/**
- * The outgoing window start that puts the swap (`k` bars in) on the latest phrase line at or before the bass stop (a bass
- * that stops up to two beats early still ends on its line), in the track's second half, with the whole window inside the
- * track and not before `notBeforeS`; null when no line qualifies.
- */
-export function structureOutStart(grid: BeatGrid, duration: number, s: LaneStructure, bars: number, k: number, notBeforeS?: number): number | null {
+/** The phrase lines a swap can sit on, latest first: in the track's second half, at or before the bass stop (a bass that
+ *  stops up to two beats early still ends on its line). */
+export function outgoingLines(grid: BeatGrid, duration: number, s: LaneStructure): number[] {
   const stop = bassStopS(s);
   const limit = stop == null ? Infinity : timeAfterBars(grid, structureLine(grid, stop), 0.5);
+  return phraseBars(grid).filter(t => t >= duration / 2 - EPS && t <= limit + EPS).reverse();
+}
+
+/**
+ * The outgoing window start that puts the swap (`k` bars in) on the latest of the `outgoingLines` whose whole window is
+ * inside the track and not before `notBeforeS`; null when no line qualifies.
+ */
+export function structureOutStart(grid: BeatGrid, duration: number, s: LaneStructure, bars: number, k: number, notBeforeS?: number): number | null {
   const earliest = Math.max(snapToBar(grid, 0, "up"), notBeforeS ?? -Infinity);
-  const lines = phraseBars(grid);
-  for (let i = lines.length - 1; i >= 0 && lines[i] >= duration / 2 - EPS; i--) {
-    if (lines[i] > limit + EPS) continue;
-    const w = timeAfterBars(grid, lines[i], -k);
+  for (const line of outgoingLines(grid, duration, s)) {
+    const w = timeAfterBars(grid, line, -k);
     if (w >= earliest - EPS && timeAfterBars(grid, w, bars) <= duration + EPS) return w;
   }
   return null;

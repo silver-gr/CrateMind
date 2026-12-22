@@ -21,11 +21,11 @@ describe("the transition editor's length", () => {
     <DurationPicker bars={bars} onBars={noop} />,
   );
 
-  test("one field from 1 to 32 bars, read as «5 bars», in place of the list", () => {
+  test("one field from 1 to 64 bars, read as «5 bars», in place of the list", () => {
     const html = render(5);
     expect(input(html)).toContain(`aria-label="${CONTROL_COPY.bars}"`);
     expect(input(html)).toContain('aria-valuemin="1"');
-    expect(input(html)).toContain('aria-valuemax="32"');
+    expect(input(html)).toContain('aria-valuemax="64"');
     expect(input(html)).toContain('aria-valuenow="5"');
     expect(input(html)).toContain('aria-valuetext="5 bars"');
     expect(input(html)).toContain('value="5"');
@@ -53,16 +53,16 @@ describe("the transition editor's length", () => {
 
   test("the arrows move a bar and reach every length; Shift moves four; Option does nothing more", () => {
     const up: number[] = [];
-    for (let bars = 1; bars < 32; bars = keyStep(bars, "ArrowUp", NONE, BARS_FIELD)!) up.push(bars);
-    expect(up).toEqual(Array.from({ length: 31 }, (_, i) => i + 1));
-    expect(keyStep(32, "ArrowUp", NONE, BARS_FIELD)).toBe(32);
+    for (let bars = 1; bars < 64; bars = keyStep(bars, "ArrowUp", NONE, BARS_FIELD)!) up.push(bars);
+    expect(up).toEqual(Array.from({ length: 63 }, (_, i) => i + 1));
+    expect(keyStep(64, "ArrowUp", NONE, BARS_FIELD)).toBe(64);
     expect(keyStep(1, "ArrowDown", NONE, BARS_FIELD)).toBe(1);
     expect(keyStep(8, "ArrowUp", SHIFT, BARS_FIELD)).toBe(12);
     expect(keyStep(8, "ArrowDown", SHIFT, BARS_FIELD)).toBe(4);
-    expect(keyStep(30, "ArrowUp", SHIFT, BARS_FIELD)).toBe(32);
+    expect(keyStep(62, "ArrowUp", SHIFT, BARS_FIELD)).toBe(64);
     expect(keyStep(8, "ArrowUp", ALT, BARS_FIELD)).toBe(9);
     expect(keyStep(8, "Home", NONE, BARS_FIELD)).toBe(1);
-    expect(keyStep(8, "End", NONE, BARS_FIELD)).toBe(32);
+    expect(keyStep(8, "End", NONE, BARS_FIELD)).toBe(64);
   });
 
   test("every length the list offered can be typed, with or without the word; other text is no length", () => {
@@ -73,7 +73,7 @@ describe("the transition editor's length", () => {
     expect(parseBars("1 bar")).toBe(1);
     expect(parseBars("7,6")).toBe(8);
     expect(parseBars("οκτώ")).toBeNull();
-    expect(draftOutcome("64", parseBars, BARS_FIELD.min, BARS_FIELD.max)).toEqual({ kind: "value", value: 32 });
+    expect(draftOutcome("100", parseBars, BARS_FIELD.min, BARS_FIELD.max)).toEqual({ kind: "value", value: 64 });
     expect(draftOutcome("0", parseBars, BARS_FIELD.min, BARS_FIELD.max)).toEqual({ kind: "value", value: 1 });
   });
 
@@ -82,7 +82,7 @@ describe("the transition editor's length", () => {
     expect(dragValue(8, 8, opts)).toBe(9);
     expect(dragValue(8, -24, opts)).toBe(5);
     expect(dragValue(8, 3, opts)).toBe(8);
-    expect(dragValue(8, 4000, opts)).toBe(32);
+    expect(dragValue(8, 4000, opts)).toBe(64);
     expect(dragValue(8, -4000, opts)).toBe(1);
   });
 

@@ -30,8 +30,8 @@ type Row = {
 const text = (value: string) => valueLabel(value);
 
 // Exactly what still changes a result: the floor-risk rule, the recommender's bridge bonus while the track has no role
-// (recommender.bridge_role, the one word of transition_role anything still reads) and Auto's reason line (the cut
-// switches). Nothing reads the tempo-bridge number, and Auto no longer reads safe_blend / dramatic_cut.
+// (recommender.bridge_role, the one word of transition_role anything still reads) and Auto's cut instead of its echo when
+// the tempos are too far apart (the cut switches). Nothing reads the tempo-bridge number, and Auto no longer reads safe_blend / dramatic_cut.
 function transitionRoleCounts(value: string, profile: Partial<Profile>): string | null {
   const isBridge = roleParts(value).some(part => part.toLowerCase() === "bridge");
   return isBridge && roleParts(profile.set_role).length === 0 ? "μετρά ως «γέφυρα» στις προτάσεις, όσο το κομμάτι δεν έχει ρόλο" : null;
@@ -48,9 +48,9 @@ const ROWS: Row[] = [
   { key: "bpm_jump_tolerance", label: "Ανοχή σε άλμα BPM", text },
   { key: "dramatic_transition_candidate", label: "Δραματικό", text: yesNo },
   { key: "can_cut_into", label: "Δέχεται cut-in", text: yesNo,
-    counts: (value: boolean) => (value ? "δίνει στο Αυτόματο τον λόγο «το προφίλ επιτρέπει cut»" : null) },
+    counts: (value: boolean) => (value ? "το Αυτόματο διαλέγει «Κοφτό στο «1»» όταν τα tempo απέχουν πολύ: το προφίλ επιτρέπει cut" : null) },
   { key: "can_cut_out_of", label: "Βγαίνει με cut-out", text: yesNo,
-    counts: (value: boolean) => (value ? "δίνει στο Αυτόματο τον λόγο «το προφίλ επιτρέπει cut»" : null) },
+    counts: (value: boolean) => (value ? "το Αυτόματο διαλέγει «Κοφτό στο «1»» όταν τα tempo απέχουν πολύ: το προφίλ επιτρέπει cut" : null) },
   { key: "transition_role", label: "Ρόλος μετάβασης", text: (value: string) => roleParts(value).map(valueLabel).join(", "),
     counts: transitionRoleCounts },
   { key: "tempo_bridge_score", label: "Γέφυρα tempo" },

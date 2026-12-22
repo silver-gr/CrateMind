@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
-  CURVE_EDIT_COPY, EDITOR_COPY, EQ_LABELS, FILTER_LABELS, LOOP_LABELS, MIX_COPY, PRESET_BLURBS, PRESET_GROUP_LABELS, PRESET_LABELS, REASON_LABELS, VOLUME_LABELS,
+  CURVE_EDIT_COPY, EDITOR_COPY, EQ_LABELS, FILTER_LABELS, GUIDE_COPY, LOOP_LABELS, MIX_COPY, PRESET_BLURBS, PRESET_GROUP_LABELS, PRESET_LABELS, REASON_LABELS, VOLUME_LABELS,
   STRUCTURE_COPY, describeAuto, loopLabel, presetHeading, presetLabel, reasonLabel, stretchChip, structureHint,
 } from "../src/lib/transitions/copy";
 import { tempoDeviation, tempoMatchRate } from "../src/lib/transitions/planner";
@@ -19,6 +19,8 @@ const ALLOWED_ENGLISH = [
   "echo",
   // «Ηρεμία και drop»: the DJ word for the moment the next track comes in at full weight.
   "drop",
+  // What the owner's DJs call them; each is explained the first time a card uses it.
+  "beats", "set", "groove", "intro", "outro", "build", "up", "break",
   // AGENTS.md lists it; the editor's «Αβέβαιο beatgrid» tips send the user to set it on the deck.
   "downbeat",
 ];
@@ -50,9 +52,9 @@ describe("transition copy", () => {
   test("the picker has Greek blurbs for its cells and a caption for each group", () => {
     expectGreek(PRESET_BLURBS, PRESET_KEYS.filter(k => k !== "custom"));
     for (const blurb of Object.values(PRESET_BLURBS)) expect(blurb).toMatch(GREEK);
-    expectGreek(PRESET_GROUP_LABELS, ["general", "smooth", "eq", "bothFilters", "oneFilter", "cuts"]);
+    expectGreek(PRESET_GROUP_LABELS, ["general", "flow", "drops", "rescue", "simple"]);
     expect(PRESET_GROUP_LABELS).toEqual({
-      general: "Γενικά", smooth: "Ομαλές", eq: "Με EQ", bothFilters: "Φίλτρο και στα δύο", oneFilter: "Φίλτρο στο ένα", cuts: "Κοφτές",
+      general: "Γενικά", flow: "Ροή", drops: "Πάνω σε drop", rescue: "Δύσκολο ζευγάρι", simple: "Απλές",
     });
   });
 
@@ -134,6 +136,21 @@ describe("transition copy", () => {
       expect(label).toMatch(GREEK);
     }
     expect(CURVE_EDIT_COPY.notPlayable).toBe("Το παράθυρο δεν χωράει με αυτή τη διάρκεια: άλλαξε τη διάρκεια για να σχεδιάσεις.");
+  });
+
+  test("the guidance is Greek, and each sentence ends", () => {
+    const { title, verdict, listenFor, avoidWhen, place, why, unknown, ...rest } = GUIDE_COPY;
+    const plain = [...Object.values(rest), ...Object.values(title), ...Object.values(verdict)];
+    const made = (table: Record<string, string | ((...args: never[]) => string)>, args: unknown[]) =>
+      Object.values(table).map(text => (typeof text === "string" ? text : (text as (...a: unknown[]) => string)(...args)));
+    const parts = made(Object.fromEntries(Object.entries(place).filter(([key]) => key.endsWith("Stop"))), [8]);
+    const sentences = [...Object.values(listenFor), ...Object.values(avoidWhen), ...made(why, [12, "drop", 24]), ...made(unknown, ["both"]),
+      ...made(Object.fromEntries(Object.entries(place).filter(([key]) => !key.endsWith("Stop"))), ["5:06", ""])];
+    for (const text of [...plain, ...parts, ...sentences]) {
+      expect(stray(text)).toEqual([]);
+      expect(text).toMatch(GREEK);
+    }
+    for (const text of sentences) expect(text).toMatch(/[.;]$/);
   });
 
   test("the right-click menu on a curve names its entries in Greek", () => {

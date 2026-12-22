@@ -105,9 +105,9 @@ describe("editorReducer: length and window", () => {
     expect(isDirty(s)).toBe(true);
   });
 
-  test("bars are clamped to 1..32 and a loop longer than the window shrinks to fit (4 beats per bar)", () => {
+  test("bars are clamped to 1..64 and a loop longer than the window shrinks to fit (4 beats per bar)", () => {
     const surge = run(initEditor(savedRow()), { type: "preset", preset: "surge" }, { type: "params", patch: { loop_beats: 16 } });
-    expect(run(surge, { type: "bars", bars: 99 }).draft.bars).toBe(32);
+    expect(run(surge, { type: "bars", bars: 99 }).draft.bars).toBe(64);
     const one = run(surge, { type: "bars", bars: 0 });
     expect(one.draft.bars).toBe(1);
     expect(one.draft.loop_beats).toBe(4);
@@ -306,14 +306,55 @@ describe("editorReducer: intro windows", () => {
     const shortened = run(freezeIntro(opened), { type: "window", outStartS: 212, inStartS: 16, bars: 8 });
     expect(shortened.draft).toMatchObject({ preset: "blend", bars: 8, out_anchor_s: 212, in_anchor_s: 16 });
     expect(resolveAnchors(out, inn, shortened.draft)).toMatchObject({ outStartS: 212, inStartS: 16, bars: 8, reasons: [] });
-    expect(run(shortened, { type: "preset", preset: "auto" }).draft)
-      .toMatchObject({ preset: "auto", bars: 8, out_anchor_s: null, in_anchor_s: null });
+    // Auto again is the window it opened with, whole.
+    expect(run(shortened, { type: "preset", preset: "auto" }).draft).toEqual(freezeIntro(opened).draft);
   });
 
-  test("returning to Auto after moving an intro and changing a curve drops both anchors", () => {
+  test("returning to Auto after moving an intro and changing a curve is the clean window: nothing left to save", () => {
     const s = run(freezeIntro(opened), { type: "window", outStartS: 212, inStartS: 14, bars: 32 },
       { type: "params", patch: { volume_curve: "linear" } }, { type: "preset", preset: "auto" });
-    expect(savePayload(s)).toMatchObject({ preset: "auto", bars: 8, out_anchor_s: null, in_anchor_s: null });
+    expect(s.draft).toEqual(freezeIntro(opened).draft);
+    expect(isDirty(s)).toBe(false);
+  });
+});
+
+describe("editorReducer: recipes", () => {
+  const place = { outStartS: 288, inStartS: 16, bars: 24 };
+  /** Auto asks 48 bars of «Αλλαγή μπάσου»; the pair's intro holds 24. */
+  const opened = initEditor(autoRow({ resolved_preset: "bass_swap", ...PRESETS.bass_swap, bars: 48 }));
+  const frozen = run(opened, { type: "setAnchors", outStartS: 200, inStartS: 0, bars: 24 });
+
+  test("a recipe comes with its place: real anchors and bars, and they are what is saved", () => {
+    const s = run(frozen, { type: "preset", preset: "top_first", outBpm: 138, place });
+    expect(s.draft).toMatchObject({ preset: "top_first", volume_curve: "overlap", eq_curve: "top_first", bars: 24, out_anchor_s: 288, in_anchor_s: 16, tempo_match: true });
+    const body = savePayload(s, { outStartS: 1, inStartS: 2, bars: 3 });
+    expect(body).toMatchObject({ preset: "top_first", bars: 24, out_anchor_s: 288, in_anchor_s: 16 });
+    expect(isDirty(run(s, { type: "saved", row: savedRow({ ...body, resolved_preset: null }), sent: s.draft }))).toBe(false);
+  });
+  test("without a place it has its length by tempo and no anchors, and the save freezes the window on screen", () => {
+    const s = run(initEditor(savedRow()), { type: "preset", preset: "bass_swap", outBpm: 138 });
+    expect(s.draft).toMatchObject({ preset: "bass_swap", bars: 48, out_anchor_s: null, in_anchor_s: null });
+    expect(savePayload(s, place)).toMatchObject({ preset: "bass_swap", bars: 24, out_anchor_s: 288, in_anchor_s: 16 });
+    expect(run(initEditor(savedRow()), { type: "preset", preset: "bass_swap" }).draft.bars).toBe(PRESETS.bass_swap.bars);
+  });
+  test("Auto again after a recipe is the clean Auto, never the recipe's place", () => {
+    for (const preset of ["journey", "echo_tail", "fade"] as const) {
+      const s = run(frozen, { type: "preset", preset, outBpm: 138, place }, { type: "preset", preset: "auto" });
+      expect(s.draft).toEqual(frozen.draft);
+      expect(isDirty(s)).toBe(false);
+    }
+  });
+  test("a moved Auto window of a fitted length is saved under the recipe's name with that length", () => {
+    expect(savePayload(run(frozen, { type: "window", outStartS: 202, inStartS: 0, bars: 24 }))).toMatchObject({ preset: "bass_swap", bars: 24, out_anchor_s: 202, in_anchor_s: 0 });
+  });
+  test("a type picked after «Έξοδος με echo» matches the tempo again", () => {
+    const echo = run(frozen, { type: "preset", preset: "echo_tail", place });
+    expect(echo.draft.tempo_match).toBe(false);
+    expect(run(echo, { type: "preset", preset: "afterglow" }).draft.tempo_match).toBe(true);
+  });
+  test("a loop longer than the fitted window shrinks with it", () => {
+    const s = run(initEditor(autoRow({ ...PRESETS.surge, bars: 4, loop_beats: 16, resolved_preset: null })), { type: "setAnchors", outStartS: 9, inStartS: 0, bars: 1 });
+    expect(s.draft).toMatchObject({ bars: 1, loop_beats: 4 });
   });
 });
 

@@ -119,16 +119,34 @@ describe("the transition editor's undo and redo", () => {
     expect(canUndo(run(saved, { type: "load", row: row({ bars: 16 }) }))).toBe(false);
   });
 
-  test("anchors frozen into the baseline reach the earlier drafts, so undoing to the start reads as clean", () => {
+  test("anchors frozen into the baseline reach the earlier drafts of the same type only; undoing to the start reads as clean", () => {
     const auto = row({ id: null, persisted: false, preset: "auto", resolved_preset: "melt", out_anchor_s: null, in_anchor_s: null });
+    // Edited first, frozen after: the window belongs to «Προσαρμογή», so Auto keeps finding its own.
     const h = run(initHistory(auto),
       { type: "params", patch: { volume_curve: "linear" }, at: 0 },
+      { type: "params", patch: { volume_curve: "fade_fast" }, at: 1000 },
       { type: "setAnchors", outStartS: 150, inStartS: 4, at: 2000 },
       { type: "window", outStartS: 160, bars: 8, at: 2001 });
-    expect(h.past).toHaveLength(2);
-    expect(h.past.every(d => d.out_anchor_s === 150 && d.in_anchor_s === 4)).toBe(true);
-    const start = run(h, { type: "undo" }, { type: "undo" });
+    expect(h.past.map(d => [d.preset, d.out_anchor_s, d.in_anchor_s])).toEqual([["auto", null, null], ["custom", 150, 4], ["custom", 150, 4]]);
+    const start = run(h, { type: "undo" }, { type: "undo" }, { type: "undo" });
+    expect(start.state.draft).toEqual(initHistory(auto).state.draft);
     expect(isDirty(start.state)).toBe(false);
+    // Frozen under Auto, the baseline and the drafts before a later edit hold the same window.
+    const frozen = run(initHistory(auto), { type: "setAnchors", outStartS: 150, inStartS: 4, bars: 8, at: 0 }, { type: "window", outStartS: 160, bars: 8, at: 1 }, { type: "undo" });
+    expect(frozen.state.draft).toMatchObject({ preset: "auto", out_anchor_s: 150, in_anchor_s: 4 });
+    expect(isDirty(frozen.state)).toBe(false);
+  });
+
+  test("picking a recipe is one step: undo brings the window from before it, redo the recipe's", () => {
+    const auto = row({ id: null, persisted: false, preset: "auto", resolved_preset: "bass_swap", ...PRESETS.bass_swap, bars: 48, out_anchor_s: null, in_anchor_s: null });
+    const place = { outStartS: 300, inStartS: 12, bars: 32 };
+    const h = run(initHistory(auto), { type: "setAnchors", outStartS: 250, inStartS: 0, bars: 24, at: 0 }, { type: "preset", preset: "journey", outBpm: 138, place, at: 0 });
+    expect(h.past).toHaveLength(1);
+    expect(h.state.draft).toMatchObject({ preset: "journey", bars: 32, out_anchor_s: 300, in_anchor_s: 12 });
+    const back = run(h, { type: "undo" });
+    expect(back.state.draft).toMatchObject({ preset: "auto", bars: 24, out_anchor_s: 250, in_anchor_s: 0 });
+    expect(isDirty(back.state)).toBe(false);
+    expect(run(back, { type: "redo" }).state.draft).toEqual(h.state.draft);
   });
 
   test("the dialog routes every edit through the history and leaves text fields their own undo", () => {

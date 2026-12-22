@@ -5,6 +5,7 @@ import { STRUCTURE_SURE } from "../trackStructure";
 import type { TrackCue } from "../types";
 import { curvesAt, sampleCurves, type CurveSet } from "./curves";
 import { echoWindow, type EchoWindow } from "./echoOut";
+import { recipeOf, recipeWindow } from "./recipePlacement";
 import { barsForIntro, bassEntryS, structureInStart, structureOutStart, swapBar, type LaneStructure } from "./structurePlacement";
 import { BARS_MAX, BARS_MIN, type TransitionParams } from "./types";
 
@@ -35,7 +36,7 @@ export interface TransitionPlan {
   loop: { start: number; end: number } | null;
   curves: CurveSet | null;
   reasons: string[];
-  /** Only with the volume curve «Echo και cut στη μέση»: when the outgoing deck's Echo rises. */
+  /** Only with the volume curves that cut at the middle under an echo: when the outgoing deck's Echo rises. */
   echo?: EchoWindow;
 }
 
@@ -72,15 +73,26 @@ const cueTimes = (cues: TrackCue[], kind: TrackCue["kind"]) =>
   cues.filter(c => c.kind === kind).map(c => c.position_ms / 1000).filter(Number.isFinite).sort((a, b) => a - b);
 const beatS = (grid: BeatGrid, t: number) => barSeconds(grid, t) / 4;
 
-/** Incoming start: the saved anchor, else the first entry cue on its bar, else the first downbeat at or after 0:00; raw (entry ?? 0) when `grid` is null. */
-function inAnchor(inn: LaneInput, grid: BeatGrid | null, params: TransitionParams, reasons: string[]): number {
-  if (params.in_anchor_s != null) return clamp(params.in_anchor_s, 0, inn.duration);
+/** The first entry cue on its bar (raw when `grid` is null); null without one. */
+export function entryCueS(inn: LaneInput, grid: BeatGrid | null): number | null {
   const entry = cueTimes(inn.cues, "entry")[0];
-  if (entry != null) reasons.push("entry_cue");
-  if (!grid) return entry ?? 0;
-  if (entry == null) return snapToBar(grid, 0, "up");
+  if (entry == null || !grid) return entry ?? null;
   const s = snapToBar(grid, entry, "nearest");
   return s >= 0 ? s : snapToBar(grid, entry, "up");
+}
+/** The last exit cue after the midpoint, on its bar; null without one. */
+export function exitCueS(out: LaneInput, grid: BeatGrid): number | null {
+  const exits = cueTimes(out.cues, "exit").filter(t => t > out.duration / 2);
+  return exits.length ? snapToBar(grid, exits[exits.length - 1], "nearest") : null;
+}
+
+/** Incoming start: the saved anchor, else the entry cue, else the first downbeat at or after 0:00 (0 when `grid` is null). */
+function inAnchor(inn: LaneInput, grid: BeatGrid | null, params: TransitionParams, reasons: string[]): number {
+  if (params.in_anchor_s != null) return clamp(params.in_anchor_s, 0, inn.duration);
+  const entry = entryCueS(inn, grid);
+  if (entry == null) return grid ? snapToBar(grid, 0, "up") : 0;
+  reasons.push("entry_cue");
+  return entry;
 }
 
 /** Less silence than this after the last sound is no silent ending. */
@@ -96,15 +108,15 @@ export function cutPoint(out: LaneInput): number {
 /** The lane's structure, when its grid carries the phrase lines measured with it. */
 const structureOf = (lane: LaneInput) => (lane.structure && lane.grid?.phrases?.length ? lane.structure : null);
 /** Bars after the window start at which the incoming bass is heard. */
-const swapBarOf = (params: TransitionParams, bars: number) => swapBar(params.eq_curve, params.filter_curve, bars);
+const swapBarOf = (params: TransitionParams, bars: number) => swapBar(params.eq_curve, params.filter_curve, bars, params.volume_curve);
 
 /** Outgoing start for `bars`: the saved anchor, else the last exit cue after the midpoint, else the structure's phrase line, else the last bar line that fits the window before the sound's end. */
 function outAnchor(out: LaneInput, grid: BeatGrid, params: TransitionParams, bars: number, reasons: string[]): number {
   if (params.out_anchor_s != null) return clamp(params.out_anchor_s, 0, out.duration);
-  const exits = cueTimes(out.cues, "exit").filter(t => t > out.duration / 2);
-  if (exits.length) {
+  const exit = exitCueS(out, grid);
+  if (exit != null) {
     reasons.push("exit_cue");
-    return snapToBar(grid, exits[exits.length - 1], "nearest");
+    return exit;
   }
   const structure = structureOf(out);
   const fromStructure = structure && structureOutStart(grid, out.duration, structure, bars, swapBarOf(params, bars), out.notBeforeS);
@@ -115,7 +127,7 @@ function outAnchor(out: LaneInput, grid: BeatGrid, params: TransitionParams, bar
   const end = soundEnd(out);
   let s = snapToBar(grid, end - barSeconds(grid, end) * (bars + 1), "down");
   // Irregular grids: step back a bar at a time (bounded) until the window ends inside the track.
-  for (let i = 0; i < BARS_MAX && s > 0 && timeAfterBars(grid, s, bars) > end + EPS; i++) s = timeAfterBars(grid, s, -1);
+  for (let i = 0; i < 32 && s > 0 && timeAfterBars(grid, s, bars) > end + EPS; i++) s = timeAfterBars(grid, s, -1);
   return s;
 }
 
@@ -172,7 +184,17 @@ function fitWindow(out: LaneInput, inn: LaneInput, params: TransitionParams): { 
   const inStructure = params.in_anchor_s == null && !base.includes("entry_cue") ? structureOf(inn) : null;
   // `|| BARS_MIN`: a missing or NaN bars value would never fit and never halve, looping forever.
   let bars = clamp(Math.round(params.bars) || BARS_MIN, BARS_MIN, BARS_MAX);
-  if (inn.introBars != null && inStructure && params.preset !== "none" && params.bars > 0 && out.onEngine && inn.onEngine) {
+  // A recipe finds its own window and length; a saved anchor on either side means the row's own values play.
+  const recipe = recipeOf(params);
+  const placed = recipe && params.out_anchor_s == null && params.in_anchor_s == null ? recipeWindow(out, inn, recipe, bars, params) : null;
+  if (placed) {
+    const { outStartS, inStartS, reasons: why } = placed, reasons = [...base, ...why];
+    const outEndS = timeAfterBars(outGrid, outStartS, placed.bars), windowAudioS = (outEndS - outStartS) / out.rate;
+    const rateIn = params.tempo_match ? tempoMatchRate(60 / beatS(outGrid, outStartS), out.rate, 60 / beatS(inGrid, inStartS)) : null;
+    if (params.tempo_match && rateIn == null) reasons.push("bpm_out_of_range");
+    return { fit: { outStartS, outEndS, inStartS, inEndS: inStartS + windowAudioS * (rateIn ?? 1), windowAudioS, bars: placed.bars, rateIn, reasons }, inStartS, reasons };
+  }
+  if (!recipe && inn.introBars != null && inStructure && params.preset !== "none" && params.bars > 0 && out.onEngine && inn.onEngine) {
     const fit = fitIntro(out, inn, params, inStructure, todayInS, bars, base);
     if (fit) return { fit, inStartS: fit.inStartS, reasons: fit.reasons };
     base.push("intro_skipped");
@@ -196,7 +218,9 @@ function fitWindow(out: LaneInput, inn: LaneInput, params: TransitionParams): { 
       }
     }
     const inEndS = inStartS + windowAudioS * (rateIn ?? 1);
-    if (outStartS >= 0 && windowAudioS > 0 && outEndS <= out.duration + EPS && inEndS <= inn.duration + EPS) {
+    // A recipe can be 48 bars long: with its start behind the playhead it halves too, where it would end as a cut.
+    const behind = recipe != null && bars > BARS_MIN && params.out_anchor_s == null && !reasons.includes("exit_cue") && outStartS < (out.notBeforeS ?? 0) - EPS;
+    if (!behind && outStartS >= 0 && windowAudioS > 0 && outEndS <= out.duration + EPS && inEndS <= inn.duration + EPS) {
       if (params.tempo_match && rateIn == null) reasons.push("bpm_out_of_range");
       return { fit: { outStartS, outEndS, inStartS, inEndS, windowAudioS, bars, rateIn, reasons }, inStartS, reasons };
     }
@@ -205,10 +229,11 @@ function fitWindow(out: LaneInput, inn: LaneInput, params: TransitionParams): { 
   }
 }
 
-/** Where the window sits in each track and how many bars fit (0 bars when it does not fit or a grid is missing). */
-export function resolveAnchors(out: LaneInput, inn: LaneInput, params: TransitionParams): { outStartS: number; inStartS: number; bars: number; reasons: string[]; intro?: number } {
+/** Where the window sits in each track and how many bars fit (0 bars when it does not fit or a grid is missing); for a
+ *  recipe also the bar at which the bass (or the cut) changes tracks. */
+export function resolveAnchors(out: LaneInput, inn: LaneInput, params: TransitionParams): { outStartS: number; inStartS: number; bars: number; reasons: string[]; intro?: number; swapBar?: number } {
   const { fit, inStartS, reasons } = fitWindow(out, inn, params);
-  return fit ? { outStartS: fit.outStartS, inStartS: fit.inStartS, bars: fit.bars, reasons, ...(fit.intro != null && { intro: fit.intro }) } : { outStartS: cutPoint(out), inStartS, bars: 0, reasons };
+  return fit ? { outStartS: fit.outStartS, inStartS: fit.inStartS, bars: fit.bars, reasons, ...(fit.intro != null && { intro: fit.intro }), ...(recipeOf(params) && { swapBar: swapBarOf(params, fit.bars) }) } : { outStartS: cutPoint(out), inStartS, bars: 0, reasons };
 }
 
 const cutPlan = (out: LaneInput, inStartS: number, reasons: string[]): TransitionPlan => ({
@@ -230,10 +255,10 @@ export function planTransition(out: LaneInput, inn: LaneInput, params: Transitio
   const span = fit.outEndS - fit.outStartS;
   const beat = beatS(out.grid, fit.outStartS);
   const loop = params.loop_beats ? { start: fit.outStartS, end: Math.min(fit.outEndS, fit.outStartS + params.loop_beats * beat) } : null;
-  const curves = sampleCurves(params, Math.max(64, Math.round(fit.windowAudioS * 30)), beat / span);
+  const curves = sampleCurves(params, Math.max(64, Math.round(fit.windowAudioS * 30)), beat / span, fit.bars);
   return {
     kind: "mix", outStartS: fit.outStartS, outEndS: fit.outEndS, inStartS: fit.inStartS, inEndS: fit.inEndS,
     windowAudioS: fit.windowAudioS, bars: fit.bars, rateIn: fit.rateIn, rampBackBars: 8, loop, curves, reasons,
-    ...(params.volume_curve === "echo_out" && !params.curve_points?.volume?.out && { echo: echoWindow(beat / span) }),
+    ...((params.volume_curve === "echo_out" || params.volume_curve === "echo_line") && !params.curve_points?.volume?.out && { echo: echoWindow(beat / span) }),
   };
 }

@@ -28,7 +28,7 @@ export const NARROW_WINDOW_PX = 40;
 export const DRAG_THRESHOLD_PX = 4;
 export const VIEW_MIN_BARS = 2;
 export const VIEW_MAX_FLOOR = 32;
-export const BAR_STEPS = [1, 2, 4, 8, 16, 32] as const;
+export const BAR_STEPS = [1, 2, 4, 8, 16, 32, 64] as const;
 
 /** CSS px between the outgoing (top) and incoming (bottom) lanes: the rail, with the window's bar and grips, the length,
  *  the preview, the warnings and «Εισαγωγή». */
@@ -252,7 +252,7 @@ export const nudgeInLaneBar = (grid: BeatGrid, inStartS: number, dir: 1 | -1) =>
 
 /**
  * The window snapped onto the grids and kept inside both tracks, in source time:
- * the outgoing start on a bar (`unit` "bar") or beat line, `bars` a whole number in 1..32, the outgoing end ≤ its duration,
+ * the outgoing start on a bar (`unit` "bar") or beat line, `bars` a whole number in 1..64, the outgoing end ≤ its duration,
  * the incoming start on one of its own beats with `inStartS + window audio · rateIn ≤ in.duration`. When a track is
  * shorter than the window, bars shrink one at a time.
  */
@@ -274,7 +274,7 @@ export function snapWindow(w: WindowState, out: LaneBounds, inn: LaneBounds, uni
   return { outStartS: Math.max(outLo, w.outStartS), bars: BARS_MIN, inStartS: Math.max(inLo, w.inStartS) };
 }
 
-/** `[`/`]`: the next length on 1, 2, 4, 8, 16, 32 (a value between two steps goes to the neighbour in that direction). */
+/** `[`/`]`: the next length on 1, 2, 4, 8, 16, 32, 64 (a value between two steps goes to the neighbour in that direction). */
 export function stepBars(bars: number, dir: 1 | -1): number {
   if (dir > 0) return BAR_STEPS.find(s => s > bars) ?? BAR_STEPS[BAR_STEPS.length - 1];
   return [...BAR_STEPS].reverse().find(s => s < bars) ?? BAR_STEPS[0];

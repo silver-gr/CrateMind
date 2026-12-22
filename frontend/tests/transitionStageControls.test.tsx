@@ -40,7 +40,7 @@ describe("the stage's controls", () => {
     </>,
   );
 
-  test("DurationPicker, WindowNudges, EntryNudges: ten Greek-labelled buttons; −1 bar disabled at 1, +1 bar at 32", () => {
+  test("DurationPicker, WindowNudges, EntryNudges: ten Greek-labelled buttons; −1 bar disabled at 1, +1 bar at 64", () => {
     const labels = [
       CONTROL_COPY.barsLess, CONTROL_COPY.barsMore,
       CONTROL_COPY.windowBarBack, CONTROL_COPY.windowBeatBack, CONTROL_COPY.windowBeatFwd, CONTROL_COPY.windowBarFwd,
@@ -55,8 +55,8 @@ describe("the stage's controls", () => {
     }
     expect(attr(render(1), CONTROL_COPY.barsLess)).toContain('disabled=""');
     expect(attr(render(1), CONTROL_COPY.barsMore)).not.toContain('disabled=""');
-    expect(attr(render(32), CONTROL_COPY.barsMore)).toContain('disabled=""');
-    expect(attr(render(32), CONTROL_COPY.barsLess)).not.toContain('disabled=""');
+    expect(attr(render(64), CONTROL_COPY.barsMore)).toContain('disabled=""');
+    expect(attr(render(64), CONTROL_COPY.barsLess)).not.toContain('disabled=""');
     expect(mid).toContain("8 bars");
     // Label in name (WCAG 2.5.3): the visible «−1 bar» / «+1 bar» starts the accessible name.
     expect(CONTROL_COPY.barsLess.startsWith("−1 bar")).toBe(true);
