@@ -536,7 +536,7 @@ def test_a_rotated_token_is_saved_and_a_refused_save_does_not_stop_the_run(world
     assert world.rows.rows["spotify"]["state"] == "connected" and keychain.answers_key("spotify") == world.key
 
 
-REFRESH = {   # what the token address says -> the reason, the state of the row, whether the sign-in entry stays
+REFRESH = {   # what the token address says -> the reason, the state of the row, whether the refresh token stays
     "invalid_grant": ((400, {"error": "invalid_grant"}), "signed_out", "signed_out", False),
     "invalid_client": ((401, {"error": "invalid_client"}), "bad_client", "setup", True),
     "unauthorized_client": ((400, {"error": "unauthorized_client"}), "bad_client", "setup", True),
@@ -560,7 +560,7 @@ def test_a_refused_refresh(world, case):
     assert refused.value.reason == reason and refused.value.retry_after == (30 if case == "429" else None)
     row = world.rows.rows["youtube"]
     assert (row["state"], row["reason"]) == (state, reason if state != "connected" else "")
-    assert keychain.read_sign_in("youtube") == (kept if stays else None)
+    assert keychain.read_sign_in("youtube") == (kept if stays else SignIn("", conn, SECRET))
     assert world.rows.lists == {"youtube": "his lists and answers"} and keychain.answers_key("youtube") == world.key
     if stays:   # the same sign-in works again once the service does
         world.wire.answers = [world.grant(access="access-9-NEVER")]
@@ -569,6 +569,74 @@ def test_a_refused_refresh(world, case):
         with pytest.raises(Refused, match="signed_out"):
             world.signins.token("youtube", conn)
         assert len(world.wire.asked) == 1
+
+
+def test_an_ended_sign_in_keeps_its_secret_for_the_same_client_only(world):
+    """Google shows a secret once, and ends the sign-ins of a project in Testing every week."""
+    conn = world.connected()
+    world.expire()
+    world.wire.answers = [(400, {"error": "invalid_grant"})]
+    with pytest.raises(Refused, match="signed_out"):
+        world.signins.token("youtube", conn)
+    # Only the refresh token went, and that holds after a restart; an empty one is never sent.
+    assert keychain.read_sign_in("youtube") == SignIn("", conn, SECRET) and world.signins.has_secret("youtube")
+    world.restart()
+    world.wire.asked.clear()
+    with pytest.raises(Refused, match="signed_out"):
+        world.signins.token("youtube", conn)
+    assert world.wire.asked == [] and world.signins.has_secret("youtube")
+    # Another client id never gets it.
+    with pytest.raises(Refused, match="bad_client"):
+        world.begin(client="a-new-client", secret="")
+    assert world.wire.asked == []
+    # The same one signs in again without it being typed.
+    assert world.sign_in("youtube", world.grant(refresh="refresh-2-NEVER"), secret="") == ("done", "")
+    exchange, = world.wire.asked
+    assert exchange.form["client_secret"] == SECRET and exchange.form["client_id"] == CLIENT
+    row = world.rows.rows["youtube"]
+    assert keychain.read_sign_in("youtube") == SignIn("refresh-2-NEVER", row["conn"], SECRET)
+    # A disconnect removes everything, also of a sign-in that had ended: there is no token left to revoke.
+    world.expire()
+    world.wire.answers = [(400, {"error": "invalid_grant"})]
+    with pytest.raises(Refused, match="signed_out"):
+        world.signins.token("youtube", row["conn"])
+    world.wire.asked.clear()
+    world.signins.disconnect("youtube")
+    assert world.idle(oauth.CLEAN_UP_THREAD) and world.snapshot() == ({}, {}, {}) and world.wire.asked == []
+    assert not world.signins.has_secret("youtube")
+    # A service without a secret has nothing worth keeping.
+    conn = world.connected("spotify")
+    world.expire("spotify")
+    world.wire.answers = [(400, {"error": "invalid_grant"})]
+    with pytest.raises(Refused, match="signed_out"):
+        world.signins.token("spotify", conn)
+    assert keychain.read_sign_in("spotify") is None and not world.signins.has_secret("spotify")
+
+
+def test_a_secret_that_is_not_there_is_asked_for(world):
+    conn = world.connected()
+    keychain.delete_sign_in("youtube")
+    world.restart()
+    assert world.signins.has_secret("youtube")   # nobody has looked, and looking may ask him something
+    with pytest.raises(Refused, match="signed_out"):
+        world.signins.token("youtube", conn)
+    assert not world.signins.has_secret("youtube")
+    world.restart()
+    world.begin(secret="")
+    assert world.until("failed")["code"] == "bad_client" and not world.signins.has_secret("youtube")
+    assert world.sign_in() == ("done", "") and world.signins.has_secret("youtube")
+
+
+def test_entries_without_a_connection_are_forgotten(world):
+    world.connected("spotify")
+    kept = keychain.read_sign_in("spotify")
+    keychain.save_sign_in("youtube", SignIn("refresh-NEVER", "a-lost-conn", SECRET))
+    keychain.answers_key("youtube", create=True)
+    world.vault.refuse = {"delete"}
+    assert not world.signins.forget_orphans()
+    world.vault.refuse = set()
+    assert world.signins.forget_orphans() and world.vault.names() == ["spotify/answers", "spotify/sign-in"]
+    assert keychain.read_sign_in("spotify") == kept and world.wire.asked == []
 
 
 def test_after_a_restart_the_entry_is_compared_before_any_request(world):

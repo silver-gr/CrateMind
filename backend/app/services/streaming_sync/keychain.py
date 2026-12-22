@@ -2,7 +2,8 @@
 service, both under the user name CrateMind.
 
     CrateMind/<folder>/<service>/sign-in   the refresh token, Google's secret and `conn`: written at every sign-in and
-                                           whenever the service gives a new refresh token
+                                           whenever the service gives a new refresh token; without a refresh token
+                                           once the service has ended the sign-in
     CrateMind/<folder>/<service>/answers   the key that hides which items his answers are about: written once
 
 `<folder>` stands for the data folder, so a test copy never meets his entries.

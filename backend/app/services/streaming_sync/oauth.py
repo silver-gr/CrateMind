@@ -10,6 +10,9 @@ Where things live: the access token only in memory; the refresh token, Google's 
 same. One lock per service covers every write of the entry together with its row, so a refresh, a sign-in and a
 disconnect never mix; each looks at the row again once it has the lock.
 
+A sign-in that has ended (`invalid_grant`) loses only its refresh token: Google shows a client's secret once, and a
+project in Testing ends every sign-in after a week. A disconnect removes the secret too.
+
 No log line, exception or `repr` here holds a code, a token, a secret, an address or an account.
 """
 from __future__ import annotations
@@ -263,6 +266,7 @@ class SignIns:
         self._held: dict[str, _Held] = {}             # under the service's lock
         self._attempts: dict[str, _Attempt] = {}      # the latest of each service; under _turn, as the next
         self._clean_ups: dict[str, threading.Thread] = {}
+        self._no_secret: set[str] = set()             # services whose stored secret was looked for and is not there
         self._turn = threading.Lock()
 
     # Signing in (§4, steps 1 to 5).
@@ -297,6 +301,13 @@ class SignIns:
         return {"attempt": attempt.id, "redirect_uri": listener.redirect_uri, "expires_in": round(listener.left()),
                 "authorize_url": authorize_url(service, client_id, listener.redirect_uri, state, verifier)}
 
+    def has_secret(self, service: str) -> bool:
+        """Whether a new sign-in with the stored client id needs no secret typed: as far as is known without asking the
+        password store, which may ask him in turn."""
+        row = self._rows.connection(service)
+        return (PROVIDERS[service].secret and row is not None and row.state not in ("pending", "disconnecting")
+                and service not in self._no_secret)
+
     def attempt(self, attempt_id: str) -> dict | None:
         """`{state, code?, expires_in}`, or None for an attempt that is not the latest of its service."""
         found = self._find(attempt_id)
@@ -321,6 +332,7 @@ class SignIns:
             if stored:   # at once, so that a question of the system comes right after his click
                 entry = self._entry(attempt.service)
                 if entry is None or entry.conn != stored or not entry.client_secret:
+                    self._no_secret.add(attempt.service)
                     raise Refused("bad_client")
                 secret = entry.client_secret
             callback = listener.wait()
@@ -387,12 +399,12 @@ class SignIns:
             raise
         return self._rows.connect(service, new.conn, new)
 
-    @staticmethod
-    def _store(service: str, entry: keychain.SignIn) -> None:
+    def _store(self, service: str, entry: keychain.SignIn) -> None:
         try:
             keychain.save_sign_in(service, entry)
         except keychain.KeychainError:
             raise Refused("save_refused") from None
+        self._no_secret.discard(service)
 
     @staticmethod
     def _entry(service: str) -> keychain.SignIn | None:
@@ -430,7 +442,10 @@ class SignIns:
         except Refused as refused:
             self._rows.attention(service, row.conn, None, refused.reason)
             raise
-        if entry is None or entry.conn != row.conn:
+        lost = entry is None or entry.conn != row.conn
+        if lost:
+            self._no_secret.add(service)
+        if lost or not entry.refresh_token:
             self._rows.attention(service, row.conn, "signed_out", "signed_out")
             raise Refused("signed_out")
         return _Held(row.conn, row.client_id, entry.refresh_token, entry.client_secret)
@@ -445,8 +460,11 @@ class SignIns:
                 self._rows.attention(service, held.conn, "setup", "bad_client")
             elif refused.reason == "invalid_grant":
                 del self._held[service]
-                with contextlib.suppress(keychain.KeychainError):
-                    keychain.delete_sign_in(service)   # the key of his answers stays
+                with contextlib.suppress(keychain.KeychainError):   # the key of his answers stays in any case
+                    if held.secret:
+                        keychain.save_sign_in(service, keychain.SignIn("", held.conn, held.secret))
+                    else:
+                        keychain.delete_sign_in(service)
                 self._rows.attention(service, held.conn, "signed_out", "signed_out")
                 raise Refused("signed_out") from None
             raise
@@ -479,6 +497,21 @@ class SignIns:
             row = self._rows.connection(service)
             if row and row.state in ("pending", "disconnecting"):
                 self.disconnect(service)
+
+    def forget_orphans(self) -> bool:
+        """After the cache was lost: removes the entries of every service that has no connection any more, as nothing
+        else would. False when one stays."""
+        gone = True
+        for service in SERVICES:
+            with self._locks[service]:
+                if self._rows.connection(service) is None:
+                    self._held.pop(service, None)
+                    for delete in (keychain.delete_sign_in, keychain.delete_answers_key):
+                        try:
+                            delete(service)
+                        except keychain.KeychainError:
+                            gone = False
+        return gone
 
     def close(self) -> None:
         """The app is closing: no attempt goes on waiting. Nothing here waits for a request."""
