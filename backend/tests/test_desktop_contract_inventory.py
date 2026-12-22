@@ -82,10 +82,10 @@ def test_inventory_rejects_unclassified_or_unowned_contracts(change):
 def test_runtime_comparison_requires_retained_routes_and_classifies_new_routes():
     baseline, _ = documents()
     retained = [route for route in inventory.effective_routes(baseline)
-                if route["desktop_disposition"] == "retain_shared_implementation"]
+                if route["desktop_disposition"] == "retain_shared_implementation"] + inventory.DESKTOP_ONLY_ROUTES
     inventory.compare_runtime(baseline, retained, "desktop-core")
     # Either absent deferred routes or registered feature-unavailable stubs are structural matches.
-    inventory.compare_runtime(baseline, baseline["routes"], "desktop-core")
+    inventory.compare_runtime(baseline, baseline["routes"] + inventory.DESKTOP_ONLY_ROUTES, "desktop-core")
     desktop_planned = baseline["planned_routes"]
     inventory.compare_runtime(baseline, retained + desktop_planned, "desktop-core")
     internal = {"method": "GET", "path": "/api/desktop/health"}
@@ -98,6 +98,46 @@ def test_runtime_comparison_requires_retained_routes_and_classifies_new_routes()
                                   "desktop-core")
     with pytest.raises(ValueError, match="unclassified="):
         inventory.compare_runtime(baseline, baseline["routes"] + desktop_planned, "web")
+
+
+DESKTOP_ONLY = {"GET /api/streaming/live/status", "POST /api/streaming/live/connect", "GET /api/streaming/live/connect/{str}",
+                "POST /api/streaming/live/connect/{str}/cancel", "POST /api/streaming/live/connect/{str}/replace",
+                "POST /api/streaming/live/{str}/pull", "POST /api/streaming/live/stop", "POST /api/streaming/live/{str}/disconnect",
+                "GET /api/streaming/live/lists", "GET /api/streaming/live/items"}
+
+
+def test_desktop_only_routes_are_required_on_the_desktop_and_refused_on_web():
+    baseline, _ = documents()
+    only = inventory.validate_desktop_only(baseline)
+    assert set(only) == DESKTOP_ONLY and {route["verification_owner"] for route in only.values()} == {"live_connections"}
+    retained = [route for route in inventory.effective_routes(baseline)
+                if route["desktop_disposition"] == "retain_shared_implementation"]
+    report = inventory.compare_runtime(baseline, retained + inventory.DESKTOP_ONLY_ROUTES, "desktop-core")
+    assert set(report["desktop_only_present"]) == DESKTOP_ONLY and report["followup_present"] == []
+    assert inventory.compare_runtime(baseline, baseline["routes"], "web")["desktop_only_present"] == []
+    for n, route in enumerate(inventory.DESKTOP_ONLY_ROUTES):
+        # One that is not mounted is noticed, and so is one that the web runner would have.
+        without = inventory.DESKTOP_ONLY_ROUTES[:n] + inventory.DESKTOP_ONLY_ROUTES[n + 1:]
+        with pytest.raises(ValueError, match="missing="):
+            inventory.compare_runtime(baseline, retained + without, "desktop-core")
+        with pytest.raises(ValueError, match="unclassified="):
+            inventory.compare_runtime(baseline, baseline["routes"] + [route], "web")
+
+
+@pytest.mark.parametrize("change", ["owner", "guard", "profile", "oracle", "both"])
+def test_a_desktop_only_route_needs_an_owner_a_guard_one_profile_and_a_real_oracle(monkeypatch, change):
+    baseline, acceptance = documents()
+    routes = deepcopy(inventory.DESKTOP_ONLY_ROUTES)
+    if change == "both":
+        monkeypatch.setattr(inventory, "FOLLOWUP_ROUTES", [
+            *inventory.FOLLOWUP_ROUTES, {**routes[0], "profiles": ["web", "desktop-core"]}])
+    else:
+        routes[0].update({"owner": {"verification_owner": ""}, "guard": {"desktop_guard": "allow_shared"},
+                          "profile": {"profiles": ["web", "desktop-core"]},
+                          "oracle": {"oracle": "backend/tests/test_live_routes.py::test_does_not_exist"}}[change])
+    monkeypatch.setattr(inventory, "DESKTOP_ONLY_ROUTES", routes)
+    with pytest.raises(ValueError):
+        inventory.validate_inventory(baseline, acceptance)
 
 
 def test_reclassified_analyze_route_is_an_overlay_not_a_baseline_edit():
@@ -165,7 +205,7 @@ def test_guard_reclassification_requires_captured_guard_owner_oracle_and_authori
 def test_desktop_runtime_without_the_analyze_route_is_reported_missing():
     baseline, _ = documents()
     retained = [route for route in inventory.effective_routes(baseline)
-                if route["desktop_disposition"] == "retain_shared_implementation"]
+                if route["desktop_disposition"] == "retain_shared_implementation"] + inventory.DESKTOP_ONLY_ROUTES
     without = [route for route in retained if inventory.route_key(route) != "POST /api/scan/analyze"]
     assert len(without) == len(retained) - 1
     with pytest.raises(ValueError, match=r"missing=\['POST /api/scan/analyze'\]"):
@@ -293,7 +333,8 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
     assert followup["desktop_guard"] == "read_source_cache_only"
     assert followup["verification_owner"] == "playback_loudness"
     assert followup["oracle"].startswith("backend/tests/test_playback_loudness.py::")
-    report = inventory.compare_runtime(baseline, baseline["routes"] + [followup], profile)
+    only = inventory.DESKTOP_ONLY_ROUTES if profile == "desktop-core" else []
+    report = inventory.compare_runtime(baseline, baseline["routes"] + only + [followup], profile)
     assert report["followup_present"] == [key]
     assert report["planned_present"] == []
     assert baseline == original
@@ -310,8 +351,9 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
 @pytest.mark.parametrize("profile", ["web", "desktop-core"])
 def test_followup_classification_does_not_allow_neighboring_routes(method, path, profile):
     baseline, _ = documents()
-    actual = baseline["routes"] + [{"method": method, "path": path}]
-    with pytest.raises(ValueError, match="unclassified="):
+    only = inventory.DESKTOP_ONLY_ROUTES if profile == "desktop-core" else []
+    actual = baseline["routes"] + only + [{"method": method, "path": path}]
+    with pytest.raises(ValueError, match=r"missing=\[\]; unclassified="):
         inventory.compare_runtime(baseline, actual, profile)
 
 

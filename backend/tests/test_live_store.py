@@ -62,7 +62,7 @@ class Rig:
     def connect(self, service='youtube', replaces=None, name='Aster Channel'):
         conn = new_conn()
         self.store.begin(service, conn, replaces, client_id='made-up-client', account_name=name,
-                         remote_user=live_store.account_hash(service, name))
+                         remote_user=name.encode().hex())
         self.store.change(service, conn, {'state': 'connected'}, was=('pending',))
         return conn
 
@@ -520,7 +520,7 @@ def test_another_account_and_a_disconnect_leave_nothing(rig):
     rig.store.begin('youtube', rig.conn, old['conn'], client_id='another', remote_user='other', account_name='Cinder Channel')
     row = rig.store.connections()['youtube']
     assert (row['state'], row['conn'], row['want_lists'], row['account_name']) == ('pending', rig.conn, 0, 'Cinder Channel')
-    assert row['remote_user'] != old['remote_user'] == live_store.account_hash('youtube', 'Aster Channel')
+    assert row['remote_user'] != old['remote_user'] == b'Aster Channel'.hex()
 
     def nothing_left(*words):
         return not any(rig.count(table) for table in ('lists', 'list_items', 'items', 'links', 'answers')) and not any(
@@ -657,11 +657,12 @@ def test_an_answer_survives_retagging_and_not_a_reused_id(rig):
     rig.clock.now += KEEP
     rig.store.sweep()
     assert rig.rows('SELECT item_id FROM answers') == [(None,)] and rig.store.answers({A: FILE}) == {}
+    assert rig.store.answers_wait() == ['youtube']
     rig.fill(*rig.lists('One'), ok(3), ok(1))
     assert rig.store.tie_answers('youtube', rig.conn, b'another key') == 0
     assert rig.store.tie_answers('youtube', rig.conn, KEY) == 1 and rig.store.tie_answers('youtube', rig.conn, KEY) == 0
     back = next(row['id'] for row in rig.store.items() if row['key'] == video(1)['key'])
-    assert back != item and rig.store.answers({A: FILE}) == {(back, A): 'same'}
+    assert back != item and rig.store.answers({A: FILE}) == {(back, A): 'same'} and rig.store.answers_wait() == []
 
 
 # --- YouTube's units --------------------------------------------------------------------------------------------------

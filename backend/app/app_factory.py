@@ -108,6 +108,11 @@ async def lifespan(app: FastAPI):
         # Finish an open set recording before the runtime profile ends and before either lease is released.
         # Within ~2.5 s (bootstrap gives the shutdown 6 s).
         stack.callback(_close_recording)
+        if app.state.runtime_profile is RuntimeProfile.DESKTOP_CORE:
+            # The live connections: what has expired goes now, and a pull or a comparison ends before the lease does.
+            from .services.streaming_sync import live_run
+            live_run.launch()
+            stack.callback(live_run.close)
         if names_on:
             # Give the first Library reads time to finish. request_run rechecks the switch when the timer fires.
             names_check = Timer(60, copy_context().run, (names_store.request_run, "launch"))
@@ -131,6 +136,10 @@ def _close_recording() -> None:
 NO_DATASET_WRITES = frozenset({"/api/osc-out"})
 # Routes that enter maintenance themselves (an operation could not): «Ενεργοποίηση» of «Πηγές» (api/identity.py).
 MAINTENANCE_ROUTES = frozenset({"/api/identity/activate"})
+# Prefixes that admit themselves: the library transfer and the shell's own routes, and the live connections, which write
+# only their own cache and take a short admission round each read of the identity library, so that «Διακοπή» and
+# «Αποσύνδεση» work during an activation (api/streaming_live.py).
+OWN_ADMISSION = ("/api/exchange/", "/api/desktop/", "/api/streaming/live/")
 
 
 class RuntimeBoundary:
@@ -145,7 +154,7 @@ class RuntimeBoundary:
         from .services.dataset_access import maintenance_coordinator, DatasetBusyError
 
         path = scope.get("path", "")
-        exchange = path.startswith(("/api/exchange/", "/api/desktop/")) or path in MAINTENANCE_ROUTES
+        exchange = path.startswith(OWN_ADMISSION) or path in MAINTENANCE_ROUTES
         mutation = scope.get("method") not in {"GET", "HEAD", "OPTIONS"} and path not in NO_DATASET_WRITES
         mutation |= path == "/api/scan/status" or path.startswith("/api/identity/")
         with runtime_profile(self.profile), ExitStack() as stack:
@@ -228,8 +237,9 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
             app.include_router(analysis.router, prefix="/api")
             app.include_router(soundcloud.router, prefix="/api")
         else:
-            from .api import legacy_import
+            from .api import legacy_import, streaming_live
             app.include_router(legacy_import.router, prefix="/api")
+            app.include_router(streaming_live.router, prefix="/api")
             for method, path in DEFERRED_ROUTES:
                 app.add_api_route(path, unavailable, methods=[method])
         for module in (scan, tracks, tags, facets, duplicates, sets, set_plan, set_transitions, set_reorder, searches,
@@ -275,6 +285,6 @@ def _build_app(profile: RuntimeProfile) -> FastAPI:
                 "analysis": True, "artist_enrichment": True,
                 "backup_import": desktop, "complete_backup": True,
                 "provider_workflows": not desktop, "library_exchange": bool(get_settings().dataset_root),
-                "native_dialogs": desktop,
+                "native_dialogs": desktop, "live_connections": desktop,
             }
         return app

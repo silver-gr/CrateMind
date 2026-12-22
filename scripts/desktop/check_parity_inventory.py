@@ -823,6 +823,31 @@ FOLLOWUP_ROUTES = [{
     "verification_owner": "library_places",
     "oracle": "backend/tests/test_library_places.py::test_the_route_answers_in_both_profiles",
 }]
+# Follow-up work that only the desktop app has: every one of these must be there, and none on the web runner, where a
+# route that stores a sign-in in the computer's password store has no place.
+DESKTOP_ONLY_ROUTES = [{
+    # «Ζωντανές λίστες» (api/streaming_live.py, services/streaming_sync/live_*): signs in to a music service with the
+    # user's own client id, reads his lists and Likes and compares them with the library. What the service answered is
+    # kept only in cache/streaming.sqlite in the data folder, for 30 days, outside every dataset, backup and export. The
+    # identity library is read, never written; no audio file, tag or DJ app's file is opened.
+    "method": method,
+    "path": "/api/streaming/live" + path,
+    "profiles": ["desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "live_connections",
+    "oracle": "backend/tests/" + oracle,
+} for method, path, oracle in (
+    ("GET", "/status", "test_live_routes.py::test_the_six_states_with_every_reason"),
+    ("POST", "/connect", "test_live_routes.py::test_connecting_pulling_and_reading"),
+    ("GET", "/connect/{attempt}", "test_live_routes.py::test_connecting_pulling_and_reading"),
+    ("POST", "/connect/{attempt}/cancel", "test_live_races.py::test_two_clicks_on_each_button"),
+    ("POST", "/connect/{attempt}/replace", "test_live_races.py::test_two_clicks_on_each_button"),
+    ("POST", "/{service}/pull", "test_live_routes.py::test_connecting_pulling_and_reading"),
+    ("POST", "/stop", "test_live_routes.py::test_a_late_stop_does_not_stop_a_newer_run"),
+    ("POST", "/{service}/disconnect", "test_live_routes.py::test_stop_works_during_an_activation"),
+    ("GET", "/lists", "test_live_routes.py::test_numbers_are_null_without_a_comparison"),
+    ("GET", "/items", "test_live_routes.py::test_filters_search_and_pages"),
+)]
 # Separately authorized changes to a captured route's desktop disposition. They
 # are applied to copies by effective_routes(); the historical capture keeps its
 # original classification.
@@ -896,7 +921,19 @@ def validate_oracle(reference: str, root: Path) -> None:
 
 def validate_followups(baseline: dict, root: Path = ROOT) -> dict[str, dict]:
     """Keep post-migration additions explicit, owned, and independently verified."""
-    followups = keyed(FOLLOWUP_ROUTES, "follow-up")
+    return _owned(baseline, FOLLOWUP_ROUTES, {"web", "desktop-core"}, root)
+
+
+def validate_desktop_only(baseline: dict, root: Path = ROOT) -> dict[str, dict]:
+    """The same for the additions that the web runner must not have."""
+    only = _owned(baseline, DESKTOP_ONLY_ROUTES, {"desktop-core"}, root)
+    if set(only) & set(validate_followups(baseline, root)):
+        raise ValueError("A route is for both profiles or for the desktop alone")
+    return only
+
+
+def _owned(baseline: dict, additions: list[dict], profiles: set[str], root: Path) -> dict[str, dict]:
+    followups = keyed(additions, "follow-up")
     historical = set(keyed(baseline["routes"], "baseline")) | set(
         keyed(baseline["planned_routes"], "planned"))
     if set(followups) & historical:
@@ -904,7 +941,7 @@ def validate_followups(baseline: dict, root: Path = ROOT) -> dict[str, dict]:
     for key, route in followups.items():
         guard = "read_source_cache_only" if route["method"] == "GET" else "allow_shared"
         if (route["method"] not in {"GET", "POST", "DELETE"}
-                or set(route["profiles"]) != {"web", "desktop-core"}
+                or set(route["profiles"]) != profiles
                 or route["desktop_guard"] != guard
                 or not route.get("verification_owner") or not route.get("oracle")):
             raise ValueError(f"Unclassified or unowned follow-up contract: {key}")
@@ -1017,6 +1054,7 @@ def validate_inventory(baseline: dict, acceptance: dict, root: Path = ROOT) -> d
         elif screen["status"] not in {"retained", "redirect"}:
             raise ValueError(f"Unclassified screen status: {path}")
     validate_followups(baseline, root)
+    validate_desktop_only(baseline, root)
     return {"baseline_routes": len(routes), "retained_routes": len(routes) - deferred,
             "deferred_routes": deferred, "planned_routes": len(planned),
             "screens": len(screens), "behavioral_parity": "not established by inventory"}
@@ -1036,15 +1074,17 @@ def compare_runtime(baseline: dict, actual: list[dict], profile: str) -> dict:
                  if profile in route["profiles"]}
     followups = {key for key, route in validate_followups(baseline).items()
                  if profile in route["profiles"]}
+    desktop_only = {key for key, route in validate_desktop_only(baseline).items() if profile in route["profiles"]}
     internal = INTERNAL_DESKTOP_ROUTES if profile == "desktop-core" else set()
-    missing = required - set(observed)
-    extra = set(observed) - set(routes) - additions - followups - internal
+    missing = (required | desktop_only) - set(observed)
+    extra = set(observed) - set(routes) - additions - followups - desktop_only - internal
     if missing or extra:
         raise ValueError(f"{profile} runtime route drift: missing={sorted(missing)}; "
                          f"unclassified={sorted(extra)}")
     return {"profile": profile, "observed_routes": len(observed),
             "planned_present": sorted(set(observed) & additions),
             "followup_present": sorted(set(observed) & followups),
+            "desktop_only_present": sorted(set(observed) & desktop_only),
             "internal_present": sorted(set(observed) & internal)}
 
 

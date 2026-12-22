@@ -36,6 +36,7 @@ BUSY_MS = 5_000            # how long SQLite itself tries again when another pro
 TIMER_LIMIT = 3600         # a Mac's timers may stand still while it sleeps, so none is set further ahead
 RETRY = 60                 # after a turn that was skipped or failed, and while a checkpoint is owed
 VISIBLE = ("connected", "signed_out", "setup")   # the states whose lists are shown and can be answered
+SWEEP_THREAD = "cratemind-live-sweep"
 
 _CORRUPT = (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
 
@@ -147,11 +148,6 @@ def cache_path() -> Path:
     return llm_config.data_dir() / "cache" / "streaming.sqlite"
 
 
-def account_hash(service: str, account_id: str) -> str:
-    """`connections.remote_user`: recognises the same account again without keeping its id."""
-    return hashlib.sha256(f"{service}\n{account_id}".encode()).hexdigest()
-
-
 def answer_key(key: bytes, item_key: str) -> str:
     """`answers.remote_key`. `key` is the answers key of the password store: without it nobody can tell which track an
     answer that has outlived its item was about."""
@@ -233,7 +229,7 @@ def _transaction(db: sqlite3.Connection) -> Iterator[None]:
 
 def _daemon_timer(seconds: float, run: Callable[[], None]) -> threading.Timer:
     timer = threading.Timer(seconds, run)
-    timer.name, timer.daemon = "cratemind-live-sweep", True
+    timer.name, timer.daemon = SWEEP_THREAD, True
     timer.start()
     return timer
 
@@ -679,6 +675,12 @@ class LiveStore:
             rows = db.execute(f"SELECT * FROM answers WHERE item_id {one}", () if item_id is None else (item_id,)).fetchall()
         return {(row["item_id"], row["entity_id"]): row["decision"] for row in rows
                 if row["entity_id"] in files and _same_file(row, files[row["entity_id"]])}
+
+    def answers_wait(self) -> list[str]:
+        """The services with an answer that has outlived its item: `tie_answers`, and so the password store, is needed
+        for these alone."""
+        with self._session() as db:
+            return [row[0] for row in db.execute("SELECT DISTINCT service FROM answers WHERE item_id IS NULL")]
 
     def tie_answers(self, service: str, conn: str, key: bytes) -> int:
         """Gives the answers that outlived their item back to it when it is here again; the number of items that got

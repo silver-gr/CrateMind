@@ -103,11 +103,13 @@ def _end_background_work(timeout: float = 30.0) -> None:
     import app.db as dbmod
     from app.jobs import worker
     from app.services import gig_copy, milkdrop_presets, names_store, recorder
+    from app.services.streaming_sync import live_run, live_store, loopback, oauth
     from app.services.streaming_sync.imports import APPLY_THREAD
 
     recorder.shutdown()  # a set recording: no encoder child or feeder thread outlives its test
     gig_copy.forget()  # «Αντιγραφή σε φάκελο / USB»: a copy thread (it never reaches the database) and its picked folder
     milkdrop_presets.forget()  # a MilkDrop preset pack download (it never reaches the database) and its status
+    live_run.close()  # the live connections: a sign-in, a pull or a comparison, the cache and its timer
     engine = dbmod._engine  # as the test's own teardown left it (None after `db` and `client`)
     for process in (worker._analysis_process, worker._scan_analysis_process):
         if process is not None and process.is_alive():
@@ -117,8 +119,10 @@ def _end_background_work(timeout: float = 30.0) -> None:
         names_store._reset_queue()  # nothing waits, so the dispatcher's next turn ends it
         with worker.submission_lock:
             threads = list(worker._active_threads.values())
-        # The analysis child's monitor, and «Εισαγωγή αρχείου…» running on after its POST answered.
-        threads += [t for t in threading.enumerate() if t.name in (worker.ANALYSIS_MONITOR, APPLY_THREAD)]
+        # The analysis child's monitor, «Εισαγωγή αρχείου…» running on after its POST answered, and the live connections'.
+        threads += [t for t in threading.enumerate() if t.name in (
+            worker.ANALYSIS_MONITOR, APPLY_THREAD, live_run.RUN_THREAD, live_store.SWEEP_THREAD, oauth.SIGN_IN_THREAD, oauth.CLEAN_UP_THREAD,
+            loopback.LISTENER_THREAD)]
         threads.append(names_store._dispatcher)
         alive = [t for t in threads if t is not None and t.is_alive()]
         if not alive:
