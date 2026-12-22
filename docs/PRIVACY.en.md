@@ -2,7 +2,7 @@
 
 # Privacy
 
-CrateMind runs on your computer. Your collection, ratings, sets, cues and settings stay in the app's data folder. There is no account, no advertising and no usage statistics, and the desktop app does not let its page load anything from the internet (fonts and images are inside the app).
+CrateMind runs on your computer. Your collection, ratings, sets, cues and settings stay in the app's data folder. There is no CrateMind account, no advertising and no usage statistics, and the desktop app does not let its page load anything from the internet (fonts and images are inside the app).
 
 ## What leaves your computer, and when
 
@@ -30,6 +30,16 @@ A recording's «Πακέτο για YouTube» (YouTube package: the tracklist wi
 **Music-service files: nothing leaves.** «Εισαγωγή αρχείου…» (Import a file) in «Πηγές» reads a file you downloaded yourself (an Exportify CSV or ZIP, a SoundCloud export JSON, a TuneMyMusic CSV) on your computer and adds its tracks and lists to the sources catalogue. Nothing is downloaded and nothing is sent. The names you give the accounts stay in `streaming-settings.json` in the app's data folder, outside every backup and transfer; the catalogue also keeps each list's account name, so that name goes into backups with it.
 
 **«Πού το έχω» (Where I have it): nothing leaves.** The page only reads the sources catalogue on your computer and writes nothing. A ✓ with a link opens the track's page on the service, in your browser, only when you click it; the browser then talks to the service as with any link.
+
+**«Ζωντανές λίστες» (Live lists): only if you connect YouTube or Spotify yourself.** Until you connect something, the page asks the internet for nothing. You connect through a developer app of your own at Google or Spotify, directly between your computer and the service: CrateMind has no server, and nobody else sees your data. For YouTube the app uses YouTube API Services; the [YouTube Terms of Service](https://www.youtube.com/t/terms) and the [Google Privacy Policy](https://policies.google.com/privacy) apply.
+
+- **What it reads.** The name and the id of your account or channel, your Likes and your playlists, whichever of the two you choose, and for each track its title, channel or artist, length, link, album and ISRC (Spotify) and category (YouTube). A video's description is read only to tell whether it is music, and is not kept. The permission is read-only: CrateMind cannot change anything in your account. It asks only when you press «Σύνδεση» (Connect), «Ενημέρωση» (Update) or «Συνέχεια» (Continue), never by itself.
+- **Whom it talks to.** YouTube: `accounts.google.com` in your browser, `oauth2.googleapis.com` and `www.googleapis.com`. Spotify: `accounts.spotify.com` and `api.spotify.com`.
+- **What it does with them.** It compares them with your files, on your computer, so that you see what you already have. Nothing from your collection is sent.
+- **What it keeps, and for how long.** What the service answered stays in one file, `cache/streaming.sqlite` in the app's data folder, outside every backup, export and transfer of CrateMind. Each list is deleted 30 days after it was last updated. If the app stays closed for longer, it is deleted as soon as you open it, and is shown nowhere in the meantime. The file has no encryption of its own: your disk's encryption protects it, and the backups your computer makes itself (Time Machine, for example) may include it. Your «Ναι» (Yes) and «Όχι» (No) answers to a likely match stay there until you disconnect.
+- **Passwords.** The sign-in token and Google's client secret stay in the system's password store (Keychain on the Mac, Credential Manager on Windows), in entries that begin with `CrateMind/`. They are never written to a file, a log or a message. The Mac may ask whether CrateMind may use them, right after you pressed a button on «Ζωντανές λίστες»; at any other moment, refuse.
+- **How it stops.** «Αποσύνδεση…» (Disconnect) in the service's «⋯» menu deletes its lists, answers and passwords, and for YouTube asks Google to revoke the permission. You can also remove the permission yourself: for Google under [your account's connected apps](https://security.google.com/settings/security/permissions), for Spotify under [your account's apps](https://www.spotify.com/account/apps/), where you have to do it yourself, because Spotify gives apps no way to ask for it.
+- **Questions.** For anything about this data, open an [issue on GitHub](https://github.com/silver-gr/CrateMind/issues/new/choose), without personal details: issues are public.
 
 **Mix logging.** Deck and mixer actions, artists, titles, keys, beatgrids and links to play history stay in the app data folder. Logging and the numerical report work locally.
 

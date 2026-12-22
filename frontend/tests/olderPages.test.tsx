@@ -29,7 +29,7 @@ test("a box nested in a glass panel is rounded-lg, on Names too", () => {
 
 test("the «Πηγές» pages speak in the informal singular", () => {
   const formal = /Επιλέξτε|επιλέξετε|Ελέγξτε|Ανοίξτε|αποδεχτείτε|πατήστε|Συγκρίνετε|καταγράψτε|επαληθεύσατε|Αναζητήστε|προσθέσετε|Δική σας/;
-  for (const file of ["pages/Collections.tsx", "pages/WherePlaces.tsx", "lib/wherePlaces.ts", "pages/UnifiedLibrary.tsx", "pages/CollectionProvenance.tsx", "pages/Recovery.tsx", "pages/CanonicalMetadata.tsx",
+  for (const file of ["pages/Collections.tsx", "pages/WherePlaces.tsx", "lib/wherePlaces.ts", "pages/LiveLists.tsx", "lib/liveLists.ts", "components/collections/ConnectDialog.tsx", "components/collections/LiveServiceRow.tsx", "pages/UnifiedLibrary.tsx", "pages/CollectionProvenance.tsx", "pages/Recovery.tsx", "pages/CanonicalMetadata.tsx",
     "components/CollectionConsolidation.tsx", "components/IdentityLinker.tsx", "components/collections/AutomaticLinks.tsx", "lib/collectionLabels.ts"]) {
     expect(read(file)).not.toMatch(formal);
   }

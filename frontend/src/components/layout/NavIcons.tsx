@@ -95,8 +95,14 @@ const lens: Variants = {
   animate: { x: [0, 2, -2, 1, 0], y: [0, -1, 2, -1, 0], rotate: [0, 6, -6, 4, 0], transition: { duration: 1, ease: "easeInOut" } },
 };
 
-// The glyphs: Tabler's own paths (layout-dashboard, file-music, cloud-download, map-pin, git-branch, shield-check,
-// adjustments-horizontal, stack-2, tags, playlist, settings, search), in Tabler's order.
+// A signal going out: the inner arcs dim first, then the outer ones.
+const wave = (delay: number): Variants => ({
+  normal: { opacity: 1 },
+  animate: { opacity: [1, 0.2, 1], transition: { duration: 0.6, ease: "easeInOut", delay } },
+});
+
+// The glyphs: Tabler's own paths (layout-dashboard, file-music, cloud-download, map-pin, access-point, git-branch,
+// shield-check, adjustments-horizontal, stack-2, tags, playlist, settings, search), in Tabler's order.
 const DASHBOARD: Shape = [
   { d: "M5 4h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1", v: tile, custom: 0, o: CENTRE },
   { d: "M5 16h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1", v: tile, custom: 3, o: CENTRE },
@@ -121,6 +127,14 @@ const WHERE: Shape = [{
     { d: "M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0" },
   ],
 }];
+// «Ζωντανές λίστες»: the signal goes out from the dot.
+const LIVE: Shape = [
+  { d: "M12 12l0 .01" },
+  { d: "M14.828 9.172a4 4 0 0 1 0 5.656", v: wave(0) },
+  { d: "M17.657 6.343a8 8 0 0 1 0 11.314", v: wave(0.12) },
+  { d: "M9.168 14.828a4 4 0 0 1 0 -5.656", v: wave(0) },
+  { d: "M6.337 17.657a8 8 0 0 1 0 -11.314", v: wave(0.12) },
+];
 const PROVENANCE: Shape = [
   { d: "M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", v: node(0) },
   { d: "M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" },
@@ -178,6 +192,7 @@ export const NAV_ICON_SHAPES: Readonly<Record<string, Shape>> = {
   "/library": LIBRARY,
   "/collections": SOURCES,
   "/where": WHERE,
+  "/live": LIVE,
   "/provenance": PROVENANCE,
   "/recovery": RECOVERY,
   "/canonical": METADATA,

@@ -1066,8 +1066,30 @@ function Where(p: StudioProps) {
     </div>
   );
 }
+/** «Ζωντανές λίστες» (app: pages/LiveLists.tsx): the table of a service's lists. Names and numbers are illustrative. */
+function Live() {
+  const lists: [string, number, number, number][] = [["Όλα από το YouTube", 64, 41, 5], ["Likes", 40, 28, 3], ["Πρωινό set", 24, 13, 2]];
+  const columns = "grid grid-cols-[minmax(0,1fr)_repeat(4,96px)] px-4";
+  return (
+    <div className={panel}>
+      <div className={`${columns} border-b border-cm-border py-2 micro-caption text-cm-faint`}>
+        <span />
+        {["Κομμάτια", "Έχω αρχείο", "Ίσως", "Δεν βρέθηκε"].map((label) => <span key={label} className="text-right">{label}</span>)}
+      </div>
+      {lists.map(([name, total, have, maybe]) => (
+        <div key={name} className={`${columns} border-b border-cm-border py-2.5 text-ui last:border-b-0`}>
+          <span className="min-w-0 truncate">{name}</span>
+          {[total, have, maybe, total - have - maybe].map((n, i) => <span key={i} className="text-right tabular-nums">{n}</span>)}
+        </div>
+      ))}
+      <Note>Οι λίστες και οι αριθμοί είναι ενδεικτικοί στο Design Lab.</Note>
+    </div>
+  );
+}
 export default function Collection(props: StudioProps) {
   switch (props.screen) {
+    case "live":
+      return <Live />;
     case "where":
       return <Where {...props} />;
     case "artists":

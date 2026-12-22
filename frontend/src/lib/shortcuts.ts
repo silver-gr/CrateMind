@@ -31,6 +31,7 @@ const PAGE_LABELS: Readonly<Record<string, string>> = {
   "/collections": "Πηγές",
   "/dashboard": "Πίνακας",
   "/history": "Ιστορικό",
+  "/live": "Ζωντανές λίστες",
   "/prep": "Γρήγορη προετοιμασία",
   "/provenance": "Προέλευση λιστών",
   "/recovery": "Πληρότητα & ανάκτηση",

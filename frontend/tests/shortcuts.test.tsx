@@ -109,8 +109,9 @@ test("Γρήγορη προετοιμασία shows exactly PREP_KEYS and those 
   expect(source("pages/Prep.tsx")).toContain("const action = prepKeyAction({ code: e.code");
 });
 
-test("«Πού το έχω» names its own shortcut window", () => {
+test("«Πού το έχω» and «Ζωντανές λίστες» name their own shortcut window", () => {
   expect(sectionsFor({ pathname: "/where" })[0].title).toBe("Εδώ: Πού το έχω");
+  expect(sectionsFor({ pathname: "/live" })[0].title).toBe("Εδώ: Ζωντανές λίστες");
 });
 
 test("the decks are omitted when empty, and their cue digits follow the profile", () => {

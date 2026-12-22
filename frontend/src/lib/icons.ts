@@ -167,6 +167,9 @@ export {
   // «Πού το έχω»: the page (a pin: where) and its question mark for a stored proposal.
   IconMapPin as MapPin,
   IconQuestionMark as QuestionMark,
+  // «Ζωντανές λίστες»: the page (a live signal) and a service's «⋯» menu.
+  IconAccessPoint as LiveSignal,
+  IconDots as Dots,
   IconExclamationMark as ExclamationMark,
   IconChecklist as Checklist,
   IconDeviceUsb as Usb,

@@ -10,6 +10,7 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ### Added
 
+- **«Ζωντανές λίστες»: which tracks of your YouTube and Spotify lists you already have as files.** A new page under «Πηγές», in the desktop app. You connect each service through a developer app of your own, read-only, and choose Likes, playlists or both. A table shows for every list how many tracks it has and how many are «Έχω αρχείο», «Ίσως» or «Δεν βρέθηκε»; one click opens the list with those four filters and a search. A ✓ opens the file in CrateMind, a ? names the file that looks like it and says why it is not certain. Nothing updates by itself, nothing from your collection is sent, and each list is deleted from your computer 30 days after it was last updated. «Αποσύνδεση…» removes everything at once. What is read and kept: `docs/PRIVACY.md`.
 - **A Claude Code skill that checks a recorded set** (`/set-health-check`, in the repository, not in the app). It finds your last recording and measures loudness, peaks, holes and stereo, compares each track with its own file, and names the control behind a hand-over that sank when «Καταγραφή μίξης» was on. It can then write a copy without the silence at both ends, not re-encoded and with every kept sample compared, and a tracklist timed to it. The recording, your music files and the collection are only read. It needs `uv` and `ffmpeg`.
 
 ### Changed

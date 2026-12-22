@@ -126,8 +126,8 @@ describe("what the bar draws", () => {
     const sidebar = read("../src/components/layout/Sidebar.tsx");
     const groupsSource = sidebar.slice(sidebar.indexOf("const GROUPS: Group[] = ["), sidebar.indexOf("export const SIDEBAR_WIDTH"));
     const shorts = [...groupsSource.matchAll(/short: "([^"]+)"/g)].map(m => m[1]);
-    // Six top-level pages, and the five «Πηγές» pages that join the bar while one of them is open.
-    expect(shorts).toEqual(["Πίνακας", "Αρχεία", "Πηγές", "Πού", "Προέλευση", "Ανάκτηση", "Metadata", "Ενοποίηση", "Αξιολόγηση", "Sets", "Ρυθμίσεις"]);
+    // Six top-level pages, and the six «Πηγές» pages that join the bar while one of them is open.
+    expect(shorts).toEqual(["Πίνακας", "Αρχεία", "Πηγές", "Πού", "Ζωντανές", "Προέλευση", "Ανάκτηση", "Metadata", "Ενοποίηση", "Αξιολόγηση", "Sets", "Ρυθμίσεις"]);
     for (const short of [...shorts, "Αναζήτηση"]) { expect(short).not.toContain(" "); expect(short.length).toBeLessThanOrEqual(10); }
   });
   test("the bar holds exactly the pages the owner kept; the six screens moved into «Αρχεία» are views there", () => {

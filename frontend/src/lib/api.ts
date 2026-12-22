@@ -12,6 +12,7 @@ import type { BackupsOverview, RestoreRequested } from "./backups";
 import {
   checkForm, type FileService, type ImportCheck, type ImportPreview, type ImportReport, type ImportRunning, type LikesSnapshot, type StreamingAccount,
 } from "./fileImport";
+import type { ConnectStarted, LiveAttempt, LiveItems, LiveListsAnswer, LiveService, LiveStatus } from "./liveLists";
 import type { Places } from "./wherePlaces";
 import type { ExportFolder, ExportFolderChoice } from "./exportFolder";
 import type { SimilarSoundResult } from "./similarSound";
@@ -724,6 +725,21 @@ export const api = {
   activateSources: () => req<{ activated: boolean }>("/identity/activate", { method: "POST" }),
   // «Πού το έχω» (backend api/identity.py places): one page of rows with a mark per place; reads only.
   places: (query: string, signal?: AbortSignal) => req<Places>(`/identity/places?${query}`, { signal }),
+  // «Ζωντανές λίστες» (backend api/streaming_live.py, desktop only): connect, pull and disconnect answer at once, and
+  // the status tells the rest. The secret goes only into the first request of a sign-in.
+  liveStatus: (signal?: AbortSignal) => req<LiveStatus>("/streaming/live/status", { signal }),
+  liveConnect: (service: LiveService, client_id: string, client_secret: string) =>
+    req<ConnectStarted>("/streaming/live/connect", { method: "POST", body: JSON.stringify({ service, client_id, ...(client_secret ? { client_secret } : {}), consent: true }) }),
+  liveAttempt: (attempt: string) => req<LiveAttempt>(`/streaming/live/connect/${encodeURIComponent(attempt)}`),
+  answerLiveAttempt: (attempt: string, answer: "cancel" | "replace") =>
+    req<object>(`/streaming/live/connect/${encodeURIComponent(attempt)}/${answer}`, { method: "POST" }),
+  /** Without `want` the ticks are those of the last time. */
+  livePull: (service: LiveService, want?: { likes: boolean; lists: boolean }) =>
+    req<{ run: string }>(`/streaming/live/${service}/pull`, { method: "POST", body: JSON.stringify(want ?? {}) }),
+  stopLiveRun: (run: string) => req<object>("/streaming/live/stop", { method: "POST", body: JSON.stringify({ run }) }),
+  liveDisconnect: (service: LiveService) => req<object>(`/streaming/live/${service}/disconnect`, { method: "POST" }),
+  liveLists: (signal?: AbortSignal) => req<LiveListsAnswer>("/streaming/live/lists", { signal }),
+  liveItems: (query: string, signal?: AbortSignal) => req<LiveItems>(`/streaming/live/items?${query}`, { signal }),
   // «Εισαγωγή αρχείου…» of «Πηγές» (backend api/streaming_sync.py): the accounts, the older Likes lists an import may
   // supersede, a check that writes nothing (its preview lives 15 minutes, once) and the apply, which answers 202 while
   // a large import still runs; its state is then asked for (waitForImport in lib/fileImport.ts).

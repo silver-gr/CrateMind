@@ -306,6 +306,17 @@
       "oracles": [],
       "oracle_scope": "future",
       "pending": "Task 17: render existing placeholder copy and navigation on installed app."
+    },
+    "live_connections": {
+      "acceptance": "Desktop only: one row per service with its state and one button, the table of its lists with counts, one list with four filters; a sign-in, a pull, a stop and a disconnect answer at once and the page asks the status. A missing comparison or a failed read is never a zero, and nothing a service said is kept outside the 30-day cache.",
+      "oracles": [
+        "backend/tests/test_live_routes.py::test_the_six_states_with_every_reason",
+        "backend/tests/test_live_routes.py::test_connecting_pulling_and_reading",
+        "backend/tests/test_live_routes.py::test_numbers_are_null_without_a_comparison",
+        "backend/tests/test_live_routes.py::test_filters_search_and_pages"
+      ],
+      "oracle_scope": "partial",
+      "pending": "The owner's first real sign-in and pull of each service, in the packaged app."
     }
   },
   "routes": [
@@ -1184,6 +1195,15 @@
       ],
       "verification_owner": "library_places",
       "acceptance": "One row per track with a file and a service mark (check, question mark or blank), four filters, search and Likes; reads only, opens the existing detail and the stored proposal."
+    },
+    "/live": {
+      "source": "frontend/src/pages/LiveLists.tsx",
+      "status": "retained",
+      "behaviors": [
+        "live_connections"
+      ],
+      "verification_owner": "live_connections",
+      "acceptance": "Shown only where live_connections is true, with or without an identity library, so that a connection can always be removed; states, lists, filters, search and pages over the live routes, with the connect and the disconnect dialog."
     },
     "/collections": {
       "source": "frontend/src/pages/Collections.tsx",

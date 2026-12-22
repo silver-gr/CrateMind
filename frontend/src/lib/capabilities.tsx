@@ -12,6 +12,7 @@ export type BackendCapabilities = {
   provider_workflows?: boolean;
   library_exchange?: boolean;
   native_dialogs?: boolean;
+  live_connections?: boolean;
 };
 
 export function parseCapabilities(value: unknown): BackendCapabilities {
@@ -20,7 +21,7 @@ export function parseCapabilities(value: unknown): BackendCapabilities {
         typeof (value as Record<string, unknown>)[key] !== 'boolean')) {
     throw new Error('Η εφαρμογή δεν επέστρεψε έγκυρες διαθέσιμες λειτουργίες.');
   }
-  for (const key of ['provider_workflows', 'library_exchange', 'native_dialogs']) {
+  for (const key of ['provider_workflows', 'library_exchange', 'native_dialogs', 'live_connections']) {
     const flag = (value as Record<string, unknown>)[key];
     if (flag !== undefined && typeof flag !== 'boolean') throw new Error('Μη έγκυρη διαθέσιμη λειτουργία.');
   }
@@ -45,6 +46,9 @@ export function loadCapabilities(): Promise<BackendCapabilities> {
 
 // «Πηγές» (/collections) opens without an identity library: it offers «Ενεργοποίηση» there (pages/Collections.tsx).
 const IDENTITY_ROUTES = ['/where', '/provenance', '/recovery', '/canonical', '/unified'];
+/** «Ζωντανές λίστες» exists only where the backend says so (the desktop app), and then also without an identity library:
+ *  a connection must always be removable. */
+const LIVE_ROUTES = ['/live'];
 /** DJ-only screens that the «Μουσικοθεραπεία» profile hides. */
 export const THERAPY_HIDDEN_ROUTES = ['/flow', '/key-harmony', '/collection-gaps', '/phrase-finder', '/prep', '/dj-stats'];
 /** Therapy-only screens: the DJ profile opens the tag cloud as the Library «Ετικέτες» drawer. */
@@ -58,6 +62,7 @@ export function canAccessRoute(capabilities: BackendCapabilities, path: string, 
   const pathname = path.split(/[?#]/)[0];
   if (profile === 'therapy' && under(pathname, THERAPY_HIDDEN_ROUTES)) return false;
   if (profile === 'dj' && under(pathname, DJ_HIDDEN_ROUTES)) return false;
+  if (under(pathname, LIVE_ROUTES)) return capabilities.live_connections === true;
   return capabilities.identity || !under(pathname, IDENTITY_ROUTES);
 }
 

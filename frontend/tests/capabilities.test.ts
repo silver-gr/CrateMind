@@ -19,6 +19,15 @@ test('identity route gates preserve ordinary library and DJ tool routes', () => 
   }
 });
 
+test('«Ζωντανές λίστες» asks for its own flag, whatever the identity library says', () => {
+  for (const capabilities of [desktop, python]) {
+    expect(canAccessRoute(capabilities, '/live')).toBe(false);
+    expect(canAccessRoute({ ...capabilities, live_connections: false }, '/live')).toBe(false);
+    expect(canAccessRoute({ ...capabilities, live_connections: true }, '/live?list=3')).toBe(true);
+  }
+  expect(() => parseCapabilities({ ...desktop, live_connections: 'true' })).toThrow();
+});
+
 // The six screens moved into «Αρχεία» keep their old addresses, which redirect to the view (the palette and the Mac menu
 // still point at them).
 const ALIASES: [string, LibraryViewId][] = [

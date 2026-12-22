@@ -57,3 +57,17 @@ test("«Πού το έχω» stands on whole pixels: fixed columns and segments,
   // A row with a hairline and a fixed height centred its 48 px cells by half a pixel.
   expect(page).toContain('<li role="row" data-where-row className={cn("grid", COLUMNS[places.length])}>');
 });
+
+test("«Ζωντανές λίστες» stands on whole pixels: its header, columns, segments, buttons and the waiting spinner", () => {
+  // Measured in a WKWebView at 1x on 2026-12-22 at 1440x900 to 701x663: every state, both lists and every dialog step.
+  const page = read("src/pages/LiveLists.tsx");
+  expect(page).toContain('<PageHeader icon={LiveSignal} title="Ζωντανές λίστες" className="min-h-[65px] [&_h1]:flex-1" />');
+  expect(page).toContain('{ total: "w-[83px]", have: "w-[126px]", maybe: "w-[92px]", not_found: "w-[133px]" }');
+  expect(page).toContain('@min-[720px]/live:grid-cols-[minmax(0,1fr)_repeat(4,96px)]"');
+  expect(page).toContain('"grid grid-cols-[minmax(0,1fr)_64px_96px]"');
+  expect(page).toContain('[&_span]:w-[88px] [&_span]:text-right" data-live-pager');
+  const dialog = read("src/components/collections/ConnectDialog.tsx");
+  expect(dialog).toContain('ml-[round(down,calc(50%_-_10px),1px)] block size-5');
+  expect(dialog).toContain('sm:grid-cols-[repeat(2,round(down,calc((100%_-_12px)/2),1px))]');
+  expect(dialog).toContain('cn("relative w-36"');
+});

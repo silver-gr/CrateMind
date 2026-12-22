@@ -18,6 +18,7 @@ import {
   Layers,
   LayoutDashboard,
   ListMusic,
+  LiveSignal,
   MapPin,
   SettingsIcon,
   ShieldCheck,
@@ -50,6 +51,7 @@ const GROUPS: Group[] = [
         icon: CloudDownload,
         subItems: [
           { to: "/where", label: "Πού το έχω", short: "Πού", icon: MapPin },
+          { to: "/live", label: "Ζωντανές λίστες", short: "Ζωντανές", icon: LiveSignal },
           { to: "/provenance", label: "Προέλευση λιστών", short: "Προέλευση", icon: GitBranch },
           { to: "/recovery", label: "Πληρότητα & ανάκτηση", short: "Ανάκτηση", icon: ShieldCheck },
           { to: "/canonical", label: "Μεταδεδομένα & καλλιτέχνες", short: "Metadata", icon: SlidersHorizontal },
@@ -121,8 +123,8 @@ export function BrandMark() {
   );
 }
 
-/** «Πηγές» and its five pages: while one of them is open, the five stand after «Πηγές» in the bar. */
-const COLLECTION_ROUTES = ["/collections", "/where", "/provenance", "/recovery", "/canonical", "/unified"];
+/** «Πηγές» and its six pages: while one of them is open, the six stand after «Πηγές» in the bar. */
+const COLLECTION_ROUTES = ["/collections", "/where", "/live", "/provenance", "/recovery", "/canonical", "/unified"];
 
 /**
  * The app's navigation: the bar of icons with captions (NavBar), where Settings › «Εμφάνιση» puts it. The file keeps
