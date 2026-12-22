@@ -156,9 +156,9 @@ class Live:
         self._store: LiveStore | None = None
         self._opening = threading.Lock()
         self._launched = False
-        self._lock = threading.Lock()          # which run is on, and what the last comparison failed over
+        self._lock = threading.Lock()          # which run is on, and what is not to be compared again
         self._run: Run | None = None
-        self._failed: tuple | None = None
+        self._given_up: tuple | None = None    # (revision, stamp) of a comparison that failed or that he stopped
         self._reading = threading.Lock()       # held while a comparison reads the library
         self._closing = threading.Event()
         self.signins = oauth.SignIns(_Rows(self.store), self._who)
@@ -263,10 +263,13 @@ class Live:
             return self._run
 
     def stop(self, run_id: str) -> None:
-        """Only that run: a click that comes late stops no newer one."""
+        """Only that run: a click that comes late stops no newer one. A comparison that he stops does not start again by
+        itself over the same lists, answers and library."""
         with self._lock:
             if self._run and self._run.id == run_id:
                 self._run.stop.set()
+                if self._run.phase == "compare":
+                    self._given_up = (self._store.comparison()["revision"], library_stamp.identity_stamp())
 
     def pull(self, service: str, likes: bool | None, lists: bool | None) -> str:
         """Starts a pull and gives its id. Without any tick (both None) it takes them as he last left them."""
@@ -366,10 +369,10 @@ class Live:
             return "ready", True
         run = Run(None)
         with self._lock:
-            failed = self._failed == (seen["revision"], stamp)
-        if not failed:   # over the very same it would only fail again, every time somebody looks
+            given_up = self._given_up == (seen["revision"], stamp)
+        if not given_up:   # else it would only fail, or be stopped, again every time somebody looks
             self._start(run, lambda: self._compare(run, store))
-        if failed and self.running() is None:
+        if given_up and self.running() is None:
             return "ready", same_file
         return ("running" if same_file or then is None else "other_library"), same_file
 
@@ -394,7 +397,7 @@ class Live:
                 return   # the next reader starts again
             except Exception:
                 with self._lock:
-                    self._failed = (seen, stamp)
+                    self._given_up = (seen, stamp)
                 raise
             if run.stop.is_set():
                 return

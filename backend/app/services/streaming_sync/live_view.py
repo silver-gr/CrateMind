@@ -60,7 +60,8 @@ def status(live: Live) -> dict:
         row = rows.get(service)
         state, reason, until = _state(row, run, now)
         shown = row if row and state not in ("disconnecting", "not_connected") else {}
-        wakes.append(until)
+        ends = shown.get("sign_in_ends_at")
+        wakes += [until, ends if ends and ends > now else None]
         services.append({
             "service": service, "state": state, "reason": reason, "until": until, "client_id": shown.get("client_id"),
             "has_secret": bool(shown) and live.signins.has_secret(service), "account_name": shown.get("account_name"),

@@ -338,10 +338,11 @@ def test_a_sign_in_lasts_180_days_whatever_we_do(app):
     conn = app.store.connections()["spotify"]
     assert conn["sign_in_ends_at"] == conn["consent_at"] + 180 * DAY == row["sign_in_ends_at"]
     app.store.change("spotify", conn["conn"], {"sign_in_ends_at": app.clock.now + 60})
-    assert app.row("spotify")["state"] == "ready"
+    assert app.row("spotify")["state"] == "ready" and app.get("/status")["next_wake"] == app.clock.now + 60   # so an idle page looks then
     app.clock.now += 60
     row = app.row("spotify")   # known before any request meets it
     assert (row["state"], row["reason"]) == ("needs_attention", "signed_out") and app.row()["state"] == "not_connected"
+    assert app.get("/status")["next_wake"] is None   # what has passed wakes nobody
     app.spotify.user = {"account_id": "acc-made-up", "display_name": "Another name", "id": "another-id"}
     row = app.sign_in("spotify", secret="").row("spotify")   # the same account, by the id that never changes
     assert (row["state"], row["account_name"]) == ("ready", "Another name")
