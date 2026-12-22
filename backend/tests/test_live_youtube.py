@@ -301,6 +301,14 @@ def test_a_token_that_cannot_be_had(rig):
     assert ended(rig.pull("playlist")) == ("done", None)
 
 
+@pytest.mark.parametrize("reason,state,told", [("authenticatedUserNotChannel", "setup", "no_channel"),
+                                               ("authenticatedUserAccountClosed", "signed_out", "signed_out")])
+def test_an_account_without_a_channel_or_closed_needs_him(rig, reason, state, told):
+    rig.service.instead["channels"] = [refused(403, reason)]
+    assert ended(rig.pull()) == ("stopped", None) and rig.service.cost() == 1 and rig.renewed == 0
+    assert (rig.row()["state"], rig.row()["reason"]) == (state, told)
+
+
 # --- What is believed -------------------------------------------------------------------------------------------------
 
 def changed(s, name="Night"):

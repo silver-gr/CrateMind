@@ -219,6 +219,8 @@ OUTCOMES = (
     Outcome("youtube", (403,), "accessNotConfigured", None, "setup", "api_off"),
     Outcome("youtube", (403,), "SERVICE_DISABLED", None, "setup", "api_off"),
     Outcome("youtube", (401,), "youtubeSignupRequired", None, "setup", "no_channel"),
+    Outcome("youtube", (403,), "authenticatedUserNotChannel", None, "setup", "no_channel"),
+    Outcome("youtube", (403,), "authenticatedUserAccountClosed", None, "sign_in", "signed_out"),
     Outcome("youtube", (403,), "playlistItemsNotAccessible", None, "one_list", "unreadable"),
     Outcome("youtube", (404,), "playlistNotFound", None, "one_list", "unreadable"),
     Outcome("youtube", (403,), "quotaExceeded", None, "quota", "quota"),

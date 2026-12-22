@@ -83,4 +83,4 @@ The owner, 2026-12-22: "go ahead and work ... in connections, but for starters w
 - `test_live_youtube.py` runs `Pull` alone with a fake clock and waits; `test_live_routes.py`, `test_live_races.py` and `test_live_isolation.py` run the desktop app over the made-up service. `conftest.py` ends the live connections of each test and joins their threads by name. The races test puts a crash on each side of each write of the three kinds of sign-in.
 - Only the owner's first real sign-in can show: how Google spells "API not enabled", whether a playlist's `etag` moves on a swap or on every answer, how many Likes come back, how right the marks are on real titles (§10).
 - An entry that a pull has added and not yet compared counts as «Δεν βρέθηκε» until that pull's own comparison, a few seconds after its last list; `compare` says `running` meanwhile.
-- `authenticatedUserNotChannel` and `authenticatedUserAccountClosed` (403, YouTube's general errors) are in no row of `OUTCOMES` and read as `unknown`.
+- `authenticatedUserAccountSuspended` (403, one of YouTube's general errors) is in no row of `OUTCOMES` and reads as `unknown`.
