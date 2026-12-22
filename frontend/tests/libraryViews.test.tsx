@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { LibraryViewSwitch } from "../src/components/library/LibraryViewSwitch";
 import { ViewHead } from "../src/components/library/ViewHead";
 import { energyMapTitle } from "../src/lib/energyMapAxes";
-import { AudioWaveform, ChartLine, Clusters, Copy, ClipboardCheck, ListMusic, Piano, Puzzle, Replace, Tags, TextSpellcheck, Zap } from "../src/lib/icons";
+import { AudioWaveform, ChartLine, Clusters, Copy, ClipboardCheck, Heart, ListMusic, Piano, Puzzle, Replace, Tags, TextSpellcheck, Zap } from "../src/lib/icons";
 import { isLibraryDrawerPart, LIBRARY_PARTS } from "../src/lib/libraryParts";
 import { isPaneDrawerId } from "../src/lib/librarySplit";
 import { TABLE_VIEW_LABEL, libraryView, libraryViews, narrowQuery, queryHasLimit, viewFromLibraryHref, viewHref } from "../src/lib/libraryViews";
@@ -27,19 +27,19 @@ function expectBarButtonLook(button: string) {
 
 test("each profile has its own views, in the switcher's order", () => {
   // In the DJ profile the tags stay the Library's «Ετικέτες» drawer; therapy has no key or phrase screen.
-  expect(libraryViews("dj").map(view => view.id)).toEqual(["energy", "key", "gaps", "phrases", "families", "stats", "names", "duplicates", "replace"]);
-  expect(libraryViews("therapy").map(view => view.id)).toEqual(["energy", "tags", "families", "names", "duplicates", "replace"]);
-  expect(libraryViews("dj").map(view => view.label)).toEqual(["Χάρτες ενέργειας", "Αρμονία", "Κενά συλλογής", "Δομή και φράσεις", "Οικογένειες ήχου", "Στατιστικά DJ", "Καθαρισμός ονομάτων", "Διπλότυπα", "Λίστα αντικατάστασης"]);
-  expect(libraryViews("dj").map(view => view.short)).toEqual(["Ενέργεια", "Αρμονία", "Κενά", "Δομή", "Ήχος", "Στατιστικά", "Ονόματα", "Διπλότυπα", "Ποιότητα"]);
-  expect(libraryViews("therapy").map(view => view.short)).toEqual(["Συναίσθημα", "Ετικέτες", "Ήχος", "Ονόματα", "Διπλότυπα", "Ποιότητα"]);
+  expect(libraryViews("dj").map(view => view.id)).toEqual(["lists", "energy", "key", "gaps", "phrases", "families", "stats", "names", "duplicates", "replace"]);
+  expect(libraryViews("therapy").map(view => view.id)).toEqual(["lists", "energy", "tags", "families", "names", "duplicates", "replace"]);
+  expect(libraryViews("dj").map(view => view.label)).toEqual(["Λίστες και Likes", "Χάρτες ενέργειας", "Αρμονία", "Κενά συλλογής", "Δομή και φράσεις", "Οικογένειες ήχου", "Στατιστικά DJ", "Καθαρισμός ονομάτων", "Διπλότυπα", "Λίστα αντικατάστασης"]);
+  expect(libraryViews("dj").map(view => view.short)).toEqual(["Λίστες", "Ενέργεια", "Αρμονία", "Κενά", "Δομή", "Ήχος", "Στατιστικά", "Ονόματα", "Διπλότυπα", "Ποιότητα"]);
+  expect(libraryViews("therapy").map(view => view.short)).toEqual(["Λίστες", "Συναίσθημα", "Ετικέτες", "Ήχος", "Ονόματα", "Διπλότυπα", "Ποιότητα"]);
   // The energy view is named as the page was, per profile.
-  for (const profile of ["dj", "therapy"] as const) expect(libraryViews(profile)[0].label).toBe(energyMapTitle(profile));
+  for (const profile of ["dj", "therapy"] as const) expect(libraryViews(profile).find(view => view.id === "energy")?.label).toBe(energyMapTitle(profile));
   expect(TABLE_VIEW_LABEL).toBe("Tracks");
 });
 
 test("the views and parts use the Library's icon vocabulary", () => {
-  expect(libraryViews("dj").map(view => view.icon)).toEqual([Zap, Piano, Puzzle, AudioWaveform, Clusters, ChartLine, TextSpellcheck, Copy, Replace]);
-  expect(libraryViews("therapy").map(view => view.icon)).toEqual([Zap, Tags, Clusters, TextSpellcheck, Copy, Replace]);
+  expect(libraryViews("dj").map(view => view.icon)).toEqual([Heart, Zap, Piano, Puzzle, AudioWaveform, Clusters, ChartLine, TextSpellcheck, Copy, Replace]);
+  expect(libraryViews("therapy").map(view => view.icon)).toEqual([Heart, Zap, Tags, Clusters, TextSpellcheck, Copy, Replace]);
   expect(LIBRARY_PARTS.find(part => part.id === "tag")?.icon).toBe(ClipboardCheck);
   expect(LIBRARY_PARTS.find(part => part.id === "set")?.icon).toBe(ListMusic);
 });
@@ -48,7 +48,7 @@ test("a view keeps its old address, and only five of them read the Library's sea
   const all = [...libraryViews("dj"), ...libraryViews("therapy")];
   const routes = Object.fromEntries(all.map(view => [view.id, view.route]));
   expect(routes).toEqual({
-    energy: "/energy-maps", key: "/key-harmony", gaps: "/collection-gaps", tags: "/tag-cloud", phrases: "/phrase-finder", families: "/sound-families", stats: "/dj-stats", names: "/names", duplicates: "/duplicates",
+    lists: "/lists", energy: "/energy-maps", key: "/key-harmony", gaps: "/collection-gaps", tags: "/tag-cloud", phrases: "/phrase-finder", families: "/sound-families", stats: "/dj-stats", names: "/names", duplicates: "/duplicates",
     replace: "/replace-list",
   });
   expect([...new Set(all.filter(view => view.usesQuery).map(view => view.id))].sort()).toEqual(["energy", "families", "gaps", "key", "phrases", "tags"]);
@@ -214,7 +214,7 @@ test("the switcher is one bare vertical ChoiceSwitch: «Tracks», then the profi
   const views = html.split('<div role="group" aria-label="Πάνελ συλλογής"')[0];
   expect(html).toContain('data-slot="choice-switch"');
   expect(html).toContain('aria-label="Προβολή συλλογής"');
-  expect(views.match(/<button/g)).toHaveLength(10);
+  expect(views.match(/<button/g)).toHaveLength(11);
   expect(views.match(/aria-pressed="true"/g)).toHaveLength(1);
   const checkButton = (button: string, label: string) => {
     expect(button).toContain(`aria-label="${label}"`);
@@ -230,7 +230,7 @@ test("the switcher is one bare vertical ChoiceSwitch: «Tracks», then the profi
   expect(views).toContain('<div data-library-view-scroll="true" class="flex min-h-0 shrink flex-col overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&amp;::-webkit-scrollbar]:hidden">');
   const therapy = renderToStaticMarkup(<LibraryViewSwitch value="table" profile="therapy" onChange={() => {}} {...noPartsOpen} />);
   const therapyButtons = [...therapy.split('<div role="group" aria-label="Πάνελ συλλογής"')[0].matchAll(/<button[^>]*>.*?<\/button>/g)];
-  expect(therapyButtons).toHaveLength(7);
+  expect(therapyButtons).toHaveLength(8);
   for (const [i, button] of therapyButtons.entries()) {
     checkButton(button[0], [TABLE_VIEW_LABEL, ...libraryViews("therapy").map(view => view.label)][i]);
   }
@@ -298,8 +298,8 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   // No setParams call replaces the whole address: every one edits a copy of the present params.
   expect(library).not.toMatch(/setParams\(\s*\w+\s*\?\s*\{/);
   expect(library).not.toContain("setParams({");
-  // The one-time links share one edit to the current address. Search and view changes edit it independently.
-  expect(library.match(/const next = new URLSearchParams\(current\);/g)).toHaveLength(3);
+  // The one-time links share one edit to the current address. Search, view and list changes edit it independently.
+  expect(library.match(/const next = new URLSearchParams\(current\);/g)).toHaveLength(4);
   expect(library).toMatch(/if \(isLibraryDrawerPart\(drawerParam\)\) openPageDrawer\(drawerParam\);[\s\S]*?next\.delete\("tab"\);\s*next\.delete\("panel"\);\s*next\.delete\("track"\);\s*next\.delete\("drawer"\);\s*next\.delete\("pane"\);\s*next\.delete\("show"\);\s*if \(reveal\) \{ next\.delete\("view"\); next\.delete\("section"\); \}\s*return next;\s*\}, \{ replace: true \}\);/);
   // «Εμφάνιση στη συλλογή» (`?track=N&show=1`): the table comes back, scrolls to the row and lights it for a moment.
   expect(library).toContain("if (reveal) setRevealing({ id, stale: null });");
@@ -332,7 +332,7 @@ test("the Library hosts the views: params kept, the table kept mounted and inert
   expect(read("../src/components/TrackTable.tsx")).toContain(`data-table-frame ${frame}`);
   // The views stand in the table's frame, each kept mounted out of sight once shown (LibraryViewHost).
   const host = read("../src/components/library/LibraryViewHost.tsx");
-  expect(library).toContain('<LibraryViewHost view={libView === "table" ? null : libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={select} />');
+  expect(library).toContain('<LibraryViewHost view={libView === "table" ? null : libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={select}\n          list={listParam} when={whenParam} onList={openList} onShowLists={leftShown && facetPanel.tab === "lists" ? undefined : showListsTab}\n          selectedId={selected?.track.id} trackMenu={listMenu} onAddToSet={activeSetId === null ? undefined : dropOnSet} />');
   expect(library).toMatch(/<LibraryViewHost [^>]+\/>[\s\S]*?\{floatLayer\}/);
   expect(library).not.toContain("LibraryViewBody");
   expect(host).toContain('className={cn("@container/view relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-t-2xl", shown ? "flex" : "hidden")}');

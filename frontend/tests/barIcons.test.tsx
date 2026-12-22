@@ -6,7 +6,7 @@ import { BAR_ICON_SHAPES, BarIcon, roundedRect } from "../src/components/layout/
 import type { Shape } from "../src/components/layout/NavIcons";
 import {
   Activity, ArrowBackUp, ArrowUpDown, AudioWaveform, ChartLine, Checklist, ClipboardCheck, Clusters, Compass, Copy, Download,
-  Heart, HelpCircle, HistoryIcon, Link2, List, ListCheck, ListFilter, ListPlus, Palette, PanelLeft, PanelRight, Pencil, Piano,
+  Flag, HelpCircle, HistoryIcon, Link2, List, ListCheck, ListFilter, ListPlus, Palette, PanelLeft, PanelRight, Pencil, Piano,
   Play, Plus, Puzzle, Repeat, Replace, Save, Scan, Search, SettingsIcon, SkipForward, SlidersHorizontal, Spline, SplitView,
   Tags, TextSpellcheck, Trash2, Volume2, Wrench, X, Zap, type AppIcon,
 } from "../src/lib/icons";
@@ -60,10 +60,10 @@ describe("the top bar and Library's animated glyphs", () => {
   });
 
   test("an icon with no shape is drawn as itself and nudged whole", () => {
-    expect(BAR_ICON_SHAPES.has(Heart)).toBe(false);
-    const html = renderToString(<BarIcon icon={Heart} nudge={-1} />);
+    expect(BAR_ICON_SHAPES.has(Flag)).toBe(false);
+    const html = renderToString(<BarIcon icon={Flag} nudge={-1} />);
     expect(html).toContain('<span class="inline-flex"');
-    for (const d of tablerPaths(tablerName("Heart"))) expect(html).toContain(`d="${d}"`);
+    for (const d of tablerPaths(tablerName("Flag"))) expect(html).toContain(`d="${d}"`);
   });
 
   test("still under reduced motion, nothing at rest, and played by the button on hover and on a click", () => {

@@ -51,13 +51,13 @@ test("the Library keeps the Track editor mounted and Flow Finder is DJ-only", ()
   expect(flow).not.toContain("eject(");
 });
 
-test("the side panel keeps its three tabs mounted and the toolbar has no toggle for it", () => {
+test("the side panel keeps its four tabs mounted and the toolbar has no toggle for it", () => {
   const library = readFileSync(new URL("../src/pages/Library.tsx", import.meta.url), "utf8");
   const panel = readFileSync(new URL("../src/components/library/LibrarySidePanel.tsx", import.meta.url), "utf8");
   expect([...panel.matchAll(/<TabsContent value="([^"]+)" forceMount tabIndex=\{-1\} className="flex min-h-0 flex-1 flex-col data-\[state=inactive\]:hidden">/g)].map(([, tab]) => tab))
-    .toEqual(["filters", "artists", "history"]);
+    .toEqual(["filters", "lists", "artists", "history"]);
   // A tab is active only while it shows; the handle shows only while the panel is static.
-  for (const tab of ["filters", "artists", "history"]) expect(panel).toContain(`active={open && tab === "${tab}"}`);
+  for (const tab of ["filters", "lists", "artists", "history"]) expect(panel).toContain(`active={open && tab === "${tab}"}`);
   expect(panel).not.toMatch(/<TabsContent value="crates"|LibraryCratesSets/);
   expect(panel).toContain('className={cn("absolute inset-y-0 -right-1.5 z-30", railed ? "flex" : "hidden lg:flex")}');
   // The narrow overlay takes input over the table's floating controls.
@@ -151,13 +151,13 @@ test("the Library's left panel has compact tabs: icons, the open tab's caption, 
   expect(html).toContain(">Καλλιτέχνες</span>");
   expect(html).not.toContain(">Φίλτρα</span>");
   expect(html).not.toContain(">Ιστορικό</span>");
-  for (const name of ["Φίλτρα", "Καλλιτέχνες", "Ιστορικό"]) expect(html).toContain(`aria-label="${name}"`);
+  for (const name of ["Φίλτρα", "Λίστες", "Καλλιτέχνες", "Ιστορικό"]) expect(html).toContain(`aria-label="${name}"`);
   expect(html).not.toContain('aria-label="Crates &amp; sets"');
   expect(html).toContain('data-tip="Φίλτρα"');
   expect(html).not.toContain('data-tip="Καλλιτέχνες"');
-  // The pill is as wide as the open tab (the row less two 36 px boxes and 6 px inset) and stands one box in.
-  expect(html).toContain("width:calc(100% - 78px)");
-  expect(html).toContain("translateX(36px)");
+  // The pill is as wide as the open tab (the row less three 36 px boxes and 6 px inset) and stands two boxes in.
+  expect(html).toContain("width:calc(100% - 114px)");
+  expect(html).toContain("translateX(72px)");
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
   const panel = read("../src/components/library/LibrarySidePanel.tsx");
   expect(panel).toContain('<PanelTabs compact tabs={LIBRARY_PANEL_TAB_LABELS} value={tab} ariaLabel="Καρτέλες πλαϊνής στήλης" />');

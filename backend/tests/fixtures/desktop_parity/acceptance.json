@@ -1378,6 +1378,15 @@
       "verification_owner": "Tasks 7/17",
       "acceptance": "Phrase Finder page: measured phrase lines per track (built in d659256)."
     },
+    "/lists": {
+      "source": "frontend/src/pages/ImportedLists.tsx",
+      "status": "retained",
+      "behaviors": [
+        "tracks"
+      ],
+      "verification_owner": "library_lists",
+      "acceptance": "«Λίστες και Likes» view of «Αρχεία» (its address redirects): the imported playlists by year and Likes by month, read-only; a track with a file plays, drags and joins the set."
+    },
     "/sound-families": {
       "source": "frontend/src/pages/SoundFamilies.tsx",
       "status": "retained",

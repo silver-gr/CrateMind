@@ -1,3 +1,4 @@
+import type { ImportedListDetail, ImportedLists } from "./importedLists";
 import type { PlaylistCreated, PlaylistPreview } from "./playlistImport";
 import type { BackendCapabilities } from "./capabilities";
 import type { DesktopConfig, LibraryRoot } from "./desktopRuntime";
@@ -729,6 +730,10 @@ export const api = {
   // «Ενεργοποίηση» of «Πηγές» (backend api/identity.py activate_sources): a backup, then the identity library. A library
   // that already has one answers { activated: false } and is left as it is.
   activateSources: () => req<{ activated: boolean }>("/identity/activate", { method: "POST" }),
+  // «Λίστες» of the Library (backend services/library_lists.py): reads only. No identity library yet is no list yet.
+  importedLists: (signal?: AbortSignal) => req<ImportedLists>("/identity/lists", { signal })
+    .catch((error: unknown) => { if (errorStatus(error) === 503) return { likes: [], lists: [] }; throw error; }),
+  importedList: (id: string, signal?: AbortSignal) => req<ImportedListDetail>(`/identity/list?id=${encodeURIComponent(id)}`, { signal }),
   // «Πού το έχω» (backend api/identity.py places): one page of rows with a mark per place; reads only.
   places: (query: string, signal?: AbortSignal) => req<Places>(`/identity/places?${query}`, { signal }),
   // «Ζωντανές λίστες» (backend api/streaming_live.py, desktop only): connect, pull and disconnect answer at once, and

@@ -7,20 +7,22 @@ import { cn } from "../../lib/cn";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
 import { getPref, isLibraryPanelTab, setPref, type LibraryPanelTab } from "../../lib/prefs";
 import { useResizable } from "../../lib/useResizable";
-import { HistoryIcon, UserRound, SlidersHorizontal } from "../../lib/icons";
+import { Heart, HistoryIcon, UserRound, SlidersHorizontal } from "../../lib/icons";
 import { LEFT_PANEL_WIDTH } from "../../lib/pageRail";
 import type { MenuSource } from "../../lib/menus/entries";
 import type { Track } from "../../lib/types";
 import { PanelTabs } from "./PanelTabs";
 import LibraryArtists from "./LibraryArtists";
 import LibraryHistory from "./LibraryHistory";
+import LibraryLists from "./LibraryLists";
 
-export const LIBRARY_SIDE_PANEL_TITLE = "Φίλτρα, καλλιτέχνες και ιστορικό";
+export const LIBRARY_SIDE_PANEL_TITLE = "Φίλτρα, λίστες, καλλιτέχνες και ιστορικό";
 
 /** The side panel's tabs, with the icons the toolbar's view toggle shows for them too, and the name its tooltip gives the
  *  panel while that tab is open («Απόκρυψη καλλιτεχνών»; the owner, 2026-12-10: it said «φίλτρων» on every tab). */
 export const LIBRARY_PANEL_TAB_LABELS: { value: LibraryPanelTab; label: string; icon: typeof SlidersHorizontal; panelName: string }[] = [
   { value: "filters", label: "Φίλτρα", icon: SlidersHorizontal, panelName: "φίλτρων" },
+  { value: "lists", label: "Λίστες", icon: Heart, panelName: "λιστών" },
   { value: "artists", label: "Καλλιτέχνες", icon: UserRound, panelName: "καλλιτεχνών" },
   { value: "history", label: "Ιστορικό", icon: HistoryIcon, panelName: "ιστορικού" },
 ];
@@ -36,7 +38,7 @@ const STATIC_QUERY = LIBRARY_PANEL_STATIC_QUERY;
  */
 export function LibrarySidePanel({
   railed = false, open, onWidth, tab, draft, applied, onApply, onOpenArtist, onClearArtists, onOpenFullPage,
-  selectedId, onSelect, onSetSaved, trackMenu, returnFocus,
+  selectedId, onSelect, onSetSaved, trackMenu, returnFocus, list, when, onList,
 }: {
   /** In the shell's left column (no sidebar column shown): static at its own width, from under the top bar down. */
   railed?: boolean;
@@ -56,6 +58,10 @@ export function LibrarySidePanel({
   trackMenu?: MenuSource<Track>;
   /** The toolbar button of the shown tab, focused when Escape closes the overlay. */
   returnFocus(): HTMLElement | null;
+  /** «Λίστες»: the list its view shows (null: none, or another view), what its Likes are narrowed to, and a pick. */
+  list: string | null;
+  when: string | null;
+  onList(id: string, when?: string | null): void;
 }) {
   const panelRef = useRef<HTMLElement>(null);
   const openFullArtists = useCallback(() => onOpenFullPage("artists"), [onOpenFullPage]);
@@ -117,6 +123,9 @@ export function LibrarySidePanel({
         {/* Each tab starts with a focusable control, so its tabpanel is not a (ringless) tab stop of its own. */}
         <TabsContent value="filters" forceMount tabIndex={-1} className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
           <FacetFilterPanel active={open && tab === "filters"} draft={draft} applied={applied} onApply={onApply} />
+        </TabsContent>
+        <TabsContent value="lists" forceMount tabIndex={-1} className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
+          <LibraryLists active={open && tab === "lists"} current={list} when={when} onOpen={onList} />
         </TabsContent>
         <TabsContent value="artists" forceMount tabIndex={-1} className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
           <LibraryArtists active={open && tab === "artists"} appliedQuery={applied} onOpenArtist={onOpenArtist}

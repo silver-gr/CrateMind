@@ -5,6 +5,7 @@ import type { LibraryViewId, LibraryViewProps } from "../../lib/libraryViews";
 
 /** Each view's body is its page file, downloaded when the view is first shown. */
 const BODY: Record<LibraryViewId, LazyExoticComponent<ComponentType<LibraryViewProps>>> = {
+  lists: lazy(() => import("../../pages/ImportedLists")),
   energy: lazy(() => import("../../pages/EnergyMaps")),
   key: lazy(() => import("../../pages/KeyHarmony")),
   gaps: lazy(() => import("../../pages/CollectionGaps")),

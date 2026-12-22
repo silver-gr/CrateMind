@@ -108,7 +108,7 @@ export const sections = [
       page("export", "Εξαγωγή set", Download, "library"),
     ],
   },
-  { title: "Ανακάλυψη", pages: libraryPages(["energy", "key", "phrases", "families", "tags", "stats", "gaps"]) },
+  { title: "Ανακάλυψη", pages: libraryPages(["lists", "energy", "key", "phrases", "families", "tags", "stats", "gaps"]) },
   {
     title: "Ζωντανή μίξη",
     pages: [

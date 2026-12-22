@@ -9,7 +9,7 @@ test("a panel pref stored before the tabs reads as «Φίλτρα» and keeps it
 });
 
 test("only filters, artists and history are side panel tabs", () => {
-  expect(["filters", "artists", "history"].every(isLibraryPanelTab)).toBe(true);
+  expect(["filters", "lists", "artists", "history"].every(isLibraryPanelTab)).toBe(true);
   expect(isLibraryPanelTab("crates")).toBe(false);
   expect(isLibraryPanelTab("sets")).toBe(false);
   expect(isLibraryPanelTab(undefined)).toBe(false);

@@ -831,7 +831,16 @@ FOLLOWUP_ROUTES = [{
     "desktop_guard": "read_source_cache_only",
     "verification_owner": "library_places",
     "oracle": "backend/tests/test_library_places.py::test_the_route_answers_in_both_profiles",
-}]
+}] + [{
+    # «Λίστες» of the Library page (api/identity.py lists and one_list, services/library_lists.py): the imported lists by
+    # date, the Likes by month and one list with its tracks. Reads the identity library only and fetches nothing.
+    "method": "GET",
+    "path": path,
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only",
+    "verification_owner": "library_lists",
+    "oracle": "backend/tests/test_library_lists.py::test_the_routes_answer_in_both_profiles",
+} for path in ("/api/identity/lists", "/api/identity/list")]
 # Follow-up work that only the desktop app has: every one of these must be there, and none on the web runner, where a
 # route that stores a sign-in in the computer's password store has no place.
 DESKTOP_ONLY_ROUTES = [{

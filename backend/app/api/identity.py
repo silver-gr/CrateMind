@@ -85,6 +85,20 @@ def places(filter: Literal['all', 'service', 'file', 'both'] = 'all', likes: boo
     return read(read_places, filter, likes, q, offset)
 
 
+@router.get('/lists')
+def lists():
+    """«Λίστες» of the Library page: the imported lists with their day and the Likes by month (services/library_lists.py)."""
+    from ..services.library_lists import overview
+    return read(overview)
+
+
+@router.get('/list')
+def one_list(id: str):
+    """One list of «Λίστες» with its tracks; `likes:<service>` is a service's Likes."""
+    from ..services.library_lists import one
+    return read(one, id)
+
+
 @router.get('/collections')
 def collections():
     return read(identity_library.collections)

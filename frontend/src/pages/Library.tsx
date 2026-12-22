@@ -163,6 +163,8 @@ export default function Library() {
   // The view drawn in the table's place (`?view=`); the table for none, an unknown id, or one this profile hides.
   const libView = libraryView(params.get("view"), profile);
   const inView = libView !== "table";
+  // «Λίστες και Likes»: its list and what the Likes are narrowed to stay in the address under another view or the table.
+  const listParam = params.get("list"), whenParam = params.get("when");
   // Energy, Key, Tags and Phrases read the Library's search, so its controls stay with them; the others ignore it.
   const viewUsesQuery = !inView || libraryViews(profile).some(item => item.id === libView && item.usesQuery);
   const [drawer, setDrawer] = useState<PageDrawerId | null>(null);
@@ -661,6 +663,19 @@ export default function Library() {
       return next;
     });
   }, [setParams, libView]);
+  // A list picked in the «Λίστες» tab, or a month in its view, which replaces the address instead of adding a step back.
+  const openList = useCallback((id: string | null, when: string | null = null) => setParams(current => {
+    const next = new URLSearchParams(current);
+    next.set("view", "lists");
+    next.delete("section");
+    if (id) next.set("list", id); else next.delete("list");
+    if (id && when) next.set("when", when); else next.delete("when");
+    return next;
+  }, { replace: libView === "lists" && id === listParam }), [setParams, libView, listParam]);
+  const showListsTab = useCallback(() => {
+    setKeep("left");
+    setPref("libraryFacetPanel", { ...getPref("libraryFacetPanel"), open: true, tab: "lists" });
+  }, []);
   // An artist row swaps the positive `artist:` token of the applied query; the current artist removes it.
   // Stable per applied query, so the memoized tab does not redraw on every keystroke.
   // The «Καλλιτέχνες» tab: a click shows one artist's tracks, Cmd-click several artists' together (`add`), and the bar
@@ -1163,6 +1178,8 @@ export default function Library() {
     selectedIds.size >= 2 && selectedIds.has(track.id)
       ? { kind: "selection", tracks: tableOrder.filter(t => selectedIds.has(t.id)) }
       : { kind: "track", track }), [trackMenu, selectedIds, tableOrder]);
+  // A row of «Λίστες και Likes» is one track, whatever is checked in the table behind it.
+  const listMenu = useMemo(() => mapMenu(trackMenu, (track: Track): TrackMenuSubject => ({ kind: "track", track })), [trackMenu]);
   // A play carries the plain track, without its profile's status: the menu loads the track by id.
   const historyMenu = useMemo(() => mapMenu(trackMenu, (track: Track): TrackMenuSubject => ({ kind: "ref", id: track.id })), [trackMenu]);
 
@@ -1519,6 +1536,7 @@ export default function Library() {
           onSetSaved={refreshSets}
           trackMenu={historyMenu}
           returnFocus={() => suggest.inputRef.current}
+          list={libView === "lists" ? listParam : null} when={whenParam} onList={openList}
         />
         </PageLeftRail>
         {/* The view bar takes its own space beside the table or the view. Floating table controls sit inside tableBox. */}
@@ -1562,7 +1580,9 @@ export default function Library() {
           />
         </div>
         {/* Each view that was shown stays mounted out of sight, so a return shows it at once (LibraryViewHost). */}
-        <LibraryViewHost view={libView === "table" ? null : libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={select} />
+        <LibraryViewHost view={libView === "table" ? null : libView} query={appliedQuery} rows={sorted} rowsLoading={loading} onQuery={queryFromView} onOpenTrack={select}
+          list={listParam} when={whenParam} onList={openList} onShowLists={leftShown && facetPanel.tab === "lists" ? undefined : showListsTab}
+          selectedId={selected?.track.id} trackMenu={listMenu} onAddToSet={activeSetId === null ? undefined : dropOnSet} />
         {/* The list's keys, at the table's top right under its head row (the owner, 2026-12-04; on the toolbar before). */}
         {!inView && !tagShown && <span aria-hidden data-list-keys className="pointer-events-none absolute top-11 right-5 z-20 hidden items-center gap-1 whitespace-nowrap rounded-md bg-cm-bg-2/70 px-1.5 py-1 text-2xs text-cm-muted backdrop-blur-sm @min-[48rem]:inline-flex">
           <Kbd>J ↓</Kbd><Kbd>K ↑</Kbd> πλοήγηση

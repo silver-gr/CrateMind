@@ -83,6 +83,7 @@ function AppContent() {
             <Route path="/tag-cloud" element={<ViewAlias id="tags" />} />
             <Route path="/phrase-finder" element={<ViewAlias id="phrases" />} />
             <Route path="/duplicates" element={<ViewAlias id="duplicates" />} />
+            <Route path="/lists" element={<ViewAlias id="lists" />} />
             <Route path="/replace-list" element={<ViewAlias id="replace" />} />
             <Route path="/sound-families" element={<ViewAlias id="families" />} />
             <Route path="/dj-stats" element={<ViewAlias id="stats" />} />

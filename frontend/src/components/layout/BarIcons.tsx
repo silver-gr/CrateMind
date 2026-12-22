@@ -2,7 +2,7 @@ import { forwardRef, useImperativeHandle, useRef, type ReactNode } from "react";
 import { LazyMotion, domMin, m, useAnimationControls, useReducedMotionConfig, type Variants } from "motion/react";
 import {
   Activity, ArrowBackUp, ArrowUpDown, AudioWaveform, ChartLine, Checklist, ClipboardCheck, Clusters, Compass, Copy, Download,
-  HelpCircle, HistoryIcon, Link2, List, ListCheck, ListFilter, ListMusic, ListPlus, Palette, PanelLeft, PanelRight, Pencil, Piano,
+  Heart, HelpCircle, HistoryIcon, Link2, List, ListCheck, ListFilter, ListMusic, ListPlus, Palette, PanelLeft, PanelRight, Pencil, Piano,
   Play, Plus, Puzzle, Repeat, Replace, Save, Scan, Search, SettingsIcon, SkipForward, SlidersHorizontal, Spline, SplitView,
   Tags, TextSpellcheck, Trash2, Volume2, Wrench, X, Zap, type AppIcon,
 } from "../../lib/icons";
@@ -365,6 +365,7 @@ const launch: Variants = {
   animate: { x: [0, 3, -0.6, 0], scale: [1, 1.1, 1, 1], transition: { duration: 0.6, ease: "easeInOut", times: [0, 0.4, 0.75, 1] } },
 };
 const PLAY: Shape = [{ d: "M7 4v16l13 -8l-13 -8", v: launch, o: CENTRE }];
+const HEART: Shape = [{ d: "M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572", v: swell, o: CENTRE }];
 const CROSS: Shape = [{
   v: quarterSwell, o: at(12, 12), parts: [{ d: "M18 6l-12 12" }, { d: "M6 6l12 12" }],
 }];
@@ -379,7 +380,7 @@ export const BAR_ICON_SHAPES: ReadonlyMap<AppIcon, Shape> = new Map<AppIcon, Sha
   [Plus, PLUS], [Link2, LINK],
   [ListPlus, LIST_PLUS], [Pencil, PENCIL], [Spline, SPLINE], [ArrowUpDown, ARROW_UP_DOWN], [Checklist, CHECKLIST],
   [ListCheck, LIST_CHECK], [Download, DOWNLOAD], [Trash2, TRASH], [SkipForward, SKIP_FORWARD], [SlidersHorizontal, SLIDERS],
-  [ArrowBackUp, ARROW_BACK_UP], [Play, PLAY], [X, CROSS],
+  [Heart, HEART], [ArrowBackUp, ARROW_BACK_UP], [Play, PLAY], [X, CROSS],
 ]);
 
 /** An icon the bar has no shape for, moved whole: 2 px towards `dir` and back. */

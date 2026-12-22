@@ -6,7 +6,7 @@
  */
 import {
   AppWindow, ArrowLeftRight, AudioWaveform, Ban, BookOpen, ChartLine, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, CircleDot, ClipboardCheck,
-  CloudDownload, Clusters, Copy, Crosshair, Disc3, DoubleTempo, Eject, FileAudio, Flag, Folder, FolderOpen, Gauge, GitBranch, HalfTempo, Headphones,
+  CloudDownload, Clusters, Copy, Crosshair, Disc3, DoubleTempo, Eject, FileAudio, Flag, Folder, FolderOpen, Gauge, GitBranch, HalfTempo, Headphones, Heart,
   HistoryIcon, Hourglass, ImageIcon, Info, Keyboard, Layers, LayoutDashboard, LayoutNavbar, Lightbulb, Link2, ListCheck, ListMusic, LiveSignal, Lock,
   MapPin, MessageQuestion, Monitor, Moon, Movie, Music2, PanelLeft, PanelRight, Pause, Piano, Play, Plus, Puzzle, Repeat, Replace, RotateCcw, Scan,
   Search, SettingsIcon, ShieldCheck, SkipBack, SkipForward, SlidersHorizontal, Spiral, SplitView, StopSquare, Sun, Tags, TextSpellcheck, UserRound, X,
@@ -42,6 +42,7 @@ const PAIRS: readonly (readonly [AppIcon, string])[] = [
   [GitBranch, "arrow.triangle.branch"],
   [HalfTempo, "divide"],
   [Headphones, "headphones"],
+  [Heart, "heart"],
   [HistoryIcon, "clock.arrow.circlepath"],
   [Hourglass, "hourglass"],
   [ImageIcon, "photo"],

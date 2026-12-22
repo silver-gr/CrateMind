@@ -27,7 +27,7 @@ def test_approved_routes_screens_guards_and_oracles_have_acceptance_owners():
     report = inventory.validate_inventory(*documents())
     assert report == {
         "baseline_routes": 104, "retained_routes": 93, "deferred_routes": 11,
-        "planned_routes": 9, "screens": 31,
+        "planned_routes": 9, "screens": 32,
         "behavioral_parity": "not established by inventory",
     }
 
@@ -311,7 +311,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "GET /api/streaming/accounts", "POST /api/streaming/accounts", "POST /api/streaming/accounts/{str}",
                               "GET /api/streaming/likes-snapshots", "POST /api/streaming/imports/check",
                               "POST /api/streaming/imports/apply", "GET /api/streaming/imports/apply/{str}",
-                              "GET /api/identity/places"}
+                              "GET /api/identity/places", "GET /api/identity/lists", "GET /api/identity/list"}
     assert {additions[k]["verification_owner"] for k in additions if k != key} == {
         "djay_import", "waveform_detail", "waveform_density", "track_downbeat", "facets", "triage", "manual_bpm",
         "set_transitions", "track_structure", "waveform_strip", "recommendations", "play_history",
@@ -327,7 +327,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
         "gig_prep",
         "now_playing", "rekordbox_export", "osc_out",
         "music_mirror", "milkdrop", "drop_learning", "mix_debrief", "identity_activation", "streaming_file_import",
-        "library_places"}
+        "library_places", "library_lists"}
     assert {additions[k]["desktop_guard"] for k in additions if k.startswith(("POST", "DELETE"))} == {"allow_shared"}
     followup = additions[key]
     assert followup["desktop_guard"] == "read_source_cache_only"

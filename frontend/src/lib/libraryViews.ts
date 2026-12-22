@@ -1,10 +1,11 @@
-import { AudioWaveform, ChartLine, Clusters, Copy, Piano, Puzzle, Replace, Tags, TextSpellcheck, Zap, type AppIcon } from "./icons";
+import { AudioWaveform, ChartLine, Clusters, Copy, Heart, Piano, Puzzle, Replace, Tags, TextSpellcheck, Zap, type AppIcon } from "./icons";
 import { energyMapTitle } from "./energyMapAxes";
+import type { MenuSource } from "./menus/entries";
 import type { LibraryProfile } from "./prefs";
 import type { Track } from "./types";
 
 /** The screens that live inside the Library, drawn in the place of its track table (`/library?view=<id>`). */
-export type LibraryViewId = "energy" | "key" | "gaps" | "tags" | "phrases" | "families" | "stats" | "names" | "duplicates" | "replace";
+export type LibraryViewId = "lists" | "energy" | "key" | "gaps" | "tags" | "phrases" | "families" | "stats" | "names" | "duplicates" | "replace";
 
 export interface LibraryViewInfo {
   id: LibraryViewId;
@@ -23,6 +24,8 @@ export interface LibraryViewInfo {
 export const TABLE_VIEW_LABEL = "Tracks";
 
 const VIEWS: readonly LibraryViewInfo[] = [
+  // The imported playlists and Likes (pages/ImportedLists.tsx), picked in the left panel's «Λίστες» tab (`&list=`, `&when=`).
+  { id: "lists", label: "Λίστες και Likes", short: "Λίστες", icon: Heart, route: "/lists", usesQuery: false },
   { id: "energy", label: "Χάρτες ενέργειας", short: "Ενέργεια", icon: Zap, route: "/energy-maps", usesQuery: true },
   { id: "key", label: "Αρμονία", short: "Αρμονία", icon: Piano, route: "/key-harmony", usesQuery: true },
   { id: "gaps", label: "Κενά συλλογής", short: "Κενά", icon: Puzzle, route: "/collection-gaps", usesQuery: true },
@@ -41,8 +44,8 @@ const VIEWS: readonly LibraryViewInfo[] = [
 /** Which views each library profile has, in the switcher's order. In the DJ profile the tags stay the «Ετικέτες» drawer;
  *  «Στατιστικά DJ» reads the DJ profile's energy bands, so therapy has no such view. */
 const PROFILE_VIEWS: Record<LibraryProfile, readonly LibraryViewId[]> = {
-  dj: ["energy", "key", "gaps", "phrases", "families", "stats", "names", "duplicates", "replace"],
-  therapy: ["energy", "tags", "families", "names", "duplicates", "replace"],
+  dj: ["lists", "energy", "key", "gaps", "phrases", "families", "stats", "names", "duplicates", "replace"],
+  therapy: ["lists", "energy", "tags", "families", "names", "duplicates", "replace"],
 };
 
 /** The profile's views; the energy view takes the profile's name for it. */
@@ -105,4 +108,16 @@ export interface LibraryViewProps {
   onQuery: (q: string) => void;
   /** Opens the track in the Library's inspector without leaving the view. */
   onOpenTrack: (id: number) => void;
+  /** «Λίστες και Likes» only: the list on show, the year or month its Likes are narrowed to, and another choice of either. */
+  list?: string | null;
+  when?: string | null;
+  onList?: (id: string | null, when?: string | null) => void;
+  /** Brings the «Λίστες» tab on screen; absent while it is. */
+  onShowLists?: () => void;
+  /** The track open in the inspector, marked among the view's rows. */
+  selectedId?: number;
+  /** The Library's track menu, for a view whose rows are tracks. */
+  trackMenu?: MenuSource<Track>;
+  /** Adds the track to the active set; absent without one. */
+  onAddToSet?: (track: Track) => void;
 }
