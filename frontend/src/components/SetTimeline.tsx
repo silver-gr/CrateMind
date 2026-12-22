@@ -455,7 +455,7 @@ export default function SetTimeline({
                 {libraryProfile === "dj" && <VoiceTag voice={row.profile?.vocal_density} />}
                 <StatusBadge status={row.profile?.personal_status} profile={libraryProfile} solid />
                 {/* A place of its own while any row has the mark, so the marks stand under one another. */}
-                {fileMarks && <span data-set-column="file" className="w-5 shrink-0"><FileQualityMark track={row.track} /></span>}
+                {fileMarks && <span data-set-column="file" className="w-7 shrink-0"><FileQualityMark track={row.track} /></span>}
               </div>
 
               {/* Fixed metadata columns stay aligned across every track. */}
