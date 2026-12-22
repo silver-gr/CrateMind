@@ -7,8 +7,10 @@ import type { DjayImportStatus, Job } from "../lib/types";
 import { clearBeatGridCache } from "../lib/beatGrid";
 import { HoldButton } from "@/components/ui/HoldButton";
 import { Download, Loader2 } from "../lib/icons";
-import { CountCell } from "./ui/CountText";
+import { COUNT_NUMBER, CountCell } from "./ui/CountText";
 import SpecularButton from "./ui/SpecularButton";
+import { SettingsCard } from "./settings/SettingRow";
+import { SettingsFold } from "./settings/SettingsTile";
 
 const COUNTS: [string, string][] = [
   ["matched", "Ταίριαξαν"],
@@ -39,7 +41,10 @@ const REASONS: Record<string, string> = {
 /** What «Αφαίρεση beatgrid djay» says on hover and after a quick tap. */
 export const DJAY_REMOVE_HINT = "Κράτα πατημένο για αφαίρεση όλων των beatgrid djay";
 
-/** «Εισαγωγή από djay · beatgrid και key»: read-only import of djay's beatgrids and, with them, its keys (tracks.key_djay); job state comes from the Settings poller. */
+export const DJAY_TITLE = "Εισαγωγή από djay Pro";
+
+/** «Εισαγωγή από djay Pro»: read-only import of djay's beatgrids and, with them, its keys (tracks.key_djay); job state comes
+ *  from the Settings poller. A card with what it does and the last import; a press opens the rest. */
 export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; busy: boolean; onStarted: (job: Job) => void }) {
   const [status, setStatus] = useState<DjayImportStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +89,13 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
   const jobError = djayJob?.status === "error" ? djayJob.error : null;
 
   return (
-    <div className="px-4 py-1.5">
+    <SettingsFold id="djay" icon={Download} title={DJAY_TITLE}
+      text="Παίρνει το beatgrid και το key όσων κομματιών έχει αναλύσει το djay. Χρησιμεύουν όπου το CrateMind δεν είναι σίγουρο για τα δικά του."
+      state={running ? "Η εισαγωγή τρέχει…" : report
+        ? <span><b className={COUNT_NUMBER}>{(status?.grids ?? 0).toLocaleString("el-GR")}</b> beatgrids{status?.report_at ? ` · τελευταία εισαγωγή ${new Date(status.report_at).toLocaleDateString("el-GR")}` : ""}</span>
+        : status && (macOnly ? "Μόνο σε Mac προς το παρόν." : "Δεν έχει γίνει ακόμη εισαγωγή.")}>
+    <SettingsCard title={DJAY_TITLE}>
+    <div className="px-4">
       <p className="mb-3 text-xs text-cm-muted">
         {macOnly
           ? "Η εισαγωγή από το djay γίνεται προς το παρόν μόνο σε Mac: εκεί ξέρει το CrateMind πού κρατά το djay τα αρχεία του."
@@ -97,10 +108,10 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
         </div>
       )}
       <div className="mb-3 flex flex-wrap items-center justify-end gap-2 border-y border-cm-border py-3">
-        <SpecularButton size="sm" disabled={disabled || macOnly} onClick={run}>
+        <SpecularButton size="sm" className="w-[184px]" disabled={disabled || macOnly} onClick={run}>
           {running ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download aria-hidden="true" className="h-3 w-3" />}Εισαγωγή beatgrid &amp; key
         </SpecularButton>
-        <HoldButton size="sm" variant="destructive" disabled={disabled || !status?.grids}
+        <HoldButton size="sm" variant="destructive" className="w-[180px]" disabled={disabled || !status?.grids}
           hint={DJAY_REMOVE_HINT} armedText="Πάτησε ξανά για αφαίρεση όλων των beatgrid djay" onConfirm={() => void remove()}>
           Αφαίρεση beatgrid djay
         </HoldButton>
@@ -147,5 +158,7 @@ export function DjayBeatgridCard({ job, busy, onStarted }: { job: Job | null; bu
         <p className="text-xs text-cm-faint">Δεν υπάρχει ακόμη αναφορά import.</p>
       )}
     </div>
+    </SettingsCard>
+    </SettingsFold>
   );
 }

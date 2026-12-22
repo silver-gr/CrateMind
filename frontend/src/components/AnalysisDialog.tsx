@@ -1,21 +1,26 @@
 /**
  * «Ανάλυση · μόνο νέα» as one window with two faces: before a run, what waits in each part, about how long it takes and a
- * tick to leave it for later; after it, what each part did and what still waits. Mounted once in AppShell; the store and
- * the rule for when it may open by itself are in lib/analysisWindow.ts, the parts and their numbers in lib/analysisParts.ts.
+ * tick to leave it for later; after it, what each part did and what still waits. A scan has no first face, and its result
+ * is a third one (components/ScanOutcome.tsx). Mounted once in AppShell; the store and the rule for when it may open by
+ * itself are in lib/analysisWindow.ts, the parts and their numbers in lib/analysisParts.ts.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  canWait, defaultTicks, outcomeTitle, partName, PARTS, partSeconds, resultRows, timeText, totalSeconds, waitingIn,
+  canWait, defaultTicks, partName, PARTS, partSeconds, timeText, totalSeconds, waitingIn,
   type AnalysisResult, type PartId, type PartWaiting, type Ticks,
 } from "../lib/analysisParts";
-import { announceAnalysis, closeAnalysis, hasResult, openAnalysis, useAnalysisView } from "../lib/analysisWindow";
+import { announceAnalysis, closeAnalysis, hasResult, openAnalysis, resultTitle, useAnalysisView } from "../lib/analysisWindow";
 import { api } from "../lib/api";
 import { ANALYSIS_FINISHED } from "../lib/bpmUpdates";
 import { cn } from "../lib/cn";
+import { firstRunOpen } from "../lib/firstRun";
 import { Check, Loader2, StopSquare, TriangleAlert } from "../lib/icons";
 import { analyzeWaiting } from "../lib/jobRun";
 import { noteWindowOpen } from "../lib/openWindows";
+import { analysisLeft, isScan, type JobResult, type ScanResult } from "../lib/scanResult";
 import type { Job } from "../lib/types";
+import { AnalysisOutcome } from "./AnalysisOutcome";
+import { ScanOutcome } from "./ScanOutcome";
 import { Button } from "./ui/button";
 import { COUNT_NUMBER } from "./ui/CountText";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
@@ -64,58 +69,6 @@ export function PartPicker({ rows, ticks, onTick }: { rows: readonly PartWaiting
       </ul>
     </div>
   );
-}
-
-/** After: what each part did, and what waits now (`waiting`, null until it is read). */
-export function AnalysisOutcome({ result, waiting }: { result: AnalysisResult; waiting: readonly PartWaiting[] | null }) {
-  const rows = resultRows(result, waiting);
-  const failed = rows.some(row => row.failed > 0);
-  const left = rows.some(row => (row.waiting ?? 0) > 0);
-  const head = "px-3 py-2 text-right font-medium";
-  const away = Object.entries(result.unreachable);
-  return (
-    <div className="grid gap-3">
-      <div className="overflow-clip rounded-lg border border-cm-border">
-        <table className="w-full table-fixed text-sm">
-          <thead className="border-b border-cm-border text-xs text-cm-muted">
-            <tr>
-              <th scope="col" className="px-3 py-2 text-left font-medium">Μέρος</th>
-              <th scope="col" className={cn(head, "w-24")}>Έγιναν</th>
-              {failed && <th scope="col" className={cn(head, "w-24")}>Απέτυχαν</th>}
-              {left && <th scope="col" className={cn(head, "w-28")}>Περιμένουν</th>}
-              <th scope="col" className={cn(head, "w-24")}>Χρόνος</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-cm-border">
-            {rows.map(row => (
-              <tr key={row.part}>
-                <th scope="row" className="px-3 py-2 text-left font-normal text-cm-text">
-                  {row.name}
-                  {row.part === "sound" && result.families > 0 && <span className="block text-xs text-cm-muted">{result.families === 1 ? "1 οικογένεια ήχου" : `${fmt(result.families)} οικογένειες ήχου`}</span>}
-                </th>
-                <Number value={row.done} tone={COUNT_NUMBER} />
-                {failed && <Number value={row.done === null ? null : row.failed} tone="font-bold text-cm-amber" />}
-                {left && <Number value={row.waiting} tone="text-cm-text" />}
-                <td className="px-3 py-2 text-right text-xs whitespace-nowrap text-cm-muted">{row.seconds === null ? "–" : timeText(row.seconds)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {failed && <p className="text-xs text-cm-muted">Όσα απέτυχαν δεν διαβάστηκαν ως το τέλος: το αρχείο λείπει, είναι χαλασμένο ή ο δίσκος αποσυνδέθηκε.</p>}
-      {away.map(([folder, tracks]) => (
-        <p key={folder} className="flex items-start gap-2 text-xs text-cm-amber">
-          <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-          <span className="min-w-0 break-words">Ο φάκελος {folder} δεν ήταν συνδεδεμένος: {tracks === 1 ? "1 κομμάτι έμεινε όπως ήταν" : `${fmt(tracks)} κομμάτια έμειναν όπως ήταν`}.</span>
-        </p>
-      ))}
-      {result.unresolved > 0 && <p className="text-xs text-cm-amber">{result.unresolved === 1 ? "1 κομμάτι δεν βρέθηκε στη διαδρομή του και έμεινε όπως ήταν." : `${fmt(result.unresolved)} κομμάτια δεν βρέθηκαν στη διαδρομή τους και έμειναν όπως ήταν.`}</p>}
-    </div>
-  );
-}
-
-function Number({ value, tone }: { value: number | null; tone: string }) {
-  return <td className={cn("px-3 py-2", NUMBER, value ? tone : "text-cm-faint")}>{value === null ? "–" : fmt(value)}</td>;
 }
 
 /** What waits now; read when a face opens. */
@@ -173,10 +126,8 @@ function ResultFace({ result }: { result: AnalysisResult }) {
   const seconds = result.parts.reduce((sum, row) => sum + row.seconds, 0);
   const done = result.parts.reduce((sum, row) => sum + row.done, 0);
   const left = (rows ?? []).some(row => row.waiting > 0);
-  const { title, good } = outcomeTitle(result);
   return (
-    <Face icon={good ? <Check aria-hidden className="size-4 text-cm-chartreuse" /> : result.stopped ? <StopSquare aria-hidden className="size-4 text-cm-amber" /> : <TriangleAlert aria-hidden className="size-4 text-cm-amber" />}
-      title={title}
+    <Face {...outcomeHead(result)}
       description={<><b className={COUNT_NUMBER}>{fmt(done)}</b> {done === 1 ? "μέτρηση" : "μετρήσεις"} σε {timeText(seconds)}{result.stopped ? " · όσα έγιναν κρατήθηκαν" : ""}</>}
       body={<AnalysisOutcome result={result} waiting={rows} />}
       footer={<>
@@ -184,6 +135,27 @@ function ResultFace({ result }: { result: AnalysisResult }) {
         <Button className="w-24" onClick={closeAnalysis}>Κλείσιμο</Button>
       </>} />
   );
+}
+
+function ScanFace({ result }: { result: ScanResult }) {
+  const { scan, fingerprints } = result;
+  const analysis = result.parts.reduce((sum, row) => sum + row.seconds, fingerprints?.seconds ?? 0);
+  return (
+    <Face {...outcomeHead(result)}
+      description={<><b className={COUNT_NUMBER}>{fmt(scan.scanned)}</b> {scan.scanned === 1 ? "αρχείο ελέγχθηκε" : "αρχεία ελέγχθηκαν"} σε {timeText(scan.seconds)}{analysis > 0 && <> · η ανάλυση των νέων κράτησε {timeText(analysis)}</>}</>}
+      body={<ScanOutcome result={result} />}
+      footer={<>
+        {analysisLeft(result) && <Button variant="outline" className="w-28" onClick={openAnalysis}>Συνέχεια…</Button>}
+        <Button className="w-24" onClick={closeAnalysis}>Κλείσιμο</Button>
+      </>} />
+  );
+}
+
+/** The title of a result with its mark: a check, a bar for a run that was stopped, a warning for one that went wrong. */
+function outcomeHead(result: JobResult): { icon: ReactNode; title: string } {
+  const { title, good } = resultTitle(result);
+  const Mark = good ? Check : result.stopped ? StopSquare : TriangleAlert;
+  return { title, icon: <Mark aria-hidden className={cn("size-4", good ? "text-cm-chartreuse" : "text-cm-amber")} /> };
 }
 
 function Face({ icon, title, description, body, footer }: { icon?: ReactNode; title: string; description: ReactNode; body: ReactNode; footer: ReactNode }) {
@@ -207,10 +179,11 @@ export default function AnalysisDialog() {
   if (view) shown.current = view;
   useEffect(() => { noteWindowOpen("analysis", open); return () => noteWindowOpen("analysis", false); }, [open]);
   useEffect(() => {
-    // An analysis that ends while no page follows it (the app was reloaded meanwhile) still shows its result.
+    // A run that ends while no page follows it (the app was reloaded meanwhile) still shows its result. The first scan's
+    // own page says how it ended, while it is there.
     const ended = (event: Event) => {
       const job = (event as CustomEvent<Job | null>).detail;
-      if (job && job.kind === "analyze" && hasResult(job)) announceAnalysis(job);
+      if (job && (job.kind === "analyze" || (job.kind === "scan" && !firstRunOpen())) && hasResult(job)) announceAnalysis(job);
     };
     window.addEventListener(ANALYSIS_FINISHED, ended);
     return () => window.removeEventListener(ANALYSIS_FINISHED, ended);
@@ -221,7 +194,9 @@ export default function AnalysisDialog() {
       {/* It can open by itself: the focus goes to the window, so a key meant for the page presses no button. */}
       <DialogContent className="sm:max-w-2xl" onOpenAutoFocus={event => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}
         onInteractOutside={event => { if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]")) event.preventDefault(); }}>
-        {face?.kind === "result" ? <ResultFace key={face.job.id} result={face.job.result} /> : face ? <StartFace /> : null}
+        {face?.kind === "result"
+          ? isScan(face.job.result) ? <ScanFace result={face.job.result} /> : <ResultFace key={face.job.id} result={face.job.result} />
+          : face ? <StartFace /> : null}
       </DialogContent>
     </Dialog>
   );

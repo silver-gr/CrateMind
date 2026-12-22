@@ -101,7 +101,7 @@ export function PageErrorView({ report, onRetry, desktop = isDesktopRuntime() }:
         </div>}>
         <p className="max-w-md text-sm text-cm-muted">
           Τα decks, ο mixer και οι άλλες σελίδες δουλεύουν κανονικά. Αν το σφάλμα επαναλαμβάνεται, αντίγραψε το κείμενό του
-          και στείλ' το{desktop ? " μαζί με το αρχείο καταγραφής (Ρυθμίσεις › Σύστημα › «Άνοιγμα φακέλου logs»)" : ""}.
+          και στείλ' το{desktop ? " μαζί με το αρχείο καταγραφής (Ρυθμίσεις › Γενικά › «Άνοιγμα φακέλου logs»)" : ""}.
         </p>
       </EmptyState>
       <div className="mt-3 flex w-full justify-center"><ReportText report={report} /></div>

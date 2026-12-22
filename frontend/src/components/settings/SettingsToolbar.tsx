@@ -2,7 +2,6 @@ import { useEffect, useRef, type ComponentType } from "react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { cn } from "../../lib/cn";
 import {
-  AudioWaveform,
   Disc3,
   HardDrive,
   LibraryIcon,
@@ -19,7 +18,6 @@ const ICONS: Record<SettingsSectionId, ComponentType<{ className?: string; strok
   decks: Disc3,
   audio: Volume2,
   library: LibraryIcon,
-  analysis: AudioWaveform,
   metadata: Tags,
   system: HardDrive,
 };

@@ -1,4 +1,4 @@
-import type { AnalysisResult } from "./analysisParts";
+import type { JobResult } from "./scanResult";
 export type TrackCueKind = "entry" | "exit" | "cue";
 
 export interface KeyStats {
@@ -454,8 +454,8 @@ export interface Job {
   total?: number;
   message?: string | null;
   error?: string | null;
-  /** An «Ανάλυση» of the whole library that ended: what each part did (lib/analysisParts.ts). */
-  result?: AnalysisResult | null;
+  /** A scan or an «Ανάλυση» of the whole library that ended: what it found and what each part did (lib/scanResult.ts). */
+  result?: JobResult | null;
   created_at?: string;
   updated_at?: string;
 }

@@ -260,9 +260,11 @@ def _fingerprint_scan_tracks(job_id: int, track_ids: list[int]) -> dict:
         child_diagnostics.progress()
         audio_analysis._wait_for_decks(engine, job_id)
 
+    began = time.monotonic() - audio_analysis._held_total
     with Session(engine) as session:
-        return fingerprint.fingerprint_new(session, track_ids, fpcalc, job=session.get(Job, job_id),
-                                           stop=audio_analysis.stop_requested, wait=wait)
+        result = fingerprint.fingerprint_new(session, track_ids, fpcalc, job=session.get(Job, job_id),
+                                             stop=audio_analysis.stop_requested, wait=wait)
+    return {**result, "fingerprints_seconds": round(time.monotonic() - audio_analysis._held_total - began, 1)} if result else {}
 
 
 def _fingerprint_note(result: dict) -> str:
@@ -287,6 +289,32 @@ def _grid_note(result: dict) -> str:
             + (f", families {families}" if families else "")
             + (f", waveforms {strips}" if strips else "")
             + (f", phase failures {failed}" if failed else ""))
+
+
+def _analysis_result(result: dict) -> dict:
+    """What the window of results reads from an analysis (`jobs.result`; frontend/src/lib/analysisParts.ts)."""
+    return {"parts": result.get("parts", []), "families": result.get("families", 0),
+            "unreachable": result.get("unreachable", {}), "unresolved": result.get("unresolved", 0),
+            "stopped": bool(result.get("stopped"))}
+
+
+def _scan_result(stats: dict, analysis: dict, *, mode: str, seconds: float, note: str, failed: list[str]) -> dict:
+    """What the same window reads from a scan (frontend/src/lib/scanResult.ts): what the walk found, then what the
+    analysis of its new tracks did and their fingerprints. `note`: where a stop caught it, in Greek. `failed`: later
+    steps that broke («artists», «analysis»), which never fail the scan itself. A moved file is counted once, as moved:
+    the message's counts have it as added and missing too."""
+    moved = stats.get("merged_moved", 0)
+    asked, made = analysis.get("fingerprints_asked", 0), analysis.get("fingerprints", 0)
+    return {
+        "scan": {"mode": mode, "scanned": stats.get("scanned", 0), "added": max(0, stats["added"] - moved), "updated": stats["updated"],
+                 "unchanged": stats["unchanged"], "missing": stats.get("left_missing", stats["missing"]),
+                 "duplicates": stats.get("skipped_duplicates", 0), "moved": moved,
+                 "seconds": round(seconds, 1), "warnings": list(stats.get("warnings") or []), "note": note or None,
+                 "failed": failed},
+        **_analysis_result(analysis), "stopped": bool(note),
+        "fingerprints": {"asked": asked, "done": made, "failed": 0 if analysis.get("fingerprints_stopped") else asked - made,
+                         "seconds": analysis.get("fingerprints_seconds", 0)} if asked else None,
+    }
 
 
 def write_analysis_plan(plan: dict) -> str:
@@ -456,7 +484,7 @@ def _stopped_in_analysis(job: Job) -> str:
 def _stopped_in_fingerprints(job: Job) -> str:
     return (f"{SCAN_STOPPED} στα fingerprints των νέων κομματιών (βήμα {job.processed} από {job.total}). "
             "Η ανάλυσή τους ολοκληρώθηκε και όσα fingerprints έγιναν κρατήθηκαν. "
-            "Τα υπόλοιπα τα φτιάχνει το «Fingerprint» στις Ρυθμίσεις › «Συλλογή» › «Σάρωση»")
+            "Τα υπόλοιπα τα φτιάχνει το «Fingerprint» στις Ρυθμίσεις › «Συλλογή» › «Ανάλυση αρχείων ήχου»")
 
 
 def _stopped_after_walk(job: Job, in_fingerprints: bool) -> str:
@@ -510,6 +538,7 @@ def _run_scan(job_id: int, roots: Optional[list[str]], mode: str = "full", tempo
         job.message = "checking file changes" if mode == "delta" else "scanning library"
         session.add(job)
         session.commit()
+        began = time.monotonic()
         try:
             root_paths = [Path(r) for r in roots] if roots else settings.roots
             # A music folder that is set but not reachable is left out of `settings.roots`: say which, not nothing.
@@ -522,6 +551,10 @@ def _run_scan(job_id: int, roots: Optional[list[str]], mode: str = "full", tempo
             session.rollback()
             _finish(session, job, "error", error=str(exc))
             return
+
+        walked = time.monotonic() - began
+        broken: list[str] = []
+        analysis: dict = {}
 
         # The scan is done and fully committed. Rebuilding artist profiles is a
         # derived post-step; if it fails, the scan itself still succeeded, so
@@ -537,6 +570,7 @@ def _run_scan(job_id: int, roots: Optional[list[str]], mode: str = "full", tempo
         except Exception as exc:  # noqa: BLE001
             session.rollback()  # discard the partial rebuild; scan already committed
             msg += f" (artist rebuild failed: {exc})"
+            broken.append("artists")
 
         added_ids = stats.get("added_track_ids", [])
         stopped = ""
@@ -554,8 +588,8 @@ def _run_scan(job_id: int, roots: Optional[list[str]], mode: str = "full", tempo
                 session.commit()
                 # Keep the scan active through detection so other jobs cannot
                 # overlap it. DSP stays outside the API server process.
-                result = _analyze_scan_additions(job_id, added_ids, tempo_range, root_ranges,
-                                                 **({"fingerprint": True} if fingerprint_new else {}))
+                result = analysis = _analyze_scan_additions(job_id, added_ids, tempo_range, root_ranges,
+                                                            **({"fingerprint": True} if fingerprint_new else {}))
                 msg += f", analyzed {result['analyzed']}, analysis failed {result['failed']}{_grid_note(result)}"
                 msg += _fingerprint_note(result) + _away_note(result)
                 if result.get("stopped"):
@@ -570,12 +604,14 @@ def _run_scan(job_id: int, roots: Optional[list[str]], mode: str = "full", tempo
                     # The detail stays in the log; the job message is shown in the UI.
                     logger.exception("scan_analysis_failed job_id=%s", job_id)
                     msg += " (new-track analysis failed)"
+                    broken.append("analysis")
         # Warnings go last: the Settings page reads each "; " part whole (frontend/src/lib/relink.ts).
         if stats.get("warnings"):
             msg += "; " + "; ".join(stats["warnings"])
         if stopped:
             # The Greek head, then " · added …": the frontend translates the counts after it as usual (labels.ts).
             msg = f"{stopped} · {msg}"
+        job.result = _scan_result(stats, analysis, mode=mode, seconds=walked, note=stopped, failed=broken)
         _finish(session, job, "done", msg)
         _queue_names("scan")
 
@@ -630,9 +666,7 @@ def _run_analyze(job_id: int, force: bool, limit: Optional[int], plan_path: Opti
                 **({"parts": plan["parts"]} if plan.get("parts") else {}),
             )
             if not scoped:                                  # the window of results reads it; a scoped run ends in a toast
-                job.result = {"parts": result.get("parts", []), "families": result.get("families", 0),
-                              "unreachable": result.get("unreachable", {}), "unresolved": result.get("unresolved", 0),
-                              "stopped": bool(result.get("stopped"))}
+                job.result = _analysis_result(result)
             if result.get("stopped"):
                 _finish(session, job, "done", stopped_message(job))
                 return

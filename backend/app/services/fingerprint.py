@@ -76,7 +76,7 @@ def fingerprint_new(session: Session, track_ids: list[int], fpcalc: str | None, 
     """«Fingerprint στα νέα tracks»: a scan's own additions only (never the backlog), present and still without a
     fingerprint, one at a time. `wait` runs before each track (the decks' pause), `stop` is asked after it, so a stop
     keeps what was done. Nothing without fpcalc, quietly; a file fpcalc cannot read is skipped. The job row counts the
-    step: `processed` of `total` under NEW_TRACKS_MESSAGE."""
+    step: `processed` of `total` under NEW_TRACKS_MESSAGE. `fingerprints_asked` is how many it took on."""
     if not fpcalc or not track_ids:
         return {}
     done_ids = set(session.exec(select(Fingerprint.track_id).where(ids_in(Fingerprint.track_id, track_ids))).all())
@@ -93,11 +93,11 @@ def fingerprint_new(session: Session, track_ids: list[int], fpcalc: str | None, 
     for step, track in enumerate(tracks, 1):
         wait()
         if stop():
-            return {"fingerprints": done, "fingerprints_stopped": True, "stopped": True}
+            return {"fingerprints": done, "fingerprints_asked": len(tracks), "fingerprints_stopped": True, "stopped": True}
         if fingerprint_track(session, track, fpcalc):
             done += 1
         if job is not None:
             job.processed = step
             session.add(job)
             session.commit()
-    return {"fingerprints": done}
+    return {"fingerprints": done, "fingerprints_asked": len(tracks)}

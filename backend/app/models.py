@@ -633,7 +633,7 @@ class Job(SQLModel, table=True):
     processed: int = 0
     message: Optional[str] = None
     error: Optional[str] = None
-    result: Optional[dict] = Field(default=None, sa_column=Column(JSON))  # an unscoped analysis: what each part did
+    result: Optional[dict] = Field(default=None, sa_column=Column(JSON))  # a scan or an unscoped analysis: what it found, what each part did
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)
 

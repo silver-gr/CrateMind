@@ -7,6 +7,7 @@ import { wasStopped } from "./analysisRun";
 import { announceAnalysis, hasResult } from "./analysisWindow";
 import { followAnalysisJob } from "./bpmUpdates";
 import { pollJob } from "./jobPolling";
+import { isScan, quietScanText } from "./scanResult";
 import { TASK_RESULT_TOAST, errorStatus, jobKindLabel, translateJobError, translateJobMessage } from "./labels";
 import { getPref } from "./prefs";
 import { activeRootRanges, activeTempoRange } from "./tempoRanges";
@@ -96,14 +97,15 @@ export const jobToastId = (jobId: number) => `job-${jobId}`;
 const quietJobs = new Set<number>();
 export const isQuietJob = (jobId: number) => quietJobs.has(jobId);
 
-/** The end of a job: an analysis with a result has its window (lib/analysisWindow.ts); any other is a toast: the error in Greek, «Διακόπηκε…» as a note, else the translated message. */
+/** The end of a job: a scan or an analysis with a result has its window (lib/analysisWindow.ts); any other is a toast: the error in Greek, «Διακόπηκε…» as a note, else the translated message. */
 export function announceJobEnd(job: Pick<Job, "id" | "kind" | "status" | "message" | "error" | "result">): void {
   if (quietJobs.has(job.id)) return;  // «Ανάλυση στη φόρτωση» ends without a toast, from Settings too
   if (hasResult(job)) { announceAnalysis(job); return; }
   const options = { ...TASK_RESULT_TOAST, id: jobToastId(job.id) };
   if (job.status === "error") toast.error(translateJobError(job.error, `${jobKindLabel(job.kind)}: Απέτυχε`), options);
   else {
-    const text = job.message ? translateJobMessage(job.message) : `${jobKindLabel(job.kind)}: Ολοκληρώθηκε`;
+    const text = job.result && isScan(job.result) ? quietScanText(job.result)
+      : job.message ? translateJobMessage(job.message) : `${jobKindLabel(job.kind)}: Ολοκληρώθηκε`;
     // A job's result is a line of counts: its numbers stand out, as in the Traktor import's toast.
     (wasStopped(job) ? toast.info : toast.success)(job.message ? createElement(CountText, { text }) : text, options);
   }

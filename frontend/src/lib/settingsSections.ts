@@ -7,7 +7,6 @@ export type SettingsSectionId =
   | "decks"
   | "audio"
   | "library"
-  | "analysis"
   | "metadata"
   | "system";
 
@@ -23,7 +22,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "general",
     label: "Γενικά",
-    keywords: "προφίλ χρήσης dj μουσικοθεραπεία προεπιλεγμένη ουρά χαρακτηρισμός tracks tagging μορφή κλειδιού camelot επιβεβαίωση export προτάσεις από τον ήχο πρόταση αξιολόγησης σκοτεινότητα βοήθεια πρώτα βήματα οδηγός λεξικό όρων συμβουλές ξενάγηση διαδραστικός οδηγός νέων χαρακτηριστικών",
+    keywords: "προφίλ χρήσης dj μουσικοθεραπεία προεπιλεγμένη ουρά χαρακτηρισμός tracks tagging μορφή κλειδιού camelot επιβεβαίωση export προτάσεις από τον ήχο πρόταση αξιολόγησης σκοτεινότητα βοήθεια πρώτα βήματα οδηγός λεξικό όρων συμβουλές ξενάγηση διαδραστικός οδηγός νέων χαρακτηριστικών τελευταία εργασία κατάσταση αποτέλεσμα ενημέρωση ενημερώσεις αυτόματος έλεγχος λήψη σχετικά έκδοση ιστορικό εκδόσεων άδεια συντελεστές αρχείο καταγραφής logs σφάλμα αναφορά προβλήματος",
   },
   {
     id: "appearance",
@@ -44,12 +43,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "library",
     label: "Συλλογή",
-    keywords: "βιβλιοθήκη φάκελος φάκελοι μουσικής library roots αντιστοίχιση συσκευή εύρος bpm σάρωση scan έλεγχος αλλαγών πλήρης υποφάκελος υποφάκελοι παράλειψη παραλείπονται skip εξαίρεση fingerprint fpcalc διπλότυπα μετακινημένα αφαίρεση tracks κομμάτια που λείπουν σβήσιμο διαγραφή ανενεργός αντίγραφο μουσικής backup εφεδρικό δίσκος mirror επαλήθευση αντιγραφή",
-  },
-  {
-    id: "analysis",
-    label: "Ανάλυση",
-    keywords: "ανάλυση επανανάλυση bpm key τονικότητα εύρος ffmpeg ffprobe consensus διαφορές beatgrid djay traktor import εισαγωγή αφαίρεση llm ai τεχνητή νοημοσύνη μοντέλο endpoint διεύθυνση κλειδί api key effort σκέψη openai έρευνα καλλιτεχνών δοκιμή σύνδεσης γραπτός απολογισμός μίξης ασκήσεις",
+    keywords: "βιβλιοθήκη φάκελος φάκελοι μουσικής library roots αντιστοίχιση συσκευή εύρος bpm σάρωση scan έλεγχος αλλαγών πλήρης υποφάκελος υποφάκελοι παράλειψη παραλείπονται skip εξαίρεση fingerprint fpcalc διπλότυπα μετακινημένα αφαίρεση tracks κομμάτια που λείπουν σβήσιμο διαγραφή ανενεργός αντίγραφο μουσικής backup εφεδρικό δίσκος mirror επαλήθευση αντιγραφή ανάλυση επανανάλυση bpm key τονικότητα εύρος ffmpeg ffprobe consensus διαφορές beatgrid djay traktor import εισαγωγή αφαίρεση llm ai τεχνητή νοημοσύνη μοντέλο endpoint διεύθυνση κλειδί api key effort σκέψη openai έρευνα καλλιτεχνών δοκιμή σύνδεσης γραπτός απολογισμός μίξης ασκήσεις tempo δομή ένταση lufs ποιότητα αρχείου παρόμοιος ήχος οικογένειες ήχου κυματομορφές λίστας fingerprints μεταφορά πλήρης συλλογή άλλη συσκευή ανταλλαγή",
   },
   {
     id: "metadata",
@@ -59,7 +53,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "system",
     label: "Σύστημα",
-    keywords: "backup αντίγραφο αντίγραφα ασφαλείας κρατιούνται επαναφορά επαναφέρω ημέρες μέρες χώρος json εξαγωγή metadata μεταφορά άλλη συσκευή ανταλλαγή διαδρομές output φάκελος εξαγωγών εγγραφών αλλαγή φακέλου κατάσταση υγεία βάση δεδομένων τελευταία εργασία ffprobe fpcalc σχετικά έκδοση ιστορικό εκδόσεων άδεια συντελεστές αρχείο καταγραφής logs now playing stream streaming obs τίτλος track που παίζει σφάλμα αναφορά προβλήματος εργαλεία δοκιμών developer προγραμματιστή ακουστικά έξοδος mixtrack διαγνωστικό osc udp θύρα οπτικά φωτισμός resolume touchdesigner",
+    keywords: "backup αντίγραφο αντίγραφα ασφαλείας κρατιούνται επαναφορά επαναφέρω ημέρες μέρες χώρος json εξαγωγή metadata διαδρομές output φάκελος εξαγωγών εγγραφών αλλαγή φακέλου βάση δεδομένων now playing stream streaming obs τίτλος track που παίζει εργαλεία δοκιμών developer προγραμματιστή ακουστικά έξοδος mixtrack διαγνωστικό osc udp θύρα οπτικά φωτισμός resolume touchdesigner",
   },
 ];
 
@@ -72,6 +66,8 @@ export interface SettingsAnchor {
   section: SettingsSectionId;
   /** The group's heading, as the window shows it. */
   label: string;
+  /** A card that opens at a press (components/settings/SettingsTile.tsx): landing on it opens it. */
+  fold?: boolean;
 }
 
 export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
@@ -82,24 +78,25 @@ export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
   { id: "recording", section: "audio", label: "Εγγραφή" },
   { id: "folders", section: "library", label: "Φάκελοι μουσικής" },
   { id: "scan", section: "library", label: "Σάρωση" },
+  { id: "bpm-key", section: "library", label: "Ανάλυση αρχείων ήχου" },
+  { id: "djay", section: "library", label: "Εισαγωγή από djay Pro", fold: true },
+  { id: "traktor", section: "library", label: "Εισαγωγή από Traktor", fold: true },
+  { id: "llm", section: "library", label: "Μοντέλο AI", fold: true },
+  { id: "mirror", section: "library", label: "Αντίγραφο μουσικής", fold: true },
   { id: "removal", section: "library", label: "Αφαίρεση από τη συλλογή" },
-  { id: "mirror", section: "library", label: "Αντίγραφο μουσικής" },
-  { id: "djay", section: "analysis", label: "Εισαγωγή από djay · beatgrid και key" },
-  { id: "traktor", section: "analysis", label: "Εισαγωγή από Traktor · key" },
-  { id: "llm", section: "analysis", label: "Μοντέλο AI" },
+  { id: "exchange", section: "library", label: "Μεταφορά πλήρους συλλογής" },
   { id: "names", section: "metadata", label: "Καθαρά ονόματα" },
   { id: "vocabularies", section: "metadata", label: "Λεξιλόγια" },
   { id: "old-fields", section: "metadata", label: "Παλιά πεδία" },
   { id: "backup", section: "system", label: "Αντίγραφα ασφαλείας" },
-  { id: "status", section: "system", label: "Κατάσταση" },
-  { id: "updates", section: "system", label: "Ενημερώσεις" },
+  { id: "status", section: "general", label: "Τελευταία εργασία" },
+  { id: "updates", section: "general", label: "Ενημερώσεις" },
   { id: "now-playing", section: "system", label: "Now playing για streams" },
   { id: "osc-out", section: "system", label: "Έξοδος OSC" },
   { id: "test-tools", section: "system", label: "Εργαλεία δοκιμών" },
   { id: "deck-cues", section: "decks", label: "Cues και βαθμολογία" },
   { id: "deck-mixer", section: "decks", label: "Mixer" },
   { id: "deck-play", section: "decks", label: "Αναπαραγωγή" },
-  { id: "bpm-key", section: "analysis", label: "BPM & Key" },
 ];
 
 /** The DOM id of a group, for links and scrolling. */
@@ -118,6 +115,7 @@ export function settingsJobId(target: string | null): number | undefined {
 export function resolveSettingsTarget(requested: string | null): { section: SettingsSectionId | null; anchor: string | null } {
   if (!requested) return { section: null, anchor: null };
   if (settingsJobId(requested) !== undefined) requested = "status";
+  if (requested === "analysis") requested = "bpm-key";  // a section of its own until 2026-12-22, now a group of «Συλλογή»
   const section = SETTINGS_SECTIONS.find(item => item.id === requested);
   if (section) return { section: section.id, anchor: null };
   const anchor = SETTINGS_ANCHORS.find(item => item.id === requested);
@@ -146,9 +144,11 @@ export function matchSettingsSections<T extends SettingsSection>(sections: reado
     const groups = SETTINGS_ANCHORS.filter(anchor => anchor.section === section.id).map(anchor => anchor.label).join(" ");
     return hasEvery(`${section.label} ${groups} ${section.keywords}`, terms);
   });
-  // A section the query names comes first: «ανάλυση» opens «Ανάλυση», not a section that only holds such a setting.
-  const named = hits.filter(section => hasEvery(section.label, terms));
-  return [...named, ...hits.filter(section => !named.includes(section))];
+  // A section the query names comes first, then one with a group it names: «ήχος» opens «Ήχος» and «ανάλυση» opens
+  // «Συλλογή» (its «Ανάλυση αρχείων ήχου»), not a section that only holds such a setting.
+  const rank = (section: T) => hasEvery(section.label, terms) ? 0
+    : SETTINGS_ANCHORS.some(anchor => anchor.section === section.id && hasEvery(anchor.label, terms)) ? 1 : 2;
+  return hits.map(section => ({ section, rank: rank(section) })).sort((a, b) => a.rank - b.rank).map(hit => hit.section);
 }
 
 /** The group of `section` whose heading holds every word of the query, for search to scroll to; null when none does. */

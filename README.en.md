@@ -74,7 +74,7 @@ There is no version for Linux or for Intel Macs. The screen needs at least 1920 
 
 The app updates itself. About ten seconds after each start, and then once a day, it asks GitHub whether a newer version exists. It downloads it and installs it when you close CrateMind, and your collection and settings are not touched. On the Mac it updates once you have moved it to Applications, not while you run it from the DMG.
 
-The «Αυτόματος έλεγχος για ενημερώσεις» (Automatically check for updates) and «Αυτόματη λήψη ενημερώσεων» (Automatically download updates) switches are in Settings › «Σύστημα» (System) › «Ενημερώσεις» (Updates). All the details: [Desktop and web](docs/FEATURES.en.md#desktop-and-web).
+The «Αυτόματος έλεγχος για ενημερώσεις» (Automatically check for updates) and «Αυτόματη λήψη ενημερώσεων» (Automatically download updates) switches are in Settings › «Γενικά» (General) › «Ενημερώσεις» (Updates). All the details: [Desktop and web](docs/FEATURES.en.md#desktop-and-web).
 
 ## The first ten minutes
 
@@ -138,7 +138,7 @@ The app's terms in plain Greek: «Λεξικό όρων» (Glossary), inside the
 ## Help
 
 - **Something does not work?** Open an [issue on GitHub](https://github.com/silver-gr/CrateMind/issues/new/choose) with the “Problem (English)” template. Write the version (in «Σχετικά με το CrateMind» (About CrateMind)), your system and what happened.
-- **The log files help a lot:** Settings › «Σύστημα» (System) › «Άνοιγμα φακέλου logs» (Open logs folder). Look through them before you attach them, because they may contain paths of your files.
+- **The log files help a lot:** Settings › «Γενικά» (General) › «Άνοιγμα φακέλου logs» (Open logs folder). Look through them before you attach them, because they may contain paths of your files.
 - **A security problem?** Do not open a public issue: see [`SECURITY.en.md`](SECURITY.en.md).
 - **Privacy.** The app checks GitHub for updates. If you configure an AI provider, you can request artist research or separately approve a written mix debrief. See [what leaves your computer and when](docs/PRIVACY.en.md).
 

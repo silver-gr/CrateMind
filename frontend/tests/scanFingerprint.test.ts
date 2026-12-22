@@ -18,10 +18,15 @@ describe("«Fingerprint στα νέα tracks»", () => {
     expect(source("lib/prefs.ts")).toContain("...DEFAULT_PREFS, ...stored,");
   });
 
-  test("is a switch in Settings › «Σάρωση» with one help line, and every scan start sends it", () => {
+  test("is a switch in Settings › «Σάρωση», off and locked while fpcalc is missing, and every scan start sends it", () => {
     const settings = source("pages/Settings.tsx");
     expect(settings).toContain('label="Fingerprint στα νέα tracks"');
-    expect(settings).toContain('help="Βρίσκει νωρίτερα διπλότυπα και μετακινημένα αρχεία από τον ήχο τους. Η πρώτη σάρωση κρατά περισσότερο."');
+    expect(settings).toContain('noFpcalc ? FPCALC_MISSING() : "Βρίσκει διπλότυπα και μετακινημένα αρχεία από τον ήχο τους. Η πρώτη σάρωση κρατά περισσότερο."');
+    expect(settings).toContain("checked={scanFingerprint && !noFpcalc}");
+    // A tool that is there says nothing (the owner, 2026-12-22).
+    expect(settings).not.toContain("βρέθηκε\"");
+    expect(settings).toContain("{noFpcalc && <SmartChip");
+    expect(settings).toContain("disabled={busy || noFpcalc || settings === null}");
     expect(settings).toContain("fingerprintNew: scanFingerprint,");
     expect(source("lib/jobRun.ts")).toContain('fingerprintNew: getPref("scanFingerprint")');
     expect(source("lib/firstRun.ts")).toContain('fingerprintNew: getPref("scanFingerprint")');

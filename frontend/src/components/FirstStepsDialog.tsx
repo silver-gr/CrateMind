@@ -120,7 +120,7 @@ export function FirstStepsBody({ guide }: { guide: FirstStepsGuide }) {
 
 /**
  * «Πρώτα βήματα»: the guide of docs/FIRST_STEPS.md in a window over whatever page is showing. Mounted once in AppShell
- * beside the About window and opened only through `openFirstSteps` (the command palette, Settings › «Σύστημα», the
+ * beside the About window and opened only through `openFirstSteps` (the command palette, Settings › «Γενικά», the
  * first-run step and the macOS menu «Βοήθεια»), so opening and closing it navigates nowhere. The glossary opens over the guide.
  * Radix mounts the guide body while it is open.
  */

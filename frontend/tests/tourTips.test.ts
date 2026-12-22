@@ -179,7 +179,8 @@ describe("targets", () => {
     for (const [id, target] of settingsTargets) {
       expect(resolveSettingsTarget(target.target).section, `${id}: ${target.target}`).not.toBeNull();
       if (SETTINGS_ANCHORS.some(anchor => anchor.id === target.target)) {
-        expect(inSource(`anchorDomId("${target.target}")`), `${id}: anchorDomId("${target.target}")`).toBe(true);
+        // A card's group is written as its heading's id, a small card's (settings/SettingsTile.tsx) as its own `id`.
+        expect(inSource(`anchorDomId("${target.target}")`) || inSource(`id="${target.target}" icon=`), `${id}: ${target.target}`).toBe(true);
       }
     }
   });
@@ -276,7 +277,7 @@ describe("Settings", () => {
   const settings = read("pages/Settings.tsx");
 
   test("the four new groups are marked on their cards", () => {
-    for (const [id, title] of [["deck-cues", "Cues και βαθμολογία"], ["deck-mixer", "Mixer"], ["deck-play", "Αναπαραγωγή"], ["bpm-key", "BPM & Key"]]) {
+    for (const [id, title] of [["deck-cues", "Cues και βαθμολογία"], ["deck-mixer", "Mixer"], ["deck-play", "Αναπαραγωγή"], ["bpm-key", "Ανάλυση αρχείων ήχου"]]) {
       expect(settings).toContain(`<SettingsCard id={anchorDomId("${id}")} title="${title}"`);
       expect(SETTINGS_ANCHORS.find(anchor => anchor.id === id)?.label).toBe(title);
     }

@@ -3,10 +3,12 @@ import { toast } from "sonner";
 import { api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { ANALYSIS_FINISHED } from "../lib/bpmUpdates";
-import { Download, Loader2 } from "../lib/icons";
+import { Download, KeyRound, Loader2 } from "../lib/icons";
 import type { TraktorImportReport, TraktorImportStatus } from "../lib/types";
 import { COUNT_NUMBER, CountCell } from "./ui/CountText";
 import SpecularButton from "./ui/SpecularButton";
+import { SettingsCard } from "./settings/SettingRow";
+import { SettingsFold } from "./settings/SettingsTile";
 
 /** The toast's Greek counts of one import: each number bold and coloured, amber on what Traktor could not give. */
 export function TraktorImportSummary({ report }: { report: TraktorImportReport }) {
@@ -41,7 +43,10 @@ const COUNTS: [keyof TraktorImportReport, string][] = [
   ["no_entry", "Δεν είναι στη συλλογή του Traktor"],
 ];
 
-/** «Εισαγωγή από Traktor · key»: reads Traktor's keys from a private copy of its collection (tracks.key_traktor). */
+export const TRAKTOR_TITLE = "Εισαγωγή από Traktor";
+
+/** «Εισαγωγή από Traktor»: reads Traktor's keys from a private copy of its collection (tracks.key_traktor). A card with what
+ *  it does and the last import; a press opens the rest. */
 export function TraktorKeyCard({ busy }: { busy: boolean }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,10 +70,16 @@ export function TraktorKeyCard({ busy }: { busy: boolean }) {
   const report = status?.report ?? null;
 
   return (
-    <div className="px-4 py-1.5">
+    <SettingsFold id="traktor" icon={KeyRound} title={TRAKTOR_TITLE}
+      text="Παίρνει το key όσων κομματιών έχει αναλύσει το Traktor. Βοηθά όπου οι αναλύσεις δεν συμφωνούν για το key."
+      state={report
+        ? <span><b className={COUNT_NUMBER}>{(status?.keys ?? 0).toLocaleString("el-GR")}</b> keys{status?.report_at ? ` · τελευταία εισαγωγή ${new Date(status.report_at).toLocaleDateString("el-GR")}` : ""}</span>
+        : status && "Δεν έχει γίνει ακόμη εισαγωγή."}>
+    <SettingsCard title={TRAKTOR_TITLE} description="Διαβάζει μόνο τη συλλογή του Traktor και δεν γράφει ποτέ σε αυτήν· φέρνει το key όσων κομματιών έχει ήδη αναλύσει το Traktor.">
+    <div className="px-4">
       {report && <div className="mb-3 break-all font-mono text-2xs text-cm-faint">{report.collection}</div>}
       <div className={cn("mb-3 flex flex-wrap items-center justify-end gap-2 border-b border-cm-border pb-3", report && "border-t pt-3")}>
-        <SpecularButton size="sm" disabled={busy || pending} onClick={run}>
+        <SpecularButton size="sm" className="w-[128px]" disabled={busy || pending} onClick={run}>
           {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download aria-hidden="true" className="h-3 w-3" />}Εισαγωγή key
         </SpecularButton>
       </div>
@@ -83,13 +94,15 @@ export function TraktorKeyCard({ busy }: { busy: boolean }) {
               </div>
             ))}
           </div>
-          <p className="mt-2 mb-3 text-2xs text-cm-faint">
+          <p className="mt-2 text-2xs text-cm-faint">
             {status?.report_at ? new Date(status.report_at).toLocaleString("el-GR") : ""} · tracks με key από Traktor: {(status?.keys ?? 0).toLocaleString("el-GR")}
           </p>
         </>
       ) : status && (
-        <p className="mb-3 text-xs text-cm-faint">Δεν έχει γίνει ακόμη εισαγωγή από Traktor.</p>
+        <p className="text-xs text-cm-faint">Δεν έχει γίνει ακόμη εισαγωγή από Traktor.</p>
       )}
     </div>
+    </SettingsCard>
+    </SettingsFold>
   );
 }

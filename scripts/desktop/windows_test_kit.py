@@ -42,7 +42,7 @@ with a marker file (ci-test-kit.txt). It is a test, never a release.
      $env:CRATEMIND_UPDATE_TEST_DIR = "C:\\cm-feed"
      & "$env:LOCALAPPDATA\\CrateMind.Preview\\current\\CrateMindPreview.exe"
 
-5. About ten seconds later (or at once with Settings > «Σύστημα» > «Ενημερώσεις» >
+5. About ten seconds later (or at once with Settings > «Γενικά» > «Ενημερώσεις» >
    «Έλεγχος τώρα») the title bar shows «v… διαθέσιμη · αναβάθμιση;». With
    «Αυτόματη λήψη ενημερώσεων» on, it shows «λήψη» (the local feed reports 50% and
    100%), then the available label again. Turn the switch off before the check to

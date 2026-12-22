@@ -31,7 +31,7 @@ export function ReanalyzeButton({ disabled, onConfirm }: { disabled: boolean; on
   const tracks = count === null ? "σε όλα τα κομμάτια" : count === 1 ? "στο 1 κομμάτι" : `σε όλα τα ${count.toLocaleString("el-GR")} κομμάτια`;
   return (
     <>
-      <Button onClick={openDialog} disabled={disabled} variant="outline" size="sm">
+      <Button onClick={openDialog} disabled={disabled} variant="outline" size="sm" className="w-[132px]">
         <RefreshCw className="h-3.5 w-3.5" />
         Επανανάλυση
       </Button>

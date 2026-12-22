@@ -19,6 +19,28 @@
   .cm-settings-search { display: none; }
 }
 
+/* Two groups of the Settings window side by side, one under the other in a window without the room. The first column is
+   rounded and the second takes the rest, so both stand on whole pixels at an odd width too (whole-pixels.md). Two cards
+   with a heading share their three rows (heading, line under it, box), so the boxes start on one line and end on one. */
+.cm-settings-pair {
+  --pair-gap: 20px;
+  display: grid;
+  gap: var(--pair-gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+.cm-settings-tiles { --pair-gap: 12px; }
+@container settings-page (min-width: 820px) {
+  .cm-settings-pair { grid-template-columns: round(down, calc((100% - var(--pair-gap)) / 2), 1px) minmax(0, 1fr); }
+  .cm-settings-pair:not(.cm-settings-tiles) { row-gap: 0; }
+  .cm-settings-pair > [data-settings-card] { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
+  .cm-settings-pair > [data-settings-card] > :last-child > :last-child { margin-top: auto; }
+  /* What a card opens goes under both, across them. */
+  .cm-settings-pair > [data-settings-fold] { grid-column: 1 / -1; order: 1; }
+  /* A card without a neighbour (the web app has no «Αντίγραφο μουσικής») takes the row. */
+  .cm-settings-pair > :only-child,
+  .cm-settings-pair > [data-settings-tile]:first-child:nth-last-child(2):has(+ [data-settings-fold]) { grid-column: 1 / -1; }
+}
+
 /* A section change fades the new content in, opacity only and short: the toolbar is pressed often, and the arrow keys
    walk it. Nothing under reduced motion, the OS setting or the app's own. */
 @keyframes cm-settings-in {

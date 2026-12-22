@@ -84,7 +84,7 @@ export function qualityNumbers(track: Pick<Track, "quality_cutoff_hz" | "quality
 /** The pill's tooltip: the numbers, then what the verdict means. «Δεν έχει ελεγχθεί ακόμη» before a measurement. */
 export function qualityTitle(track: Pick<Track, "quality" | "quality_cutoff_hz" | "quality_clips" | "quality_errors" | "codec" | "extension" | "quality_kbps" | "bitrate">): string {
   const verdict = qualityVerdict(track);
-  if (!verdict) return "Δεν έχει ελεγχθεί ακόμη: η ανάλυση «BPM & Key» το μετρά.";
+  if (!verdict) return "Δεν έχει ελεγχθεί ακόμη: το μετρά η «Ανάλυση · μόνο νέα».";
   const numbers = qualityNumbers(track);
   return numbers ? `${numbers}. ${QUALITY_MEANING[verdict]}` : QUALITY_MEANING[verdict];
 }

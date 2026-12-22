@@ -651,9 +651,12 @@ def scan(
     # mark missing: rows under the scanned roots not seen this pass
     if not stats.get("stopped"):
         safe_roots = complete
+        gone_before = set(session.exec(select(Track.id).where(Track.missing.is_(True))).all())
         stats["missing"] += _mark_missing(session, safe_roots, seen_paths, warnings,
                                           set(stats["added_track_ids"]), allow_mass_missing, skipped)
         stats["merged_moved"] = _merge_moved(session)
+        # What this scan marked and is still gone: a moved file's old row counts in `missing` until it is merged.
+        stats["left_missing"] = len(set(session.exec(select(Track.id).where(Track.missing.is_(True))).all()) - gone_before)
 
     if job is not None:
         _record_progress(session, job, stats["scanned"])

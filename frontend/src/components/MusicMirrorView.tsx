@@ -6,7 +6,6 @@ import {
   COPY_NOW,
   DEST_HELP,
   DEST_LABEL,
-  DEST_NONE,
   destinationAway,
   failureLine,
   folderLines,
@@ -15,6 +14,7 @@ import {
   LAST_COPY,
   LAST_VERIFY,
   MIRROR_DESCRIPTION,
+  MIRROR_SHORT,
   MIRROR_TITLE,
   NO_FOLDERS,
   ONLY_IN_COPY,
@@ -26,13 +26,18 @@ import {
   recordMark,
   recordNotes,
   RUN_LABEL,
+  statusText,
   STOP,
   VERIFY,
   type MirrorRecord,
   type MusicMirror,
 } from "../lib/musicMirror";
-import { anchorDomId } from "../lib/settingsSections";
+import type { ReactNode } from "react";
+import { backupDate } from "../lib/backups";
+import { cn } from "../lib/cn";
+import { HardDrive } from "../lib/icons";
 import { SettingRow, SettingsCard } from "./settings/SettingRow";
+import { SettingsFold, SettingsTile } from "./settings/SettingsTile";
 import { Button } from "./ui/button";
 import { CountText } from "./ui/CountText";
 import { StatusMark } from "./ui/StatusMark";
@@ -64,7 +69,13 @@ function Last({ label, record }: { label: string; record: MirrorRecord }) {
   );
 }
 
-/** The card as drawn, from its state alone (tests render it). */
+/** What the closed card says of the last or the running copy: its mark and one text beside it. */
+function CardLine({ mark, children }: { mark: ReactNode; children: ReactNode }) {
+  return <span className="flex min-w-0 items-start gap-2"><span className="mt-[3px] flex shrink-0">{mark}</span><span className="min-w-0">{children}</span></span>;
+}
+
+/** The card as drawn, from its state alone (tests render it): without a folder it only offers the choice of one; with
+ *  one, a press opens the rest. */
 export function MusicMirrorView({ state, busy, error, onChoose, onCopy, onVerify, onStop }: {
   state: MusicMirror | null;
   busy: boolean;
@@ -78,22 +89,37 @@ export function MusicMirrorView({ state, busy, error, onChoose, onCopy, onVerify
   const away = destinationAway(state);
   const ready = !!state?.destination?.available && state.folders.length > 0;
   const locked = busy || state === null || run !== null;
+  if (!state?.destination) {
+    return (
+      <SettingsTile id="mirror" icon={HardDrive} title={MIRROR_TITLE} text={MIRROR_SHORT} foot={<>
+        {error && <span role="alert" className="text-cm-rose">{error}</span>}
+        <Button variant="outline" size="sm" className={cn("ml-auto w-[152px]", !state && "invisible")} disabled={locked} onClick={onChoose}>{CHOOSE}</Button>
+      </>} />
+    );
+  }
+  const last = state.last_copy;
   return (
-    <SettingsCard id={anchorDomId("mirror")} title={MIRROR_TITLE} description={MIRROR_DESCRIPTION}>
+    <SettingsFold id="mirror" icon={HardDrive} title={MIRROR_TITLE} text={MIRROR_SHORT} state={
+      run ? <CardLine mark={<StatusMark status="running" progress={progressShare(run)} srText="" />}>{progressText(run)}</CardLine>
+        : away ? <span className="text-cm-amber">{away}</span>
+        : last ? <CardLine mark={<StatusMark status={recordMark(last)} srText="" />}>
+            {LAST_COPY}: {backupDate(last.finished_at)}{recordMark(last) === "done" ? "" : ` · ${statusText(last)}`}
+          </CardLine>
+        : <span className="min-w-0 truncate">{state.destination.path}</span>
+    }>
+    <SettingsCard title={MIRROR_TITLE} description={MIRROR_DESCRIPTION}>
       <SettingRow label={DEST_LABEL} help={<>
-        {state?.destination
-          ? <span className="block font-mono text-xs break-all text-cm-text">{state.destination.path}</span>
-          : <span className="block">{DEST_NONE}</span>}
+        <span className="block font-mono text-xs break-all text-cm-text">{state.destination.path}</span>
         <span className="block">{DEST_HELP}</span>
         {away && <span role="alert" className="mt-1 block text-cm-amber">{away}</span>}
         {error && <span role="alert" className="mt-1 block text-cm-rose">{error}</span>}
       </>}>
-        <Button variant="outline" size="sm" disabled={locked} onClick={onChoose}>{state?.destination ? CHANGE : CHOOSE}</Button>
+        <Button variant="outline" size="sm" disabled={locked} onClick={onChoose}>{CHANGE}</Button>
       </SettingRow>
       <SettingRow label={FOLDERS_LABEL} help={<>
-        {state && state.folders.length === 0 && <span className="block">{NO_FOLDERS}</span>}
-        {state && folderLines(state).map(line => <span key={line} className="block font-mono text-xs break-all">{line}</span>)}
-        {state && state.away.length > 0 && (
+        {state.folders.length === 0 && <span className="block">{NO_FOLDERS}</span>}
+        {folderLines(state).map(line => <span key={line} className="block font-mono text-xs break-all">{line}</span>)}
+        {state.away.length > 0 && (
           <span className="mt-1 block text-cm-amber">Δεν είναι συνδεδεμένοι τώρα: {state.away.join(", ")}.</span>
         )}
       </>} />
@@ -110,8 +136,9 @@ export function MusicMirrorView({ state, busy, error, onChoose, onCopy, onVerify
               <Button size="sm" disabled={locked || !ready} onClick={onCopy}>{COPY_NOW}</Button>
             </>}
       </SettingRow>
-      {state?.last_copy && <Last label={LAST_COPY} record={state.last_copy} />}
-      {state?.last_verify && <Last label={LAST_VERIFY} record={state.last_verify} />}
+      {last && <Last label={LAST_COPY} record={last} />}
+      {state.last_verify && <Last label={LAST_VERIFY} record={state.last_verify} />}
     </SettingsCard>
+    </SettingsFold>
   );
 }

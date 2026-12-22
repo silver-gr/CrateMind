@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { toast } from "sonner";
-import { AnalysisOutcome, PartPicker } from "../src/components/AnalysisDialog";
+import { PartPicker } from "../src/components/AnalysisDialog";
+import { AnalysisOutcome } from "../src/components/AnalysisOutcome";
 import {
   canWait, defaultTicks, didNothing, outcomeTitle, PARTS, resultRows, timeText, totalSeconds, waitingIn, type AnalysisResult, type PartId, type PartWaiting,
 } from "../src/lib/analysisParts";
@@ -146,6 +147,17 @@ describe("when it opens", () => {
     noteWindowOpen("settings", false);
     surfaces(1);          // another window
     expect(busyNow()).toBe(true);
+  });
+  test("the empty search of «Ρυθμίσεις», where the focus starts, is not typing; words in it are", () => {
+    const search = (value: string) => ({ tagName: "INPUT", getAttribute: () => "search", isContentEditable: false, value, closest: (selector: string) => (selector === ".cm-settings-search" ? {} : null) });
+    noteWindowOpen("settings", true);
+    surfaces(1, search(""));
+    expect(busyNow()).toBe(false);
+    surfaces(1, search("bpm"));
+    expect(busyNow()).toBe(true);
+    surfaces(1, { ...search(""), closest: () => null });   // an empty field elsewhere: a name about to be typed
+    expect(busyNow()).toBe(true);
+    expect(readFileSync(new URL("../src/pages/Settings.tsx", import.meta.url), "utf8")).toContain('className="cm-settings-search ');
   });
   const during: [string, () => void][] = [
     ["a deck plays", () => noteDeckPlaying("B", true)],

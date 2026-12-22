@@ -340,7 +340,7 @@ const API_ERROR_LABELS: Record<string, string> = {
     "Η απόφαση άλλαξε στο μεταξύ. Πάτησε «Ανανέωση σύγκρισης» και δοκίμασε ξανά",
   "new finding is not ready.": "Το νέο εύρημα δεν είναι έτοιμο ακόμα",
   "enter a substyle.": "Γράψε ένα substyle",
-  "configure llm1 before enriching artists.": "Ρύθμισε πρώτα το μοντέλο στις Ρυθμίσεις › Ανάλυση › «Μοντέλο AI»",
+  "configure llm1 before enriching artists.": "Ρύθμισε πρώτα το μοντέλο στις Ρυθμίσεις › Συλλογή › «Μοντέλο AI»",
   "no library roots configured. set cratemind_library_roots.": "Δεν έχει οριστεί φάκελος μουσικής",
   "fpcalc/chromaprint not found on path.": "Δεν βρέθηκε το fpcalc (Chromaprint), που χρειάζεται για τα fingerprints",
 };

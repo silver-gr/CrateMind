@@ -61,16 +61,18 @@ export function timeText(seconds: number, rough = false): string {
 }
 
 /** One line of the result: a part that had work, or that still has. */
-export type ResultRow = { part: PartId; name: string; done: number | null; failed: number; waiting: number | null; seconds: number | null };
+export type ResultRow = { part: PartId | "fingerprints"; name: string; done: number | null; failed: number; waiting: number | null; seconds: number | null };
 
-/** `waiting`: what waits now, null while it is not known. */
-export function resultRows(result: AnalysisResult, waiting: readonly PartWaiting[] | null): ResultRow[] {
-  return PARTS.flatMap(({ id, name }) => {
+/** `waiting`: what waits now, null while it is not known. A scan's fingerprints are its last row. */
+export function resultRows(result: AnalysisResult & { fingerprints?: Omit<PartResult, "part"> | null }, waiting: readonly PartWaiting[] | null): ResultRow[] {
+  const rows = PARTS.flatMap(({ id, name }): ResultRow[] => {
     const ran = result.parts.find(row => row.part === id && (row.asked > 0 || (id === "sound" && result.families > 0)));
     const left = waiting?.find(row => row.part === id)?.waiting ?? null;
     if (!ran && !left) return [];
     return [{ part: id, name, done: ran?.done ?? null, failed: ran?.failed ?? 0, waiting: left, seconds: ran?.seconds ?? null }];
   });
+  const prints = result.fingerprints;
+  return prints ? [...rows, { part: "fingerprints", name: "Fingerprints", done: prints.done, failed: prints.failed, waiting: null, seconds: prints.seconds }] : rows;
 }
 
 /** The title and whether it is good news: a run that only failed did not go well. */

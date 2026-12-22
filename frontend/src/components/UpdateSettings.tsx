@@ -1,4 +1,4 @@
-// Settings › «Σύστημα» › «Ενημερώσεις», desktop app only.
+// Settings › «Γενικά» › «Ενημερώσεις», desktop app only.
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {

@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { canApplyExchange, type ExchangePreview } from "../lib/libraryExchange";
 import { stopMediaPlayback } from "../lib/desktopRuntime";
 import { preferenceStorage } from "../lib/preferenceStorage";
 import { usePlayer } from "../lib/player";
+import { ArrowLeftRight } from "../lib/icons";
 import { Button } from "./ui/button";
-import { SettingsCard } from "./settings/SettingRow";
+import { SettingsTile } from "./settings/SettingsTile";
 
 const statuses = { ready: "Έτοιμο για εισαγωγή", replay: "Το στιγμιότυπο έχει ήδη εφαρμοστεί",
   stale: "Παλαιότερο στιγμιότυπο", conflict: "Υπάρχουν διαφορετικές αλλαγές στις δύο συλλογές" };
@@ -18,6 +19,7 @@ export function LibraryExchangeSettings({ desktop }: { desktop: boolean }) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const { clear } = usePlayer();
+  const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!preview) return;
@@ -56,22 +58,22 @@ export function LibraryExchangeSettings({ desktop }: { desktop: boolean }) {
     } finally { setBusy(false); }
   }
 
-  // A group of the Settings window (Settings › «Σύστημα»).
-  return <SettingsCard
-    title="Μεταφορά πλήρους συλλογής"
-    description="Συνέχισε σε άλλη συσκευή με τις ίδιες λίστες, σημειώσεις, cues και αποφάσεις. Μετέφερε το αρχείο ανταλλαγής πριν δουλέψεις στην άλλη συλλογή. Τα αρχεία ήχου και οι ρυθμίσεις συσκευής μεταφέρονται χωριστά."
-  ><div className="space-y-3 px-4 py-1.5">
-    <div className="flex flex-wrap items-center gap-3">
-      <Button variant="outline" size="sm" disabled={busy || applying} onClick={() => void exportLibrary()}>Εξαγωγή για άλλη συσκευή</Button>
-      <label className="text-sm text-cm-text">
-        <span className="mr-2">Έλεγχος αρχείου ανταλλαγής</span>
-        <input type="file" accept=".cmexchange" disabled={busy || applying} className="max-w-full text-xs" onChange={event => {
-          const file = event.currentTarget.files?.[0];
-          if (file) void inspect(file);
-          event.currentTarget.value = "";
-        }} />
-      </label>
-    </div>
+  // A card of Settings › «Συλλογή»; the file that was read opens under the row, across both columns.
+  return <><SettingsTile id="exchange" icon={ArrowLeftRight} title="Μεταφορά πλήρους συλλογής"
+    text={<>
+      <p>Συνέχισε σε άλλη συσκευή με τις ίδιες λίστες, σημειώσεις, cues και αποφάσεις. Τα αρχεία ήχου και οι ρυθμίσεις συσκευής μεταφέρονται χωριστά.</p>
+      <p className="mt-1.5">Μετέφερε το αρχείο ανταλλαγής πριν δουλέψεις στην άλλη συλλογή.</p>
+    </>}
+    foot={<span className="ml-auto flex flex-wrap items-center justify-end gap-2">
+      <input ref={fileInput} type="file" accept=".cmexchange" hidden disabled={busy || applying} onChange={event => {
+        const file = event.currentTarget.files?.[0];
+        if (file) void inspect(file);
+        event.currentTarget.value = "";
+      }} />
+      <Button variant="outline" size="sm" className="w-[232px]" disabled={busy || applying} onClick={() => fileInput.current?.click()}>Έλεγχος αρχείου ανταλλαγής…</Button>
+      <Button variant="outline" size="sm" className="w-[204px]" disabled={busy || applying} onClick={() => void exportLibrary()}>Εξαγωγή για άλλη συσκευή</Button>
+    </span>} />
+  {(busy || applying || error || message || preview) && <div data-settings-fold="exchange" className="min-w-0 space-y-3">
     {busy && <p role="status" className="text-sm text-cm-muted">Έλεγχος και ασφαλής προετοιμασία της συλλογής…</p>}
     {error && <p role="alert" className="text-sm text-cm-rose">{error}</p>}
     {message && <p role="status" className="break-all text-sm text-cm-cyan">{message}</p>}
@@ -107,5 +109,5 @@ export function LibraryExchangeSettings({ desktop }: { desktop: boolean }) {
       <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setPreview(null); setConfirmed(false); }}>Ακύρωση εισαγωγής</Button>
       <p className="text-xs text-cm-muted">Η προεπισκόπηση ισχύει για δέκα λεπτά. Αν αλλάξει η συλλογή, έλεγξε ξανά το αρχείο.</p>
     </div>}
-  </div></SettingsCard>;
+  </div>}</>;
 }

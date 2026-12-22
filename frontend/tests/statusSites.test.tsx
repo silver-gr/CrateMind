@@ -46,7 +46,9 @@ describe("a job's mark", () => {
     const page = read("../src/pages/Settings.tsx");
     expect(page).toContain('<StatusMark {...jobMark(job)} srText="" label={percent ? `${status} · ${percent}` : status}');
     expect(page).toContain('const status = wasStopped(job) ? "Διακόπηκε" : jobStatusLabel(job.status);');
-    expect(page).toContain("<JobStatusRow job={job} latest />");
+    expect(page).toContain("<JobStatusRow job={job} />");
+    // The numbers of a run that has a result open again from here.
+    expect(page).toContain("{hasResult(job) && <Button");
     expect(page).not.toContain("jobTone");
   });
 });

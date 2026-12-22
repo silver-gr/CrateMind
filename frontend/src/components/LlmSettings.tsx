@@ -17,7 +17,9 @@ import {
   type LlmTestResult,
 } from "../lib/llmSettings";
 import { cn } from "../lib/cn";
+import { Cpu } from "../lib/icons";
 import { SettingRow, SettingsCard, SettingToggle } from "./settings/SettingRow";
+import { SettingsFold } from "./settings/SettingsTile";
 import { LoadingLine } from "./ui/LoadingLine";
 import { Button } from "@/components/ui/button";
 import { HoldButton } from "@/components/ui/HoldButton";
@@ -27,8 +29,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 /** What the stored key's «Διαγραφή» says on hover and after a quick tap. */
 export const KEY_DELETE_HINT = "Κράτα πατημένο για διαγραφή του κλειδιού";
 
-/** Settings › «Ανάλυση» › «Μοντέλο AI»: endpoint, model, effort and a write-only API key. */
-export function LlmSettings() {
+/** Settings › «Συλλογή» › «Μοντέλο AI»: a card with what it is for and whether one is set; a press opens the connection. */
+export function LlmFold() {
+  const [view, setView] = useState<LlmSettingsView | null>(null);
+  return (
+    <SettingsFold id="llm" icon={Cpu} title="Μοντέλο AI"
+      text="Συνδέει ένα μοντέλο AI της επιλογής σου για την έρευνα καλλιτεχνών και τον γραπτό απολογισμό μίξης. Τίποτα δεν στέλνεται αν δεν το ξεκινήσεις εσύ."
+      state={view && (view.configured ? <span>Σε χρήση: <b className="font-medium text-cm-text">{view.model}</b></span> : "Δεν έχει ρυθμιστεί.")}>
+      <LlmSettings onView={setView} />
+    </SettingsFold>
+  );
+}
+
+/** The connection: endpoint, model, effort and a write-only API key. `onView` hears every state the backend answers. */
+export function LlmSettings({ onView }: { onView?: (view: LlmSettingsView) => void }) {
   const [view, setView] = useState<LlmSettingsView | null>(null);
   const [form, setForm] = useState<LlmForm | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -46,6 +60,7 @@ export function LlmSettings() {
 
   function apply(next: LlmSettingsView) {
     setView(next);
+    onView?.(next);
     setForm(formFromView(next));
     setEditingKey(false);
   }

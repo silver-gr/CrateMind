@@ -26,7 +26,7 @@ export function SettingsCard({
   className?: string;
 }) {
   return (
-    <section id={id} className={cn("min-w-0 scroll-mt-3", className)}>
+    <section id={id} data-settings-card className={cn("min-w-0 scroll-mt-3", className)}>
       {(title || action) && (
         <div className="flex min-h-6 items-center justify-between gap-3 px-1 pb-1.5">
           {title && <h2 data-settings-heading className="min-w-0 text-ui leading-5 font-semibold text-cm-text transition-colors duration-500">{title}</h2>}
@@ -112,6 +112,7 @@ export function SettingToggle({
   ariaLabel,
   className,
   centered = false,
+  children,
 }: {
   label: ReactNode;
   help?: ReactNode;
@@ -122,6 +123,8 @@ export function SettingToggle({
   className?: string;
   /** The switch centred on the label and help together, not on the label's line (a row standing alone, as a window's foot). */
   centered?: boolean;
+  /** Controls at the row's right edge, beside the label and its help. */
+  children?: ReactNode;
 }) {
   const id = useId();
   const helpId = help ? `${id}-help` : undefined;
@@ -144,6 +147,7 @@ export function SettingToggle({
         </label>
         {help && <div id={helpId} className={cn("mt-0.5", HELP)}>{help}</div>}
       </div>
+      {children && <div className="ml-auto flex shrink-0 items-center gap-2 pl-3">{children}</div>}
     </div>
   );
 }

@@ -40,9 +40,11 @@ describe('settings sections', () => {
     for (const id of before) expect(resolveSettingsTarget(id).section, id).not.toBeNull();
     expect(resolveSettingsTarget('scan')).toEqual({ section: 'library', anchor: 'scan' });
     expect(resolveSettingsTarget('names')).toEqual({ section: 'metadata', anchor: 'names' });
-    expect(resolveSettingsTarget('llm')).toEqual({ section: 'analysis', anchor: 'llm' });
+    expect(resolveSettingsTarget('llm')).toEqual({ section: 'library', anchor: 'llm' });
     expect(resolveSettingsTarget('old-fields')).toEqual({ section: 'metadata', anchor: 'old-fields' });
-    expect(resolveSettingsTarget('analysis')).toEqual({ section: 'analysis', anchor: null });
+    // A section of its own until 2026-12-22, then a group of «Συλλογή».
+    expect(resolveSettingsTarget('analysis')).toEqual({ section: 'library', anchor: 'bpm-key' });
+    expect(resolveSettingsTarget('updates')).toEqual({ section: 'general', anchor: 'updates' });
     expect(resolveSettingsTarget('appearance')).toEqual({ section: 'appearance', anchor: null });
     expect(resolveSettingsTarget('nothing')).toEqual({ section: null, anchor: null });
     expect(resolveSettingsTarget(null)).toEqual({ section: null, anchor: null });
@@ -72,29 +74,35 @@ describe('settings sections', () => {
     expect(ids('ΚΥΜΑΤΟΜΟΡΦΕΣ')).toContain('appearance');
   });
 
-  test('finds the release history under System', () => {
-    expect(ids('ιστορικο εκδοσεων')).toEqual(['system']);
+  test('finds the release history, the updates and the last job in «Γενικά»', () => {
+    expect(ids('ιστορικο εκδοσεων')).toEqual(['general']);
+    for (const query of ['ενημερώσεις', 'τελευταία εργασία', 'logs']) expect(ids(query)[0], query).toBe('general');
   });
 
-  test('the guides are found in «Γενικά», the version and its history in System', () => {
+  test('a section with a group the query names comes before one that only holds such a setting', () => {
+    for (const query of ['ανάλυση', 'μεταφορά', 'σάρωση']) expect(ids(query)[0], query).toBe('library');
+    expect(ids('ήχος')[0]).toBe('audio');
+  });
+
+  test('the guides are found in «Γενικά», with the version and its history', () => {
     for (const query of ['πρώτα βήματα', 'λεξικό όρων', 'βοήθεια', 'συμβουλές', 'ξενάγηση', 'διαδραστικός οδηγός νέων χαρακτηριστικών']) {
       expect(ids(query), query).toContain('general');
       expect(ids(query), query).not.toContain('system');
     }
     // «Τι νέο» opens from the top bar's help menu and ⌘K, no longer from Settings (the owner, 2026-12-18).
     expect(ids('τι νέο')).toEqual([]);
-    for (const query of ['σχετικά', 'ιστορικό εκδόσεων']) expect(ids(query), query).toContain('system');
+    for (const query of ['σχετικά', 'ιστορικό εκδόσεων']) expect(ids(query), query).toContain('general');
   });
 
   test('every word must match', () => {
-    expect(ids('beatgrid djay')).toEqual(['analysis']);
+    expect(ids('beatgrid djay')).toEqual(['library']);
     expect(ids('beatgrid maximizer')).toEqual([]);
   });
 
   test('search scrolls to the group whose heading matches, within the chosen section', () => {
     expect(matchSettingsAnchor('library', 'σαρωση')?.id).toBe('scan');
-    expect(matchSettingsAnchor('analysis', 'Μοντέλο')?.id).toBe('llm');
-    expect(matchSettingsAnchor('library', 'μοντελο')).toBeNull();
+    expect(matchSettingsAnchor('library', 'Μοντέλο')?.id).toBe('llm');
+    expect(matchSettingsAnchor('system', 'μοντελο')).toBeNull();
     expect(matchSettingsAnchor('library', '  ')).toBeNull();
   });
 });

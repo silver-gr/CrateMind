@@ -28,15 +28,15 @@ The first read has two parts:
 - **Scan:** CrateMind finds the folder's audio files (MP3, FLAC, WAV, AIFF, M4A, OGG, Opus) and reads their tags (in an AIFF without an ID3 title or artist, the file's NAME and AUTH fields). This is the fast part.
 - **Analysis:** for each track it measures BPM, key, beatgrid, structure (where the bass comes in and where it stops) and loudness, and at the end it makes the fingerprint of the new tracks, so that duplicates and moved files are found sooner (you turn this off in Settings › «Συλλογή» › «Σάρωση» (Scan) › «Fingerprint στα νέα tracks» (Fingerprint new tracks)). On a large collection it takes hours; the scan screen gives an estimate.
 
-You don't have to wait: tracks appear in «Αρχεία» as the scan goes on, and you can already listen to them and rate them. Progress shows in the top bar. The scan is stopped from Settings › «Συλλογή» › «Σάρωση» (a click on the scan in the top bar takes you there), the analysis from Settings › «Ανάλυση» (Analysis). While you play with two decks, the analysis waits between tracks. Leave the drive with the music connected until it finishes.
+You don't have to wait: tracks appear in «Αρχεία» as the scan goes on, and you can already listen to them and rate them. Progress shows in the top bar. The scan is stopped from Settings › «Συλλογή» › «Σάρωση» (a click on the scan in the top bar takes you there), the analysis from Settings › «Συλλογή». While you play with two decks, the analysis waits between tracks. Leave the drive with the music connected until it finishes.
 
 Later on:
 
 - **New music:** in «Αρχεία», the last round button at the bottom right is «Σάρωση για νέα μουσική» (Scan for new music). It finds new, changed and moved files and analyses the new ones. «Έλεγχος αλλαγών» (Check for changes) in Settings › «Συλλογή» › «Σάρωση» does the same.
-- **Analysis left half-way:** Settings › «Ανάλυση» › «Ανάλυση · μόνο νέα» (Analysis · new only). It opens a window with what waits, split into parts with the time each needs. The parts the decks play without can wait.
+- **Analysis left half-way:** Settings › «Συλλογή» › «Ανάλυση · μόνο νέα» (Analysis · new only). It opens a window with what waits, split into parts with the time each needs. The parts the decks play without can wait.
 - **A subfolder you don't want in the collection** (e.g. downloads, samples): Settings › «Συλλογή», under the music folder, «Παράλειψη υποφακέλου…» (Skip subfolder…). The scan no longer goes in there. Whatever is already in the collection stays; it leaves through «Αφαίρεση από τη συλλογή» (Remove from collection).
 - **Wrong BPM:** right-click the track › «BPM» › «Μισό BPM (×½)» (Half BPM) or «Διπλό BPM (×2)» (Double BPM). For another value, press the pencil next to the BPM in the «Track» column (it shows when the pointer is over the BPM) and type the number. «Επαναφορά αυτόματου BPM» (Reset automatic BPM) turns it back.
-- **Key:** if the file has a key in its tags, that is what shows. Otherwise CrateMind shows its own, or the one that two of the analyses agree on: its own, KeyNet's (a small neural network that runs with the analysis), djay's and Traktor's, if you have imported theirs (Settings › «Ανάλυση»). A «?» next to the key means it is not certain. If the key is wrong, press the pencil next to it in the «Track» column (it shows when the pointer is over the key) and pick it on the wheel: your own key counts above all the others, and «Επαναφορά key» (Reset key) removes it.
+- **Key:** if the file has a key in its tags, that is what shows. Otherwise CrateMind shows its own, or the one that two of the analyses agree on: its own, KeyNet's (a small neural network that runs with the analysis), djay's and Traktor's, if you have imported theirs (Settings › «Συλλογή»). A «?» next to the key means it is not certain. If the key is wrong, press the pencil next to it in the «Track» column (it shows when the pointer is over the key) and pick it on the wheel: your own key counts above all the others, and «Επαναφορά key» (Reset key) removes it.
 
 ## 3. Files («Αρχεία»)
 
@@ -142,13 +142,13 @@ In «Ρυθμίσεις» › «Ήχος» › «Εγγραφή» (Settings › 
 
 Open «Απολογισμός μίξης» (Mix debrief) in «Ιστορικό» (History) for transitions, gaps and storage use. «Διαγραφή καταγραφής» (Delete log) leaves your play history and recordings intact. Manage detached logs under «Ρυθμίσεις» › «Ήχος» › «Καταγραφές χωρίς session» (Settings › Audio › Logs without a session).
 
-If you have configured a provider, you can enable «Γραπτός απολογισμός» (Written debrief) under Settings › «Ανάλυση» (Analysis) › «Μοντέλο AI» (AI model). In the mix debrief, click «Γραπτός απολογισμός» to see what the provider will receive. Click «Αποστολή στο μοντέλο» (Send to model) to request two or three exercises based on your measurements. The text is saved locally and deleted with the log.
+If you have configured a provider, you can enable «Γραπτός απολογισμός» (Written debrief) under Settings › «Συλλογή» › «Μοντέλο AI» (AI model). In the mix debrief, click «Γραπτός απολογισμός» to see what the provider will receive. Click «Αποστολή στο μοντέλο» (Send to model) to request two or three exercises based on your measurements. The text is saved locally and deleted with the log.
 
 ## 8. Backups
 
 - **Automatic:** every day you open the app, it keeps a copy of its collection (ratings, cues, sets, history), and always one before a database upgrade. It keeps the last three; you change that, from 1 to 7, in Settings › «Σύστημα» › «Αντίγραφα ασφαλείας» (Backups) › «Αντίγραφα ασφαλείας που κρατιούνται» (Backups kept). The change takes effect the next time you open the app.
 - **Restore:** Settings › «Σύστημα» › «Αντίγραφα ασφαλείας» lists the copies with their date and number of tracks. «Επαναφορά…» (Restore…) brings the collection back to how it was then. It first keeps a copy of the present one, then the app closes and reopens. It cannot be done while a scan, an analysis or a recording is running.
-- **On another computer:** «Μεταφορά πλήρους συλλογής» (Transfer full collection; Settings › «Σύστημα») makes a file that opens in another CrateMind installation. The audio files are moved separately.
+- **On another computer:** «Μεταφορά πλήρους συλλογής» (Transfer full collection; Settings › «Συλλογή», under «Ειδικά εργαλεία» (Special tools)) makes a file that opens in another CrateMind installation. The audio files are moved separately.
 - Local backups include mix logs. Restore can bring back missing logs, including deleted ones, and keeps current versions. Collection transfers and metadata exports exclude logs.
 - «Εξαγωγή metadata (JSON)» (Export metadata) **is not** a backup: it has no cues, downbeats, beatgrids or crates. Where available, «Εισαγωγή metadata από JSON» (Import metadata from JSON) is next to the export in Settings › «Σύστημα» (System) › «Αντίγραφα ασφαλείας».
 - **Your music is not inside the backups.** For the audio files you need your own copy, on another drive.
@@ -157,4 +157,4 @@ If you have configured a provider, you can enable «Γραπτός απολογ�
 
 - **A folder is missing** (a disconnected drive): its tracks stay in the collection and play again when you connect it. If a scan cannot find more than half the tracks of a folder that has 20 or more, it marks none of them as missing and warns you.
 - **Tracks that no longer exist:** Settings › «Συλλογή» › «Αφαίρεση από τη συλλογή». It removes only their records, after keeping a backup. The files are not touched.
-- **Anything else:** Settings › «Σύστημα» › «Άνοιγμα φακέλου logs» (Open logs folder), and an [issue on GitHub](https://github.com/silver-gr/CrateMind/issues/new/choose) with the “Problem (English)” template.
+- **Anything else:** Settings › «Γενικά» › «Άνοιγμα φακέλου logs» (Open logs folder), and an [issue on GitHub](https://github.com/silver-gr/CrateMind/issues/new/choose) with the “Problem (English)” template.

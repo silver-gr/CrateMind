@@ -5,12 +5,14 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { MusicMirrorView } from "../src/components/MusicMirrorView";
+import { FoldsContext } from "../src/components/settings/SettingsTile";
 import {
   CHANGE,
   CHOOSE,
   COPY_NOW,
   failureLine,
   folderLines,
+  MIRROR_SHORT,
   progressShare,
   progressText,
   REASON_TEXT,
@@ -45,8 +47,10 @@ const COPY: MirrorRecord = {
 
 function render(state: MusicMirror | null, extra: Partial<Parameters<typeof MusicMirrorView>[0]> = {}): string {
   return renderToString(
-    <MusicMirrorView state={state} busy={false} error="" onChoose={() => {}} onCopy={() => {}} onVerify={() => {}}
-      onStop={() => {}} {...extra} />,
+    <FoldsContext value={{ open: new Set(["mirror"]), toggle: () => {} }}>
+      <MusicMirrorView state={state} busy={false} error="" onChoose={() => {}} onCopy={() => {}} onVerify={() => {}}
+        onStop={() => {}} {...extra} />
+    </FoldsContext>,
   ).replace(/<!-- -->/g, "");
 }
 
@@ -84,12 +88,22 @@ describe("the codes are the backend's", () => {
 });
 
 describe("the card", () => {
-  test("no destination: only the choice is offered", () => {
+  test("no destination: a small card that says what it does and offers the choice of a folder, nothing else", () => {
     const html = render(EMPTY);
     expect(button(html, CHOOSE)).not.toContain(DISABLED);
-    expect(button(html, COPY_NOW)).toContain(DISABLED);
-    expect(button(html, VERIFY)).toContain(DISABLED);
-    expect(html).toContain("ένα αντίγραφο στον ίδιο δίσκο δεν σε προστατεύει");
+    expect(html).toContain(MIRROR_SHORT);
+    for (const absent of [COPY_NOW, VERIFY, "aria-expanded"]) expect(html).not.toContain(absent);
+    // Not read yet: the button keeps its place, unseen, so the card never jumps.
+    expect(button(render(null), CHOOSE)).toContain("invisible");
+    expect(render(EMPTY, { error: "Ο φάκελος είναι στον ίδιο δίσκο." })).toContain('role="alert"');
+  });
+
+  test("with a folder the card says the last copy and opens at a press", () => {
+    const closed = renderToString(<MusicMirrorView state={{ ...READY, last_copy: COPY }} busy={false} error="" onChoose={() => {}} onCopy={() => {}} onVerify={() => {}} onStop={() => {}} />);
+    expect(closed).toContain('aria-expanded="false"');
+    expect(closed).toMatch(/data-settings-fold="mirror" hidden=""/);
+    expect(closed.slice(0, closed.indexOf("data-settings-fold"))).toContain("Τελευταία αντιγραφή");
+    expect(render(READY)).toContain("ένα αντίγραφο στον ίδιο δίσκο δεν σε προστατεύει");
   });
 
   test("a destination and a folder: copy now or verify (a drive filled before verifies too)", () => {
@@ -166,7 +180,7 @@ describe("the words of a record", () => {
 
 describe("where it stands", () => {
   test("in «Συλλογή», on desktop only, found by the Settings search", () => {
-    expect(SETTINGS_ANCHORS).toContainEqual({ id: "mirror", section: "library", label: "Αντίγραφο μουσικής" });
+    expect(SETTINGS_ANCHORS).toContainEqual({ id: "mirror", section: "library", label: "Αντίγραφο μουσικής", fold: true });
     for (const query of ["αντίγραφο μουσικής", "backup δίσκος", "επαλήθευση"]) {
       expect(matchSettingsSections(SETTINGS_SECTIONS, query).map(section => section.id)).toContain("library");
     }

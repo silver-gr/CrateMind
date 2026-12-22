@@ -252,7 +252,7 @@ describe("the wiring", () => {
   test("the Settings search finds the switch and opens the section the query names", () => {
     const ids = (query: string) => matchSettingsSections(SETTINGS_SECTIONS, query).map(section => section.id);
     expect(ids("ανάλυση στη φόρτωση")).toContain("decks");
-    expect(ids("ανάλυση")[0]).toBe("analysis");
+    expect(ids("ανάλυση")[0]).toBe("library");   // its group «Ανάλυση αρχείων ήχου»
     expect(ids("ανάλυση")).toContain("decks");
     expect(ids("decks")[0]).toBe("decks");
   });

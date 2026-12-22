@@ -1,4 +1,4 @@
-// Settings › «Σύστημα» › «Ενημερώσεις» on Windows and on the Mac: the switches, the row and its buttons (lib/appUpdate.ts
+// Settings › «Γενικά» › «Ενημερώσεις» on Windows and on the Mac: the switches, the row and its buttons (lib/appUpdate.ts
 // has the words). It replaces the Mac's old daily notice of a newer release (lib/updateCheck.ts, gone with stage 3).
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
@@ -21,7 +21,7 @@ const render = (props: { mac?: boolean; state?: UpdateState | null }) => renderT
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&quot;/g, "\"").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 
 describe("the updates card", () => {
-  test("has both switches with their help, a neutral first row, and its own anchor in «Σύστημα»", () => {
+  test("has both switches with their help, a neutral first row, and its own anchor in «Γενικά»", () => {
     const html = render({ mac: false });
     expect(html).toContain("Αυτόματος έλεγχος για ενημερώσεις");
     expect(html).toContain("Αυτόματη λήψη ενημερώσεων");
@@ -33,7 +33,7 @@ describe("the updates card", () => {
     // No state from the shell yet: nothing to check or install.
     expect(html).not.toContain("Έλεγχος τώρα</button>");
     expect(html).not.toMatch(/Εγκατάσταση τώρα<\/button>/);
-    expect(SETTINGS_ANCHORS.find(anchor => anchor.id === "updates")?.section).toBe("system");
+    expect(SETTINGS_ANCHORS.find(anchor => anchor.id === "updates")?.section).toBe("general");
     expect(DEFAULT_PREFS.updateCheck).toBe(true);
     expect(DEFAULT_PREFS.updateDownload).toBe(true);
   });

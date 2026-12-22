@@ -38,7 +38,7 @@ def test_only_the_given_present_tracks_without_a_fingerprint_are_taken(db, fake_
     db.commit()
     job = worker.create_job(db, "scan")
     result = fingerprint.fingerprint_new(db, [new, gone, done, broken], "/usr/bin/fpcalc", job=job)
-    assert result == {"fingerprints": 1}
+    assert result == {"fingerprints": 1, "fingerprints_asked": 2}
     assert fake_fpcalc == ["new.wav", "broken.wav"]                 # never the backlog («old»), a missing or a done one
     assert db.get(Fingerprint, done).chromaprint == "kept"
     assert db.get(Fingerprint, old) is None and db.get(Fingerprint, broken) is None
@@ -68,7 +68,7 @@ def test_a_stop_keeps_what_was_done_and_waits_come_before_each_track(db, fake_fp
         return len(fake_fpcalc) >= 2
 
     result = fingerprint.fingerprint_new(db, ids, "/usr/bin/fpcalc", stop=stop, wait=wait)
-    assert result == {"fingerprints": 2, "fingerprints_stopped": True, "stopped": True}
+    assert result == {"fingerprints": 2, "fingerprints_asked": 3, "fingerprints_stopped": True, "stopped": True}
     assert calls == ["wait", "stop", "wait", "stop", "wait", "stop"]
     assert len(db.exec(select(Fingerprint)).all()) == 2
 
@@ -83,7 +83,7 @@ def test_with_the_real_fpcalc_a_new_wav_gets_its_fingerprint(db, tmp_path):
     track = Track(absolute_path=str(path), file_name=path.name)
     db.add(track)
     db.commit()
-    assert fingerprint.fingerprint_new(db, [track.id], fpcalc) == {"fingerprints": 1}
+    assert fingerprint.fingerprint_new(db, [track.id], fpcalc) == {"fingerprints": 1, "fingerprints_asked": 1}
     assert db.get(Fingerprint, track.id).chromaprint
 
 
@@ -134,7 +134,7 @@ def test_a_scan_stopped_in_its_fingerprints_says_where_and_what_finishes_them(db
     assert job.status == "done"
     assert job.message.startswith("Διακόπηκε η σάρωση στα fingerprints των νέων κομματιών (βήμα 1 από 2). "
                                   "Η ανάλυσή τους ολοκληρώθηκε και όσα fingerprints έγιναν κρατήθηκαν. "
-                                  "Τα υπόλοιπα τα φτιάχνει το «Fingerprint» στις Ρυθμίσεις › «Συλλογή» › «Σάρωση» · added 2,")
+                                  "Τα υπόλοιπα τα φτιάχνει το «Fingerprint» στις Ρυθμίσεις › «Συλλογή» › «Ανάλυση αρχείων ήχου» · added 2,")
     assert job.message.endswith(", fingerprints 1")
 
 

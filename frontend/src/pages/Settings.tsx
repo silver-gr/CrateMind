@@ -17,6 +17,7 @@ import { DeckLayoutSettings } from "../components/DeckLayoutSettings";
 import { MilkdropSettings } from "../components/MilkdropSettings";
 import { SeeThroughSettings } from "../components/SeeThroughSettings";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router-dom";
 import { viewHref } from "../lib/libraryViews";
 import { Dialog as DialogPrimitive, Tabs as TabsPrimitive } from "radix-ui";
@@ -35,13 +36,13 @@ import { pollJob, type JobConnection } from "../lib/jobPolling";
 import { heldBackRoots, scanHeldBack, scanMissingCount } from "../lib/relink";
 import { jobKindLabel, jobStatusLabel } from "../lib/labels";
 import { SmartChip } from "../components/ui/SmartChip";
-import { Gauge } from "../components/ui/Gauge";
-import { IntelRow } from "../components/ui/IntelRow";
 import { BpmAnalysisCard } from "../components/BpmAnalysisCard";
 import { AnalysisStopRow, ReanalyzeButton, ScanStopRow } from "../components/AnalysisRunControls";
 import { announceJobEnd, JOB_STARTED, runningJob } from "../lib/jobRun";
-import { openAnalysis } from "../lib/analysisWindow";
-import { wasStopped } from "../lib/analysisRun";
+import { hasResult, openAnalysis, showResult } from "../lib/analysisWindow";
+import { canStopAnalysis, canStopScan, wasStopped } from "../lib/analysisRun";
+import { isScan } from "../lib/scanResult";
+import { playedWhen } from "../lib/libraryExtras";
 import { jobMark, jobPercentText } from "../lib/jobMark";
 import { StatusMark } from "../components/ui/StatusMark";
 import { ReadFailure } from "../components/ui/ReadFailure";
@@ -57,12 +58,13 @@ import { BackupRestoreSettings } from "../components/BackupRestoreSettings";
 import { MetadataImportSettings } from "../components/MetadataImportSettings";
 import { JSON_EXPORT_LABEL, jsonExportHelp } from "../lib/backups";
 import { VocabularySettings } from "../components/VocabularySettings";
-import { LlmSettings } from "../components/LlmSettings";
+import { LlmFold } from "../components/LlmSettings";
 import { NamesSettings } from "../components/NamesSettings";
 import { OldFieldConversions } from "../components/OldFieldConversions";
 import { CueRulesSettings } from "../components/CueRulesSettings";
 import { SettingsToolbar, type SectionMark } from "../components/settings/SettingsToolbar";
 import { ChoiceGroup, SettingRow, SettingsCard, SettingToggle } from "../components/settings/SettingRow";
+import { FoldsContext, SettingsPair } from "../components/settings/SettingsTile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -100,6 +102,7 @@ import {
   pickSettingsTarget,
   resolveSettingsTarget,
   settingsJobId,
+  SETTINGS_ANCHORS,
   SETTINGS_SECTIONS,
   type SettingsSectionId,
 } from "../lib/settingsSections";
@@ -112,9 +115,7 @@ import {
   Activity,
   Download,
   Loader2,
-  CheckCircle2,
   TriangleAlert,
-  CircleDot,
   Scan,
   Search,
   AudioWaveform,
@@ -122,7 +123,6 @@ import {
   HistoryIcon,
   Info,
   Signpost,
-  ShieldCheck,
   ChevronDown,
   X,
 } from "../lib/icons";
@@ -150,13 +150,23 @@ function HelpCell({ icon: Icon, title, text, onClick }: { icon: typeof Info; tit
   );
 }
 
-function JobStatusRow({ job, latest = false }: { job: Job; latest?: boolean }) {
+/** Under the two fingerprint rows while their tool is missing. */
+const FPCALC_MISSING = () => isDesktopRuntime()
+  ? "Λείπει το ενσωματωμένο fpcalc· επανεγκατάστησε το CrateMind." : "Δεν βρέθηκε το fpcalc στο PATH, οπότε δεν γίνονται fingerprints.";
+
+/** The name over a group of small cards, as a card's own heading. */
+function GroupHeading({ children }: { children: string }) {
+  return <h2 className="-mb-1 px-1 text-ui leading-5 font-semibold text-cm-text">{children}</h2>;
+}
+
+function JobStatusRow({ job }: { job: Job }) {
   const percent = jobPercentText(job);
   const status = wasStopped(job) ? "Διακόπηκε" : jobStatusLabel(job.status);
   return (
-    <SettingRow label={<>{latest ? "Τελευταία εργασία" : "Εργασία"}: <span className="text-cm-muted">{jobKindLabel(job.kind)}</span></>}>
+    <SettingRow label={<>{jobKindLabel(job.kind)}{job.updated_at && <span className="ml-2 font-normal text-cm-muted">{playedWhen(job.updated_at)}</span>}</>}>
       <StatusMark {...jobMark(job)} srText="" label={percent ? `${status} · ${percent}` : status}
         className="text-2xs font-medium tabular-nums" />
+      {hasResult(job) && <Button variant="outline" size="sm" className="w-[112px]" onClick={() => showResult(job)}>Αποτέλεσμα</Button>}
     </SettingRow>
   );
 }
@@ -193,7 +203,7 @@ export default function Settings() {
   // What the last finished scan left behind: folders the scan guard held back, and tracks marked as missing.
   const lastScan = job?.kind === "scan" && job.status === "done" ? job.message : null;
   const heldBack = scanHeldBack(lastScan);
-  const scanMissing = scanMissingCount(lastScan);
+  const scanMissing = job?.result && isScan(job.result) ? job.result.scan.missing : scanMissingCount(lastScan);
   const [scanMode, setScanMode] = useState<"delta" | "full">("delta");
   const [scanFolder, setScanFolder] = useState("");
   const [requested, setRequested] = useSettingsTarget();
@@ -357,33 +367,16 @@ export default function Settings() {
   const dbPath = settings?.db_path != null ? String(settings.db_path) : "";
   const outputDir = settings?.output_dir != null ? String(settings.output_dir) : "";
   const backupDir = settings?.backup_dir != null ? String(settings.backup_dir) : "";
-  const hasFfprobe = Boolean(settings?.ffprobe);
-  const hasFpcalc = Boolean(settings?.fpcalc);
-  const hasFfmpeg = Boolean(health?.ffmpeg ?? settings?.ffmpeg);
-
-  // health indicators (null-guarded; fall back to settings if health not loaded yet)
-  const hStatus = health?.status === "ok";
-  const hFfprobe = Boolean(health?.ffprobe ?? settings?.ffprobe);
-  const hFpcalc = Boolean(health?.fpcalc ?? settings?.fpcalc);
-  const hDb = Boolean(health?.db ?? (dbPath ? true : undefined));
-  const hRoots = roots.length > 0;
-
-  const healthScore = [hStatus, hFfprobe, hDb, hRoots].filter(Boolean).length;
-  const gaugeValue = healthScore / 4;
-  const gaugeLabel = `${healthScore}/4`;
-  const problems = 4 - healthScore;
-  const systemLabel = problems === 0 ? "Κανένα πρόβλημα" : problems === 1 ? "1 πρόβλημα" : `${problems} προβλήματα`;
-  const gaugeTone =
-    healthScore === 4
-      ? "chartreuse"
-      : healthScore >= 3
-        ? "cyan"
-        : healthScore >= 2
-          ? "amber"
-          : "rose";
-  // The toolbar marks «Σύστημα» once health has answered and something is wrong.
-  const marks: Partial<Record<SettingsSectionId, SectionMark>> | undefined = health && problems > 0
-    ? { system: { tone: problems === 1 ? "amber" : "rose", label: `Σύστημα: ${systemLabel}` } }
+  // A tool says something only when it is missing (the owner, 2026-12-22); until the settings are read nothing is.
+  const missingTool = (name: "ffmpeg" | "ffprobe" | "fpcalc") => settings !== null && !(health?.[name] ?? settings[name]);
+  const noFpcalc = missingTool("fpcalc");
+  const analysisTools = (["ffmpeg", "ffprobe"] as const).filter(missingTool);
+  const canAnalyze = settings !== null && !analysisTools.includes("ffmpeg");
+  // The toolbar marks «Συλλογή» once health has answered and something it needs is missing.
+  const problems = health && settings
+    ? [...analysisTools.map(tool => `λείπει το ${tool}`), ...(roots.length === 0 ? ["δεν υπάρχει συνδεδεμένος φάκελος μουσικής"] : [])] : [];
+  const marks: Partial<Record<SettingsSectionId, SectionMark>> | undefined = problems.length > 0
+    ? { library: { tone: problems.length === 1 ? "amber" : "rose", label: `Συλλογή: ${problems.join(", ")}` } }
     : undefined;
 
   // ── sections: the selection lives in the window (components/SettingsDialog.tsx), never in the address of the page
@@ -397,6 +390,14 @@ export default function Settings() {
     setRequested(id);
     setLanding(count => count + 1);
   }
+
+  // The cards of «Συλλογή» that open at a press; a link and the search open the one they land in.
+  const [openFolds, setOpenFolds] = useState<ReadonlySet<string>>(new Set());
+  const openFold = useCallback((id: string) => setOpenFolds(now => now.has(id) ? now : new Set(now).add(id)), []);
+  const folds = useMemo(() => ({
+    open: openFolds,
+    toggle: (id: string) => setOpenFolds(now => { const next = new Set(now); if (!next.delete(id)) next.add(id); return next; }),
+  }), [openFolds]);
 
   // Search: sections that do not match dim (they stay reachable); Enter opens the first match, on its matching group.
   const [query, setQuery] = useState("");
@@ -424,6 +425,7 @@ export default function Settings() {
     if (!panel || !anchor) return;
     const group = document.getElementById(anchorDomId(anchor));
     if (!group) return;
+    if (SETTINGS_ANCHORS.some(item => item.id === anchor && item.fold)) openFold(anchor);  // `place` follows its growth
     const place = () => {
       panel.scrollTop += group.getBoundingClientRect().top - panel.getBoundingClientRect().top - 12;
     };
@@ -446,7 +448,7 @@ export default function Settings() {
       panel.removeEventListener("pointerdown", stop);
       panel.removeEventListener("keydown", stop);
     };
-  }, [target.anchor, section.id, landing]);
+  }, [target.anchor, section.id, landing, openFold]);
 
   // The search lands on what it found (since 2026-12-07; before, it only dimmed the other sections and waited for
   // Enter): a moment after the last keystroke the open section scrolls to the card or the row that holds the words,
@@ -471,6 +473,9 @@ export default function Settings() {
       const el = found.kind === "heading" ? headings[found.index].closest<HTMLElement>("section") ?? headings[found.index] : rows[found.index];
       // A folded list is found by its name (its summary element is a row): open it, so what was searched for shows.
       if (el.tagName === "SUMMARY" && el.parentElement instanceof HTMLDetailsElement) el.parentElement.open = true;
+      // So is a card that opens at a press, by its name or by a row inside it.
+      const fold = el.dataset.settingsTile ?? el.closest<HTMLElement>("[data-settings-fold]")?.dataset.settingsFold;
+      if (fold) flushSync(() => openFold(fold));
       panel.scrollTop += el.getBoundingClientRect().top - panel.getBoundingClientRect().top - 12;
       lit = el;
       el.setAttribute("data-landed", "");
@@ -484,7 +489,7 @@ export default function Settings() {
       lit?.removeAttribute("data-landed");
     };
     // `matched` follows `query`; `findNow` is Enter.
-  }, [query, section.id, findNow]);
+  }, [query, section.id, findNow, openFold]);
 
   const connectionNote = connection === "retrying"
     ? "Η σύνδεση διακόπηκε. Γίνεται νέα προσπάθεια· η εργασία μπορεί να συνεχίζεται."
@@ -509,6 +514,13 @@ export default function Settings() {
                 onCheckedChange={next => updateTourState(s => ({ ...s, hints: next }))}
                 disabled={!tour}
               />
+            </SettingsCard>
+            <SettingsCard id={anchorDomId("status")} title="Τελευταία εργασία">
+              {linkedJobId !== undefined ? <LinkedJobStatus id={linkedJobId} /> : <>
+                {connection !== "connected" && <p role="status" className="px-4 text-xs text-cm-amber">{connectionNote}</p>}
+                {job ? <JobStatusRow job={job} /> : connection === "connected" &&
+                  <p className="px-4 text-xs text-cm-muted">Δεν υπάρχει πρόσφατη εργασία.</p>}
+              </>}
             </SettingsCard>
             <SettingsCard title="Ροή εργασίας">
               <SettingRow
@@ -568,6 +580,26 @@ export default function Settings() {
                 />
               </SettingsCard>
             )}
+            <UpdateSettings />
+            <SettingsCard title="Σχετικά">
+              <SettingRow label={APP_VERSION ? `Έκδοση ${APP_VERSION}` : "CrateMind"} help="Συντελεστές, άδεια, σύνδεσμοι και τι άλλαξε σε κάθε έκδοση.">
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button variant="outline" size="sm" onClick={openAbout}>
+                    <Info aria-hidden className="size-3.5" />Σχετικά με το CrateMind
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => openReleaseHistory()}>
+                    <HistoryIcon aria-hidden className="size-3.5" />{CHANGELOG_TITLE}
+                  </Button>
+                </div>
+              </SettingRow>
+              {isDesktopRuntime() && (
+                <SettingRow label="Αρχείο καταγραφής" help={LOGS_HELP}>
+                  <Button variant="outline" size="sm" onClick={() => { openLogsFolder().catch(error => toast.error((error as Error).message)); }}>
+                    Άνοιγμα φακέλου logs
+                  </Button>
+                </SettingRow>
+              )}
+            </SettingsCard>
           </>
         );
 
@@ -812,157 +844,148 @@ export default function Settings() {
                 )}
               </SettingsCard>
             </div>
-            <SettingsCard id={anchorDomId("scan")} title="Σάρωση" description="Βρίσκει νέα, αλλαγμένα και μετακινημένα αρχεία στους φακέλους μουσικής.">
-              <SettingRow
-                label="Τρόπος σάρωσης"
-                help="Ο έλεγχος αλλαγών διαβάζει metadata μόνο για νέα ή τροποποιημένα αρχεία, με βάση όνομα, μέγεθος και ημερομηνία. Η πλήρης σάρωση ανανεώνει τα metadata όλων."
-              >
-                <ChoiceGroup
-                  ariaLabel="Τρόπος σάρωσης"
-                  value={scanMode}
-                  onChange={setScanMode}
-                  disabled={busy}
-                  options={[{ value: "delta", label: "Μόνο αλλαγές" }, { value: "full", label: "Πλήρης σάρωση" }]}
-                />
-              </SettingRow>
-              <SettingRow label="Υποφάκελος" help="Προαιρετικό. Περιορίζει τη σάρωση σε έναν υποφάκελο.">
-                <Input
-                  aria-label="Φάκελος σάρωσης"
-                  placeholder="Πλήρης διαδρομή υποφακέλου"
-                  value={scanFolder}
-                  onChange={event => setScanFolder(event.target.value)}
-                  disabled={busy}
-                  className="h-8 w-72 max-w-full text-xs"
-                />
-              </SettingRow>
-              <SettingToggle
-                label="Fingerprint στα νέα tracks"
-                help="Βρίσκει νωρίτερα διπλότυπα και μετακινημένα αρχεία από τον ήχο τους. Η πρώτη σάρωση κρατά περισσότερο."
-                checked={scanFingerprint}
-                onCheckedChange={setScanFingerprint}
-              />
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-2 pb-1.5">
-                <p className="flex items-center gap-1.5 text-xs text-cm-muted">
-                  <ShieldCheck aria-hidden className="size-5.25 shrink-0 text-cm-chartreuse" />
-                  Τα αρχεία ήχου δεν τροποποιούνται.
-                </p>
-                <SpecularButton onClick={() => runScan()} disabled={busy || roots.length === 0} size="sm">
-                  {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Scan className="h-3.5 w-3.5" />}
-                  {busy ? "Εργασία…" : scanMode === "delta" ? "Έλεγχος αλλαγών" : "Πλήρης σάρωση"}
-                </SpecularButton>
-              </div>
-              <ScanStopRow job={job} />
-              {heldBack.length > 0 && (
-                <div role="status" className="mx-4 my-1.5 space-y-2 rounded-lg border border-cm-amber/25 bg-cm-amber/[0.06] px-3 py-2.5 text-xs">
-                  <p className="font-medium text-cm-amber">Η τελευταία σάρωση δεν σημείωσε κομμάτια ότι λείπουν, για προστασία:</p>
-                  {heldBack.map(warning => <p key={warning} className="break-words text-cm-text">{warning}</p>)}
-                  <p className="text-cm-muted">
-                    Αν ο φάκελος είναι όντως έτσι (π.χ. μετέφερες αλλού τα αρχεία), τρέξε ξανά τη σάρωση με την άδειά σου.
-                    Τα δεδομένα των κομματιών μένουν και τα αρχεία δεν αλλάζουν.
-                  </p>
-                  <Button onClick={() => runScan(true, heldBackRoots(heldBack))} disabled={busy || roots.length === 0} variant="outline" size="sm">
-                    Σάρωση ξανά και σήμανση όσων λείπουν
-                  </Button>
-                </div>
-              )}
-              {scanMissing > 0 && (
+            {/* Finding the files and measuring them, side by side: each card ends with its own button. */}
+            <SettingsPair>
+              <SettingsCard id={anchorDomId("scan")} title="Σάρωση"
+                description="Βρίσκει νέα, αλλαγμένα και μετακινημένα αρχεία στους φακέλους μουσικής και αναλύει μόνη της όσα είναι νέα. Τα αρχεία ήχου δεν τροποποιούνται.">
                 <SettingRow
-                  label="Μετακινημένα κομμάτια"
-                  help={`Η τελευταία σάρωση σημείωσε ${scanMissing.toLocaleString("el-GR")} κομμάτια ότι λείπουν. Αν τα μετέφερες και άλλαξες τα tags τους, τρέξε «Fingerprint» και δες αν βρέθηκαν τα νέα αρχεία τους.`}
+                  label="Τρόπος σάρωσης"
+                  help="Ο έλεγχος αλλαγών διαβάζει metadata μόνο για νέα ή τροποποιημένα αρχεία, με βάση όνομα, μέγεθος και ημερομηνία. Η πλήρης σάρωση ανανεώνει τα metadata όλων."
                 >
-                  <Button asChild variant="outline" size="sm"><Link to={viewHref("duplicates")}>Έλεγχος</Link></Button>
+                  <ChoiceGroup
+                    ariaLabel="Τρόπος σάρωσης"
+                    value={scanMode}
+                    onChange={setScanMode}
+                    disabled={busy}
+                    options={[{ value: "delta", label: "Μόνο αλλαγές" }, { value: "full", label: "Πλήρης σάρωση" }]}
+                  />
                 </SettingRow>
-              )}
-              <SettingRow label="Fingerprint" help="Ακουστικά αποτυπώματα Chromaprint για τον εντοπισμό διπλότυπων. Χρειάζεται το fpcalc.">
-                <SmartChip tone={hasFpcalc ? "cyan" : "muted"} icon={hasFpcalc ? CheckCircle2 : CircleDot}>
-                  fpcalc {hasFpcalc ? "βρέθηκε" : "προαιρετικό"}
-                </SmartChip>
-                <Button onClick={runFingerprint} disabled={busy || !hasFpcalc} variant="outline" size="sm">
-                  <Activity className="h-3.5 w-3.5" />
-                  Fingerprint
-                </Button>
-              </SettingRow>
-            </SettingsCard>
-            {capabilities.native_dialogs && <MusicMirrorSettings />}
-            <LibraryRemovalSettings />
-          </>
-        );
-
-      case "analysis":
-        return (
-          <>
-            {capabilities.analysis && (
-              <SettingsCard id={anchorDomId("bpm-key")} title="BPM & Key" description="Τοπική ανάλυση tempo και τονικότητας. Κάθε ανάλυση φτιάχνει και το beatgrid του CrateMind.">
-                <SettingRow label="Εργαλεία" help="Εντοπίζονται αυτόματα. Η εφαρμογή για υπολογιστή τα έχει ενσωματωμένα.">
-                  <SmartChip tone={hasFfmpeg ? "cyan" : "rose"} icon={hasFfmpeg ? CheckCircle2 : TriangleAlert}>
-                    ffmpeg {hasFfmpeg ? "βρέθηκε" : "λείπει"}
-                  </SmartChip>
-                  <SmartChip tone={hasFfprobe ? "cyan" : "rose"} icon={hasFfprobe ? CheckCircle2 : TriangleAlert}>
-                    ffprobe {hasFfprobe ? "βρέθηκε" : "λείπει"}
-                  </SmartChip>
+                <SettingRow label="Υποφάκελος" help="Προαιρετικό. Περιορίζει τη σάρωση σε έναν υποφάκελο.">
+                  <Input
+                    aria-label="Φάκελος σάρωσης"
+                    placeholder="Πλήρης διαδρομή υποφακέλου"
+                    value={scanFolder}
+                    onChange={event => setScanFolder(event.target.value)}
+                    disabled={busy}
+                    className="h-8 w-72 max-w-full text-xs"
+                  />
                 </SettingRow>
-                {therapy ? (
-                  <SettingRow label="Εύρος BPM ανάλυσης" help="Μουσικοθεραπεία. Μουσική χωρίς σταθερό ρυθμό μένει χωρίς BPM.">
-                    <span className="font-mono text-xs tabular-nums text-cm-text">40–240 BPM</span>
-                  </SettingRow>
-                ) : (
-                  <SettingRow
-                    label="Εύρος BPM ανάλυσης"
-                    help="Ισχύει για νέες αναλύσεις. Για κομμάτια που έχουν ήδη αναλυθεί, χρησιμοποίησε «Ανάλυση» σε επιλογή ή crate."
-                  >
-                    <Select value={isDjRangeKey(djTempoRange) ? djTempoRange : DEFAULT_DJ_RANGE} onValueChange={value => setDjTempoRange(value as DjRangeKey)}>
-                      <SelectTrigger size="sm" className="w-[210px] max-w-full text-xs" aria-label="Εύρος BPM ανάλυσης">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {DJ_RANGE_KEYS.map(key => (
-                          <SelectItem key={key} value={key}>{TEMPO_RANGE_LABELS[key]}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </SettingRow>
-                )}
-                <SettingRow
-                  label="Εκτέλεση ανάλυσης"
-                  help="Μόνο νέα: ανοίγει τη λίστα με όσα περιμένουν, χωρισμένα σε μέρη με τον χρόνο τους, και διαλέγεις τι θα γίνει τώρα. Η επανανάλυση επεξεργάζεται ξανά όλη τη συλλογή, εκτός από όσα αρχεία σημειώθηκαν ως απόντα."
+                <SettingToggle
+                  label="Fingerprint στα νέα tracks"
+                  help={noFpcalc ? FPCALC_MISSING() : "Βρίσκει διπλότυπα και μετακινημένα αρχεία από τον ήχο τους. Η πρώτη σάρωση κρατά περισσότερο."}
+                  checked={scanFingerprint && !noFpcalc}
+                  onCheckedChange={setScanFingerprint}
+                  disabled={noFpcalc}
                 >
-                  <SpecularButton onClick={openAnalysis} disabled={busy || !hasFfmpeg} size="sm">
-                    {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <AudioWaveform className="h-3.5 w-3.5" />}
-                    Ανάλυση · μόνο νέα
+                  {noFpcalc && <SmartChip tone="amber" icon={TriangleAlert}>fpcalc λείπει</SmartChip>}
+                </SettingToggle>
+                <SettingRow label="Σάρωση τώρα" help="Στο τέλος ανοίγει ένα παράθυρο με όσα βρήκε.">
+                  <SpecularButton onClick={() => runScan()} disabled={busy || roots.length === 0} size="sm" className="w-[156px]">
+                    {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Scan className="h-3.5 w-3.5" />}
+                    {busy ? "Εργασία…" : scanMode === "delta" ? "Έλεγχος αλλαγών" : "Πλήρης σάρωση"}
                   </SpecularButton>
-                  <ReanalyzeButton disabled={busy || !hasFfmpeg} onConfirm={() => runAnalyze(true)} />
                 </SettingRow>
+              </SettingsCard>
+              {capabilities.analysis && (
+                <SettingsCard id={anchorDomId("bpm-key")} title="Ανάλυση αρχείων ήχου"
+                  description="Tempo, key, beatgrid, δομή, ένταση (LUFS), ποιότητα αρχείου, παρόμοιος ήχος και οικογένειες ήχου, κυματομορφές λίστας και fingerprints.">
+                  {analysisTools.length > 0 && (
+                    <SettingRow label="Λείπουν εργαλεία"
+                      help={isDesktopRuntime() ? "Έρχονται μαζί με την εφαρμογή· επανεγκατάστησε το CrateMind." : "Δεν βρέθηκαν στο PATH. Χωρίς το ffmpeg δεν γίνεται ανάλυση."}>
+                      {analysisTools.map(tool => <SmartChip key={tool} tone="rose" icon={TriangleAlert}>{tool} λείπει</SmartChip>)}
+                    </SettingRow>
+                  )}
+                  {therapy ? (
+                    <SettingRow label="Εύρος BPM ανάλυσης" help="Μουσικοθεραπεία. Μουσική χωρίς σταθερό ρυθμό μένει χωρίς BPM.">
+                      <span className="font-mono text-xs tabular-nums text-cm-text">40–240 BPM</span>
+                    </SettingRow>
+                  ) : (
+                    <SettingRow
+                      label="Εύρος BPM ανάλυσης"
+                      help="Ισχύει για νέες αναλύσεις. Για κομμάτια που έχουν ήδη αναλυθεί, χρησιμοποίησε «Ανάλυση» σε επιλογή ή crate."
+                    >
+                      <Select value={isDjRangeKey(djTempoRange) ? djTempoRange : DEFAULT_DJ_RANGE} onValueChange={value => setDjTempoRange(value as DjRangeKey)}>
+                        <SelectTrigger size="sm" className="w-[210px] max-w-full text-xs" aria-label="Εύρος BPM ανάλυσης">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {DJ_RANGE_KEYS.map(key => (
+                            <SelectItem key={key} value={key}>{TEMPO_RANGE_LABELS[key]}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </SettingRow>
+                  )}
+                  <SettingRow label="Όλη η συλλογή από την αρχή" help="Μετρά ξανά κάθε κομμάτι, εκτός από όσα αρχεία σημειώθηκαν ως απόντα.">
+                    <ReanalyzeButton disabled={busy || !canAnalyze} onConfirm={() => runAnalyze(true)} />
+                  </SettingRow>
+                  <SettingRow label="Fingerprint στα παλιότερα tracks" help={noFpcalc ? FPCALC_MISSING() : "Ακουστικό αποτύπωμα για όσα δεν έχουν ακόμη. Με αυτό βρίσκονται τα διπλότυπα."}>
+                    <Button onClick={runFingerprint} disabled={busy || noFpcalc || settings === null} variant="outline" size="sm" className="w-[132px]">
+                      <Activity className="h-3.5 w-3.5" />
+                      Fingerprint
+                    </Button>
+                  </SettingRow>
+                  <SettingRow label="Όσα περιμένουν" help="Ανοίγει τη λίστα τους, χωρισμένη σε μέρη με τον χρόνο τους, και διαλέγεις τι θα γίνει τώρα.">
+                    <SpecularButton onClick={openAnalysis} disabled={busy || !canAnalyze} size="sm" className="w-[164px]">
+                      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <AudioWaveform className="h-3.5 w-3.5" />}
+                      Ανάλυση · μόνο νέα
+                    </SpecularButton>
+                  </SettingRow>
+                </SettingsCard>
+              )}
+            </SettingsPair>
+            {/* The run itself, and what the last scan left to decide: across both, and only when there is something. */}
+            {(canStopScan(job) || canStopAnalysis(job) || heldBack.length > 0 || scanMissing > 0) && (
+              <SettingsCard>
+                <ScanStopRow job={job} />
                 <AnalysisStopRow job={job} />
-                {!hasFfmpeg && (
-                  <p role="status" className="px-4 py-1.5 text-xs text-cm-rose">
-                    {isDesktopRuntime() ? "Λείπει το ενσωματωμένο ffmpeg· επανεγκατάστησε το CrateMind." : "Δεν βρέθηκε το ffmpeg στο PATH."}
-                  </p>
+                {heldBack.length > 0 && (
+                  <div role="status" className="space-y-2 px-4 text-xs">
+                    <p className="font-medium text-cm-amber">Η τελευταία σάρωση δεν σημείωσε κομμάτια ότι λείπουν, για προστασία:</p>
+                    {heldBack.map(warning => <p key={warning} className="break-words text-cm-text">{warning}</p>)}
+                    <p className="text-cm-muted">
+                      Αν ο φάκελος είναι όντως έτσι (π.χ. μετέφερες αλλού τα αρχεία), τρέξε ξανά τη σάρωση με την άδειά σου.
+                      Τα δεδομένα των κομματιών μένουν και τα αρχεία δεν αλλάζουν.
+                    </p>
+                    <Button onClick={() => runScan(true, heldBackRoots(heldBack))} disabled={busy || roots.length === 0} variant="outline" size="sm">
+                      Σάρωση ξανά και σήμανση όσων λείπουν
+                    </Button>
+                  </div>
+                )}
+                {scanMissing > 0 && (
+                  <SettingRow
+                    label="Μετακινημένα κομμάτια"
+                    help={`Η τελευταία σάρωση σημείωσε ${scanMissing.toLocaleString("el-GR")} κομμάτια ότι λείπουν. Αν τα μετέφερες και άλλαξες τα tags τους, τρέξε «Fingerprint» και δες αν βρέθηκαν τα νέα αρχεία τους.`}
+                  >
+                    <Button asChild variant="outline" size="sm"><Link to={viewHref("duplicates")}>Έλεγχος</Link></Button>
+                  </SettingRow>
                 )}
               </SettingsCard>
             )}
-            {hasProviderWorkflows(capabilities) && (
-              <BpmAnalysisCard job={job} busy={busy} canAnalyze={hasFfmpeg} onRunAnalyze={() => runAnalyze(false)} />
+            {capabilities.analysis && hasProviderWorkflows(capabilities) && (
+              <BpmAnalysisCard job={job} busy={busy} canAnalyze={canAnalyze} onRunAnalyze={() => runAnalyze(false)} />
             )}
-            {libraryProfile === "dj" && (
-              <SettingsCard
-                id={anchorDomId("djay")}
-                title="Εισαγωγή από djay · beatgrid και key"
-                description="Το beatgrid του djay Pro χρησιμοποιείται όταν το beatgrid του CrateMind δεν είναι αρκετά σίγουρο."
-              >
-                <DjayBeatgridCard job={job} busy={busy} onStarted={followJob} />
-              </SettingsCard>
-            )}
-            {libraryProfile === "dj" && (
-              <SettingsCard
-                id={anchorDomId("traktor")}
-                title="Εισαγωγή από Traktor · key"
-                description="Διαβάζει μόνο τη συλλογή του Traktor και δεν γράφει ποτέ σε αυτήν· φέρνει το key όσων κομματιών έχει ήδη αναλύσει το Traktor."
-              >
-                <TraktorKeyCard busy={busy} />
-              </SettingsCard>
-            )}
-            <div id={anchorDomId("llm")} className="scroll-mt-3">
-              <LlmSettings />
+            <FoldsContext value={folds}>
+              <div className="grid gap-3">
+                <GroupHeading>Προαιρετικά</GroupHeading>
+                {libraryProfile === "dj" && (
+                  <SettingsPair tiles>
+                    <DjayBeatgridCard job={job} busy={busy} onStarted={followJob} />
+                    <TraktorKeyCard busy={busy} />
+                  </SettingsPair>
+                )}
+                <SettingsPair tiles>
+                  <LlmFold />
+                  {capabilities.native_dialogs && <MusicMirrorSettings />}
+                </SettingsPair>
+              </div>
+            </FoldsContext>
+            <div className="grid gap-3">
+              <GroupHeading>Ειδικά εργαλεία</GroupHeading>
+              <SettingsPair tiles>
+                <LibraryRemovalSettings />
+                {capabilities.library_exchange && <LibraryExchangeSettings desktop={!!capabilities.native_dialogs} />}
+              </SettingsPair>
             </div>
           </>
         );
@@ -1017,23 +1040,6 @@ export default function Settings() {
               </SettingRow>
               <MetadataImportSettings />
             </SettingsCard>
-            {capabilities.library_exchange && <LibraryExchangeSettings desktop={!!capabilities.native_dialogs} />}
-            <SettingsCard id={anchorDomId("status")} title="Κατάσταση">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-1.5">
-                <Gauge value={gaugeValue} size={88} tone={gaugeTone} label={gaugeLabel} sub="Σύστημα" />
-                <div className="grid min-w-0 flex-[1_1_15rem] grid-cols-2 gap-x-6">
-                  <IntelRow className="py-1" label="ffprobe" value={hFfprobe ? "OK" : "—"} tone={hFfprobe ? "cyan" : "rose"} />
-                  <IntelRow className="py-1" label="fpcalc" value={hFpcalc ? "OK" : "—"} tone={hFpcalc ? "chartreuse" : "muted"} />
-                  <IntelRow className="py-1" label="Βάση Δεδομένων" value={hDb ? "OK" : "—"} tone={hDb ? "cyan" : "rose"} />
-                  <IntelRow className="py-1" label="Συλλογή" value={hRoots ? String(roots.length) : "—"} tone={hRoots ? "chartreuse" : "amber"} />
-                </div>
-              </div>
-              {linkedJobId !== undefined ? <LinkedJobStatus id={linkedJobId} /> : <>
-                {connection !== "connected" && <p role="status" className="px-4 py-1.5 text-xs text-cm-amber">{connectionNote}</p>}
-                {job ? <JobStatusRow job={job} latest /> : connection === "connected" &&
-                  <p className="px-4 py-1.5 text-xs text-cm-muted">Δεν υπάρχει πρόσφατη εργασία.</p>}
-              </>}
-            </SettingsCard>
             {(dbPath || outputDir || backupDir) && (
               <SettingsCard title="Διαδρομές">
                 <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1.5 px-4 py-1.5 text-xs">
@@ -1046,26 +1052,6 @@ export default function Settings() {
             )}
             <NowPlayingSettings folder={outputDir} />
             <OscOutSettings />
-            <UpdateSettings />
-            <SettingsCard title="Σχετικά">
-              <SettingRow label={APP_VERSION ? `Έκδοση ${APP_VERSION}` : "CrateMind"} help="Συντελεστές, άδεια, σύνδεσμοι και τι άλλαξε σε κάθε έκδοση.">
-                <div className="flex flex-wrap justify-end gap-2">
-                  <Button variant="outline" size="sm" onClick={openAbout}>
-                    <Info aria-hidden className="size-3.5" />Σχετικά με το CrateMind
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => openReleaseHistory()}>
-                    <HistoryIcon aria-hidden className="size-3.5" />{CHANGELOG_TITLE}
-                  </Button>
-                </div>
-              </SettingRow>
-              {isDesktopRuntime() && (
-                <SettingRow label="Αρχείο καταγραφής" help={LOGS_HELP}>
-                  <Button variant="outline" size="sm" onClick={() => { openLogsFolder().catch(error => toast.error((error as Error).message)); }}>
-                    Άνοιγμα φακέλου logs
-                  </Button>
-                </SettingRow>
-              )}
-            </SettingsCard>
             <TestToolsSettings />
           </>
         );
@@ -1273,7 +1259,7 @@ function DeckEventLogSection() {
             τελευταίο που έκανες πριν (κουμπί του controller, πλήκτρο ή κλικ) με το πόσο πριν. Αν ένα deck σταματήσει χωρίς
             να το ζητήσεις, εδώ φαίνεται τι το σταμάτησε. Κρατιούνται οι {DECK_EVENTS_MAX} τελευταίες, μόνο όσο είναι ανοιχτή η
             εφαρμογή· όσες γράφτηκαν μέσα σε μια εγγραφή μπαίνουν και στο αρχείο καταγραφής της εφαρμογής όταν η εγγραφή
-            σταματήσει (Ρυθμίσεις › «Σύστημα»).
+            σταματήσει (Ρυθμίσεις › «Γενικά»).
           </p>
           {events.length > 0 ? (
             <ol aria-label="Παύσεις και εκκινήσεις των decks" className="mt-2 max-h-72 space-y-0.5 overflow-y-auto text-xs">

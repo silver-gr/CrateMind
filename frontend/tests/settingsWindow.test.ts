@@ -47,7 +47,7 @@ describe("the Settings opener", () => {
     expect(settingsTargetOf("/settings?section=appearance")).toBe("appearance");
     expect(settingsTargetOf(NAMES_SETTINGS_HREF)).toBe("names");
     expect(resolveSettingsTarget(settingsTargetOf(SCAN_SECTION_HREF) ?? null)).toEqual({ section: "library", anchor: "scan" });
-    expect(resolveSettingsTarget(settingsTargetOf("/settings?section=llm") ?? null)).toEqual({ section: "analysis", anchor: "llm" });
+    expect(resolveSettingsTarget(settingsTargetOf("/settings?section=llm") ?? null)).toEqual({ section: "library", anchor: "llm" });
     for (const other of ["/library", "/settings-old", "/library?section=scan", "https://example.com/settings", "//example.com/settings"]) {
       expect(settingsTargetOf(other), other).toBeUndefined();
     }

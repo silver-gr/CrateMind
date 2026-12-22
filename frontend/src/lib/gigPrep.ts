@@ -68,7 +68,7 @@ const RISK_HINT = "Σημειωμένο ως ρίσκο για το floor. Δε�
 export const FIX_TEXT: Record<GigFix, string> = {
   library: "Άνοιγμα στα Αρχεία",
   deck: "Φόρτωση σε deck",
-  analysis: "Ρυθμίσεις › Ανάλυση",
+  analysis: "Ρυθμίσεις › Ανάλυση αρχείων ήχου",
   folders: "Ρυθμίσεις › Συλλογή",
 };
 

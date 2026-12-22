@@ -2,7 +2,7 @@
  * The app's own updates, as the native shell reports them (native/src-tauri/src/update_flow.rs): found, downloading with
  * its percent, or ready to install. The shell sets `window.__cratemindUpdate` and fires `cm:update` on every
  * change and on every page load; outside the desktop app nothing arrives, so no chip and no card show. The title bar's
- * chip (components/layout/TopBar.tsx) and Settings › «Σύστημα» › «Ενημερώσεις» (components/UpdateSettings.tsx) read
+ * chip (components/layout/TopBar.tsx) and Settings › «Γενικά» › «Ενημερώσεις» (components/UpdateSettings.tsx) read
  * the same store and the same upgrade action.
  */
 import { useSyncExternalStore } from "react";

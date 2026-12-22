@@ -224,7 +224,7 @@ export default function ReplaceList({ onOpenTrack }: Partial<Pick<LibraryViewPro
               {data.rows.length === 0 && data.measured === 0 && data.unmeasured > 0 ? (
                 <EmptyLibraryGate>
                   <EmptyState icon={Replace} title="Ο έλεγχος ποιότητας δεν έχει τρέξει ακόμη">
-                    Τρέξε «Ανάλυση · μόνο νέα» από τις Ρυθμίσεις › «Ανάλυση»: μετρά κάθε αρχείο μία φορά και η λίστα γεμίζει.
+                    Τρέξε «Ανάλυση · μόνο νέα» από τις Ρυθμίσεις › «Συλλογή»: μετρά κάθε αρχείο μία φορά και η λίστα γεμίζει.
                   </EmptyState>
                 </EmptyLibraryGate>
               ) : rows.length === 0 ? (
