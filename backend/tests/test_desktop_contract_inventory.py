@@ -287,7 +287,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "GET /api/tracks/{str}/grid-measured",
                               "GET /api/taste-conversions", "POST /api/taste-conversions/{str}",
                               "POST /api/taste-conversions/batches/{str}/undo",
-                              "POST /api/scan/{str}/stop", "GET /api/scan/analysis-pending", "GET /api/library-removal", "POST /api/library-removal", "GET /api/backups", "POST /api/backups/{str}/restore", "DELETE /api/backups/outcome",
+                              "POST /api/scan/{str}/stop", "GET /api/scan/analysis-pending", "GET /api/scan/analysis-parts", "GET /api/library-removal", "POST /api/library-removal", "GET /api/backups", "POST /api/backups/{str}/restore", "DELETE /api/backups/outcome",
                               "POST /api/import/traktor", "GET /api/import/traktor",
                               "POST /api/tracks/batch-profile/{str}/undo", "POST /api/export/rekordbox",
                               "POST /api/tracks/{str}/key", "DELETE /api/tracks/{str}/key",

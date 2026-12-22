@@ -14,8 +14,9 @@ export function followAnalysisJob(job: Pick<Job, "id" | "kind" | "status">, read
   if (job.status !== "pending" && job.status !== "running") return;
   if (followedAnalysisJobs.has(job.id)) return;
   followedAnalysisJobs.add(job.id);
-  void pollJob({ jobId: job.id, read, onJob: () => {}, onConnection: () => {} }).then(() => {
-    window.dispatchEvent(new Event(ANALYSIS_FINISHED));
+  void pollJob({ jobId: job.id, read, onJob: () => {}, onConnection: () => {} }).then(end => {
+    // The ended job travels along: the window of the analysis shows its result, also after a reload during the run.
+    window.dispatchEvent(new CustomEvent(ANALYSIS_FINISHED, { detail: end }));
   });
 }
 

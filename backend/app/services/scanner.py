@@ -16,6 +16,7 @@ import math
 import os
 import re
 import stat
+from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Callable, Optional
@@ -25,7 +26,7 @@ from sqlmodel import Session, select
 
 from ..db import reindex_track
 from ..models import Job, NameDecision, Track, TrackSound
-from . import audit, ffprobe_reader, hashing, metadata_reader, playback_loudness, scan_skips
+from . import audit, ffprobe_reader, hashing, metadata_reader, playback_loudness, scan_skips, waveform_strip
 from .artist_normalizer import normalize_primary_artist_name
 from .identity_matching import CandidateIndex, normalized_item, score_candidate
 from .library_paths import (PathResolutionError, logical_root_for_path, logical_source_path,
@@ -42,7 +43,8 @@ _NUMBERED_VERSION = re.compile(
 # The file-quality columns (services/audio_quality.py) describe one file's bytes; the last two are the owner's
 # «Αγνόησε» and the verdict before the bytes last changed («Λίστα αντικατάστασης», services/replace_list.py).
 QUALITY_COLUMNS = frozenset({"quality", "quality_cutoff_hz", "quality_kbps", "quality_clips", "quality_errors",
-                             "quality_method", "quality_measured_at", "quality_ignored_at", "quality_before_change"})
+                             "quality_method", "quality_measured_at", "quality_ignored_at", "quality_before_change",
+                             "quality_audio"})
 
 
 def _forget_quality(track: Track, keep_ignore: bool = False) -> None:
@@ -54,6 +56,15 @@ def _forget_quality(track: Track, keep_ignore: bool = False) -> None:
     kept = {"quality_before_change"} | ({"quality_ignored_at"} if keep_ignore else set())
     for column in QUALITY_COLUMNS - kept:
         setattr(track, column, None)
+
+
+def _still(path: Path, st) -> bool:
+    """Whether the file is still the one `st` described."""
+    try:
+        now = path.stat()
+    except OSError:
+        return False
+    return (now.st_size, now.st_mtime_ns) == (st.st_size, st.st_mtime_ns)
 
 
 def _is_file(p: Path) -> bool:
@@ -366,21 +377,32 @@ def _refresh_track(
         existing.created_time = _birthtime(st)
     if not unchanged:
         record = _read_file_record(path, root, ffprobe, st)
-        before = existing.duration
+        before, size, modified = existing.duration, existing.file_size, existing.modified_time
+        # The audio the stored quality is about, and the file's audio now; None is unknown. Read only when there is
+        # something to compare, and only if the file is still the one the walk saw.
+        measured = hashing.audio_of(existing.quality_measured_at, existing.quality_audio)
+        audio = hashing.mp3_audio_hash(path) if measured else None
+        if audio and not _still(path, st):
+            audio = None
         _apply_columns(existing, record, _FILE_COLUMNS)
         # Tag edits change size/mtime but never the duration: a new duration means new audio,
         # so its stored loudness, sound («Παρόμοιος ήχος») and KeyNet vote no longer apply.
-        new_audio = before is not None and existing.duration is not None and abs(before - existing.duration) > 0.5
+        new_audio = (bool(audio) and audio != measured
+                     or before is not None and existing.duration is not None and abs(before - existing.duration) > 0.5)
         if new_audio:
             playback_loudness.clear(existing)
             existing.key_keynet = existing.key_keynet_method = None
             for sound in session.exec(select(TrackSound).where(TrackSound.track_id == existing.id)).all():
                 session.delete(sound)
-        # File quality is measured from these bytes: any change (a better copy put in the same place) measures it
-        # again with the next analysis, and the old verdict is not shown meanwhile. «Αγνόησε» outlives a retag
-        # (Traktor, Mp3tag, a touch): only a new duration, or none to compare, drops it.
-        same_audio = before is not None and existing.duration is not None and not new_audio
-        _forget_quality(existing, keep_ignore=same_audio)
+        # File quality and the list waveform are made from the audio: a file whose audio is known to be the same
+        # (a retag) keeps both. Any other change (a better copy put in the same place, a format without a hash)
+        # measures it again with the next analysis, and the old verdict is not shown meanwhile. «Αγνόησε» outlives a
+        # retag (Traktor, Mp3tag, a touch): only new audio, or no duration to compare, drops it.
+        if audio and audio == measured and not new_audio:
+            with suppress(OSError):                         # the strip is a cache: the next analysis makes it again
+                waveform_strip.follow(existing.id, size, modified, st)
+        else:
+            _forget_quality(existing, keep_ignore=before is not None and existing.duration is not None and not new_audio)
         session.add(existing)
         session.flush()
         reindex_track(session, existing.id, commit=False)

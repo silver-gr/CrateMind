@@ -137,8 +137,10 @@ def start_analyze(req: AnalyzeRequest, session: Session = Depends(get_session)):
         settings = get_settings()
         if not settings.ffmpeg:
             raise HTTPException(400, "Δεν βρέθηκε το ffmpeg. Χρειάζεται για την ανάλυση ήχου.")
+        providers = req.parts is None or "tempo" in req.parts      # only the BPM part asks them
         if (
-            settings.getsongbpm_enabled
+            providers
+            and settings.getsongbpm_enabled
             and settings.getsongbpm_bulk_enabled
             and not settings.getsongbpm_api_key
         ):
@@ -146,7 +148,7 @@ def start_analyze(req: AnalyzeRequest, session: Session = Depends(get_session)):
                 400,
                 "GetSongBPM is enabled but CRATEMIND_GETSONGBPM_API_KEY is missing.",
             )
-        if settings.cyanite_enabled and not settings.cyanite_access_token:
+        if providers and settings.cyanite_enabled and not settings.cyanite_access_token:
             raise HTTPException(
                 400,
                 "Cyanite is enabled but CRATEMIND_CYANITE_ACCESS_TOKEN is missing.",
@@ -154,11 +156,12 @@ def start_analyze(req: AnalyzeRequest, session: Session = Depends(get_session)):
         active = _active_job(session)
         if active is not None:
             running_job_id = worker.active_analyze_job_id()
-            if active.kind == "analyze" and running_job_id == active.id:
+            # Chosen parts never join a job that may do other ones.
+            if req.parts is None and active.kind == "analyze" and running_job_id == active.id:
                 return active
             raise HTTPException(409, f"Εκτελείται ήδη άλλη εργασία (#{active.id}). Περίμενε να ολοκληρωθεί.")
         plan = {"tempo_range": req.tempo_range, "root_ranges": req.root_ranges,
-                "track_ids": None, "scoped": False}
+                "track_ids": None, "scoped": False, **({} if req.parts is None else {"parts": req.parts})}
         return _launch_analyze(session, plan, req.force, req.limit)
 
 
@@ -189,6 +192,12 @@ def stop_scan(job_id: int, session: Session = Depends(get_session)):
 def analysis_pending_count(session: Session = Depends(get_session)):
     """How many tracks wait for work «Ανάλυση · μόνο νέα» would do (services/analysis_pending.py): a count, read-only."""
     return analysis_pending.pending(session)
+
+
+@router.get("/analysis-parts")
+def analysis_parts(session: Session = Depends(get_session)):
+    """How many tracks wait in each part of «Ανάλυση · μόνο νέα», for the window that starts it: read-only."""
+    return analysis_pending.parts(session)
 
 
 @router.post("/duplicates")

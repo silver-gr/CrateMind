@@ -270,6 +270,10 @@ class ScanRequest(BaseModel):
     fingerprint_new: bool = False
 
 
+# The parts of an analysis, in the order they run (services/analysis_pending.py PARTS).
+AnalysisPart = Literal["tempo", "structure", "loudness", "quality", "sound", "waveforms"]
+
+
 class AnalyzeRequest(BaseModel):
     """Unscoped by default. A scope is track_ids xor query (query "" = whole
     library); a scoped job re-analyses those tracks, primary-only."""
@@ -281,6 +285,7 @@ class AnalyzeRequest(BaseModel):
     query: Optional[str] = None
     dry_run: bool = False
     on_load: bool = False  # «Ανάλυση στη φόρτωση»: one track a deck holds, analysed only for what it lacks
+    parts: Optional[list[AnalysisPart]] = None  # only these parts of an «Ανάλυση · μόνο νέα»; None is all of them
 
     @property
     def scoped(self) -> bool:
@@ -294,6 +299,8 @@ class AnalyzeRequest(BaseModel):
             raise ValueError("Ο έλεγχος χωρίς εκκίνηση χρειάζεται κομμάτια ή αναζήτηση.")
         if self.on_load and (self.track_ids is None or len(self.track_ids) != 1 or self.dry_run):
             raise ValueError("Η ανάλυση στη φόρτωση θέλει ακριβώς ένα κομμάτι.")
+        if self.parts is not None and (not self.parts or self.force or self.scoped):
+            raise ValueError("Διάλεξε τουλάχιστον ένα μέρος, μόνο για «Ανάλυση · μόνο νέα».")
         return self
 
 

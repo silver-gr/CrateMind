@@ -141,6 +141,7 @@ class Track(SQLModel, table=True):
     # with the other quality columns when the file changes.
     quality_ignored_at: Optional[datetime] = Field(default=None, exclude=True)
     quality_before_change: Optional[str] = Field(default=None, exclude=True)
+    quality_audio: Optional[str] = Field(default=None, exclude=True)  # hashing.bound_audio: the audio the verdict is about
 
     # content identity
     quick_hash: Optional[str] = Field(default=None, index=True)
@@ -632,6 +633,7 @@ class Job(SQLModel, table=True):
     processed: int = 0
     message: Optional[str] = None
     error: Optional[str] = None
+    result: Optional[dict] = Field(default=None, sa_column=Column(JSON))  # an unscoped analysis: what each part did
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)
 

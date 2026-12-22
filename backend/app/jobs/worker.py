@@ -627,7 +627,12 @@ def _run_analyze(job_id: int, force: bool, limit: Optional[int], plan_path: Opti
                 session, force=force, limit=limit, job=job, only_unprocessed=not force,
                 local_only=local_only, track_ids=plan.get("track_ids"),
                 tempo_range=plan.get("tempo_range", "psy"), root_ranges=plan.get("root_ranges") or {},
+                **({"parts": plan["parts"]} if plan.get("parts") else {}),
             )
+            if not scoped:                                  # the window of results reads it; a scoped run ends in a toast
+                job.result = {"parts": result.get("parts", []), "families": result.get("families", 0),
+                              "unreachable": result.get("unreachable", {}), "unresolved": result.get("unresolved", 0),
+                              "stopped": bool(result.get("stopped"))}
             if result.get("stopped"):
                 _finish(session, job, "done", stopped_message(job))
                 return

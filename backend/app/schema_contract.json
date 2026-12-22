@@ -1,5 +1,5 @@
 {
-  "fingerprint": "13fbda9d502679c1559a58e92bff86c881149ab3d9d83d4ae177be0e8772d027",
+  "fingerprint": "2d09e3b52db7f3b8c3baa4aa60c2665b20b7c165f1d32c1a22dbf8eeb6494ce4",
   "initialization_sql": {
     "catalog": [
       "CREATE TABLE artist_profiles (\n\tid INTEGER NOT NULL, \n\tnormalized_name VARCHAR NOT NULL, \n\tcanonical_name VARCHAR NOT NULL, \n\taliases_json VARCHAR, \n\ttrack_count INTEGER NOT NULL, \n\tscene_cluster VARCHAR, \n\tprimary_subgenre VARCHAR, \n\tsecondary_subgenres_json VARCHAR, \n\ttypical_bpm_min FLOAT, \n\ttypical_bpm_max FLOAT, \n\tenergy_min FLOAT, \n\tenergy_max FLOAT, \n\tset_role_hints_json VARCHAR, \n\tconfidence_label VARCHAR, \n\tneeds_review BOOLEAN NOT NULL, \n\tnotes VARCHAR, \n\traw_llm_json VARCHAR, \n\tlast_enriched_at DATETIME, \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id)\n)",
@@ -11,7 +11,7 @@
       "CREATE TABLE duplicate_groups (\n\tid INTEGER NOT NULL, \n\treason VARCHAR, \n\tstatus VARCHAR NOT NULL, \n\tcreated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id)\n)",
       "CREATE TABLE facets (\n\tid INTEGER NOT NULL, \n\t\"key\" VARCHAR NOT NULL, \n\tlabel VARCHAR NOT NULL, \n\tmulti BOOLEAN NOT NULL, \n\tsort_order INTEGER NOT NULL, \n\tPRIMARY KEY (id)\n)",
       "CREATE TABLE fingerprints (\n\ttrack_id INTEGER NOT NULL, \n\tchromaprint VARCHAR, \n\tduration_seconds FLOAT, \n\tfingerprinted_at DATETIME, \n\tPRIMARY KEY (track_id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id)\n)",
-      "CREATE TABLE jobs (\n\tid INTEGER NOT NULL, \n\tkind VARCHAR NOT NULL, \n\tstatus VARCHAR NOT NULL, \n\ttotal INTEGER NOT NULL, \n\tprocessed INTEGER NOT NULL, \n\tmessage VARCHAR, \n\terror VARCHAR, \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id)\n)",
+      "CREATE TABLE jobs (\n\tid INTEGER NOT NULL, \n\tkind VARCHAR NOT NULL, \n\tstatus VARCHAR NOT NULL, \n\ttotal INTEGER NOT NULL, \n\tprocessed INTEGER NOT NULL, \n\tmessage VARCHAR, \n\terror VARCHAR, \n\tresult JSON, \n\tcreated_at DATETIME NOT NULL, \n\tupdated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id)\n)",
       "CREATE TABLE name_decisions (\n\tid INTEGER NOT NULL, \n\tkind VARCHAR NOT NULL, \n\tscope VARCHAR NOT NULL, \n\ttrack_id INTEGER, \n\tvalue VARCHAR NOT NULL, \n\tsource VARCHAR NOT NULL, \n\tprovisional BOOLEAN NOT NULL, \n\tkey_version INTEGER, \n\tcanonical_event_id INTEGER, \n\tcreated_at DATETIME NOT NULL, \n\trevoked_at DATETIME, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id) ON DELETE CASCADE\n)",
       "CREATE TABLE play_events (\n\tid INTEGER NOT NULL, \n\ttrack_id INTEGER NOT NULL, \n\tset_id INTEGER, \n\tplayed_at DATETIME, \n\tcontext VARCHAR, \n\tcrowd_reaction INTEGER, \n\tnotes VARCHAR, \n\tdeck VARCHAR, \n\tended_at DATETIME, \n\tplayed_seconds FLOAT, \n\tPRIMARY KEY (id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id), \n\tFOREIGN KEY(set_id) REFERENCES sets (id)\n)",
       "CREATE TABLE playlist_tracks (\n\tsearch_id INTEGER NOT NULL, \n\ttrack_id INTEGER NOT NULL, \n\tPRIMARY KEY (search_id, track_id), \n\tFOREIGN KEY(search_id) REFERENCES saved_searches (id) ON DELETE CASCADE, \n\tFOREIGN KEY(track_id) REFERENCES tracks (id) ON DELETE CASCADE\n)",
@@ -34,7 +34,7 @@
       "CREATE TABLE track_sounds (\n\tid INTEGER NOT NULL, \n\ttrack_id INTEGER NOT NULL, \n\tmethod VARCHAR NOT NULL, \n\tvector BLOB, \n\tbpm FLOAT, \n\tfamily INTEGER, \n\tfamily_method VARCHAR, \n\tcreated_at DATETIME NOT NULL, \n\tPRIMARY KEY (id), \n\tUNIQUE (track_id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id) ON DELETE CASCADE\n)",
       "CREATE TABLE track_structures (\n\tid INTEGER NOT NULL, \n\ttrack_id INTEGER NOT NULL, \n\tversion INTEGER NOT NULL, \n\tquality FLOAT, \n\tdata VARCHAR, \n\tcreated_at DATETIME NOT NULL, \n\tentrances TEXT, \n\tPRIMARY KEY (id), \n\tUNIQUE (track_id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id) ON DELETE CASCADE\n)",
       "CREATE TABLE track_tags (\n\ttrack_id INTEGER NOT NULL, \n\ttag_id INTEGER NOT NULL, \n\tsource VARCHAR NOT NULL, \n\tconfidence FLOAT, \n\tPRIMARY KEY (track_id, tag_id), \n\tFOREIGN KEY(track_id) REFERENCES tracks (id), \n\tFOREIGN KEY(tag_id) REFERENCES tags (id)\n)",
-      "CREATE TABLE tracks (\n\tid INTEGER NOT NULL, \n\tabsolute_path VARCHAR NOT NULL, \n\tnormalized_path VARCHAR NOT NULL, \n\tvolume_root VARCHAR, \n\tfile_name VARCHAR NOT NULL, \n\textension VARCHAR NOT NULL, \n\tfile_size INTEGER, \n\tmodified_time FLOAT, \n\tcreated_time FLOAT, \n\tduration FLOAT, \n\tbitrate INTEGER, \n\tsample_rate INTEGER, \n\tchannels INTEGER, \n\tcodec VARCHAR, \n\tcontainer VARCHAR, \n\tartist VARCHAR, \n\tartist_normalized VARCHAR, \n\ttitle VARCHAR, \n\talbum VARCHAR, \n\tlabel VARCHAR, \n\tyear INTEGER, \n\tgenre VARCHAR, \n\tcomment VARCHAR, \n\tbpm FLOAT, \n\tkey_text VARCHAR, \n\trating INTEGER, \n\traw_artist VARCHAR, \n\traw_title VARCHAR, \n\traw_album VARCHAR, \n\traw_track_no VARCHAR, \n\traw_state VARCHAR, \n\tbpm_analyzed FLOAT, \n\tbpm_analyzed_raw FLOAT, \n\tbpm_analyzed_confidence FLOAT, \n\tbpm_analyzed_method VARCHAR, \n\tkey_analyzed VARCHAR, \n\tkey_analyzed_confidence FLOAT, \n\tkey_analyzed_method VARCHAR, \n\tkey_djay VARCHAR, \n\tkey_traktor VARCHAR, \n\tkey_manual VARCHAR, \n\tkey_keynet VARCHAR, \n\tkey_keynet_method VARCHAR, \n\tanalyzed_at DATETIME, \n\tanalysis_error VARCHAR, \n\tbpm_essentia FLOAT, \n\tbpm_essentia_confidence FLOAT, \n\tbpm_essentia_method VARCHAR, \n\tessentia_analyzed_at DATETIME, \n\tessentia_error VARCHAR, \n\tbpm_disagreement BOOLEAN, \n\tbpm_disagreement_percent FLOAT, \n\tbpm_reccobeats FLOAT, \n\treccobeats_track_id VARCHAR, \n\tkey_reccobeats VARCHAR, \n\treccobeats_source VARCHAR, \n\treccobeats_catalog_checked_at DATETIME, \n\treccobeats_catalog_error VARCHAR, \n\treccobeats_analyzed_at DATETIME, \n\treccobeats_error VARCHAR, \n\tgetsongbpm_song_id VARCHAR, \n\tbpm_getsongbpm FLOAT, \n\tkey_getsongbpm VARCHAR, \n\tgetsongbpm_updated_at DATETIME, \n\tgetsongbpm_error VARCHAR, \n\tbpm_consensus FLOAT, \n\tbpm_consensus_sources VARCHAR, \n\tbpm_needs_review BOOLEAN, \n\tbpm_grid FLOAT, \n\tcyanite_track_id VARCHAR, \n\tcyanite_status VARCHAR, \n\tbpm_cyanite FLOAT, \n\tbpm_cyanite_range_adjusted FLOAT, \n\tkey_cyanite VARCHAR, \n\tcyanite_updated_at DATETIME, \n\tcyanite_error VARCHAR, \n\tloudness_lufs FLOAT, \n\tloudness_peak_db FLOAT, \n\tloudness_measured_at DATETIME, \n\tquality VARCHAR, \n\tquality_cutoff_hz INTEGER, \n\tquality_kbps INTEGER, \n\tquality_clips FLOAT, \n\tquality_errors INTEGER, \n\tquality_method INTEGER, \n\tquality_measured_at DATETIME, \n\tquality_ignored_at DATETIME, \n\tquality_before_change VARCHAR, \n\tquick_hash VARCHAR, \n\tfull_hash VARCHAR, \n\tplay_count INTEGER NOT NULL, \n\tlast_played_at DATETIME, \n\timported_at DATETIME NOT NULL, \n\tlast_scanned_at DATETIME NOT NULL, \n\tmissing BOOLEAN NOT NULL, \n\tPRIMARY KEY (id)\n)",
+      "CREATE TABLE tracks (\n\tid INTEGER NOT NULL, \n\tabsolute_path VARCHAR NOT NULL, \n\tnormalized_path VARCHAR NOT NULL, \n\tvolume_root VARCHAR, \n\tfile_name VARCHAR NOT NULL, \n\textension VARCHAR NOT NULL, \n\tfile_size INTEGER, \n\tmodified_time FLOAT, \n\tcreated_time FLOAT, \n\tduration FLOAT, \n\tbitrate INTEGER, \n\tsample_rate INTEGER, \n\tchannels INTEGER, \n\tcodec VARCHAR, \n\tcontainer VARCHAR, \n\tartist VARCHAR, \n\tartist_normalized VARCHAR, \n\ttitle VARCHAR, \n\talbum VARCHAR, \n\tlabel VARCHAR, \n\tyear INTEGER, \n\tgenre VARCHAR, \n\tcomment VARCHAR, \n\tbpm FLOAT, \n\tkey_text VARCHAR, \n\trating INTEGER, \n\traw_artist VARCHAR, \n\traw_title VARCHAR, \n\traw_album VARCHAR, \n\traw_track_no VARCHAR, \n\traw_state VARCHAR, \n\tbpm_analyzed FLOAT, \n\tbpm_analyzed_raw FLOAT, \n\tbpm_analyzed_confidence FLOAT, \n\tbpm_analyzed_method VARCHAR, \n\tkey_analyzed VARCHAR, \n\tkey_analyzed_confidence FLOAT, \n\tkey_analyzed_method VARCHAR, \n\tkey_djay VARCHAR, \n\tkey_traktor VARCHAR, \n\tkey_manual VARCHAR, \n\tkey_keynet VARCHAR, \n\tkey_keynet_method VARCHAR, \n\tanalyzed_at DATETIME, \n\tanalysis_error VARCHAR, \n\tbpm_essentia FLOAT, \n\tbpm_essentia_confidence FLOAT, \n\tbpm_essentia_method VARCHAR, \n\tessentia_analyzed_at DATETIME, \n\tessentia_error VARCHAR, \n\tbpm_disagreement BOOLEAN, \n\tbpm_disagreement_percent FLOAT, \n\tbpm_reccobeats FLOAT, \n\treccobeats_track_id VARCHAR, \n\tkey_reccobeats VARCHAR, \n\treccobeats_source VARCHAR, \n\treccobeats_catalog_checked_at DATETIME, \n\treccobeats_catalog_error VARCHAR, \n\treccobeats_analyzed_at DATETIME, \n\treccobeats_error VARCHAR, \n\tgetsongbpm_song_id VARCHAR, \n\tbpm_getsongbpm FLOAT, \n\tkey_getsongbpm VARCHAR, \n\tgetsongbpm_updated_at DATETIME, \n\tgetsongbpm_error VARCHAR, \n\tbpm_consensus FLOAT, \n\tbpm_consensus_sources VARCHAR, \n\tbpm_needs_review BOOLEAN, \n\tbpm_grid FLOAT, \n\tcyanite_track_id VARCHAR, \n\tcyanite_status VARCHAR, \n\tbpm_cyanite FLOAT, \n\tbpm_cyanite_range_adjusted FLOAT, \n\tkey_cyanite VARCHAR, \n\tcyanite_updated_at DATETIME, \n\tcyanite_error VARCHAR, \n\tloudness_lufs FLOAT, \n\tloudness_peak_db FLOAT, \n\tloudness_measured_at DATETIME, \n\tquality VARCHAR, \n\tquality_cutoff_hz INTEGER, \n\tquality_kbps INTEGER, \n\tquality_clips FLOAT, \n\tquality_errors INTEGER, \n\tquality_method INTEGER, \n\tquality_measured_at DATETIME, \n\tquality_ignored_at DATETIME, \n\tquality_before_change VARCHAR, \n\tquality_audio VARCHAR, \n\tquick_hash VARCHAR, \n\tfull_hash VARCHAR, \n\tplay_count INTEGER NOT NULL, \n\tlast_played_at DATETIME, \n\timported_at DATETIME NOT NULL, \n\tlast_scanned_at DATETIME NOT NULL, \n\tmissing BOOLEAN NOT NULL, \n\tPRIMARY KEY (id)\n)",
       "CREATE INDEX ix_artist_profiles_canonical_name ON artist_profiles (canonical_name)",
       "CREATE INDEX ix_artist_profiles_needs_review ON artist_profiles (needs_review)",
       "CREATE UNIQUE INDEX ix_artist_profiles_normalized_name ON artist_profiles (normalized_name)",
@@ -1251,6 +1251,17 @@
             "generated": null,
             "hidden": 0,
             "not_null": true,
+            "primary_key": 0
+          },
+          "result": {
+            "affinity": "NUMERIC",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": false,
             "primary_key": 0
           },
           "status": {
@@ -6202,6 +6213,17 @@
             "primary_key": 0
           },
           "quality": {
+            "affinity": "TEXT",
+            "autoincrement": false,
+            "collation": "binary",
+            "conflict": [],
+            "default": null,
+            "generated": null,
+            "hidden": 0,
+            "not_null": false,
+            "primary_key": 0
+          },
+          "quality_audio": {
             "affinity": "TEXT",
             "autoincrement": false,
             "collation": "binary",

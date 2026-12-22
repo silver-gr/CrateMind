@@ -50,7 +50,8 @@ def test_the_grid_phase_leaves_a_switched_off_folders_track_and_does_the_rest(db
     db.commit()
     ids = [t.id for t in db.exec(select(Track)).all()]
 
-    assert aa.detect_grids(db, ids) == {"grids": 2, "grids_failed": 0, "structures": 0, "structures_failed": 0}
+    assert aa.detect_grids(db, ids) == {"grids": 2, "grids_failed": 0, "structures": 0, "structures_failed": 0,
+                                        "grid_tracks": 2, "grid_tracks_failed": 0}
     assert sorted(seen) == ["/music/a.mp3", "/music/c.mp3"]
     gridded = {db.get(Track, row.track_id).absolute_path for row in db.exec(select(TrackBeatgrid)).all()}
     assert gridded == {"/music/a.mp3", "/music/c.mp3"}

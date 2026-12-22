@@ -109,6 +109,7 @@ import type {
   TasteConversionsOverview,
 } from "./types";
 import type { SetTransition, TransitionParams } from "./transitions/types";
+import type { PartId, PartWaiting } from "./analysisParts";
 import type { CarriedTransition } from "./transitions/carry";
 import { learnedDropsOn, type StructureSummary, type TrackStructure } from "./trackStructure";
 import type { DropLearningStatus, DropVerdictResult } from "./learnedDrops";
@@ -127,6 +128,8 @@ export type AnalyzeOptions = {
   dryRun?: boolean;
   /** «Ανάλυση στη φόρτωση»: with one track id; the job analyses only what the track lacks, in its folder's window. */
   onLoad?: boolean;
+  /** Only these parts of an «Ανάλυση · μόνο νέα» (lib/analysisParts.ts); without it, all of them. */
+  parts?: PartId[];
 };
 
 /** Request body for POST /scan/analyze. Stale stored window keys are sent as the default, never as a 422. */
@@ -138,7 +141,8 @@ export function analyzeRequestBody(opts: AnalyzeOptions = {}): Record<string, un
     ...(opts.onLoad ? { on_load: true, root_ranges: validRootRanges(opts.rootRanges) } : {}),
     ...(opts.dryRun ? { dry_run: true } : {}),
   };
-  return { force: opts.force ?? false, limit: opts.limit ?? null, tempo_range, root_ranges: validRootRanges(opts.rootRanges) };
+  return { force: opts.force ?? false, limit: opts.limit ?? null, tempo_range, root_ranges: validRootRanges(opts.rootRanges),
+    ...(opts.parts ? { parts: opts.parts } : {}) };
 }
 
 /** `fetch` rejects with a TypeError whose text is the browser's own English; aborts pass through untouched. */
@@ -446,6 +450,8 @@ export const api = {
   stopAnalyze: (jobId: number) => req<Job>(`/scan/analyze/${jobId}/stop`, { method: "POST", body: "{}" }),
   stopScan: (jobId: number) => req<Job>(`/scan/${jobId}/stop`, { method: "POST", body: "{}" }),
   /** Tracks that wait for work «Ανάλυση · μόνο νέα» would do: a count, read once per Library visit. */
+  /** What waits in each part of the analysis, for the window that starts it. */
+  analysisParts: () => req<PartWaiting[]>("/scan/analysis-parts"),
   analysisPending: () => req<{ new: number; outdated: number }>("/scan/analysis-pending"),
   analyzeDryRun: (opts: { tempoRange: TempoRangeKey; trackIds?: number[]; query?: string }) =>
     req<{ matched: number }>("/scan/analyze", {

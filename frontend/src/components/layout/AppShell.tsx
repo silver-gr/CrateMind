@@ -19,6 +19,7 @@ import PrepDialog from "../PrepDialog";
 import SetVideoDialog from "../SetVideoDialog";
 import VisualsMode from "../visuals/VisualsMode";
 import { useVisualsFeed } from "../../lib/visualsFeed";
+import AnalysisDialog from "../AnalysisDialog";
 import WhatsNewDialog from "../WhatsNewDialog";
 import TourCoach from "../TourCoach";
 import SettingsDialog from "../SettingsDialog";
@@ -273,6 +274,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <SetVideoDialog />
         <VisualsMode />
         <WhatsNewDialog />
+        <AnalysisDialog />
         <TourCoach />
         {/* Not keyed by profile: the profile switch lives inside it. */}
         <SettingsDialog />

@@ -91,6 +91,7 @@ def init_db() -> None:
         _ensure_columns(conn, "track_structures", {"entrances": "TEXT"})
         _ensure_columns(conn, "track_sounds", {"bpm": "FLOAT", "family": "INTEGER", "family_method": "VARCHAR"})
         _ensure_columns(conn, "set_transitions", {"curve_points": "JSON"})
+        _ensure_columns(conn, "jobs", {"result": "JSON"})
         conn.commit()
     ensure_track_columns()
 
@@ -161,6 +162,7 @@ def ensure_track_columns() -> None:
         "quality_measured_at": "TIMESTAMP",
         "quality_ignored_at": "TIMESTAMP",
         "quality_before_change": "TEXT",
+        "quality_audio": "TEXT",
         # «Καθαρά ονόματα»: the file's own tags, filled by the scanner (never by a migration).
         "raw_artist": "TEXT",
         "raw_title": "TEXT",

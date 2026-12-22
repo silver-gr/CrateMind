@@ -16,7 +16,7 @@ import { useTwoDeck } from "../../lib/player";
 import { useOutsideMaster } from "../../lib/recorder";
 import type { Job } from "../../lib/types";
 import { scanPhase } from "../../lib/analysisRun";
-import { DECK_PAUSE, JOB_STARTED, analyzeWaiting, observeJob, setRunningJob, timeLeftText, useRunningJob, waitingText, type AnalysisPending } from "../../lib/jobRun";
+import { DECK_PAUSE, JOB_STARTED, observeJob, setRunningJob, timeLeftText, useRunningJob, waitingText, type AnalysisPending } from "../../lib/jobRun";
 import { AutomixBarButton } from "../AutomixBarButton";
 import { barChip, TopBarRecord } from "../RecordingControls";
 import DecryptedText from "../ui/DecryptedText";
@@ -26,6 +26,7 @@ import { BarIcon, useIconPlay } from "./BarIcons";
 import { DeckViewToggles } from "./DeckViewToggles";
 import { HistoryButtons } from "./HistoryButtons";
 import { isMacPlatform, openSettings } from "../../lib/settingsWindow";
+import { openAnalysis } from "../../lib/analysisWindow";
 import { hasOpenSurface } from "../../lib/keyboardGuard";
 import { visualsOpen } from "../../lib/visuals";
 import { LEFT_PANEL_KEY, RIGHT_PANEL_KEY, SPLIT_KEY, isLeftPanelShortcut, isRightPanelShortcut, isSplitShortcut, pagePanelsSnapshot, panelToggleLabel, togglePagePanel, usePagePanels, type PanelSide } from "../../lib/pagePanels";
@@ -359,16 +360,15 @@ export const ANALYZE_NEW = "Ανάλυση · μόνο νέα";
  * Tracks wait for an analysis and no job runs: «Ανάλυση» in the job chips' place, with the waveform icon the same button
  * has in Settings (the owner, 2026-12-11: a button in the title bar, where the analysis shows, in place of the line the
  * Library had). The word is faint, and that the run takes only the new ones is said by the tooltip with the count (the
- * owner, 2026-12-20). A press starts the analysis, whose chip then takes this place.
+ * owner, 2026-12-20). A press opens the window that lists what waits (components/AnalysisDialog.tsx).
  */
 export function AnalysisWaitingChip({ text }: { text: string }) {
-  const [starting, setStarting] = useState(false);
   const glyph = useIconPlay();
   return (
     <Tip side="bottom" text={`Μόνο νέα. ${text}`}>
-      <button type="button" data-tour="analysis-waiting" aria-label={`${ANALYZE_NEW}. ${text}`} disabled={starting} {...glyph.hover}
-        onClick={() => { glyph.play(); setStarting(true); void analyzeWaiting().finally(() => setStarting(false)); }}
-        className={cn(barChip, "cursor-pointer text-cm-text hover:border-cm-cyan/50 hover:bg-cm-contrast/10 dark:hover:border-cm-cyan/50 disabled:cursor-default disabled:opacity-60")}>
+      <button type="button" data-tour="analysis-waiting" aria-label={`${ANALYZE_NEW}. ${text}`} aria-haspopup="dialog" {...glyph.hover}
+        onClick={() => { glyph.play(); openAnalysis(); }}
+        className={cn(barChip, "cursor-pointer text-cm-text hover:border-cm-cyan/50 hover:bg-cm-contrast/10 dark:hover:border-cm-cyan/50")}>
         <BarIcon ref={glyph.icon} icon={AudioWaveform} className="size-4 shrink-0 text-cm-cyan" />
         <span className={cn("whitespace-nowrap opacity-50", WAITING_WORD)}>Ανάλυση</span>
       </button>

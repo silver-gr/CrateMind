@@ -40,6 +40,10 @@ export function hasOpenSurface(): boolean {
   return typeof document !== "undefined" && !!document.querySelector(OPEN_SURFACE_SELECTOR);
 }
 
+export function openSurfaceCount(): number {
+  return typeof document === "undefined" ? 0 : document.querySelectorAll(OPEN_SURFACE_SELECTOR).length;
+}
+
 /** Radix appends dialog, menu and listbox portals in stacking order. */
 export function topOpenSurface(): HTMLElement | null {
   if (typeof document === "undefined") return null;

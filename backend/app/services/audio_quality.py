@@ -383,6 +383,7 @@ def verdict(claim: dict, found: dict) -> str:
 def store(track, result: dict | None) -> None:
     """Set the track's quality columns from `measure()`'s result; None stores a file that gave no audio (damaged)."""
     track.quality_method, track.quality_measured_at = METHOD, datetime.now(UTC)
+    track.quality_audio = None              # the phase binds it again (audio_analysis.detect_quality)
     if result is None:
         track.quality, track.quality_cutoff_hz, track.quality_kbps = "damaged", None, None
         track.quality_clips, track.quality_errors = None, None

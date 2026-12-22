@@ -39,7 +39,8 @@ import { Gauge } from "../components/ui/Gauge";
 import { IntelRow } from "../components/ui/IntelRow";
 import { BpmAnalysisCard } from "../components/BpmAnalysisCard";
 import { AnalysisStopRow, ReanalyzeButton, ScanStopRow } from "../components/AnalysisRunControls";
-import { announceJobEnd } from "../lib/jobRun";
+import { announceJobEnd, JOB_STARTED, runningJob } from "../lib/jobRun";
+import { openAnalysis } from "../lib/analysisWindow";
 import { wasStopped } from "../lib/analysisRun";
 import { jobMark, jobPercentText } from "../lib/jobMark";
 import { StatusMark } from "../components/ui/StatusMark";
@@ -282,6 +283,13 @@ export default function Settings() {
     });
     return () => controller.abort();
   }, [pollTarget]);
+
+  // An analysis started from its own window (over this one) is followed here too: the progress row and «Διακοπή».
+  useEffect(() => {
+    const started = () => { const id = runningJob()?.id; if (id !== undefined) setPollTarget({ id }); };
+    window.addEventListener(JOB_STARTED, started);
+    return () => window.removeEventListener(JOB_STARTED, started);
+  }, []);
 
   function followJob(current: Job) {
     followAnalysisJob(current, api.scanStatus);
@@ -916,9 +924,9 @@ export default function Settings() {
                 )}
                 <SettingRow
                   label="Εκτέλεση ανάλυσης"
-                  help="Μόνο νέα: αρχεία χωρίς προηγούμενη προσπάθεια ανάλυσης, και μέτρηση LUFS όσων κομματιών δεν έχουν μετρηθεί ακόμη. Η επανανάλυση επεξεργάζεται ξανά όλη τη συλλογή, εκτός από όσα αρχεία σημειώθηκαν ως απόντα."
+                  help="Μόνο νέα: ανοίγει τη λίστα με όσα περιμένουν, χωρισμένα σε μέρη με τον χρόνο τους, και διαλέγεις τι θα γίνει τώρα. Η επανανάλυση επεξεργάζεται ξανά όλη τη συλλογή, εκτός από όσα αρχεία σημειώθηκαν ως απόντα."
                 >
-                  <SpecularButton onClick={() => runAnalyze(false)} disabled={busy || !hasFfmpeg} size="sm">
+                  <SpecularButton onClick={openAnalysis} disabled={busy || !hasFfmpeg} size="sm">
                     {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <AudioWaveform className="h-3.5 w-3.5" />}
                     Ανάλυση · μόνο νέα
                   </SpecularButton>

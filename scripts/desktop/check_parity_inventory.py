@@ -459,6 +459,15 @@ FOLLOWUP_ROUTES = [{
     "desktop_guard": "read_source_cache_only",
     "verification_owner": "analysis_pending",
     "oracle": "backend/tests/test_scan_upkeep.py::test_pending_route_and_its_cost_on_a_large_library",
+}, {
+    # What waits in each part of «Ανάλυση · μόνο νέα»: counts over the catalog and the headers of the list-waveform
+    # cache files; no audio file is touched, stores nothing.
+    "method": "GET",
+    "path": "/api/scan/analysis-parts",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only",
+    "verification_owner": "analysis_pending",
+    "oracle": "backend/tests/test_analysis_parts.py::test_the_parts_route",
 }] + [{
     # «Διακοπή» of a running artist research job: sets an in-memory flag; the job starts no
     # new provider call and keeps what came back. Writes nothing itself. No audio, tags or djay files.

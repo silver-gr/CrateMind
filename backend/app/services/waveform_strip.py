@@ -145,6 +145,22 @@ def current(track_id: int, size: int, mtime_ns: int) -> bool:
     return found is not None and (found[1], found[2]) == (size, mtime_ns)
 
 
+def made_from(track_id: int, size: int | None, modified: float | None) -> bool:
+    """Whether the strip file was made from the audio file the row describes: its size, and its modified time in the
+    row's float seconds, which cannot hold every nanosecond."""
+    found = _read_strip(track_id)
+    return (found is not None and modified is not None and found[1] == size
+            and abs(found[2] / 1e9 - modified) < 1e-6)
+
+
+def follow(track_id: int, size: int | None, modified: float | None, stat: os.stat_result) -> None:
+    """The file's tags changed and its audio did not: a strip made from the file as the row knew it (`size`,
+    `modified`) is the strip of the file as it is now (`stat`)."""
+    if made_from(track_id, size, modified) and (found := _read_strip(track_id)):
+        _write_strip(track_id, {'size': stat.st_size, 'mtime_ns': stat.st_mtime_ns},
+                     (found[0], found[3]) if found[3] else None)
+
+
 def _write_strip(track_id: int, signature: dict, found: tuple[float, bytes] | None) -> None:
     """Replace the track's strip file atomically; `found` None writes the empty marker (measured, nothing to draw)."""
     duration, strip = found or (0.0, b'')

@@ -53,6 +53,7 @@ from . import (
     analysis_pending,
     audio_quality,
     beatgrid_detect,
+    hashing,
     key_detect,
     mp3_timing,
     playback_loudness,
@@ -112,6 +113,7 @@ PLAYBACK_PAUSE_MESSAGE = "Σε παύση όσο παίζει ένα deck"
 PLAYBACK_POLL_S = 2.0
 _pause_lock = threading.Lock()
 _paused_jobs: dict[int, Optional[str]] = {}  # job id -> its message before the pause, put back after it
+_holding, _held_since, _held_total = 0, 0.0, 0.0  # workers a deck holds now, since when, and for how long in all (_hold)
 _decks_wait = True  # False only in the child of an «Ανάλυση στη φόρτωση» job (ignore_decks)
 
 
@@ -137,6 +139,18 @@ def _set_job_message(engine, job_id: int, message: Optional[str]) -> Optional[st
         return before
 
 
+def _hold(step: int) -> None:
+    """One more (+1) or one fewer (-1) worker waits for the decks: `_held_total` is the time at least one did, which
+    the result leaves out of each part's seconds."""
+    global _holding, _held_since, _held_total
+    with _pause_lock:
+        if _holding == 0:
+            _held_since = time.monotonic()
+        _holding += step
+        if _holding == 0:
+            _held_total += time.monotonic() - _held_since
+
+
 def _wait_for_decks(engine, job_id: Optional[int]) -> None:
     """Hold a track back while a deck plays (api/deck_rescue.deck_playing), so analysis never competes with a live
     set. Runs on a pool thread before each track; the job row says why meanwhile. The caller's session holds no write
@@ -145,14 +159,22 @@ def _wait_for_decks(engine, job_id: Optional[int]) -> None:
         return
     from ..api.deck_rescue import deck_playing
 
-    while deck_playing() and not stop_requested():
-        child_diagnostics.progress()  # a long set is a pause, not a stalled file
-        if job_id is not None:
-            with _pause_lock:  # re-marked every poll: the main thread may have written its counts meanwhile
-                before = _set_job_message(engine, job_id, PLAYBACK_PAUSE_MESSAGE)
-                if before != PLAYBACK_PAUSE_MESSAGE:
-                    _paused_jobs[job_id] = before
-        time.sleep(PLAYBACK_POLL_S)
+    held = False
+    try:
+        while deck_playing() and not stop_requested():
+            if not held:
+                held = True
+                _hold(1)
+            child_diagnostics.progress()  # a long set is a pause, not a stalled file
+            if job_id is not None:
+                with _pause_lock:  # re-marked every poll: the main thread may have written its counts meanwhile
+                    before = _set_job_message(engine, job_id, PLAYBACK_PAUSE_MESSAGE)
+                    if before != PLAYBACK_PAUSE_MESSAGE:
+                        _paused_jobs[job_id] = before
+            time.sleep(PLAYBACK_POLL_S)
+    finally:
+        if held:
+            _hold(-1)
     if job_id is not None:
         with _pause_lock:
             if job_id in _paused_jobs:
@@ -948,8 +970,9 @@ def detect_grids(session, track_ids: list[int], *, force: bool = False, job=None
     with source "cratemind" and track_structures. A file that fails to decode stores nothing and is
     tried again next run."""
     made = failed = structures = structures_failed = 0
+    tracks_done = tracks_failed = 0                         # each track once: done also when it has no grid or structure
     if not track_ids or stop_requested():
-        return {"grids": 0, "grids_failed": 0, "structures": 0, "structures_failed": 0}
+        return {"grids": 0, "grids_failed": 0, "structures": 0, "structures_failed": 0, "grid_tracks": 0, "grid_tracks_failed": 0}
     tracks = session.exec(select(Track).where(ids_in(Track.id, track_ids))).all()
     # A row not marked with the deck's time zero is one _off_timeline_grids found off it: measured again,
     # and so is a served grid without its bar-line score, with the hint `refill_octave` gives (`refill`: its tempo).
@@ -974,6 +997,7 @@ def detect_grids(session, track_ids: list[int], *, force: bool = False, job=None
                 futures[ex.submit(after_decks(_grid_for), path, t.duration, hint, *((octave,) if octave else ()))] = (t.id, True)
             elif row.anchor_s is None or not row.bpm or (row.confidence or 0) < beatgrid_detect.MIN_CONFIDENCE:
                 _store_structure(session, t.id, None)       # no grid a deck would use: nothing to decode
+                tracks_done += 1
             else:
                 beats = None if row.beats is None else np.frombuffer(row.beats, dtype="<f4").astype(float)
                 futures[ex.submit(after_decks(_structure_for), path, row.bpm, row.anchor_s, beats, row.confidence,
@@ -993,6 +1017,7 @@ def detect_grids(session, track_ids: list[int], *, force: bool = False, job=None
                 _note_gone(track_id, paths.get(track_id))
                 failed += with_grid
                 structures_failed += not with_grid
+                tracks_failed += 1
             else:
                 grid, structure = result if with_grid else (None, result)
                 if with_grid:
@@ -1001,17 +1026,20 @@ def detect_grids(session, track_ids: list[int], *, force: bool = False, job=None
                 if isinstance(structure, Exception):        # no row: the next run reads it from the stored grid
                     logger.warning("structure_failed track_id=%s error=%s", track_id, structure)
                     structures_failed += 1
+                    tracks_failed += 1
                     stale = session.exec(select(TrackStructure).where(TrackStructure.track_id == track_id)).first()
                     if stale is not None:                   # it belonged to the grid that was just replaced
                         session.delete(stale)
                 else:
                     _store_structure(session, track_id, structure)
                     structures += structure is not None
+                    tracks_done += 1
             if job is not None:
                 job.processed = done + count
                 session.add(job)
             session.commit()
-    return {"grids": made, "grids_failed": failed, "structures": structures, "structures_failed": structures_failed}
+    return {"grids": made, "grids_failed": failed, "structures": structures, "structures_failed": structures_failed,
+            "grid_tracks": tracks_done, "grid_tracks_failed": tracks_failed}
 
 
 def sound_vector_for(path: str, duration: Optional[float], bpm: Optional[float]) -> Optional[np.ndarray]:
@@ -1300,6 +1328,22 @@ def _quality_targets(session, *, force: bool, track_ids: list[int] | None, limit
     return list(session.exec(stmt).all())
 
 
+def _quality_for(path: str, size: Optional[int], modified: Optional[float]) -> tuple[dict, Optional[str]]:
+    """One file's quality, and the hash of its audio without the tags: only when the file is the one the track's row
+    describes (`size`, `modified`) before the measurement and after the hash, so the scan may trust it later."""
+    def is_the_rows() -> bool:
+        try:
+            stat = os.stat(path)
+        except OSError:
+            return False
+        return (stat.st_size, stat.st_mtime) == (size, modified)
+
+    known = is_the_rows()
+    result = audio_quality.measure(path)
+    audio = hashing.mp3_audio_hash(Path(path)) if known else None
+    return result, audio if audio and is_the_rows() else None
+
+
 def detect_quality(session, track_ids: list[int], *, job=None, done: int = 0) -> dict:
     """Measure and store the file quality of `track_ids` (ffprobe and ffmpeg only read the files). Writes only the
     quality columns. A file that is there but gives no audio, or whose decode ends with an error, is stored as
@@ -1318,7 +1362,7 @@ def detect_quality(session, track_ids: list[int], *, job=None, done: int = 0) ->
                 if path is None:
                     done += 1                               # its folder is switched off or away: left as it is, not a failure
                     continue
-                futures[ex.submit(after_decks(audio_quality.measure), path)] = t.id
+                futures[ex.submit(after_decks(_quality_for), path, t.file_size, t.modified_time)] = t.id
             except Exception as exc:  # noqa: BLE001  a path that does not resolve here skips only that track
                 logger.warning("quality_failed track_id=%s error=%s", t.id, exc)
                 failed += 1
@@ -1331,7 +1375,7 @@ def detect_quality(session, track_ids: list[int], *, job=None, done: int = 0) ->
             child_diagnostics.progress()
             track = tracks[futures[finished]]
             try:
-                result = finished.result()
+                result, audio = finished.result()
             except audio_quality.Unreadable as exc:
                 if _away_folder(paths.get(track.id) or "") is None:
                     audio_quality.store(track, None)        # the file is there and gives no audio: damaged
@@ -1351,6 +1395,8 @@ def detect_quality(session, track_ids: list[int], *, job=None, done: int = 0) ->
                     failed += 1
                 else:
                     audio_quality.store(track, result)
+                    if audio and track.quality not in ("damaged", "unknown"):   # those may be the tags' doing
+                        track.quality_audio = hashing.bound_audio(track.quality_measured_at, audio)
                     session.add(track)
                     measured += 1
             if job is not None:
@@ -1374,10 +1420,11 @@ def _strip_stat(absolute_path: str) -> Optional[os.stat_result]:
         return None
 
 
-def _strip_targets(session, *, track_ids: list[int] | None, limit: int | None) -> list[int]:
+def _strip_targets(session, *, track_ids: list[int] | None, limit: int | None, note: bool = False) -> list[int]:
     """Present tracks whose file is reachable and has no current list-waveform file (waveform_strip.current: same
     size and modified time). No `force`: a strip is a function of the file and the method alone. Nothing without
-    ffmpeg. Tracks longer than waveform_strip.MAX_SECONDS are left out. An error here never fails the analysis."""
+    ffmpeg. Tracks longer than waveform_strip.MAX_SECONDS are left out. An error here never fails the analysis.
+    `note`: name the folders that are away, for a run whose other parts would not."""
     if not waveform_strip.ffmpeg():
         return []
     try:
@@ -1385,11 +1432,14 @@ def _strip_targets(session, *, track_ids: list[int] | None, limit: int | None) -
         if track_ids is not None:
             stmt = stmt.where(ids_in(Track.id, track_ids))
         found: list[int] = []
-        for track_id, absolute_path, duration in session.exec(stmt.order_by(Track.id)).all():
+        for row in session.exec(stmt.order_by(Track.id)).all():
+            track_id, absolute_path, duration = row
             if duration is not None and duration > waveform_strip.MAX_SECONDS:
                 continue
             stat = _strip_stat(absolute_path)
             if stat is None:
+                if note:
+                    _source_path(row)
                 continue
             if not waveform_strip.current(track_id, stat.st_size, stat.st_mtime_ns):
                 found.append(track_id)
@@ -1449,13 +1499,21 @@ def analyze_all(
     local_only: bool = False,
     tempo_range: str = "psy",
     root_ranges: Mapping[str, str] | None = None,
+    parts: list[str] | None = None,
 ) -> dict:
     """Analyze selected tracks, optionally restricting work to primary local analysis.
+
+    `parts` (analysis_pending.PARTS) keeps the run to those parts; None is all of them. A part left out is not even
+    selected. Without `tempo`, the grids and the sounds leave out tracks never analysed: measured without the track's
+    BPM they would be a worse guess that nothing makes again.
 
     Each track runs in the window of its music folder (`root_ranges`, keyed by
     connected root; the longest prefix wins), else in `tempo_range`.
     """
     from .library_paths import resolve_source_path
+
+    def want(part: str) -> bool:
+        return parts is None or part in parts
 
     get_range(tempo_range)  # an unknown window fails before any work
     _away.clear()
@@ -1528,7 +1586,7 @@ def analyze_all(
     stmt = stmt.order_by(Track.id)
     if limit is not None:
         stmt = stmt.limit(limit)
-    tracks = list(session.exec(stmt).all())
+    tracks = list(session.exec(stmt).all()) if want("tempo") else []
     logger.info("analysis stage=tracks-selected count=%s", len(tracks))
 
     needs_essentia = essentia_ready and any(
@@ -1539,19 +1597,33 @@ def analyze_all(
         logger.error("analysis_aborted essentia_unavailable error=%s", detail)
         raise RuntimeError(f"Essentia unavailable: {detail}")
 
-    grid_ids = _grid_targets(session, force=force, track_ids=track_ids, limit=limit)
+    grid_ids = _grid_targets(session, force=force, track_ids=track_ids, limit=limit) if want("structure") else []
     first_pass = {t.id for t in tracks if force or t.analyzed_at is None}
-    key_ids = _key_targets(session, skip=first_pass, track_ids=track_ids, limit=limit)
-    loudness_ids = _loudness_targets(session, force=force, track_ids=track_ids, limit=limit)
-    quality_ids = _quality_targets(session, force=force, track_ids=track_ids, limit=limit)
-    sound_ids = _sound_targets(session, force=force, track_ids=track_ids, limit=limit)
+    key_ids = _key_targets(session, skip=first_pass, track_ids=track_ids, limit=limit) if want("tempo") else []
+    loudness_ids = _loudness_targets(session, force=force, track_ids=track_ids, limit=limit) if want("loudness") else []
+    quality_ids = _quality_targets(session, force=force, track_ids=track_ids, limit=limit) if want("quality") else []
+    sound_ids = _sound_targets(session, force=force, track_ids=track_ids, limit=limit) if want("sound") else []
+    if not want("tempo"):
+        no_bpm = set(session.exec(select(Track.id).where(Track.analyzed_at.is_(None))).all())
+        grid_ids, sound_ids = ([i for i in ids if i not in no_bpm] for ids in (grid_ids, sound_ids))
     # An on-load job makes no list waveform: the deck's own load already builds the detail waveform it comes from.
-    strip_ids = _strip_targets(session, track_ids=track_ids, limit=limit) if _decks_wait else []
+    strip_ids = (_strip_targets(session, track_ids=track_ids, limit=limit, **({} if parts is None else {"note": True}))
+                 if _decks_wait and want("waveforms") else [])
     if job is not None:
         job.total = (len(tracks) + len(grid_ids) + len(key_ids) + len(loudness_ids) + len(quality_ids)
                      + len(sound_ids) + len(strip_ids))
         session.add(job)
         session.commit()
+
+    seconds = dict.fromkeys(analysis_pending.PARTS, 0.0)
+    mark = time.monotonic() - _held_total
+
+    def lap(part: str) -> None:
+        """The time since the last lap was `part`'s, less what the decks held."""
+        nonlocal mark
+        now = time.monotonic() - _held_total
+        seconds[part] += max(0.0, now - mark)
+        mark = now
 
     by_id = {t.id: t for t in tracks}
     analyzed = failed = validated = validation_failed = 0
@@ -1858,20 +1930,35 @@ def analyze_all(
             session.commit()
 
     # Last, after every phase that reports progress: provider loops set job.processed themselves.
+    lap("tempo")
     grids = detect_grids(session, grid_ids, force=force, job=job, done=len(locally_processed))
+    lap("structure")
     keys = detect_keys(session, key_ids, job=job, done=len(locally_processed) + len(grid_ids))
+    lap("tempo")
     loudness = detect_loudness(session, loudness_ids, job=job,
                                done=len(locally_processed) + len(grid_ids) + len(key_ids))
+    lap("loudness")
     quality = detect_quality(session, quality_ids, job=job,
                              done=len(locally_processed) + len(grid_ids) + len(key_ids) + len(loudness_ids))
+    lap("quality")
     sounds = detect_sounds(session, sound_ids, job=job,
                            done=len(locally_processed) + len(grid_ids) + len(key_ids) + len(loudness_ids)
                            + len(quality_ids))
-    if _decks_wait:  # an on-load job (ignore_decks) reads one track: the families wait for the next ordinary run
+    if _decks_wait and want("sound"):  # an on-load job (ignore_decks) reads one track: the families wait for the next ordinary run
         sounds.update(detect_families(session, force=force and track_ids is None, job=job))
+    lap("sound")
     strips = detect_strips(session, strip_ids, job=job,
                            done=len(locally_processed) + len(grid_ids) + len(key_ids) + len(loudness_ids)
                            + len(quality_ids) + len(sound_ids))
+    lap("waveforms")
+    outcome = {     # asked, done, failed
+        "tempo": (len(tracks) + len(key_ids), analyzed + keys["keys"], failed + keys["keys_failed"]),
+        "structure": (len(grid_ids), grids["grid_tracks"], grids["grid_tracks_failed"]),
+        "loudness": (len(loudness_ids), loudness["loudness"], loudness["loudness_failed"]),
+        "quality": (len(quality_ids), quality["quality"], quality["quality_failed"]),
+        "sound": (len(sound_ids), sounds["sounds"], sounds["sounds_failed"]),
+        "waveforms": (len(strip_ids), strips["strips"], strips["strips_failed"]),
+    }
 
     disagreements = sum(t.bpm_disagreement is True for t in tracks)
     consensus = sum(t.bpm_consensus is not None for t in tracks)
@@ -1900,6 +1987,8 @@ def analyze_all(
         "cyanite_finished": cyanite_finished,
         "cyanite_failed": cyanite_failed,
         "cyanite_skipped": cyanite_skipped,
+        "parts": [{"part": part, "asked": outcome[part][0], "done": outcome[part][1], "failed": outcome[part][2],
+                   "seconds": round(seconds[part], 1)} for part in analysis_pending.PARTS if want(part)],
         "stopped": stop_requested(),
         "unreachable": {folder: len(ids) for folder, ids in _away.items()},
         "unresolved": len(_unresolved),

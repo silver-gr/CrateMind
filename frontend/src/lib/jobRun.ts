@@ -2,7 +2,9 @@ import { createElement, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { CountText } from "../components/ui/CountText";
 import { api } from "./api";
+import { PARTS, type PartId } from "./analysisParts";
 import { wasStopped } from "./analysisRun";
+import { announceAnalysis, hasResult } from "./analysisWindow";
 import { followAnalysisJob } from "./bpmUpdates";
 import { pollJob } from "./jobPolling";
 import { TASK_RESULT_TOAST, errorStatus, jobKindLabel, translateJobError, translateJobMessage } from "./labels";
@@ -94,9 +96,10 @@ export const jobToastId = (jobId: number) => `job-${jobId}`;
 const quietJobs = new Set<number>();
 export const isQuietJob = (jobId: number) => quietJobs.has(jobId);
 
-/** The end of a job as its toast: the error in Greek, «Διακόπηκε…» as a note, else the translated message. */
-export function announceJobEnd(job: Pick<Job, "id" | "kind" | "status" | "message" | "error">): void {
+/** The end of a job: an analysis with a result has its window (lib/analysisWindow.ts); any other is a toast: the error in Greek, «Διακόπηκε…» as a note, else the translated message. */
+export function announceJobEnd(job: Pick<Job, "id" | "kind" | "status" | "message" | "error" | "result">): void {
   if (quietJobs.has(job.id)) return;  // «Ανάλυση στη φόρτωση» ends without a toast, from Settings too
+  if (hasResult(job)) { announceAnalysis(job); return; }
   const options = { ...TASK_RESULT_TOAST, id: jobToastId(job.id) };
   if (job.status === "error") toast.error(translateJobError(job.error, `${jobKindLabel(job.kind)}: Απέτυχε`), options);
   else {
@@ -132,9 +135,11 @@ export const scanForNewMusic = () =>
   }),
     "Η σάρωση ξεκίνησε. Η πρόοδός της φαίνεται στην επάνω μπάρα.");
 
-/** «Ανάλυση · μόνο νέα», as the button in Settings starts it. */
-export const analyzeWaiting = () =>
-  start(() => api.startAnalyze({ force: false, tempoRange: activeTempoRange(), rootRanges: activeRootRanges() }),
+/** «Ανάλυση · μόνο νέα» with the parts chosen in its window; all of them is the request without parts. */
+export const analyzeWaiting = (parts: PartId[]) =>
+  start(() => api.startAnalyze({
+    force: false, tempoRange: activeTempoRange(), rootRanges: activeRootRanges(), ...(parts.length < PARTS.length ? { parts } : {}),
+  }),
     "Η ανάλυση ξεκίνησε. Η πρόοδός της φαίνεται στην επάνω μπάρα.");
 
 /** «Ανάλυση στη φόρτωση»: start the analysis of one loaded track and follow it quietly: the top bar's chip and
