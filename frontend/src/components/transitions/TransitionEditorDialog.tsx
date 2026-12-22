@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { api } from "../../lib/api";
-import { barSeconds, buildBeatGrid, snapToBar, timeAfterBars, useBeatGridDto, type BeatGrid } from "../../lib/beatGrid";
+import { barSeconds, buildBeatGrid, timeAfterBars, useBeatGridDto, type BeatGrid } from "../../lib/beatGrid";
 import { shownKey, uncertainKey } from "../../lib/camelot";
 import { cn } from "../../lib/cn";
 import { TOP_BAR_HEIGHT } from "../../lib/deckView";
@@ -38,7 +38,7 @@ import { introFor, withIntro } from "../../lib/transitions/introLead";
 import { laneParts, laneUnsure } from "../../lib/transitions/laneParts";
 import { isMixable } from "../../lib/transitions/mixable";
 import { resolveAnchors, tempoDeviation, tempoMatchRate, type LaneInput } from "../../lib/transitions/planner";
-import { bassEntryS, bassStopS } from "../../lib/transitions/structurePlacement";
+import { bassEntryS, bassStopS, structureLine } from "../../lib/transitions/structurePlacement";
 import { FAMILY_KEY, pairKey, type CurveLine, type SetTransition } from "../../lib/transitions/types";
 import type { SetTrackRow, Track } from "../../lib/types";
 import { usePartChips } from "../../lib/usePartChips";
@@ -206,7 +206,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     if (!grids) return null;
     const lane = (d: typeof out, grid: BeatGrid, id: number): LaneInput =>
       ({ trackId: id, grid, duration: d.duration, cues: d.cues, rate: 1, onEngine: true, structure: timing ? d.structure : null });
-    return resolveAnchors(lane(out, grids.out, from.track.id), { ...lane(inn, grids.in, to.track.id), introBars: introBars ?? undefined }, p);
+    return resolveAnchors({ ...lane(out, grids.out, from.track.id), soundEndS: out.structure?.sound_end_s }, { ...lane(inn, grids.in, to.track.id), introBars: introBars ?? undefined }, p);
   }, [grids?.out, grids?.in, out.duration, inn.duration, out.cues, inn.cues, p, from.track.id, to.track.id, timing, introBars, out.structure, inn.structure]); // eslint-disable-line react-hooks/exhaustive-deps
   const introWindow = p.in_anchor_s == null && resolved?.reasons.includes("structure_intro") ? resolved : undefined;
   const outStartS = p.out_anchor_s ?? resolved?.outStartS ?? 0;
@@ -218,13 +218,13 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
 
   const lanes = useMemo((): { out: LaneSpec; in: LaneSpec } | null => {
     if (!grids) return null;
-    // The two points the structure placement works from, on the bars the planner reads them at.
+    // The two points the structure placement works from, where the planner reads them.
     const bassEnd = out.structure && bassStopS(out.structure);
     return {
       out: {
         trackId: from.track.id, revision: from.track.modified_time, grid: grids.out, duration: out.duration, rate: 1, anchorS: outStartS,
         parts: out.parts,
-        marks: bassEnd != null ? [{ timeS: snapToBar(grids.out, bassEnd, "nearest"), label: STRUCTURE_COPY.bassEnd }] : undefined,
+        marks: bassEnd != null ? [{ timeS: structureLine(grids.out, bassEnd), label: STRUCTURE_COPY.bassEnd }] : undefined,
       },
       in: {
         trackId: to.track.id, revision: to.track.modified_time, grid: grids.in, duration: inn.duration, rate: rateIn ?? 1, anchorS: inStartS,

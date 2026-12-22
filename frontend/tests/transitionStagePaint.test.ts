@@ -1,7 +1,11 @@
 import { expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { curveBands, editingShown, pointLabel, pointXY, type CurveEdit, type CurveGeo } from "../src/lib/transitions/curveEdit";
-import { LABEL_ROW, LANE_GAP, STAGE_BORDER, stageHeight } from "../src/lib/transitions/dualWaveform";
+import type { BeatGrid } from "../src/lib/beatGrid";
+import { gridStyle } from "../src/lib/gridStyle";
+import { isPhraseTime } from "../src/lib/trackStructure";
+import { audioToX, GRID_BAR_EVERY, gridDensity, LABEL_ROW, laneBeats, LANE_GAP, STAGE_BORDER, stageHeight, viewGeometry, xToAudio } from "../src/lib/transitions/dualWaveform";
+import { phraseBars } from "../src/lib/transitions/structurePlacement";
 import { FAMILY_KEY, type CurvePoint } from "../src/lib/transitions/types";
 
 const source = readFileSync(new URL("../src/components/transitions/TransitionWaveform.tsx", import.meta.url), "utf8");
@@ -102,4 +106,32 @@ test.each([
   expect((left + width / 2) / dpr).toBe(200);
   expect(tagTop / dpr).toBeCloseTo(placement === "below" ? y + 10 : y - 10 - 18, 8);
   expect(height / dpr).toBe(18);
+});
+
+test.each([["beats", 8], ["bars", 40], ["fours", 100]] as const)("at the %s density a phrase line two beats inside a bar is drawn heavy on its beat, on whole pixels", (density, bars) => {
+  // 120 BPM, 2 s bars: phrase lines on bar 17 (32 s), two beats inside bar 25 (49 s) and a beat off bar 33 (64 s).
+  const grid: BeatGrid = { kind: "straight", anchor: 0, period: 0.5, estimated: false, overridden: false, phrases: [32, 49, 64.5] };
+  const g = viewGeometry({ bars, centerAudioS: 48 }, 2, 601), dpr = 1;
+  expect(gridDensity(2 * g.pxPerSec)).toBe(density);
+  const beats = laneBeats({ grid, anchorS: 0, rate: 1 }, xToAudio(g, 0), xToAudio(g, g.width));
+  const scope = {
+    live: { current: { strongGrid: false } }, size: { current: { dpr } },
+    gridStyle, gridDensity, GRID_BAR_EVERY, phraseBars, isPhraseTime, audioToX, color: (token: string) => token,
+  };
+  const code = new Bun.Transpiler({ loader: "tsx" }).transformSync(stageFunction("drawGrid"));
+  const lines: { ink: string; width: number; x: number }[] = [];
+  const noop = () => {};
+  const ctx = {
+    strokeStyle: "", lineWidth: 0, globalAlpha: 1, save: noop, restore: noop, setLineDash: noop, beginPath: noop, lineTo: noop, stroke: noop,
+    moveTo(x: number) { lines.push({ ink: this.strokeStyle, width: this.lineWidth, x }); },
+  };
+  const drawGrid = new Function("scope", `const { ${Object.keys(scope).join(", ")} } = scope;\n${code}\nreturn drawGrid;`)(scope);
+  drawGrid(ctx, { grid, duration: 200 }, beats, 2 * g.pxPerSec, g, 0, 100, false);
+  const at = (t: number) => Math.round(audioToX(g, t) * dpr);
+  const heavy = lines.filter(l => l.ink === "--cm-chartreuse");
+  expect(heavy.map(l => l.x - l.width / 2 + (l.width >> 1))).toEqual([32, 49, 64].map(at).filter(x => x >= 0 && x <= 601));
+  expect(heavy.some(l => l.x - l.width / 2 + (l.width >> 1) === at(49))).toBe(true);
+  for (const l of lines) expect(Number.isInteger(l.x - l.width / 2) && Number.isInteger(l.width)).toBe(true);
+  // Off the phrase the density still decides: no other half-bar line where only bars are drawn.
+  if (density !== "beats") expect(lines.some(l => l.ink === "--cm-wave-seam" && l.x - l.width / 2 + (l.width >> 1) === at(47))).toBe(false);
 });

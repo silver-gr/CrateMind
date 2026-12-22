@@ -15,6 +15,8 @@ export type TrackStructure = {
   anchors: number[];
   /** Seconds: every phrase line (8 bars apart, counted from each anchor), anchors included. */
   phrases: number[];
+  /** Seconds: where the last audible sound ends (a file can end in silence). Absent or null: unknown. */
+  sound_end_s?: number | null;
 };
 /** What the list needs for a row's mini map. */
 export type StructureSummary = Pick<TrackStructure, "quality" | "sections">;

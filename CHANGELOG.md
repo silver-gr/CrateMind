@@ -23,6 +23,10 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ### Fixed
 
+- **Automatic transitions land on the real phrase.** With «Χρονισμός από τη δομή» on, a phrase that starts in the middle of a bar was rounded to a bar line, so the hand-over fell two beats off and the transition editor then warned «Εκτός φράσης» about its own plan. The hand-over now lands on the measured beat, and the editor draws the phrase line there.
+- **Fewer misplaced phrase lines.** When the bass was measured two beats from a bar start but clearly enters on it, the phrases now count from the bar start. Real mid-bar entrances stay. Run «Ανάλυση · μόνο νέα» once: every track's structure is read again (your files are only read).
+- **No more dead air after a silent ending.** Some files end in seconds of silence, and a cut or a default transition waited for the end of the file. The analysis now notes where the sound ends, and the mix hands over there. Windows you saved and exit cues do not move. A track without a measured structure still plays to the end of its file.
+- **«Εισαγωγή metadata από JSON» says what happened.** A failed import gives the reason, and a finished one counts the sets and transitions that came in and what was left out.
 - **The beat offset was unknown for a whole set** when «Καθαρή αναπαραγωγή στο 0%» was on and the output ran at 44.1 kHz, or when only one deck was on that path. It is now measured there too, at 44.1 and 48 kHz. Where it still cannot be, the report names the cause.
 - **Transitions disappeared or split in two.** One with a gap in the log is now one row, marked «μερική»; before, a gap cut it in two, and a transition mixed while the window was hidden was missing.
 - **«Στο όριο του limiter» said two things.** The card counted only the time at the ceiling (0:13) while the rows counted whole stretches with pauses in them (0:27). The card now leads with the time, and in a new analysis each row says how much of its stretch was at the ceiling.

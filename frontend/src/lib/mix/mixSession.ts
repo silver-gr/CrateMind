@@ -6,7 +6,7 @@ import { barSeconds, snapToBar } from "../beatGrid";
 import type { DeckId, DeckSlots, LoadOptions } from "../player";
 import { getCrossfaderCurve, mixCentreRoom } from "../mixer";
 import { MIX_COPY } from "../transitions/copy";
-import { planTransition, type LaneInput, type TransitionPlan } from "../transitions/planner";
+import { cutPoint, planTransition, type LaneInput, type TransitionPlan } from "../transitions/planner";
 import { PRESETS } from "../transitions/presets";
 import type { LaneStructure } from "../transitions/structurePlacement";
 import type { Preset, SetTransition, TransitionParams } from "../transitions/types";
@@ -392,6 +392,8 @@ export interface ConductorDeps extends RunnerDeps {
   wallNow?(): number;
   /** A track's structure for «Χρονισμός από τη δομή»: null when the switch is off or it has none, undefined while loading. */
   structure?(trackId: number): LaneStructure | null | undefined;
+  /** Where a track's last audible sound ends (source seconds), whatever the switch says; null or undefined while unknown. */
+  soundEnd?(trackId: number): number | null | undefined;
   /** Per-device intro before the incoming bass, read only alongside structure timing on a ready mixing lane. */
   intro?(trackId: number): 16 | 32 | null;
 }
@@ -420,9 +422,9 @@ export const laneOf = (t: DeckTransport): LaneInput =>
 export function pairParams(s: MixSession): TransitionParams {
   return s.plain ? PLAIN_PARAMS : s.queue[s.index]?.transition ?? DEFAULT_PARAMS;
 }
-/** A cut where the mix window would have ended. */
-const asCut = (p: TransitionPlan): TransitionPlan => p.kind === "cut" ? p
-  : { ...p, kind: "cut", outStartS: p.outEndS, inEndS: p.inStartS, windowAudioS: 0, bars: 0, rateIn: null, loop: null, curves: null };
+/** A cut where the mix window would have ended, or at `atS`. */
+const asCut = (p: TransitionPlan, atS = p.outEndS): TransitionPlan => p.kind === "cut" ? p
+  : { ...p, kind: "cut", outStartS: atS, outEndS: atS, inEndS: p.inStartS, windowAudioS: 0, bars: 0, rateIn: null, loop: null, curves: null };
 
 /** One session set up per id, across conductor instances (StrictMode, remounts). */
 let preparedSession = 0;
@@ -585,7 +587,7 @@ export function runConductor(deps: ConductorDeps): Conductor {
     // Behind the playhead (a set mix, no «Παράλειψη» anchor, no forced cut): an outgoing anchor less than 1 s of audio
     // ahead could only be armed on a failure path, so the pair is planned without it.
     const guarded = outAnchor == null && !s.forceCut && !s.plain && s.mode === "set";
-    const aheadS = guarded ? out.position() + out.rate : 0;
+    const aheadS = out.position() + out.rate;
     let dropped = false;
     if (guarded && params.out_anchor_s != null && params.out_anchor_s < aheadS) {
       params = { ...params, out_anchor_s: null };
@@ -593,17 +595,23 @@ export function runConductor(deps: ConductorDeps): Conductor {
     }
     if (outAnchor != null) params = { ...params, out_anchor_s: outAnchor };
     const outLane = s.plain ? { ...laneOf(out), cues: [] } : laneOf(out);
+    // The sound's end only once the incoming deck is ready (until then the file's end stays its last chance) and while it
+    // is ahead of the playhead.
+    const soundEndS = inReady ? deps.soundEnd?.(entry.trackId) : null;
+    if (soundEndS != null && soundEndS >= aheadS) outLane.soundEndS = soundEndS;
     // Structure only once the incoming deck is ready and never for a forced cut: until then the plan, and with it the
     // arm deadline, is today's, so a late deck does not turn into a cut minutes early.
     if (deps.structure && inReady && !s.forceCut && !s.plain) {
       outLane.structure = deps.structure(entry.trackId) ?? null;
       inLane.structure = deps.structure(s.queue[s.index + 1].trackId) ?? null;
       inLane.introBars = deps.intro?.(s.queue[s.index + 1].trackId) ?? undefined;
-      if (s.mode === "set") outLane.notBeforeS = out.position() + out.rate;   // 1 s ahead of the playhead
+      if (s.mode === "set") outLane.notBeforeS = aheadS;   // 1 s ahead of the playhead
     }
     let plan = planTransition(outLane, inLane, params);
-    // Still behind (a passed exit cue or default window): a cut at the track's real end.
-    if (guarded && dropped && plan.kind === "mix" && plan.outStartS < aheadS) plan = { ...asCut(plan), outStartS: out.duration, outEndS: out.duration };
+    // Still behind (a passed exit cue or default window): a cut at the track's end. So is a window wholly behind the
+    // playhead while the sound's end is still ahead (a seek into the last bars): it could never be armed.
+    if ((guarded && dropped && plan.outStartS < aheadS)
+      || (s.mode === "set" && outLane.soundEndS != null && plan.outEndS < aheadS)) plan = asCut(plan, cutPoint(outLane));
     // Preview: the deck was seeked for one window; a structure that arrives after the seek must not move it behind the playhead.
     // A caller's anchor («Παράλειψη») wins over that pin.
     if (previewOutS != null && outAnchor == null && plan.kind === "mix" && plan.outStartS !== previewOutS) plan = planTransition(outLane, inLane, { ...params, out_anchor_s: previewOutS });
@@ -695,6 +703,7 @@ export function runConductor(deps: ConductorDeps): Conductor {
     if (!session) setUp(s);
     // Asking starts the fetch: the pair's structures load while the decks do.
     if (deps.structure && !s.plain) for (const q of s.queue.slice(s.index, s.index + 2)) deps.structure(q.trackId);
+    deps.soundEnd?.(s.queue[s.index].trackId);
     syncSlots(s);
     if (state !== s) return; // re-run on the new state
     syncReady(s);

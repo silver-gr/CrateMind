@@ -431,7 +431,7 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     const ground = color("--cm-wave-bg");
     const halo = Math.max(1, Math.round(dpr));
     const density = gridDensity(barPx);
-    // The measured phrase lines on their bars, exactly where the planner snaps a structure window.
+    // The measured phrase lines exactly where the planner puts a structure window: on a bar, or two beats inside one.
     const phrases = phraseBars(grid);
     ctx.save();
     ctx.setLineDash(unsure ? [3 * dpr, 4 * dpr] : []);
@@ -445,9 +445,9 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       ctx.stroke();
     };
     for (const b of beats) {
-      if (b.time < 0 || b.time > spec.duration || (!b.downbeat && density !== "beats")) continue;
+      if (b.time < 0 || b.time > spec.duration) continue;
       const x = Math.round(audioToX(g, b.audio) * dpr);
-      const phrase = b.downbeat && isPhraseTime(phrases, b.time, 0.01);
+      const phrase = isPhraseTime(phrases, b.time, 0.01);
       if (phrase || density === "beats" || (b.bar != null && (b.bar - 1) % GRID_BAR_EVERY[density] === 0)) {
         const line = phrase ? style.phrase : b.downbeat ? style.bar : style.beat;
         const lw = Math.max(1, Math.round(line.width * dpr));

@@ -40,6 +40,8 @@ export default function MixConductor() {
       announce: announceMix,
       // Read on every call: the conductor is built once, the switch can change under it.
       structure: id => (getPref("transitionStructureTiming") ? peekTrackStructure(id) : null),
+      // Whatever the switch says: a silent ending is dead air in every mix.
+      soundEnd: id => peekTrackStructure(id)?.sound_end_s,
       intro: id => (getPref("transitionStructureTiming") ? introFor(getPref("transitionIntroLeads"), id) : null),
     });
     conductor.current = c;

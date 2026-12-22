@@ -60,6 +60,26 @@ def test_only_the_marker_can_change_at_an_existing_entrance(start, gap, highs, m
     assert measured == replace(base, sections=expected)
 
 
+def test_the_two_beat_count_move_leaves_the_drop_evidence_alone(monkeypatch):
+    """The fit read anchors and phrase lines that never moved by two beats: it still gets those."""
+    beats = _beats()
+    beats["per_beat"][:2, 120:128] = 0.28  # a drone, the kick over it from 126, the bass on the bar line
+    beats["swing"][0, 126:] = 1
+    for name in ("per_beat", "swing"):
+        beats[name][:, 160:176] = beats[name][:, 100:116]
+    beats["power"][160:176] = beats["power"][100:116]
+    given, mark = [], de.mark_entrances
+    monkeypatch.setattr(de, "mark_entrances", lambda *a, **k: given.append((k["anchors"], k["phrases"])) or mark(*a, **k))
+    measured = ts.structure_from_beats(**beats, grid_confidence=0.8, downbeat_confidence=0.5)
+    assert measured.anchors == (64.0, 88.0) and measured.sections[1].start_s == 63.0
+    monkeypatch.setattr(ts, "_on_entrance", lambda a, *_: a)
+    unmoved = ts.structure_from_beats(**beats, grid_confidence=0.8, downbeat_confidence=0.5)
+    assert unmoved.anchors == (63.0, 88.0)
+    assert given[0] == given[1] and given[0][0] == [126, 176]
+    assert [entrance.beat for entrance in measured.entrances] == [176]
+    assert (measured.entrances, measured.sections) == (unmoved.entrances, unmoved.sections)
+
+
 def test_scoring_matches_the_frozen_fit_on_an_artificial_entrance():
     inputs = _beats()
     start = np.array([128])

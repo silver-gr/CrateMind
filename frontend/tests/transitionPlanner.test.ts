@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { barSeconds, beatPosition, timeAfterBars, type BeatGrid } from "../src/lib/beatGrid";
+import { offPhrase } from "../src/lib/transitions/flags";
 import { planTransition, resolveAnchors, tempoMatchRate, type LaneInput } from "../src/lib/transitions/planner";
 import { bassEntryS, swapBar } from "../src/lib/transitions/structurePlacement";
 import type { TransitionParams } from "../src/lib/transitions/types";
@@ -316,6 +317,33 @@ describe("planTransition: timed from the structure", () => {
     }
   });
 
+  test("a phrase two beats inside the bars, on either track: the entry lands on the line and nothing is off the phrase", () => {
+    const shifted = (bpm: number): BeatGrid => ({ ...phrased(bpm), phrases: phrased(bpm).phrases!.map(t => t + 120 / bpm) });
+    const outOf = { bar: outS(), half: outS({ grid: shifted(120), structure: sections([0, false], [33, true], [161, false]) }) };
+    const bar126 = 240 / 126;
+    const inOf = {
+      bar: inS({ grid: phrased(126), structure: sections([0, false], [16 * bar126, true]) }),
+      half: inS({ grid: shifted(126), structure: sections([0, false], [16.5 * bar126, true]) }),
+    };
+    for (const o of ["bar", "half"] as const) for (const i of ["bar", "half"] as const) for (const introBars of [undefined, 16] as const) {
+      const out = outOf[o], inn = { ...inOf[i], introBars };
+      for (const p of [params(), curves("bass_swap_end")]) {
+        const plan = planTransition(out, inn, p);
+        const k = swapBar(p.eq_curve, p.filter_curve, plan.bars);
+        const line = o === "bar" ? 160 : 161, bass = (i === "bar" ? 16 : 16.5) * bar126;
+        expect(timeAfterBars(out.grid!, plan.outStartS, k)).toBeCloseTo(line, 9);
+        expect(bassAt(plan, bass)).toBeCloseTo(2 * k, 9);   // the bass is heard exactly on the outgoing line
+        expect(plan.reasons).toContain("structure_out");
+        expect(plan.reasons).toContain("structure_in");
+        if (introBars) expect(plan.reasons).toContain("structure_intro");
+        expect(offPhrase({ grid: out.grid, structure: out.structure as never }, { grid: inn.grid, structure: inn.structure as never }, p, plan)).toBe(false);
+        // Saved as they are, the two starts give the same window again.
+        const again = planTransition(out, inn, { ...p, bars: plan.bars, out_anchor_s: plan.outStartS, in_anchor_s: plan.inStartS });
+        expect({ ...again, reasons: plan.reasons }).toEqual(plan);
+      }
+    }
+  });
+
   /** An intro is counted on the incoming grid, while the swap's elapsed audio follows the outgoing grid. */
   const expectIntro = (out: LaneInput, inn: LaneInput, p: TransitionParams, intro: number) => {
     const plan = planTransition(out, inn, p);
@@ -435,5 +463,52 @@ describe("planTransition: timed from the structure", () => {
       expect(resolveAnchors(out, inn, p)).toEqual(resolveAnchors(out, { ...inn, introBars: undefined }, p));
       expect(planTransition(out, inn, p)).toEqual(planTransition(out, { ...inn, introBars: undefined }, p));
     }
+  });
+});
+
+describe("planTransition: a file that ends in silence", () => {
+  const none = params({ preset: "none", bars: 0 });
+  test("every cut lands on the first bar line at or after the sound end", () => {
+    for (const [soundEndS, at] of [[190, 190], [190.3, 192], [187.5, 188]]) {
+      expect(planTransition(lane({ soundEndS }), lane(), none)).toMatchObject({ kind: "cut", outStartS: at, outEndS: at, inStartS: 0 });
+      expect(planTransition(lane({ soundEndS, onEngine: false }), lane(), params())).toMatchObject({ kind: "cut", outEndS: at });
+      expect(planTransition(lane({ soundEndS }), lane({ onEngine: false }), params())).toMatchObject({ kind: "cut", outEndS: at });
+      expect(planTransition(lane({ soundEndS }), lane({ grid: null }), params())).toMatchObject({ kind: "cut", outEndS: at, reasons: ["no_grid"] });
+      expect(planTransition(lane({ soundEndS }), lane({ duration: 1 }), params())).toMatchObject({ kind: "cut", outEndS: at, reasons: ["no_room"] });
+      expect(resolveAnchors(lane({ soundEndS }), lane({ duration: 1 }), params())).toMatchObject({ outStartS: at, bars: 0 });
+    }
+  });
+  test("without an outgoing grid the cut is the sound end itself; the bar line never passes the file's end", () => {
+    expect(planTransition(lane({ soundEndS: 190.3, grid: null }), lane(), params()).outEndS).toBe(190.3);
+    expect(planTransition(lane({ soundEndS: 196.4, duration: 197.6 }), lane(), none).outEndS).toBe(197.6);
+  });
+  test("the default window is measured back from the sound end", () => {
+    const p = planTransition(lane({ soundEndS: 190 }), lane(), params());
+    expect(p).toMatchObject({ kind: "mix", outStartS: 172, outEndS: 188, bars: 8 });
+    // The same window as a file that stops where the sound does, but for nothing else.
+    expect(p).toEqual(planTransition(lane({ duration: 190 }), lane(), params()));
+    const times = Array.from({ length: 440 }, (_, i) => i * 0.5 + (i > 300 ? (i - 300) * 0.02 : 0));
+    const grid: BeatGrid = { kind: "list", times, downIndex: 0, estimated: false, overridden: false };
+    expect(planTransition(lane({ grid, duration: 222, soundEndS: 205 }), lane(), params()).outEndS).toBeLessThanOrEqual(205);
+  });
+  test("less than 1 s of silence, an unknown or a senseless end: today's plan", () => {
+    for (const soundEndS of [undefined, null, 199.01, 200, 210, NaN]) {
+      for (const p of [params(), none]) expect(planTransition(lane({ soundEndS }), lane(), p)).toEqual(planTransition(lane(), lane(), p));
+    }
+    expect(planTransition(lane({ soundEndS: 199 }), lane(), none).outEndS).toBe(200);   // the bar line after 199
+    expect(planTransition(lane({ soundEndS: 198 }), lane(), none).outEndS).toBe(198);
+  });
+  test("a saved window that ends inside the silent tail keeps its bars and its place; so does an exit cue's", () => {
+    for (const p of [params({ out_anchor_s: 183.25 }), params({ out_anchor_s: 184, in_anchor_s: 12.25 }), params({ out_anchor_s: 196, bars: 2 })]) {
+      const plan = planTransition(lane({ soundEndS: 190 }), lane(), p);
+      expect(plan).toEqual(planTransition(lane(), lane(), p));
+      expect(plan).toMatchObject({ kind: "mix", outStartS: p.out_anchor_s!, bars: p.bars });
+      expect(plan.outEndS).toBeGreaterThan(190);
+    }
+    const cued = { cues: [cue("exit", 182)] };
+    expect(planTransition(lane({ ...cued, soundEndS: 190 }), lane(), params())).toEqual(planTransition(lane(cued), lane(), params()));
+  });
+  test("the incoming track's silent ending changes nothing", () => {
+    expect(planTransition(lane(), lane({ soundEndS: 190 }), params())).toEqual(planTransition(lane(), lane(), params()));
   });
 });
