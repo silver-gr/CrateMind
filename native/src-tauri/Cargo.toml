@@ -37,6 +37,10 @@ tungstenite = "0.30"
 tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls", "system-proxy"] }
 # The quit question's system alert with the app's icon (lib.rs mac_alert); rfd already brings this crate in.
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFBase", "CFString", "CFURL", "CFUserNotification"] }
+# The menu bar's own items (mac_menu.rs): symbols, ticks and keys shown only while a menu is open. muda already brings these in.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "bitflags", "NSApplication", "NSCell", "NSEvent", "NSImage", "NSMenu", "NSMenuItem", "NSResponder"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSObject", "NSString"] }
 
 # The master_host example pumps AppKit events itself so a plugin editor can open.
 [target.'cfg(target_os = "macos")'.dev-dependencies]

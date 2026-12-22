@@ -5,7 +5,7 @@ import { NAV_BAR_BOTTOM_CLEARANCE, navPlacement, type NavPlacement } from "../..
 import NavBar from "./NavBar";
 import { useCapabilities, visibleNavGroups } from "../../lib/capabilities";
 import { usePref } from "../../lib/prefs";
-import { menuScreens, useNativeMenuScreens } from "../../lib/nativeMenu";
+import { menuScreens, publishMenuScreens } from "../../lib/nativeMenu";
 import { toolsHeading } from "../../lib/profileCopy";
 import { libraryViews } from "../../lib/libraryViews";
 import { cn } from "../../lib/cn";
@@ -140,7 +140,7 @@ export default function Sidebar({ onPlacement }: { onPlacement?: (placement: Nav
     group.tools ? { ...group, heading: toolsHeading(profile) } : group);
   // The macOS «Οθόνες» menu offers the same pages, under the same names, and the profile's views of «Αρχεία»
   // (lib/nativeMenu.ts).
-  useNativeMenuScreens(menuScreens(groups, libraryViews(profile)));
+  useEffect(() => { publishMenuScreens(menuScreens(groups, libraryViews(profile))); });
 
   // One flag hides the bar (lib/navBarState.ts): only Set Builder's «Εστίαση στο set» sets it, while that page is open, since
   // the top bar's button went and Cmd+B became the left panel's key (2026-12-14).

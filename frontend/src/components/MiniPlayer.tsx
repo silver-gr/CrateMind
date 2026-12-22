@@ -18,7 +18,7 @@ import { getMixSession, subscribeMix } from "../lib/mix/mixSession";
 import { createCueMachine } from "../lib/cueTransport";
 import { padDelete, padKeep, padPress, type PadIo } from "../lib/padActions";
 import { usePadGhosts } from "../lib/padGhosts";
-import type { DeckCommand } from "../lib/midi";
+import { MARK_KINDS, type DeckCommand } from "../lib/midi";
 import { noteDeck } from "../lib/deckEventLog";
 import { cuePadIndex, hasOpenSurface, suppressPlaybackShortcut } from "../lib/keyboardGuard";
 import { cn } from "../lib/cn";
@@ -476,6 +476,10 @@ export default function MiniPlayer({
       loopCommand(cmd.slice(5) as LoopOp | "section", value);
     } else if (cmd === "seek") {
       jogBy(value);
+    } else if (cmd === "mark") {
+      void captureCue(MARK_KINDS[value]);
+    } else if (cmd === "jump") {
+      jumpToCue(value);
     } else {
       void padPress(padIo(), value);
     }

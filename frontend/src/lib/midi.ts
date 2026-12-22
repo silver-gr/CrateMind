@@ -40,9 +40,14 @@ export type MidiAction =
 export type DeckCommand = {
   deck: DeckId;
   cmd: "toggle" | "seek" | "pad" | "pad-delete" | "cue" | "cue-release" | "sync" | "range" | "tag" | "status" | "note"
-    | "loop-toggle" | "loop-half" | "loop-double" | "loop-in" | "loop-out" | "loop-section";
+    | "loop-toggle" | "loop-half" | "loop-double" | "loop-in" | "loop-out" | "loop-section"
+    /** The Mac menu bar's (lib/menus/appMenus.ts): a new cue at the playhead (`MARK_KINDS` index), a jump to a stored cue (seconds). */
+    | "mark" | "jump";
   value: number;
 };
+
+/** What a `mark` command's value stands for: the kinds the I, O and C keys write. */
+export const MARK_KINDS = ["entry", "exit", "cue"] as const;
 
 /**
  * Deck commands that write or start something: dropped while a dialog/menu is open, so the
@@ -50,7 +55,7 @@ export type DeckCommand = {
  * through, so a preview can't stay stuck behind a dialog. A `pad` press is not listed because it may be
  * a plain jump; MiniPlayer's empty-pad create checks hasOpenSurface() itself.
  */
-export const GUARDED_DECK_COMMANDS: ReadonlySet<DeckCommand["cmd"]> = new Set(["cue", "pad-delete", "tag", "status", "note"]);
+export const GUARDED_DECK_COMMANDS: ReadonlySet<DeckCommand["cmd"]> = new Set(["cue", "pad-delete", "tag", "status", "note", "mark"]);
 export const isDeckCommandBlocked = (cmd: DeckCommand["cmd"], surfaceOpen: boolean) => surfaceOpen && GUARDED_DECK_COMMANDS.has(cmd);
 
 /** Seconds of seek per jog tick: vinyl feel, so beats can be lined up by hand. Mixxx scratches this wheel at

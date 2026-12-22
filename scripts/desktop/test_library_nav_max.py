@@ -330,7 +330,7 @@ def serve(folder, dist, token, ready):
                 action = (await request.json()).get("action")
                 if action == "set_window_material":
                     stats["window_material"] += 1
-                response = JSONResponse({"canceled": action not in {"set_window_material", "set_menu_screens"}, "value": {}})
+                response = JSONResponse({"canceled": action != "set_window_material", "value": {}})
             elif path.startswith("/api/"):
                 if method == "GET" and path == "/api/tracks":
                     stats["tracks"] += 1

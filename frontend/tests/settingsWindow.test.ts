@@ -134,10 +134,12 @@ describe("the native menu", () => {
     const script = lib.slice(lib.indexOf("fn menu_script("), lib.indexOf("fn host_script("));
     expect(script).not.toContain("window.navigate");
     expect(script).toContain("SETTINGS_JS");
-    expect(script).toContain("cm:navigate");
-    // The ids, labels and shortcut stay as they were.
-    expect(lib).toContain('MenuItem::with_id(app, "nav:settings", "Ρυθμίσεις…", true, Some("CmdOrCtrl+,"))');
-    expect(lib).toContain('format!("nav:{path}")');
+    expect(lib).toContain('MenuItem::with_id(app, "settings", "Ρυθμίσεις…", true, Some("CmdOrCtrl+,"))');
+    // The menus the page fills send their picks as an event too (mac_menu.rs), and «Οθόνες» routes with the one above.
+    const bar = read("../../native/src-tauri/src/mac_menu.rs");
+    expect(bar).toContain("new CustomEvent('cm:menu'");
+    expect(bar).not.toContain(".navigate(");
+    expect(read("../src/components/layout/NativeMenu.tsx")).toContain("requestNavigation(`/${route}`)");
   });
 
   test("the page listens for exactly the events the shell sends", () => {

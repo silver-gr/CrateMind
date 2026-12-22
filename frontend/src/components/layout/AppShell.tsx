@@ -62,7 +62,10 @@ import { LAYOUT_MOVED, watchSeeThroughShapes } from "../../lib/seeThroughShapes"
 import { useRestoreOutcome } from "../../lib/useRestoreOutcome";
 import { useLaunchBackupWarning } from "../../lib/launchNotice";
 import { installNativeMenuGuard } from "../../lib/nativeContextMenu";
+import { isDesktopRuntime } from "../../lib/desktopRuntime";
+import { isMacPlatform } from "../../lib/settingsWindow";
 import PwaTitlebar from "./PwaTitlebar";
+import NativeMenu from "./NativeMenu";
 import TopBar from "./TopBar";
 
 /** App chrome: aurora backdrop, sidebar, routed content, page rail, player dock, ⌘K palette, install prompt, toasts. */
@@ -279,6 +282,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         {/* Not keyed by profile: the profile switch lives inside it. */}
         <SettingsDialog />
         <InstallPrompt />
+        {isDesktopRuntime() && isMacPlatform() && <NativeMenu />}
 
         {/* sidebar or a page's left panel | top deck panel over the page | right rail, over the bottom panel, the mix strip and the dock.
             Placement is CSS only: nothing remounts when the dock moves or the sidebar folds, unfolds or is resized.

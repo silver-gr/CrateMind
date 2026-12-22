@@ -229,10 +229,7 @@ describe("where it opens from", () => {
     expect(src("components/CommandPalette.tsx")).toContain("openFirstSteps()");
     expect(src("pages/Settings.tsx")).toMatch(/<HelpCell [^\n]*title="Πρώτα βήματα"[^\n]*onClick=\{openFirstSteps\}/);
     expect(src("components/FirstRun.tsx")).toContain("onClick={openFirstSteps}");
-    const lib = read("native/src-tauri/src/lib.rs");
-    expect(lib).toContain(`const FIRST_STEPS_JS: &str = "window.dispatchEvent(new Event('cm:first-steps'))";`);
-    expect(lib).toContain('MenuItem::with_id(app, "first-steps", "Πρώτα βήματα", true, None::<&str>)');
-    expect(src("lib/firstSteps.ts")).toContain('const FIRST_STEPS_EVENT = "cm:first-steps";');
+    expect(src("components/layout/NativeMenu.tsx")).toContain("firstSteps: openFirstSteps");
   });
 
   test("one repository address: the guide's links and the About window both build on appInfo's REPOSITORY", () => {

@@ -13,6 +13,8 @@ pub mod update_flow;
 #[cfg(windows)]
 mod updates;
 #[cfg(target_os = "macos")]
+mod mac_menu;
+#[cfg(target_os = "macos")]
 mod updates_mac;
 
 use protocol::BackendEvent;
@@ -71,21 +73,14 @@ fn titlebar_script(fullscreen: bool) -> &'static str {
 const ABOUT_JS: &str = "window.dispatchEvent(new Event('cm:about'))";
 // «Ρυθμίσεις…» (Cmd+,): opens the page's Settings window, or closes it when it is open (frontend lib/settingsWindow.ts).
 const SETTINGS_JS: &str = "window.dispatchEvent(new CustomEvent('cm:settings',{detail:{toggle:true}}))";
-// «Βοήθεια › Πρώτα βήματα»: opens the page's guide window (frontend lib/firstSteps.ts).
-const FIRST_STEPS_JS: &str = "window.dispatchEvent(new Event('cm:first-steps'))";
-// What a menu item asks the page. Never a full page load (`window.navigate`): that would throw away the Library's
-// list, the background and every page's state, and stop a playing deck. The screens route inside the app through
-// the page's router (frontend lib/settingsWindow.ts onNavigateRequest); the startup document has no listener, so
-// before the app's page has loaded every item does nothing, as «Σχετικά» always did.
-fn menu_script(id: &str) -> Option<String> {
+// What the app menu's own items ask the page; the menus the page fills are mac_menu.rs's. Never a full page load
+// (`window.navigate`): that would throw away the Library's list, the background and every page's state, and stop a playing
+// deck. The startup document has no listener, so before the app's page has loaded these items do nothing.
+fn menu_script(id: &str) -> Option<&'static str> {
     match id {
-        "about" => Some(ABOUT_JS.to_string()),
-        "nav:settings" => Some(SETTINGS_JS.to_string()),
-        "first-steps" => Some(FIRST_STEPS_JS.to_string()),
-        _ => id.strip_prefix("nav:").map(|route| {
-            let path = serde_json::to_string(&format!("/{route}")).unwrap();
-            format!("window.dispatchEvent(new CustomEvent('cm:navigate',{{detail:{path}}}))")
-        }),
+        "about" => Some(ABOUT_JS),
+        "settings" => Some(SETTINGS_JS),
+        _ => None,
     }
 }
 // The About window shows where the app runs; only the shell knows the CPU (the macOS WebView reports Intel on every Mac).
@@ -228,38 +223,6 @@ fn mac_alert(question: &str, yes: &str, icon: Option<PathBuf>) -> bool {
     // The low two bits name the button.
     failed == 0 && response & 0x3 == kCFUserNotificationDefaultResponse
 }
-// «Οθόνες» lists the pages this install and profile have: the page sends the sidebar's list once it loads
-// (`set_menu_screens`, frontend lib/nativeMenu.ts). Until then, the pages every install has in either profile.
-#[cfg_attr(windows, allow(dead_code))]
-const SCREENS_ID: &str = "screens";
-#[cfg_attr(windows, allow(dead_code))]
-const BASE_SCREENS: [(&str, &str); 10] = [
-    ("dashboard", "Πίνακας"),
-    ("library", "Αρχεία"),
-    ("tag", "Χαρακτηρισμός tracks"),
-    ("sets", "Χτίσιμο set"),
-    ("duplicates", "Διπλότυπα"),
-    ("names", "Καθαρισμός ονομάτων"),
-    ("artists", "Καλλιτέχνες"),
-    ("history", "Ιστορικό"),
-    ("glossary", "Λεξικό όρων"),
-    ("settings", "Ρυθμίσεις"),
-];
-const MAX_MENU_SCREENS: usize = 40;
-// The page's list, checked again here (the backend checked it too): in-app routes and short printable names only.
-fn menu_screens(arguments: &serde_json::Value) -> Result<Vec<(String, String)>, String> {
-    native_actions::strict_keys(arguments, &["screens"])?;
-    let invalid = || "Μη έγκυρες οθόνες μενού".to_string();
-    let list = arguments.get("screens").and_then(|v| v.as_array()).filter(|l| l.len() <= MAX_MENU_SCREENS).ok_or_else(invalid)?;
-    let mut screens: Vec<(String, String)> = Vec::new();
-    for entry in list {
-        native_actions::strict_keys(entry, &["route", "label"])?;
-        let route = entry.get("route").and_then(|v| v.as_str()).filter(|r| (1..=32).contains(&r.len()) && r.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')).ok_or_else(invalid)?;
-        let label = entry.get("label").and_then(|v| v.as_str()).filter(|l| (1..=64).contains(&l.chars().count()) && !l.chars().any(char::is_control)).ok_or_else(invalid)?;
-        if !screens.iter().any(|(known, _)| known == route) { screens.push((route.into(), label.into())); }
-    }
-    Ok(screens)
-}
 // No reload and no developer tools from the keyboard, in every window that shows the app's page.
 const KEY_SCRIPT: &str = "document.addEventListener('keydown',e=>{if(e.key==='F5'||e.key==='F12'||((e.ctrlKey||e.metaKey)&&((e.key.toLowerCase()==='r')||(e.shiftKey&&['i','j','c'].includes(e.key.toLowerCase()))))){e.preventDefault();e.stopImmediatePropagation()}},true)";
 
@@ -371,15 +334,6 @@ fn set_window_material(_window: &tauri::WebviewWindow, _sidebar: bool) -> Result
     Err("Το υλικό του παραθύρου υπάρχει μόνο στο macOS.".into())
 }
 
-#[cfg(not(windows))]
-fn set_menu_screens(app: &tauri::AppHandle, screens: &[(String, String)]) -> tauri::Result<()> {
-    let Some(submenu) = app.menu().and_then(|menu| menu.get(SCREENS_ID)).and_then(|kind| kind.as_submenu().cloned()) else { return Ok(()) };
-    for item in submenu.items()? { submenu.remove(&item)?; }
-    for (route, label) in screens {
-        submenu.append(&MenuItem::with_id(app, format!("nav:{route}"), label, true, None::<&str>)?)?;
-    }
-    Ok(())
-}
 // Windows has no native menu: its screens live in the sidebar and command palette.
 #[cfg(not(windows))]
 fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
@@ -392,7 +346,7 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             // Not PredefinedMenuItem::about: the page draws its own About window (frontend AboutDialog).
             &MenuItem::with_id(app, "about", "Σχετικά με το CrateMind", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "nav:settings", "Ρυθμίσεις…", true, Some("CmdOrCtrl+,"))?,
+            &MenuItem::with_id(app, "settings", "Ρυθμίσεις…", true, Some("CmdOrCtrl+,"))?,
             &retry,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::services(app, Some("Υπηρεσίες"))?,
@@ -419,10 +373,6 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &PredefinedMenuItem::select_all(app, Some("Επιλογή όλων"))?,
         ],
     )?;
-    let screens = Submenu::with_id(app, SCREENS_ID, "Οθόνες", true)?;
-    for (path, name) in BASE_SCREENS {
-        screens.append(&MenuItem::with_id(app, format!("nav:{path}"), name, true, None::<&str>)?)?;
-    }
     // macOS adds its own window items (Fill, Center, Move & Resize, the window list) to the submenu with this id.
     let window = Submenu::with_id_and_items(
         app,
@@ -434,14 +384,20 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &PredefinedMenuItem::maximize(app, Some("Ζουμ"))?,
         ],
     )?;
-    // A plain submenu, not HELP_SUBMENU_ID: macOS would add its own search field, in the system's language.
-    let help = Submenu::with_items(
-        app,
-        "Βοήθεια",
-        true,
-        &[&MenuItem::with_id(app, "first-steps", "Πρώτα βήματα", true, None::<&str>)?],
-    )?;
-    Menu::with_items(app, &[&app_menu, &edit, &screens, &window, &help])
+    let menu = Menu::with_items(app, &[&app_menu])?;
+    // The page fills these (mac_menu.rs). «Βοήθεια» is a plain submenu, not HELP_SUBMENU_ID: macOS would add its own search
+    // field, in the system's language.
+    let page = |_ids: &[&str]| -> tauri::Result<()> {
+        #[cfg(target_os = "macos")]
+        for id in _ids { menu.append(&Submenu::new(app, mac_menu::title(id), true)?)?; }
+        Ok(())
+    };
+    page(&["file"])?;
+    menu.append(&edit)?;
+    page(&["view", "screens", "deck-a", "deck-b"])?;
+    menu.append(&window)?;
+    page(&["help"])?;
+    Ok(menu)
 }
 
 pub fn run() {
@@ -468,6 +424,8 @@ pub fn run() {
             let startup_background = if startup_theme == "light" { tauri::window::Color(242, 243, 246, 255) } else { tauri::window::Color(20, 21, 24, 255) };
             #[cfg(not(windows))]
             app.set_menu(menu(app.handle())?)?;
+            #[cfg(target_os = "macos")]
+            mac_menu::install(app.handle());
             let menu_data = data.clone();
             app.on_menu_event(move |app, event| {
                 if event.id().as_ref() == "retry" { app.state::<Arc<Host>>().retry.store(true, Ordering::Release); }
@@ -508,6 +466,8 @@ pub fn run() {
                             #[cfg(target_os = "macos")]
                             let _ = window.eval(titlebar_script(window.is_fullscreen().unwrap_or(false)));
                             let _ = window.eval(host_script());
+                            #[cfg(target_os = "macos")]
+                            mac_menu::prime(window.app_handle());
                             // First backend load of this cycle: hand off from the splash to main.
                             if !page_loaded.swap(true, Ordering::SeqCst) {
                                 let _ = window.show(); let _ = window.set_focus();
@@ -735,16 +695,6 @@ pub fn run() {
                                     reply(Err("Το plugin master υπάρχει μόνο στο macOS.".into()));
                                     continue;
                                 }
-                                if action == "set_menu_screens" {
-                                    // Answered at once and never focuses the window; Windows has no menu bar, so nothing to change there.
-                                    let result = menu_screens(&arguments).and_then(|_screens| {
-                                        #[cfg(not(windows))]
-                                        set_menu_screens(window.app_handle(), &_screens).map_err(|e| e.to_string())?;
-                                        Ok((false, serde_json::Value::Null))
-                                    });
-                                    let _ = running.send(&native_actions::result_record(&id, result));
-                                    continue;
-                                }
                                 if action == "update_check_now" {
                                     // «Έλεγχος τώρα»: wakes the updater, which checks only when idle and not within a minute.
                                     let result = check_now_arguments(&arguments).and_then(|_| {
@@ -884,9 +834,9 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::{
-        check_now_arguments, install_busy, install_question, menu_screens, menu_script, quit_needs_confirmation,
+        check_now_arguments, install_busy, install_question, menu_script, quit_needs_confirmation,
         splash_origin, splash_size, startup_url_for, visuals_ask, visuals_fullscreen_script, visuals_url, window_theme, Quit,
-        VisualsAsk, BASE_SCREENS, LOADED_JS, PLAYING_JS, SPLASH_SIZE, SPLASH_SIZE_LARGE,
+        VisualsAsk, LOADED_JS, PLAYING_JS, SPLASH_SIZE, SPLASH_SIZE_LARGE,
     };
     #[test]
     fn the_window_theme_is_light_dark_or_the_systems() {
@@ -963,32 +913,10 @@ mod tests {
         }
     }
     #[test]
-    fn the_screens_menu_takes_only_in_app_routes_and_short_names() {
-        let ok = serde_json::json!({"screens": [{"route": "library", "label": "Αρχεία"}, {"route": "energy-maps", "label": "Χάρτης συναισθήματος"}, {"route": "library", "label": "x"}]});
-        assert_eq!(menu_screens(&ok).unwrap(), vec![("library".into(), "Αρχεία".into()), ("energy-maps".into(), "Χάρτης συναισθήματος".into())]);
-        for bad in [
-            serde_json::json!({"screens": [{"route": "/library", "label": "x"}]}),
-            serde_json::json!({"screens": [{"route": "library?tab=crates", "label": "x"}]}),
-            serde_json::json!({"screens": [{"route": "Library", "label": "x"}]}),
-            serde_json::json!({"screens": [{"route": "library", "label": ""}]}),
-            serde_json::json!({"screens": [{"route": "library", "label": "a\nb"}]}),
-            serde_json::json!({"screens": [{"route": "library", "label": "x", "url": "https://x"}]}),
-            serde_json::json!({"screens": "library"}),
-            serde_json::json!({"screens": [], "extra": 1}),
-            serde_json::json!({"screens": vec![serde_json::json!({"route": "a", "label": "a"}); 41]}),
-        ] { assert!(menu_screens(&bad).is_err(), "{bad}"); }
-        // Every route the menu can hold is one `menu_script` turns into an in-app navigation, never a page load.
-        for (route, _) in BASE_SCREENS { assert!(menu_script(&format!("nav:{route}")).unwrap().contains("cm:")); }
-    }
-    #[test]
     fn menu_items_ask_the_page_and_never_load_it() {
-        assert_eq!(menu_script("about").as_deref(), Some("window.dispatchEvent(new Event('cm:about'))"));
-        assert_eq!(menu_script("nav:settings").as_deref(), Some("window.dispatchEvent(new CustomEvent('cm:settings',{detail:{toggle:true}}))"));
-        assert_eq!(menu_script("first-steps").as_deref(), Some("window.dispatchEvent(new Event('cm:first-steps'))"));
-        assert_eq!(menu_script("nav:library").as_deref(), Some(r#"window.dispatchEvent(new CustomEvent('cm:navigate',{detail:"/library"}))"#));
-        assert_eq!(menu_script("nav:energy-maps").as_deref(), Some(r#"window.dispatchEvent(new CustomEvent('cm:navigate',{detail:"/energy-maps"}))"#));
+        assert_eq!(menu_script("about"), Some("window.dispatchEvent(new Event('cm:about'))"));
+        assert_eq!(menu_script("settings"), Some("window.dispatchEvent(new CustomEvent('cm:settings',{detail:{toggle:true}}))"));
         for id in ["retry", "quit", "unknown"] { assert_eq!(menu_script(id), None, "{id}"); }
-        for id in ["about", "first-steps", "nav:settings", "nav:library", "nav:crates"] { assert!(!menu_script(id).unwrap().contains("navigate(")); }
     }
     #[test]
     fn splash_is_centred_then_clamped_inside_work_area() {

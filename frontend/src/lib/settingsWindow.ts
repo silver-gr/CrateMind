@@ -104,6 +104,11 @@ export function menuNavigationPath(detail: unknown): string | null {
   return detail;
 }
 
+/** Asks for one of those paths, as the Mac menu bar's «Οθόνες» does (lib/nativeMenu.ts). */
+export function requestNavigation(path: string): void {
+  window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: path }));
+}
+
 export function onNavigateRequest(listener: (path: string) => void): () => void {
   const handle = (event: Event) => {
     const path = menuNavigationPath((event as CustomEvent).detail);
