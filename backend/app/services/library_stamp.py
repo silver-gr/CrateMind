@@ -7,17 +7,25 @@ written since" without knowing who writes what. The value is only comparable on 
 why the connections stay open; they never write and never hold a transaction.
 
 It answers None when it cannot measure (no catalog file, an SQLite error): the caller must then not reuse anything.
+
+`identity_stamp()` is the same for the identity library alone, for an answer that is stored and compared later, also by
+another run of the app. `data_version` starts again on a reopened connection, so that stamp also names its connection
+and its process.
 """
 from __future__ import annotations
 
+import itertools
+import secrets
 import sqlite3
 import threading
 from pathlib import Path
 
 _LOCK = threading.Lock()
-# role -> (resolved path, the file's inode, the watching connection). A new path (another dataset generation) or a
-# new inode (the file was replaced) gets a new connection, and with it a new stamp.
-_watchers: dict[str, tuple[Path, int, sqlite3.Connection]] = {}
+_PROCESS = secrets.randbits(48)  # this run of the app; a process id comes round again
+_openings = itertools.count(1)
+# role -> (resolved path, the file's inode, the watching connection, its number). A new path (another dataset
+# generation) or a new inode (the file was replaced) gets a new connection, and with it a new stamp.
+_watchers: dict[str, tuple[Path, int, sqlite3.Connection, int]] = {}
 
 
 def _drop(role: str) -> None:
@@ -40,7 +48,7 @@ def _version(role: str, path: Path, required: bool) -> tuple | None:
     if held is None or held[0] != path or held[1] != inode:
         _drop(role)
         db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, check_same_thread=False, isolation_level=None, timeout=1.0)
-        _watchers[role] = held = (path, inode, db)
+        _watchers[role] = held = (path, inode, db, next(_openings))
     cursor = held[2].execute("PRAGMA data_version")
     try:
         value = cursor.fetchone()[0]
@@ -63,6 +71,23 @@ def library_stamp() -> tuple | None:
             return (catalog, identity)
         except (sqlite3.Error, OSError, ValueError):
             close_watchers_locked()
+            return None
+
+
+def identity_stamp() -> tuple | None:
+    """(path, inode, data_version, connection number, process number) of the identity library. Equal stamps mean that no
+    commit reached it in between; None (no identity library, or an error), a restart and a reopened watcher mean
+    unknown. The first two alone say whether it is still the same file. Its watcher is its own, so that an error here
+    never reopens one of `library_stamp()`, whose stamps could then repeat."""
+    from . import identity_library
+
+    role = "identity_stamp"
+    with _LOCK:
+        try:
+            version = _version(role, Path(identity_library.database_path()).resolve(), required=True)
+            return version and (*version, _watchers[role][3], _PROCESS)
+        except (sqlite3.Error, OSError, ValueError):
+            _drop(role)
             return None
 
 
