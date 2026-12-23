@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  STATUS_PAD_KEYS, THERAPY_STATUS_PAD_KEYS, bandAction, cuePadKeysEnabled, digitFromEvent, isCueJumpKey, optionDigitAction, optionKeyName, queueShortcuts,
-  ratingBankPad, roleAction, statusBankAction, statusPadKeys, tagBankAction, tagKeyAction, tagRoutePadKey, undoPatch, writeLabel, writeTagAction, type TagWriteIo,
+  STATUS_PAD_KEYS, THERAPY_STATUS_PAD_KEYS, bandAction, cuePadKeysEnabled, digitFromEvent, isCueJumpKey, letterFromEvent, optionDigitAction, optionKeyName,
+  queueShortcuts, ratingBankPad, roleAction, statusBankAction, statusPadKeys, tagBankAction, tagKeyAction, tagRoutePadKey, undoPatch, writeLabel, writeTagAction, type TagWriteIo,
 } from "../src/lib/tagKeys";
 
 describe("tagKeyAction (the /tag key table)", () => {
@@ -297,6 +297,67 @@ describe("therapy profile keys", () => {
     expect(digitFromEvent({ key: "3", code: "Numpad3" })).toBe("3");
     expect(digitFromEvent({ key: "3" })).toBe("3");
     expect(digitFromEvent({ key: "γ", code: "KeyG" })).toBeNull();
+  });
+
+  test("letterFromEvent: a Latin letter as typed, a Greek one by its physical key, a sign never", () => {
+    for (const [key, code] of [["ξ", "KeyJ"], ["κ", "KeyK"], ["α", "KeyA"], ["ς", "KeyW"], ["χ", "KeyX"], ["ο", "KeyO"], ["β", "KeyB"], ["ρ", "KeyR"], ["λ", "KeyL"], ["μ", "KeyM"]]) {
+      expect(letterFromEvent({ key, code })).toBe(code.slice(3).toLowerCase());
+      expect(letterFromEvent({ key: key === "ς" ? "Σ" : key.toUpperCase(), code })).toBe(code.slice(3).toLowerCase());
+    }
+    expect(letterFromEvent({ key: "k", code: "KeyK" })).toBe("k");
+    expect(letterFromEvent({ key: "K" })).toBe("k");
+    expect(letterFromEvent({ key: "a", code: "KeyQ" })).toBe("a"); // AZERTY: the letter on the cap
+    expect(letterFromEvent({ key: ",", code: "KeyM" })).toBeNull(); // AZERTY: a comma is no M
+    expect(letterFromEvent({ key: "κ" })).toBeNull();
+    for (const [key, code] of [["3", "Digit3"], ["Dead", "Semicolon"], ["Enter", "Enter"], [" ", "Space"], ["ArrowUp", "ArrowUp"]]) expect(letterFromEvent({ key, code })).toBeNull();
+  });
+});
+
+describe("the rating page's own keys", () => {
+  /** `onKey` as it stands in pages/TaggingQueue.tsx, with what it writes noted down. */
+  function taggingKeys({ deckLoaded = false } = {}) {
+    const page = readFileSync(new URL("../src/pages/TaggingQueue.tsx", import.meta.url), "utf8");
+    const from = page.indexOf("function onKey(e: KeyboardEvent) {");
+    const code = new Bun.Transpiler({ loader: "ts" }).transformSync(page.slice(from, page.indexOf('window.addEventListener("keydown", onKey);', from)));
+    const did: string[] = [];
+    const onKey = new Function("scope", `
+      const { digitFromEvent, letterFromEvent, isCueJumpKey, optionDigitAction, tagKeyAction, did, deckLoaded } = scope;
+      const window = { location: { pathname: "/tag" } }, profile = null, current = { id: 1, personal_status: "unknown" };
+      const isTaggingScreen = () => true, isTypingTarget = () => false, writesOnlyShownStatus = () => false, hasPlaybackKeyOwner = () => deckLoaded;
+      const rate = (_patch, label) => did.push(label), apply = rate, move = step => did.push(step > 0 ? "next" : "previous");
+      ${code}
+      return onKey;
+    `)({ digitFromEvent, letterFromEvent, isCueJumpKey, optionDigitAction, tagKeyAction, did, deckLoaded }) as (e: object) => void;
+    return (key: string, code: string, shiftKey = false) => {
+      did.length = 0;
+      onKey({ key, code, shiftKey, target: null, preventDefault: () => {} });
+      return did[0] ?? null;
+    };
+  }
+  const LETTERS: [string, string, string, string][] = [
+    ["KeyJ", "j", "ξ", "next"], ["KeyK", "k", "κ", "previous"],
+    ["KeyA", "a", "α", "εγκεκριμένο"], ["KeyW", "w", "ς", "BANGER"], ["KeyX", "x", "χ", "απόφυγε"],
+    ["KeyO", "o", "ο", "ρόλος άνοιγμα"], ["KeyB", "b", "β", "ρόλος γέφυρα"], ["KeyR", "r", "ρ", "ρόλος ανάσα"], ["KeyL", "l", "λ", "ρόλος κλείσιμο"],
+    ["KeyM", "m", "μ", "μελωδία μελωδικό"],
+  ];
+
+  test("every letter does the same with a Latin and with a Greek keyboard layout", () => {
+    for (const deckLoaded of [false, true]) {
+      const press = taggingKeys({ deckLoaded });
+      for (const [code, latin, greek, does] of LETTERS) {
+        expect(press(latin, code)).toBe(does);
+        expect(press(greek, code)).toBe(does);
+      }
+      expect(press("M", "KeyM", true)).toBe("μελωδία υφή");
+      expect(press("Μ", "KeyM", true)).toBe("μελωδία υφή");
+    }
+  });
+
+  test("a letter with no action writes nothing, and a loaded deck keeps the plain digits", () => {
+    const press = taggingKeys();
+    for (const [key, code] of [["δ", "KeyD"], ["d", "KeyD"], [";", "KeyQ"], [",", "KeyM"]]) expect(press(key, code)).toBeNull();
+    expect(press("3", "Digit3")).toBe("ενέργεια ροή");
+    expect(taggingKeys({ deckLoaded: true })("3", "Digit3")).toBeNull();
   });
 });
 

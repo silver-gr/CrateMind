@@ -61,6 +61,15 @@ export function digitFromEvent(e: { key: string; code?: string }): string | null
   return /^[0-9]$/.test(e.key) ? e.key : null;
 }
 
+/**
+ * The letter a key event means, in lower case: as typed on a Latin layout, else from the physical key
+ * (a Greek layout types «κ» on the K key). Null for anything that is no letter.
+ */
+export function letterFromEvent(e: { key: string; code?: string }): string | null {
+  if (/^[a-z]$/i.test(e.key)) return e.key.toLowerCase();
+  return /^\p{L}$/u.test(e.key) ? e.code?.match(/^Key([A-Z])$/)?.[1].toLowerCase() ?? null : null;
+}
+
 /** Letters that only mean something in the DJ profile (roles and "weapon"). */
 const DJ_ONLY_KEYS = new Set(["b", "l", "o", "p", "r", "w"]);
 

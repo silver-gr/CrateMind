@@ -64,7 +64,7 @@ test("the top-bar and panel tips show the shortcuts accepted by their handlers",
   expect(topBar).toMatch(/isLeftPanelShortcut\(event, mac\)[^\n]*\n[^}]*togglePagePanel\("left"\)/);
   expect(read("components/ui/PanelToggle.tsx")).toContain("<TipWithKey shortcut={shortcut}>{label}</TipWithKey>");
   expect(read("components/ui/ResizeHandle.tsx")).toContain("<TipWithKey shortcut={collapse.shortcut}>{HANDLE_CLICK_TIP}</TipWithKey>");
-  expect(read("components/CommandPalette.tsx")).toContain('(e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k"');
+  expect(read("components/CommandPalette.tsx")).toContain('(e.metaKey || e.ctrlKey) && letterFromEvent(e) === "k"');
   for (const source of [controls, nav]) expect(source).toContain('<TipWithKey shortcut={isMacPlatform() ? "⌘K" : "Ctrl+K"}>Αναζήτηση</TipWithKey>');
   expect(controls).toContain('label: "Ρυθμίσεις", shortcut: mac ? "⌘," : "Ctrl+,"');
   expect(read("components/SettingsDialog.tsx")).toMatch(/isSettingsShortcut\(event, mac\)[^\n]*\n[^]*?toggleSettings\(\)/);

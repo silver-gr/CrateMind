@@ -47,6 +47,7 @@ import { api } from "../lib/api";
 import { useSetTrackAddition } from "../lib/useSetTrackAddition";
 import { hasProviderWorkflows, useCapabilities } from "../lib/capabilities";
 import { isTypingTarget } from "../lib/keyboardGuard";
+import { letterFromEvent } from "../lib/tagKeys";
 import { BROWSE_FOCUS_CLASS, focusBrowseList, useBrowseList } from "../lib/browseTarget";
 import { Archive, BarChart3, Calendar, ChevronsDown, ChevronsUp, CircleDot, Ear, Flame, Folder, Gauge, KeyRound, Layers, List, ListFilter, Loader2, Music2, Search, SplitView, Tags, Waypoints, Workflow, X } from "../lib/icons";
 import { FADE_IN } from "../lib/fadeIn";
@@ -982,21 +983,22 @@ export default function Library() {
   useLayoutEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || isTypingTarget(e.target)) return;
-      if (e.key !== "j" && e.key !== "k") return;
+      const letter = letterFromEvent(e);
+      if (letter !== "j" && letter !== "k") return;
       if (inView || tagShown) return;
       const selectedId = selectionStep.current;
       const idx = view.findIndex((t) => t.id === selectedId);
       // The selected track sits in a collapsed group: step to the next/previous visible one.
       if (idx < 0 && selectedId !== null && grouped?.order.some(t => t.id === selectedId)) {
         const visible = new Set(view.map(t => t.id));
-        const target = stepVisible(grouped.order, visible, selectedId, e.key === "j" ? 1 : -1);
+        const target = stepVisible(grouped.order, visible, selectedId, letter === "j" ? 1 : -1);
         if (target) {
           select(target.id);
           tableRef.current?.scrollToIndex(view.indexOf(target));
         }
         return;
       }
-      const next = e.key === "j" ? idx + 1 : idx - 1;
+      const next = letter === "j" ? idx + 1 : idx - 1;
       if (next >= 0 && next < view.length) {
         select(view[next].id);
         tableRef.current?.scrollToIndex(next);

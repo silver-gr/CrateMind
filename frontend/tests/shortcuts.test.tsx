@@ -8,7 +8,7 @@ import { stepVisible } from "../src/lib/libraryGrouping";
 import { libraryViews } from "../src/lib/libraryViews";
 import { PREP_KEYS, prepKeyAction, type PrepAction } from "../src/lib/prepQueue";
 import { shortcutSections, type ShortcutsContext } from "../src/lib/shortcuts";
-import { queueShortcuts } from "../src/lib/tagKeys";
+import { letterFromEvent, queueShortcuts } from "../src/lib/tagKeys";
 
 const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 const panels = {
@@ -174,7 +174,7 @@ test("the handwritten global and panel shortcuts still match their handlers", ()
   expect(keys(globalOther)).toEqual([["Ctrl", "K"], ["Ctrl", ","], ["Alt", "←"], ["Alt", "→"], ["Ctrl", "Shift", "O"], ["?"], ["Esc"]]);
   expect(keys(hereMac).slice(-3)).toEqual([["⌘", "B"], ["⌘", "."], ["⌘", "\\"]]);
   expect(keys(hereOther).slice(-3)).toEqual([["Ctrl", "B"], ["Ctrl", "."], ["Ctrl", "\\"]]);
-  expect(source("components/CommandPalette.tsx")).toContain('(e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k"');
+  expect(source("components/CommandPalette.tsx")).toContain('(e.metaKey || e.ctrlKey) && letterFromEvent(e) === "k"');
   const platformModifier = "if (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) return false;";
   for (const [component, functionName, handlerFile, keyCheck] of [
     ["components/SettingsDialog.tsx", "isSettingsShortcut", "lib/settingsWindow.ts", 'event.key === "," || event.code === "Comma"'],
@@ -210,8 +210,8 @@ test("the handwritten deck keys still match MiniPlayer's handler", () => {
 
 test("the Library, split and focused control shortcuts still match their handlers", () => {
   const library = source("pages/Library.tsx");
-  expect(library).toContain('if (e.key !== "j" && e.key !== "k") return;');
-  expect(library).toContain('const next = e.key === "j" ? idx + 1 : idx - 1;');
+  expect(library).toContain('if (letter !== "j" && letter !== "k") return;');
+  expect(library).toContain('const next = letter === "j" ? idx + 1 : idx - 1;');
   expect(library).toContain("if (inView || tagShown) return;");
   expect(library).toContain('const tagShown = splitShown && splitPart === "tag";');
   expect(library).toContain("<LibrarySplitColumn room={splitShown ? room : null} part={splitPart}>");
@@ -250,7 +250,7 @@ function libraryKeys(initialRows: number[], initialId: number) {
   const scroll: number[] = [];
   const errors: string[] = [];
   const handlers = new Function("scope", `
-    const { isTypingTarget, stepVisible, initialRows, initialId, reads, scroll, errors } = scope;
+    const { isTypingTarget, letterFromEvent, stepVisible, initialRows, initialId, reads, scroll, errors } = scope;
     const inView = false, tagShown = false;
     const rows = ids => ids.map(id => ({ id }));
     let view = rows(initialRows), grouped = null, selected = { track: { id: initialId } }, loading = false;
@@ -270,7 +270,7 @@ function libraryKeys(initialRows: number[], initialId: number) {
         grouped = order ? { order: rows(order) } : null;
         view = grouped ? grouped.order.filter(row => ids.includes(row.id)) : rows(ids);
       } };
-  `)({ isTypingTarget, stepVisible, initialRows, initialId, reads, scroll, errors }) as {
+  `)({ isTypingTarget, letterFromEvent, stepVisible, initialRows, initialId, reads, scroll, errors }) as {
     onKey: (e: Partial<KeyboardEvent>) => void;
     select: (id: number) => Promise<void>;
     selected: () => number | undefined;
@@ -292,6 +292,15 @@ test("the Library K handler leaves modified or cancelled key events and scroll p
   onKey({ key: "k", code: "KeyK", target: null });
   expect(reads.map(read => read.id)).toEqual([21]);
   expect(scroll).toEqual([0]);
+});
+
+test("J and K step the Library with a Greek keyboard layout too", () => {
+  const { onKey, reads } = libraryKeys([10, 20, 30], 20);
+  onKey({ key: "ξ", code: "KeyJ", target: null });
+  onKey({ key: "κ", code: "KeyK", target: null });
+  onKey({ key: "κ", code: "KeyK", target: null });
+  onKey({ key: "δ", code: "KeyD", target: null });
+  expect(reads.map(read => read.id)).toEqual([30, 20, 10]);
 });
 
 test("held J and K use pending rows, stop at both ends, and only the latest read opens the editor", async () => {

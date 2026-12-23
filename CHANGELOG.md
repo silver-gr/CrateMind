@@ -38,6 +38,7 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ### Fixed
 
+- **J, K and the rating letters work with a Greek keyboard.** With the keyboard set to Greek, J and K did not step through «Αρχεία» or the rating queue, and A, W, X, O, B, R, L and M wrote nothing. They now go by the key you press, whatever the layout. On Windows so does Ctrl+K.
 - **The result window no longer gives way to a notification while Settings is open.** Settings starts with the focus in its empty search, which counted as typing.
 - **Automatic transitions land on the real phrase.** With «Χρονισμός από τη δομή» on, a phrase that starts in the middle of a bar was rounded to a bar line, so the hand-over fell two beats off and the transition editor then warned «Εκτός φράσης» about its own plan. The hand-over now lands on the measured beat, and the editor draws the phrase line there.
 - **Fewer misplaced phrase lines.** When the bass was measured two beats from a bar start but clearly enters on it, the phrases now count from the bar start. Real mid-bar entrances stay. Run «Ανάλυση · μόνο νέα» once: every track's structure is read again (your files are only read).

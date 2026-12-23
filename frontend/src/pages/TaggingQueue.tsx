@@ -21,7 +21,7 @@ import { hasPlaybackKeyOwner, usePlayer, useTwoDeck, type DeckId } from "../lib/
 import { holdBrowseFocus, useBrowseList } from "../lib/browseTarget";
 import { setTaggingShown, taggingShown } from "../lib/taggingMode";
 import { isTaggingScreen } from "../lib/playHistory";
-import { bandAction, digitFromEvent, isCueJumpKey, optionDigitAction, roleAction, tagKeyAction } from "../lib/tagKeys";
+import { bandAction, digitFromEvent, isCueJumpKey, letterFromEvent, optionDigitAction, roleAction, tagKeyAction } from "../lib/tagKeys";
 import { GROUP_LABEL, OLD_ROLE_MEANING, ROLE_LABEL, ROLE_MEANING, oldRoleText, roleParts, type BandScale, type RoleValue } from "../lib/tasteProfile";
 import type { ChipTone } from "../lib/queryChips";
 import { STATUS_LOOK } from "../lib/roleLook";
@@ -509,8 +509,8 @@ export default function TaggingQueue({ embedded = false, shown: splitVisible }: 
         return;
       }
       if (e.ctrlKey || e.metaKey) return;
-      // The physical digit: with Shift held, e.key is "#" but e.code is still "Digit3".
-      const k = digitFromEvent(e) ?? e.key;
+      // The physical digit: with Shift held, e.key is "#" but e.code is still "Digit3". A Greek layout types «κ» on the K key.
+      const k = digitFromEvent(e) ?? letterFromEvent(e) ?? e.key;
       // An active deck reserves 1–8 for cue jumps (DJ profile), including currently empty pads.
       if (isCueJumpKey(k, e.shiftKey, hasPlaybackKeyOwner())) return;
       if (!current) return;

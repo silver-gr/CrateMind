@@ -42,6 +42,7 @@ import { isMacPlatform, openSettings, openSettingsHref } from "../lib/settingsWi
 import { SETTINGS_SECTIONS } from "../lib/settingsSections";
 import { blankList } from "../lib/libraryListCache";
 import { writeRating } from "../lib/fastRating";
+import { letterFromEvent } from "../lib/tagKeys";
 import { readActiveSet, type ActiveSet } from "../lib/activeSet";
 import { getOpenTrack } from "../lib/openTrack";
 import { lastPlayingDeck } from "../lib/lastPlayingDeck";
@@ -347,7 +348,7 @@ export default function CommandPalette() {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      if ((e.metaKey || e.ctrlKey) && letterFromEvent(e) === "k") {
         e.preventDefault();
         setOpen((o) => !o);
       }
