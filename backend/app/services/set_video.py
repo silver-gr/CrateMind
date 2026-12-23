@@ -4,6 +4,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import logging
 import math
 import os
 import re
@@ -22,6 +23,8 @@ from pathlib import Path
 from . import recorder, set_video_art
 from .recorder import RECORDING_NAME, RecordingError
 
+logger = logging.getLogger(__name__)
+
 SIDECAR_VERSION = 1
 VIDEO_W, VIDEO_H = 2560, 1440
 FRAMERATE = 30
@@ -36,6 +39,7 @@ MAX_IMAGE_BYTES = 25 * 1024 * 1024
 STALL_S = 120  # no progress line from ffmpeg this long: the render is given up
 STILL_TIMEOUT_S = 10 * 60  # deadline for decoding the recording envelope
 KILL_AFTER_S = 5  # an ffmpeg that does not end on SIGTERM this long is killed
+FFMPEG_SAID_BYTES = 4000  # of what an ffmpeg that failed said, this much of the end goes to the log
 WAV_AUDIO_RATE = 48000  # match the video export audio rate for every transcode
 NAME_FALLBACK_SLACK_S = 65  # a WAV's last write less its length must fall inside its name's minute (plus slack)
 
@@ -1193,35 +1197,40 @@ def _reap(process: subprocess.Popen) -> None:
 
 
 def _encode(job: _Job, command: list[str]) -> bool:
-    """Runs ffmpeg, reading its progress lines; False when stopped or stalled."""
-    process = _spawn(job, command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace",
-                     bufsize=1)
-    last = [time.monotonic()]
+    """Runs ffmpeg, reading its progress lines; False when stopped or stalled. What an ffmpeg that failed by itself
+    said goes to the log, since the window says only that the video was not made."""
+    with tempfile.TemporaryFile() as said:
+        process = _spawn(job, command, stdout=subprocess.PIPE, stderr=said, text=True, errors="replace", bufsize=1)
+        last = [time.monotonic()]
 
-    def watch():
-        while process.poll() is None:
-            if job.stop.is_set() or time.monotonic() - last[0] > STALL_S:
-                if not job.stop.is_set():
-                    job.message = STALLED
-                _reap(process)  # its stdout then closes, which ends the reading loop below
-                return
-            time.sleep(0.5)
+        def watch():
+            while process.poll() is None:
+                if job.stop.is_set() or time.monotonic() - last[0] > STALL_S:
+                    if not job.stop.is_set():
+                        job.message = STALLED
+                    _reap(process)  # its stdout then closes, which ends the reading loop below
+                    return
+                time.sleep(0.5)
 
-    watcher = threading.Thread(target=watch, daemon=True)
-    watcher.start()
-    assert process.stdout is not None
-    for line in process.stdout:
-        last[0] = time.monotonic()
-        key, _, value = line.strip().partition("=")
-        if key == "out_time_us" and re.fullmatch(r"-?[0-9]{1,15}", value):
-            with _lock:
-                progress = job.progress_base + int(value) / 1e6
-                if job.phase_seconds is not None:
-                    progress = min(progress, job.phase_seconds)
-                job.done_seconds = max(job.done_seconds, progress)
-    process.stdout.close()
-    process.wait()
-    watcher.join(timeout=2)
+        watcher = threading.Thread(target=watch, daemon=True)
+        watcher.start()
+        assert process.stdout is not None
+        for line in process.stdout:
+            last[0] = time.monotonic()
+            key, _, value = line.strip().partition("=")
+            if key == "out_time_us" and re.fullmatch(r"-?[0-9]{1,15}", value):
+                with _lock:
+                    progress = job.progress_base + int(value) / 1e6
+                    if job.phase_seconds is not None:
+                        progress = min(progress, job.phase_seconds)
+                    job.done_seconds = max(job.done_seconds, progress)
+        process.stdout.close()
+        process.wait()
+        watcher.join(timeout=2)
+        if process.returncode != 0 and not job.stop.is_set() and job.message is None:
+            said.seek(max(0, said.seek(0, os.SEEK_END) - FFMPEG_SAID_BYTES))
+            logger.error("set_video_ffmpeg_failed job_id=%s phase=%s exit=%s: %s", job.id, job.phase,
+                         process.returncode, said.read().decode("utf-8", "replace").strip())
     return process.returncode == 0 and not job.stop.is_set() and job.message is None
 
 
@@ -1329,6 +1338,8 @@ def _run(job: _Job, folder: Path, path: Path, image: bytes | Animation, ffmpeg: 
     except Exception as error:  # every failure clears the job, so another render can start
         with contextlib.suppress(OSError):
             partial.unlink(missing_ok=True)
+        if not job.stop.is_set():  # before the state changes, so whoever sees «failed» finds the reason in the log
+            logger.exception("set_video_failed job_id=%s phase=%s", job.id, job.phase)
         with _lock:
             if job.stop.is_set():
                 job.state, job.message = "stopped", None

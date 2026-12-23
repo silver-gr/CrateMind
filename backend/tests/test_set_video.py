@@ -934,6 +934,29 @@ def test_any_failure_ends_the_job_and_odd_progress_is_ignored(tmp_path, monkeypa
     assert done["state"] == "failed" and done["message"] == set_video.FAILED and not set_video.rendering()
 
 
+def test_a_failed_render_says_why_in_the_log(tmp_path, monkeypatch, caplog):
+    source = _fake_wav(tmp_path, "Σετ.wav", 60, None)
+    _fake_render(monkeypatch, "echo out_time_us=1000000; echo 'No space left on device' >&2; exit 1")
+    set_video.start(tmp_path, source.name, _png(), "/usr/bin/true", "/usr/bin/true")
+    assert _wait(20)["message"] == set_video.FAILED
+    assert "set_video_ffmpeg_failed" in caplog.text and "No space left on device" in caplog.text
+
+    def broken(*args, **kwargs):
+        raise ValueError("not a RecordingError")
+
+    caplog.clear()
+    monkeypatch.setattr(set_video, "piece_command", broken)
+    set_video.start(tmp_path, source.name, _png(), "/usr/bin/true", "/usr/bin/true")
+    assert _wait(20)["message"] == set_video.FAILED
+    assert "set_video_failed" in caplog.text and "not a RecordingError" in caplog.text
+
+    caplog.clear()  # a stop is his own doing, and a stall has its own message: neither is a fault to log
+    _fake_render(monkeypatch, "echo out_time_us=1000000; exec sleep 30")
+    set_video.start(tmp_path, source.name, _png(), "/usr/bin/true", "/usr/bin/true")
+    _wait_for(lambda: set_video.status()["done_seconds"] == 1.0)
+    assert set_video.stop()["state"] == "stopped" and "set_video" not in caplog.text
+
+
 def test_a_stop_asked_before_ffmpeg_starts_ends_it_at_once():
     job = set_video._Job(id="x", source="s", output="o", total=None, copy_audio=False)
     job.stop.set()
