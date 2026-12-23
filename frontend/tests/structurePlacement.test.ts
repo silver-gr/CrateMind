@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import { eqAt, leadBars, ringLeadBars } from "../src/lib/transitions/curves";
-import { barsForIntro, bassEntryS, bassStopS, entrance, phraseBars, structureInStart, structureLine, structureOutStart, swapBar, type LaneStructure } from "../src/lib/transitions/structurePlacement";
+import { barsForIntro, bassEntryS, bassStopS, entrance, firstBarLine, phraseBars, structureInStart, structureLine, structureOutStart, swapBar, type LaneStructure } from "../src/lib/transitions/structurePlacement";
 import { EQ_CURVES, FILTER_CURVES, type EqCurve } from "../src/lib/transitions/types";
 
 /** 120 BPM: 2 s bars, 16 s phrases. */
@@ -112,6 +112,21 @@ describe("bass entry and stop", () => {
   test("the bass stop is the outro's start; none when the track ends with bass", () => {
     expect(bassStopS(structure([0, false], [32, true], [64, false], [96, true], [160.5, false]))).toBe(160.5);
     expect(bassStopS(structure([0, false], [32, true]))).toBeNull();
+  });
+});
+
+describe("firstBarLine", () => {
+  const from = (anchor: number): BeatGrid => ({ kind: "straight", anchor, period: 0.5, estimated: false, overridden: false });
+  test("a bar line a few milliseconds before 0:00 is the track's first, as the detector stores it", () => {
+    // 2,462 of the owner's 4,717 grids start 0 to 30 ms before 0:00 (median 2 ms): taking the next bar line cost them a bar of intro.
+    expect(firstBarLine(from(-0.004))).toBeCloseTo(-0.004, 9);
+    expect(firstBarLine(from(-0.03))).toBeCloseTo(-0.03, 9);
+    expect(firstBarLine(from(0))).toBe(0);
+  });
+  test("a bar line further before 0:00 is not: the first one after it", () => {
+    expect(firstBarLine(from(-0.3))).toBeCloseTo(1.7, 9);
+    expect(firstBarLine(from(0.65))).toBeCloseTo(0.65, 9);
+    expect(firstBarLine(from(-0.031))).toBeCloseTo(1.969, 9);
   });
 });
 

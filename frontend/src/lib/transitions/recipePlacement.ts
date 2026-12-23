@@ -1,11 +1,11 @@
 // Where a recipe's window sits in each track and how long it is (pure). Rules: .claude/rules/transition-recipes.md.
 // S is the outgoing phrase line where its bass stops, I the incoming first bass. Lengths are bars of the outgoing track.
-import { barSeconds, snapToBar, timeAfterBars } from "../beatGrid";
+import { barSeconds, timeAfterBars } from "../beatGrid";
 import { realDrops, sectionKinds } from "../trackStructure";
 import { leadBars, ringLeadBars } from "./curves";
 import { entryCueS, exitCueS, tempoMatchRate, type LaneInput } from "./planner";
 import { presetFor } from "./presets";
-import { bassEntryS, outgoingLines, sectionLine, structureLine } from "./structurePlacement";
+import { EARLY_BAR_S, bassEntryS, firstBarLine, outgoingLines, sectionLine, structureLine } from "./structurePlacement";
 import { BARS_MAX, isRecipe, type Recipe, type TransitionParams } from "./types";
 
 export interface RecipeWindow {
@@ -39,7 +39,7 @@ export function recipeOf(params: TransitionParams): Recipe | null {
 export function recipeWindow(out: LaneInput, inn: LaneInput, recipe: Recipe, askedBars: number, params: TransitionParams): RecipeWindow | null {
   const outGrid = out.grid, inGrid = inn.grid;
   if (!outGrid?.phrases?.length || !inGrid?.phrases?.length || !out.structure || !inn.structure) return null;
-  const firstBar = snapToBar(inGrid, 0, "up");
+  const firstBar = firstBarLine(inGrid);
   // Bass from the first section is no intro at all, and not a missing one; a teaser there gives way to its drop, as anywhere.
   const bass = bassEntryS(inn.structure, inGrid, inn.duration) ?? (sectionKinds(inn.structure.sections)[0] === "main"
     ? Math.max(firstBar, structureLine(inGrid, inn.structure.sections[0].start_s)) : null);
@@ -68,10 +68,12 @@ export function recipeWindow(out: LaneInput, inn: LaneInput, recipe: Recipe, ask
       inStartS = atS - hearS * rate;
       rate = rateAt(outStartS, inStartS);
     }
-    if (inStartS < -EPS || inStartS + (spanS / out.rate) * rate > inn.duration + EPS) return null;
+    if (inStartS < -EARLY_BAR_S - EPS || inStartS + (spanS / out.rate) * rate > inn.duration + EPS) return null;
     if (entry != null && Math.abs(inStartS - entry) > barSeconds(inGrid!, entry) / 4) return null;
     const reasons = [exit != null ? "exit_cue" : "structure_out", ...(hear > 0 && entry == null ? ["structure_in"] : [])];
-    return { outStartS, inStartS: Math.max(0, inStartS), bars, swapBar: lead, reasons };
+    // A first bar line a few ms before 0:00: the track starts on 0:00 and the window as much later, so the beats stay together.
+    const late = Math.max(0, -inStartS);
+    return { outStartS: outStartS + (late / rate) * out.rate, inStartS: inStartS + late, bars, swapBar: lead, reasons };
   }
   /** The tries in order (a length and which line, 0 = S), then `shortest` on every line from the last one back. */
   function first(tries: [bars: number, line: number][], shortest: number, at: (line: number, bars: number) => RecipeWindow | null): RecipeWindow | null {

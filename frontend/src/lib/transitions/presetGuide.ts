@@ -1,6 +1,6 @@
 // The guidance beside the transition types (pure): what is measured about the pair on screen, what each type makes of it,
 // which one is suggested and where the change sits. Rules and numbers: .claude/rules/transition-recipes.md; the words: copy.ts.
-import { barSeconds, beatPosition, snapToBar, timeAfterBars, type BeatGrid } from "../beatGrid";
+import { barSeconds, beatPosition, timeAfterBars, type BeatGrid } from "../beatGrid";
 import { resolveKey, toCamelot, camelotCode, type KeySources } from "../camelot";
 import { STRUCTURE_SURE, formatClock, realDrops, sectionKinds, type StructureSection, type TrackStructure } from "../trackStructure";
 import { texturePair } from "../tasteProfile";
@@ -9,7 +9,7 @@ import { leadBars, ringLeadBars } from "./curves";
 import { keyClashBars, type FlagWindow } from "./flags";
 import { STRETCH_WARN, tempoDeviation } from "./planner";
 import { PRESET_GRID, type CellPreset } from "./presetGroups";
-import { bassStopS, entrance, structureLine } from "./structurePlacement";
+import { bassStopS, entrance, firstBarLine, structureLine } from "./structurePlacement";
 import type { Preset } from "./types";
 
 /** The types with guidance: every one the picker offers but «Γενικά», in its order. */
@@ -72,7 +72,7 @@ export function pairFacts(out: GuideLane, inn: GuideLane): PairFacts {
   const into = inn.structure ? entrance(inn.structure, inn.grid, inn.duration) : null;
   const first = into?.index ?? sectionKinds(inSections).indexOf("main");
   const entry = into?.atS ?? null;
-  const lead = entry == null ? null : wholeBars(beatPosition(inn.grid, entry) - beatPosition(inn.grid, snapToBar(inn.grid, 0, "up")));
+  const lead = entry == null ? null : wholeBars(beatPosition(inn.grid, entry) - beatPosition(inn.grid, firstBarLine(inn.grid)));
   const drops = realDrops(outSections), kinds = sectionKinds(outSections);
   const late = outSections.reduce((at, s, i) => (kinds[i] === "main" && drops[i] && s.start_s >= out.duration / 2 ? i : at), -1);
   const stop = out.structure && bassStopS(out.structure);

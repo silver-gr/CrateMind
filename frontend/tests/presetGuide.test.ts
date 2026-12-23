@@ -57,6 +57,13 @@ describe("the facts of a pair", () => {
     expect(pairFacts(OUT(), lane(215, [[4, "quiet"], [16, "bass"], [12, "quiet"], [64, "bass"], [64, "bass"], [24, "quiet"]]))).toMatchObject({ introBars: 4, introEnd: "bass" });
     expect(pairFacts(OUT(), lane(215, [[4, "quiet"], [4, "bass"], [2, "quiet"], [64, "bass"], [64, "bass"], [24, "quiet"]]))).toMatchObject({ introBars: 4, introEnd: "bass" });
   });
+  test("a first bar line a few milliseconds before 0:00 does not cost the intro a bar", () => {
+    const inn = IN(138, 16), early = -0.004;
+    const grid = { ...inn.grid, anchor: early, phrases: inn.grid.phrases!.map(t => t + early) };
+    const f = pairFacts(OUT(), { ...inn, grid });
+    expect(f.introBars).toBe(16);
+    expect(pairVerdicts(f, null).journey.verdict).toBe("good");
+  });
   test("bass from the first bar is a fact, not missing data", () => {
     expect(pairFacts(OUT(), lane(138, [[96, "bass"], [16, "quiet"], [64, "bass"]]))).toMatchObject({ introBars: 0, unknown: null });
     expect(pairFacts(OUT(), lane(138, [[1, "quiet"], [96, "bass"], [16, "quiet"], [64, "bass"]])).introBars).toBe(0);

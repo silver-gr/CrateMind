@@ -182,6 +182,26 @@ describe("a teaser before the drop (the owner's pair of 2026-12-23)", () => {
   });
 });
 
+describe("a first bar line a few milliseconds before 0:00", () => {
+  // The next track as the detector stores it for half the owner's library: bar 1 at -4 ms, the bass after 16 bars of intro.
+  const early = -0.004;
+  const entering16 = lane({ grid: { ...steady(), anchor: early, phrases: Array.from({ length: 24 }, (_, i) => early + 16 * i) },
+    structure: sections([0, false], [32 + early, true], [360, false]) });
+  test("the intro keeps its 16 bars: a 24-bar bass swap from the track's start, not 16 bars from its bar 9", () => {
+    const w = recipeWindow(leaving(16), entering16, "bass_swap", 24, of("bass_swap", { bars: 24 }))!;
+    expect([w.bars, w.swapBar]).toEqual([24, 16]);
+    // The track cannot start before 0:00, so it starts there and the window as much later: the beats stay together.
+    expect(w.inStartS).toBe(0);
+    expect(w.outStartS).toBeCloseTo(2 * (STOP - 16) - early, 9);
+    const plan = planTransition(leaving(16), entering16, of("bass_swap", { bars: 24 }));
+    expect([plan.bars, plan.inStartS]).toEqual([24, 0]);
+  });
+  test("«Πρίμα πρώτα» takes its 16 bars too", () => {
+    const w = recipeWindow(leaving(16), entering16, "top_first", 16, of("top_first"))!;
+    expect([w.bars, w.inStartS]).toEqual([16, 0]);
+  });
+});
+
 describe("other grids, limits and cues", () => {
   test("a folded 90 / 180 pair counts the intro in outgoing bars", () => {
     const out = lane({ grid: steady(90), duration: 176 * barOf(90), structure: sections([0, false], [40 * barOf(90), true], [160 * barOf(90), false]) });

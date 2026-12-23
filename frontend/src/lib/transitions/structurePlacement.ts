@@ -48,6 +48,14 @@ export function sectionLine(grid: BeatGrid, startS: number): number {
   return phraseBars(grid).find(line => Math.abs(beatPosition(grid, line) - beatPosition(grid, startS)) < 2.5) ?? structureLine(grid, startS);
 }
 
+/** A bar line up to this long before 0:00 is still the track's first: the detector stores a first downbeat that early (`_EARLY_S` in `beatgrid_detect.py`). */
+export const EARLY_BAR_S = 0.03;
+/** The track's first bar line: the one on 0:00 or a few milliseconds before it, else the first after it. */
+export function firstBarLine(grid: BeatGrid): number {
+  const before = snapToBar(grid, 0, "down");
+  return before >= -EARLY_BAR_S ? before : snapToBar(grid, 0, "up");
+}
+
 /** A first bass that stays under this many bars, before a pause and a real drop, is a teaser and not the track's entrance. */
 export const TEASER_BARS = 16;
 /** The shortest pause, in bars, between a teaser and the drop that takes its place. */
