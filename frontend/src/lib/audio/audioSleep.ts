@@ -25,8 +25,8 @@ export const CHECK_MS = 500;
 export const SLEEP_AFTER_CHECKS = 30_000 / CHECK_MS;
 /** -100 dBFS: an effect that rings louder than this keeps the engine awake. */
 export const QUIET_PEAK = 1e-5;
-/** The dock (decks and mixer) and the lanes' panel: a press there may be about to make sound, one elsewhere is not. */
-const DECKS = "[data-dock-sides], [data-deck-view-panel]";
+/** The dock (decks and mixer), the lanes' panel and the decks of «Μία οθόνη»: a press there may be about to make sound, one elsewhere is not. */
+const DECKS = "[data-dock-sides], [data-deck-view-panel], [data-one-decks]";
 
 /** What needs a running engine right now; any one of them keeps it awake, and wakes it. */
 export interface AudioNeeds {

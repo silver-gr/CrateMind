@@ -1,41 +1,48 @@
 /**
  * «Μία οθόνη»: decks, list and set together (.claude/rules/one-screen.md). This file only puts the parts in their places: one
- * `geometry()` per render, and every box comes from it. So far the places stand; decks, list, set and title bar come next.
+ * `geometry()` per change, and every box comes from it.
  */
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
-import { useRunningJobChips } from "../components/layout/TopBar";
-import { switchDesign, useDesignWaits } from "../lib/design";
 import { hostMixInSplit } from "../lib/mix/mixHost";
 import { useOne } from "../lib/onePrefs";
 import { onTourWalkRequest } from "../lib/tour";
+import { OneBar } from "./bar/OneBar";
 import { PopHost } from "./blocks/pop";
-import { Word } from "./blocks/word";
+import { OneDecks } from "./decks/OneDecks";
+import { useOneKeys } from "./keys";
 import { geometry } from "./layout";
+import { useReference } from "./list/fit";
+import { OneList } from "./list/OneList";
+import { useDeckLoader } from "./loadDeck";
 import { OneRegion } from "./OneRegion";
 import { OneRoutes } from "./routes";
-import { OneLayoutContext, useSeeThroughAside, useWindowSize } from "./useLayout";
+import { OneSet, SetWord } from "./set/OneSet";
+import { OneLayoutContext, useDecksMode, useSeeThroughAside, useWindowSize } from "./useLayout";
 import "./one.css";
 
 const PLAYHEAD = { center: 1 / 2, third: 1 / 3, quarter: 1 / 4 } as const;
+/** One element for good, so the list renders for its own reasons only. */
+const aside = <SetWord />;
 
 export default function OneScreen() {
   const { W, H } = useWindowSize();
-  const one = useOne();
-  const g = geometry(W, H, {
-    decks: "slim", setOpen: one.setOpen, fit: false, wide: one.list.rows === "wide", gap: 0, playhead: PLAYHEAD[one.playhead], hide: one.list.hide,
-  });
-  const waits = useDesignWaits("classic");
+  const { setOpen, playhead, list } = useOne();
+  const { mode } = useDecksMode();
+  const fit = useReference() !== null;
+  const wide = list.rows === "wide", hide = list.hide.join();
+  // The same object until a size changes: every part reads it.
+  const g = useMemo(() => geometry(W, H, { decks: mode, setOpen, fit, wide, gap: 0, playhead: PLAYHEAD[playhead], hide: hide.split(",") }),
+    [W, H, mode, setOpen, fit, wide, playhead, hide]);
   useSeeThroughAside();
-  // Every running scan and analysis is followed to its end from here, as today's title bar does.
-  useRunningJobChips();
+  useDeckLoader();
+  useOneKeys();
   // Today's strip of a running mix stands over the decks this screen does not show.
   useEffect(() => hostMixInSplit(), []);
   useEffect(() => onTourWalkRequest(() => { toast.info("Οι συμβουλές δείχνουν τον κλασικό σχεδιασμό."); }), []);
 
   // The main box begins under the title strip; the sizes count from the window's own corner.
   const origin = { x: 0, y: g.title };
-  const half = Math.round(g.W / 2);
   return (
     <OneLayoutContext value={g}>
       {/* No box of its own: the look and its values reach everything from here. */}
@@ -43,19 +50,15 @@ export default function OneScreen() {
         <OneRoutes />
         {/* Not <main>: the first one in the document stays today's, for what watches it. */}
         <div data-one-main role="main" tabIndex={-1} className="relative z-10 min-h-0 flex-1 overflow-auto bg-cm-bg outline-none">
-          <div className="relative" style={{ width: g.W, height: g.H - g.title }}>
-            <OneRegion name="Decks" zone="decks" box={g.decks} origin={origin}>
-              <span className="absolute top-3 left-3 h-5 w-5 text-sm leading-5 font-semibold text-cm-deck-a">A</span>
-              <span className="absolute top-3 h-5 w-5 text-sm leading-5 font-semibold text-cm-deck-b" style={{ left: half + 12 }}>B</span>
-            </OneRegion>
-            <OneRegion name="Λίστα" zone="list" box={g.list} origin={origin}>
-              <p className="absolute top-3 left-3 h-5 w-[480px] text-sm leading-5 text-cm-muted">Τα decks, η λίστα και το set έρχονται στο επόμενο στάδιο.</p>
-              <Word text="Κλασικός" act className="absolute top-10 left-1" why={waits ?? undefined} disabled={waits !== null} onClick={() => switchDesign("classic")}>Κλασικός</Word>
-            </OneRegion>
-            {g.set && <OneRegion name="Set" zone="set" box={g.set} origin={origin}>{null}</OneRegion>}
+          {/* Clipped: what sticks out of a part for one moment would leave WebKit with scrollbars round the whole screen. */}
+          <div className="relative overflow-clip" style={{ width: g.W, height: g.H - g.title }}>
+            <OneRegion name="Decks" zone="decks" box={g.decks} origin={origin}><OneDecks /></OneRegion>
+            <OneRegion name="Λίστα" zone="list" box={g.list} origin={origin}><OneList aside={aside} /></OneRegion>
+            <OneSet />
             <PopHost />
           </div>
         </div>
+        <OneBar />
       </div>
     </OneLayoutContext>
   );

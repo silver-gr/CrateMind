@@ -14,9 +14,9 @@ import { Tip } from "./ui/tooltip";
 
 /** A press shorter than this latches the effect; a longer one was a hold and releases on let-go. */
 const LATCH_MS = 250;
-const FX_TITLE = "Κλικ: μένει ανοιχτό · Κράτημα: μόνο όσο το κρατάς";
-const UNAVAILABLE = "Τα εφέ δεν είναι διαθέσιμα.";
-const NEEDS_BPM = "Χρειάζεται BPM";
+export const FX_TITLE = "Κλικ: μένει ανοιχτό · Κράτημα: μόνο όσο το κρατάς";
+export const UNAVAILABLE = "Τα εφέ δεν είναι διαθέσιμα.";
+export const NEEDS_BPM = "Χρειάζεται BPM";
 const shell = "rounded-lg border border-cm-line/30 bg-cm-contrast/8";
 const stepClass = "flex h-full w-5 items-center justify-center text-cm-muted outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cm-cyan disabled:opacity-35 enabled:hover:text-cm-text enabled:active:bg-cm-contrast/12 motion-safe:transition-colors motion-safe:duration-150";
 
@@ -25,7 +25,7 @@ const stepClass = "flex h-full w-5 items-center justify-center text-cm-muted out
  * latched turns it off (its let-go does nothing). Space/Enter do the same; blur, cancel or unmount end only a hold this
  * button started. A click with no pointer or key behind it (assistive tech) toggles a latch.
  */
-function FxButton({ deck, on, held, releasing, disabled, title }: { deck: DeckId; on: boolean; held: boolean; releasing: boolean; disabled: boolean; title: string }) {
+export function FxButton({ deck, on, held, releasing, disabled, title, className }: { deck: DeckId; on: boolean; held: boolean; releasing: boolean; disabled: boolean; title: string; className?: string }) {
   const press = useRef<number | "release" | null>(null);
   const down = () => {
     if (press.current !== null) return;
@@ -67,7 +67,7 @@ function FxButton({ deck, on, held, releasing, disabled, title }: { deck: DeckId
         on ? "border-[color-mix(in_oklch,var(--deck)_60%,transparent)] bg-[color-mix(in_oklch,var(--deck)_24%,transparent)] text-[var(--deck)]"
           : "border-cm-line/30 bg-cm-contrast/8 text-cm-text/85 enabled:hover:border-cm-line/50 enabled:hover:text-cm-text",
         on && held && "ring-1 ring-[var(--deck)]",
-        on && releasing && "border-dashed")}>
+        on && releasing && "border-dashed", className)}>
       FX
     </button>
     </Tip>

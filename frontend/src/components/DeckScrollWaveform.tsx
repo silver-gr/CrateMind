@@ -53,6 +53,9 @@ function partFill(ctx: CanvasRenderingContext2D, kind: SectionKind, theme: Theme
  */
 export interface DeckPlayback { position: number; rate: number; cueing?: boolean; playing?: boolean; loop?: { start: number; end: number } | null }
 
+/** A host's own playhead place and zoom, in place of the two preferences of today's decks. */
+export interface LaneView { playhead: "center" | "third" | "quarter"; zoomBars: number; onZoom(bars: number): void }
+
 const PLAYHEAD = "var(--cm-playhead)";
 const PLAYHEAD_ON_BEAT = "var(--cm-deck-b)";
 
@@ -63,7 +66,7 @@ interface Tile { canvas: HTMLCanvasElement; bytes: number; ink: TileEq }
  * Scrolling signed-PCM density waveform under the playhead (the lane's centre by default). It owns no clock: the host rAF calls `drawRef.current()`
  * each frame, and the position is read from the media (`getPlayback`) at that moment. No React state per frame.
  */
-export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlots, getPlayback, drawRef, eqDeck, eqEngine, onScrub, onScrubHold, onSeek, durationS, edge, className }: {
+export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlots, getPlayback, drawRef, eqDeck, eqEngine, onScrub, onScrubHold, onSeek, durationS, edge, view, className }: {
   trackId: number;
   revision?: number | null;
   /** Tempo used to size the bar window when there is no grid. */
@@ -86,11 +89,15 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
   durationS?: number | null;
   /** The lane's outer edge in the stacked screen: bar numbers, status and the downbeat overlay sit there; cue tags hang from the inner (seam) edge. */
   edge: "top" | "bottom";
+  view?: LaneView;
   className?: string;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [zoomBars] = usePref("waveformZoomBars");
+  const [storedZoom] = usePref("waveformZoomBars");
+  const zoomBars = view?.zoomBars ?? storedZoom;
+  const zoomTo = useRef((_bars: number) => {});
+  zoomTo.current = view?.onZoom ?? (bars => setPref("waveformZoomBars", bars));
   const [palettePref] = usePref("waveformPalette");
   const [strongGrid] = usePref("waveformStrongGrid");
   const [translucent] = usePref("waveformTranslucent");
@@ -99,7 +106,8 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
   const [laneColor] = usePref("laneColor");
   const followEq = followEqPref && laneColor !== "sections";
   const [laneBarNumbers] = usePref("laneBarNumbers");
-  const [playheadPref] = usePref("waveformPlayhead");
+  const [storedPlayhead] = usePref("waveformPlayhead");
+  const playheadPref = view?.playhead ?? storedPlayhead;
   const [sectionsOn] = usePref("waveformSections");
   // Canvas cannot read CSS variables: colour tokens are resolved once per appearance and accent.
   const [theme] = useTheme();
@@ -547,11 +555,11 @@ export function DeckScrollWaveform({ trackId, revision, bpm, grid, cues, cueSlot
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      setPref("waveformZoomBars", zoomByWheel(live.current.zoomBars, e.ctrlKey ? d * 3 : d));
+      zoomTo.current(zoomByWheel(live.current.zoomBars, e.ctrlKey ? d * 3 : d));
     };
     let pinchStart: number | null = null;
     const onGestureStart = (e: Event) => { e.preventDefault(); pinchStart = live.current.zoomBars; };
-    const onGestureChange = (e: Event) => { e.preventDefault(); pinchStart ??= live.current.zoomBars; setPref("waveformZoomBars", zoomByPinch(pinchStart, (e as Event & { scale: number }).scale)); };
+    const onGestureChange = (e: Event) => { e.preventDefault(); pinchStart ??= live.current.zoomBars; zoomTo.current(zoomByPinch(pinchStart, (e as Event & { scale: number }).scale)); };
     const onGestureEnd = () => { pinchStart = null; };
     el.addEventListener("wheel", onWheel, { passive: false });
     el.addEventListener("gesturestart", onGestureStart);

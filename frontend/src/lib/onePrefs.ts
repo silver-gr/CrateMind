@@ -37,7 +37,7 @@ export function normalizeOne(stored: unknown): OnePrefs {
       last: typeof list.last === "string" && /^\/library(\?|$)/.test(list.last) ? list.last : "/library",
     },
     playhead: oneOf(one.playhead, ["third", "center", "quarter"]),
-    waveBars: typeof bars === "number" && Number.isFinite(bars) ? Math.min(32, Math.max(2, Math.round(bars))) : 8,
+    waveBars: typeof bars === "number" && Number.isFinite(bars) ? Math.min(32, Math.max(2, bars)) : 8,
     look: one.look ?? null,
   };
 }

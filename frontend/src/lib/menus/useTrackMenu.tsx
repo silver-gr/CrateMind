@@ -40,6 +40,8 @@ export type TrackMenuSubject =
 export interface TrackMenuOptions {
   /** The place's play (Library also selects); default: routed play. */
   play?(track: Track): void;
+  /** The place's load on a chosen deck; default: loaded there, stopped, unless that deck plays. */
+  load?(deck: DeckId, track: Track): void;
   /** The place's own set: «Προσθήκη στο «…»». A null title shows it disabled. */
   ownSet?: { id: number | null; title: string | null; reason?: string; add(tracks: Track[]): void };
   /** A set the rows already belong to: left out of «Προσθήκη σε set». */
@@ -155,9 +157,9 @@ export function useTrackMenu(options: TrackMenuOptions): {
         statusKeys: o.statusKeys,
         artistFiltered: o.artistFiltered,
         play: o.play ?? playRouted,
-        load: (deck: DeckId, track: Track) => {
+        load: o.load ?? ((deck: DeckId, track: Track) => {
           if (!load(deck, track, { play: false, ifIdle: true })) toast.info(`Το Deck ${deck} παίζει — δεν φορτώθηκε`);
-        },
+        }),
         addToOwnSet: inOwnSet ? undefined : o.ownSet?.add,
         addToSet: (set, tracks) => void addTo(set, tracks),
         newSet: tracks => { setName(""); setNaming(tracks); },

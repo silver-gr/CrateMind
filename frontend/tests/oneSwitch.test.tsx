@@ -361,7 +361,7 @@ describe("the shell", () => {
   test("what is left out while it is on, and the room and the toasts it gets", () => {
     for (const part of ["SoftAuroraBackground", "TopBar", "TourCoach"]) expect(shell).toContain(`        {!one && <${part} />}\n`);
     expect(shell).toContain('setProperty("--cm-player-height", `${one ? 0 : totalHeight}px`);\n  }, [one, totalHeight]);');
-    expect(shell).toContain("mobileOffset={one ? { bottom: 16, right: 16, left: 16 } : { bottom: toastBottom, right: toastRight, left: 16 }}");
+    expect(shell).toContain("mobileOffset={one ? { bottom: 64, right: 16, left: 16 } : { bottom: toastBottom, right: toastRight, left: 16 }}");
   });
 
   test("only OneMount names the new screen's folder", () => {

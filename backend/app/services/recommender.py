@@ -12,6 +12,7 @@ missing rating is not a penalty.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Optional
@@ -23,6 +24,7 @@ from ..models import (
     ArtistProfile, DuplicateGroup, DuplicateGroupTrack, PlayEvent, Track, TrackDJProfile, TrackPairNote,
 )
 from .musical_key import APP_KEY_WEIGHT, KEYNET_KEY_WEIGHT, resolve_key, to_camelot as normalized_camelot
+from .sql_ids import ids_in
 from .taste_profile import BAND_VALUES, band_of, role_parts
 from .tempo import bpm_source, effective_bpm
 
@@ -684,3 +686,41 @@ def recommend(session: Session, ctx: Context, limit: int = 20) -> list[dict]:
     from .canonical_library import overlay
     overlay(picked, session)
     return picked
+
+
+def score_tracks(session: Session, ctx: Context, track_ids: Iterable[int], *, reasons: bool = False) -> list[dict]:
+    """The match and rank score of the given tracks after Track A, as `recommend` scores them, without its limit
+    and without leaving out avoid or retired. A, its open copies, missing files and unknown ids get no row."""
+    rows = session.exec(
+        select(Track, TrackDJProfile, ArtistProfile.primary_subgenre)
+        .join(TrackDJProfile, TrackDJProfile.track_id == Track.id, isouter=True)
+        .join(ArtistProfile, ArtistProfile.normalized_name == Track.artist_normalized, isouter=True)
+        .where(Track.missing == False, ids_in(Track.id, track_ids))  # noqa: E712
+    ).all()
+    from_a, _ = _pair_note_maps(session, ctx)
+    groups = duplicate_groups(session)
+    own_groups = groups.get(ctx.after_track_id, set())
+
+    results: list[dict] = []
+    for track, prof, genre in rows:
+        if track.id == ctx.after_track_id or groups.get(track.id, set()) & own_groups:
+            continue
+        score, why, match, _ = _score(track, prof, ctx, track_style(track, prof, genre))
+        note = from_a.get(track.id)
+        if note is not None:
+            delta = _note_delta(note)
+            score += delta
+            why.append("+ " + _note_phrase(note, "noted A→this worked:") if delta > 0
+                       else "- σημειώθηκε ότι η μετάβαση A→αυτό δεν δούλεψε")
+        bpm = effective_bpm(track)
+        row = {
+            "track_id": track.id,
+            "match": match,
+            "score": round(score, 2),
+            "bpm_delta_pct": round((fold_bpm(bpm, ctx.previous_bpm) - ctx.previous_bpm) / ctx.previous_bpm * 100, 1)
+            if bpm and ctx.previous_bpm else None,
+        }
+        if reasons:
+            row["reasons"] = why
+        results.append(row)
+    return results

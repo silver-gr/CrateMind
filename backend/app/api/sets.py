@@ -26,6 +26,7 @@ from ..schemas import (
     PairNoteCreate,
     PlayLog,
     RecommendQuery,
+    ScoreTracksQuery,
     SetCreate,
     SetReorder,
     SetTrackAdd,
@@ -386,6 +387,16 @@ def recommend_free(req: RecommendQuery, session: Session = Depends(get_session))
     if after is None or (req.before_track_id is not None and before is None):
         raise HTTPException(404, "track not found")
     return _recommend(session, req, after, before, exclude_ids=req.exclude_ids)
+
+
+@router.post("/recommend/score")
+def recommend_score(req: ScoreTracksQuery, session: Session = Depends(get_session)):
+    """The scores of `/recommend` for the tracks named, without its limit. Reads only."""
+    after = session.get(Track, req.after_track_id)
+    if after is None:
+        raise HTTPException(404, "track not found")
+    ctx = recommender.build_context(session, after, dj=req.profile == "dj")
+    return {"after_track_id": after.id, "items": recommender.score_tracks(session, ctx, req.track_ids, reasons=req.reasons)}
 
 
 def _recommend(session: Session, req: RecommendQuery, after, before, exclude_ids=()):

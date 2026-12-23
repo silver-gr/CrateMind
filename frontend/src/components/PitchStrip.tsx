@@ -10,7 +10,7 @@ const REPLAY_HINT = "Φόρτωσε ξανά το κομμάτι για pitch/ke
 const btnClass = "flex h-6 w-full items-center justify-center rounded-md border border-cm-line/20 bg-cm-contrast/5 font-mono text-xs leading-none text-cm-muted select-none touch-none hover:bg-cm-cyan/10 hover:text-cm-cyan focus-visible:outline-2 focus-visible:outline-cm-cyan cursor-pointer active:bg-cm-cyan/20 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10";
 
 /** Momentary bend: held by pointer or Space/Enter, always released on leave, cancel, blur or unmount. */
-function BendButton({ deck, dir, disabled }: { deck: DeckId; dir: -1 | 1; disabled: boolean }) {
+export function BendButton({ deck, dir, disabled, over }: { deck: DeckId; dir: -1 | 1; disabled: boolean; over?: { className?: string; title?: string } }) {
   const held = useRef(false);
   const press = () => { if (!held.current) { held.current = true; setDeckBend(deck, dir, performance.now()); } };
   const release = () => { if (held.current) { held.current = false; setDeckBend(deck, 0, 0); } };
@@ -26,7 +26,7 @@ function BendButton({ deck, dir, disabled }: { deck: DeckId; dir: -1 | 1; disabl
   return (
     <Tip text={<TipWithKey shortcut="Διάστημα / Enter">{`Bend ${sign} · Κράτα πατημένο όταν το κουμπί έχει εστίαση`}</TipWithKey>}>
     <button type="button" data-hold-key disabled={disabled} title={disabled ? REPLAY_HINT : undefined}
-      aria-label={`Bend ${sign} Deck ${deck}`} className={btnClass}
+      aria-label={`Bend ${sign} Deck ${deck}`} className={btnClass} {...over}
       onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); press(); }}
       onPointerUp={release} onBlur={release} onPointerCancel={release} onPointerLeave={release} onLostPointerCapture={release}
       onKeyDown={e => { if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); if (!e.repeat) press(); } }}

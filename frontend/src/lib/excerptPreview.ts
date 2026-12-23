@@ -200,6 +200,8 @@ export function createExcerptPreview(environment: PreviewEnvironment) {
       else if (snapshot?.owner === owner) publish(null);
     },
     getSnapshot: () => snapshot,
+    /** Seconds while it sounds; before that the element stands at 0:00. */
+    position: (owner: symbol) => (active?.request.owner === owner && active.phase === "playing" ? active.media.currentTime : null),
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

@@ -1,0 +1,26 @@
+/* The title bar (OneBar.tsx). Automix and REC are today's buttons; here they stand as words, like what is beside them, and lit they
+   keep their colour. Text is never a whole number of pixels wide, so each box that would take its width has one of its own, and
+   what is centred in another is as even or as odd as that one. */
+[data-one-bar] :is([data-one-bar-automix], [data-one-bar-rec]) > button {
+  width: 64px;
+  height: 28px;
+  padding: 0 0 0 8px;
+  gap: 8px;
+  border: 0;
+  font-size: var(--text-ui);
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+[data-one-bar] [data-one-bar-automix] > button > :first-child { display: none; }
+[data-one-bar] [data-one-bar-automix] > button > :last-child { width: 50px; }
+[data-one-bar] [data-one-bar-rec] > [role="status"] { height: 28px; gap: 8px; }
+[data-one-bar] [data-rec-time] { width: 42px; height: 20px; line-height: 20px; }
+[data-one-bar] [data-hours] [data-rec-time] { width: 56px; }
+[data-one-bar] [data-rec-stop] { width: 22px; height: 22px; }
+[data-one-bar] [data-rec-stop="armed"] { width: 90px; padding: 0 8px; gap: 6px; }
+[data-one-bar] [data-rec-stop] svg { flex: none; width: 12px; height: 12px; }
+
+/* «LIM» is a lamp in today's bar; here a word that lights up. */
+[data-one-bar] [data-master-meter] + span { background: none; box-shadow: none; color: var(--cm-faint); }
+[data-one-bar] [data-master-meter] + span[data-on] { color: var(--cm-amber); }

@@ -1,11 +1,11 @@
 /** The words of «Μία οθόνη»: one that acts, one that opens a menu, plain text and key caps, all of a whole-pixel width. */
-import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactElement, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactElement, type ReactNode, type RefObject } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuEntries, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
 import { Kbd, shortcutKeys } from "../../components/ui/KeyboardHint";
 import { cn } from "../../lib/cn";
 import { withDialogOpener } from "../../lib/dialogFocus";
 import { topOpenSurface } from "../../lib/keyboardGuard";
-import type { MenuEntry } from "../../lib/menus/entries";
+import type { MenuEntry, MenuSource } from "../../lib/menus/entries";
 import { isMacPlatform } from "../../lib/settingsWindow";
 
 /** Text is never a whole number of pixels wide, and everything after it in its row would stand on a fraction. */
@@ -47,7 +47,8 @@ export function Word({ children, text, on, act, small, keys, why, title, classNa
         "enabled:hover:bg-(--cm-hover) enabled:hover:text-cm-text data-[state=open]:bg-(--cm-hover) data-[state=open]:text-cm-text",
         "focus-visible:ring-2 focus-visible:ring-(--cm-focus) disabled:cursor-default disabled:text-cm-faint disabled:opacity-55",
         small && "h-6 text-xs", on && "bg-(--cm-selected) text-cm-text enabled:hover:bg-(--cm-selected)", act && "text-cm-cyan enabled:hover:text-cm-cyan", className)}>
-      <span ref={words} className="shrink-0">{children}</span>
+      {/* A button centres its text, by a fraction in a box that was rounded up. */}
+      <span ref={words} className="shrink-0 text-left">{children}</span>
       {keys && <KeyHint combo={keys} />}
     </button>
   );
@@ -92,6 +93,15 @@ function useWholeMenus(open: boolean): void {
     added.observe(document.body, { childList: true });
     return () => added.disconnect();
   }, [open]);
+}
+
+/** The same for a right-click menu: what `ActionContextMenu` takes. */
+export function useWholeMenu<T>(menu: MenuSource<T>): MenuSource<T>;
+export function useWholeMenu<T>(menu: MenuSource<T> | undefined): MenuSource<T> | undefined;
+export function useWholeMenu<T>(menu: MenuSource<T> | undefined): MenuSource<T> | undefined {
+  const [open, setOpen] = useState(false);
+  useWholeMenus(open);
+  return useMemo(() => menu && { ...menu, onOpenChange(next, target) { setOpen(next); menu.onOpenChange?.(next, target); } }, [menu]);
 }
 
 /**

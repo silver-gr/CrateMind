@@ -82,8 +82,18 @@ function prepGroup(section: string, actions: PrepAction[]): Group {
   return { section, rows: actions.map(action => combo(PREP_KEYS[action], PREP_LABELS[action])) };
 }
 
+type Provider = (context: ShortcutsContext) => ShortcutsSection[] | null;
+let provided: Provider | null = null;
+/** «Μία οθόνη» has keys of its own and gives them while it stands; null leaves a screen its own. The returned function takes them back. */
+export function provideShortcutSections(provider: Provider): () => void {
+  provided = provider;
+  return () => { if (provided === provider) provided = null; };
+}
+
 /** Describe the keys in the active screen from its route and the state already used by the app. */
 export function shortcutSections(context: ShortcutsContext): ShortcutsSection[] {
+  const own = provided?.(context);
+  if (own) return own;
   const { search, profile, mac, option, hasDeckTrack, panels } = context;
   const pathname = context.pathname.replace(/\/+$/, "") || "/";
   const inLibrary = pathname === "/library";

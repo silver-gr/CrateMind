@@ -246,6 +246,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "POST /api/facets/values/{str}", "DELETE /api/facets/values/{str}",
                               "POST /api/facets/presets/{str}", "GET /api/facets/counts",
                               "GET /api/tracks/folders", "GET /api/tracks/collection-gaps", "POST /api/recommend",
+                              "POST /api/recommend/score",
                               "POST /api/tracks/{str}/bpm", "DELETE /api/tracks/{str}/bpm",
                               "GET /api/sets/{str}/transitions", "POST /api/sets/{str}/transitions",
                               "DELETE /api/sets/{str}/transitions/{str}/{str}",

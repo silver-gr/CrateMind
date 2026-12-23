@@ -244,6 +244,14 @@ FOLLOWUP_ROUTES = [{
     "desktop_guard": "allow_shared",
     "verification_owner": "recommendations",
     "oracle": "backend/tests/test_recommender_paging.py::test_recommend_route_needs_no_set_and_caps_at_96",
+}, {
+    # The same scoring for the tracks named, without a limit; read-only.
+    "method": "POST",
+    "path": "/api/recommend/score",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "allow_shared",
+    "verification_owner": "recommendations",
+    "oracle": "backend/tests/test_recommend_score.py::test_score_route",
 }] + [{
     # User vocabularies: writes touch only CrateMind's own facets/tags/track_tags.
     "method": method,

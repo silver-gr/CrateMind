@@ -1,6 +1,6 @@
 import { bpmColor } from "../lib/bpmColor";
 import { effectiveBpm, bpmDescription } from "../lib/tempo";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { activateAudio, releaseAudio, ownsPlaybackKeys, audioUrl, reportPlayback, usePlayer, useTwoDeck, type DeckId } from "../lib/player";
@@ -61,6 +61,7 @@ import { pickDeck } from "../lib/menus/deckMenu";
 import { useDeckMenu } from "../lib/menus/useDeckMenu";
 import { ArtistLink, artistLibraryHref } from "./ArtistLink";
 import { useNavigate } from "react-router-dom";
+import { publishDeckFace } from "../lib/deckFace";
 import { DISPLAY_WIDTH, lastSeconds, timeLeftText } from "../lib/deckFacts";
 import { OverviewHover } from "./OverviewHover";
 import { DeckScrollWaveform } from "./DeckScrollWaveform";
@@ -922,6 +923,17 @@ export default function MiniPlayer({
     },
   };
   handlersRef.current = handlers;
+
+  // «Μία οθόνη» draws its decks outside this component from these values (lib/deckFace.ts).
+  useLayoutEffect(() => {
+    const canSeek = current != null && metadataReady && metadataTrackIdRef.current === current.id && !error;
+    publishDeckFace(deck, current && {
+      trackId: current.id, time, duration, loading, error, canSeek, canCapture: canSeek && !seeking,
+      onEngine: twoDeck && media != null && media === engineRef.current, syncFold: locked ? syncFold : 1,
+      loopBeats, looping: engineRef.current?.loop != null, grid, slots: padLayout.slots, ghosts: padGhosts,
+    });
+  });
+  useLayoutEffect(() => () => publishDeckFace(deck, null), [deck]);
 
   // The <audio> element is always mounted so refs/effects stay stable.
   const audio = (

@@ -351,11 +351,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
           // The bottom right corner (since 2026-12-03, the owner's choice): centred, a toast lay over the Settings
           // window and its buttons. Toasts time out; a task's outcome (TASK_RESULT_TOAST) stays until closed with the X.
           // Above the dock or at the foot of the right panel's column (`toastBottom` above), and above the nav bar while it
-          // floats at the bottom (it stands 12 px over the dock and is about 46 px tall).
+          // floats at the bottom (it stands 12 px over the dock and is about 46 px tall). On «Μία οθόνη» above the round mix button
+          // at the foot of the set, or it could not be pressed while a toast shows.
           position="bottom-right"
           containerAriaLabel="Ειδοποιήσεις"
-          offset={one ? { bottom: 16, right: 16 } : { bottom: toastBottom, right: toastRight }}
-          mobileOffset={one ? { bottom: 16, right: 16, left: 16 } : { bottom: toastBottom, right: toastRight, left: 16 }}
+          offset={one ? { bottom: 64, right: 16 } : { bottom: toastBottom, right: toastRight }}
+          mobileOffset={one ? { bottom: 64, right: 16, left: 16 } : { bottom: toastBottom, right: toastRight, left: 16 }}
           // The widest a toast may get; each toast is as wide as its text needs (see `toast` below), against the
           // right edge of this (sonner sets `right: 0`; `ml-auto` does the same under 600 px, where it sets both sides).
           // pointer-events: a modal dialog (Settings) sets `none` on <body>, which toasts would inherit: their X and

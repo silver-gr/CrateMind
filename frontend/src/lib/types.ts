@@ -870,6 +870,9 @@ export interface Recommendation {
   reasons: string[];
 }
 
+/** How well one given track follows another, as `Recommendation` counts it; `reasons` only when they were asked for. */
+export interface FitScore { track_id: number; match: number | null; score: number; bpm_delta_pct: number | null; reasons?: string[] }
+
 export interface DuplicateGroup {
   id: number;
   reason?: string | null;

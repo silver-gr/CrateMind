@@ -61,7 +61,7 @@ const activeDot = "absolute rounded-full bg-cm-cyan";
  * «Ένταση ακρόασης»: the master meter with the held peak on top, the switches, and what «LIM» means. Wide and low; the
  * Maximizer's controls (personal builds) are a second column, so it grows sideways, never down.
  */
-function LoudnessPanel({ onGlossary }: { onGlossary: () => void }) {
+export function LoudnessPanel({ onGlossary }: { onGlossary: () => void }) {
   const { processingStatus } = usePlayer();
   const peak = useRef<HTMLSpanElement>(null);
   const main = (

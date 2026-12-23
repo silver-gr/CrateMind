@@ -217,6 +217,13 @@ class RecommendQuery(BaseModel):
     exclude_ids: list[int] = Field(default_factory=list, max_length=2000)
 
 
+class ScoreTracksQuery(BaseModel):
+    after_track_id: int
+    track_ids: list[int] = Field(min_length=1, max_length=20000)  # LIST_LIMIT_MAX (api/tracks.py): one whole list
+    reasons: bool = False
+    profile: Literal["dj", "therapy"] = "dj"
+
+
 class SavedSearchCreate(BaseModel):
     name: str
     query: str

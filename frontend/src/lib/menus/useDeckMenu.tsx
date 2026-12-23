@@ -53,7 +53,7 @@ export function heldDropVerdict(deck: DeckId, trackId: number): DropVerdictContr
  * A two-deck deck's loop, key lock, key shift and «Sync φράσης» as the menu shows them, read when it opens. The entries send what the
  * on-screen controls send (the `cratemind:deck` loop commands, `toggleKeylock`), so the deck needs no code for them.
  */
-function deckControls(deck: DeckId, track: Track): DeckControls {
+export function deckControls(deck: DeckId, track: Track): DeckControls {
   const transport = deckTransportOf(deck);
   const owned = transportOwnerOf(deck) !== null;
   const reasons = deckControlReasons(transport, owned);

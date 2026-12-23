@@ -59,6 +59,8 @@ export function assignTrackPad(storage: CuePadStorage, trackId: number, index: n
   saveCuePadSlots(storage, trackId, slots);
   return slots;
 }
+/** The same in the app's own store, for a pad that is drawn outside its player. */
+export const assignPad = (trackId: number, index: number, cueId: number | null): CuePadSlots => assignTrackPad(preferenceStorage, trackId, index, cueId);
 export function useCuePadLayout(trackId: number | null, cues: TrackCue[], ready: boolean) {
   const [layout, setLayout] = useState<{ trackId: number; slots: CuePadSlots } | null>(null);
   useEffect(() => {

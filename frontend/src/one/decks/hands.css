@@ -1,0 +1,124 @@
+/* The hands of «Μία οθόνη»: hardware buttons, pads, faders and the mixer. cells.ts places them; what stands in them is here. */
+
+/* ── A hardware button: lit it takes its deck's colour. What it says stands in its middle, rounded. ── */
+.one-hard {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--cm-border-hi);
+  border-radius: 6px;
+  background: var(--cm-panel-2) padding-box;
+  color: var(--cm-text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: nowrap;
+  outline: none;
+  user-select: none;
+}
+.one-hard:enabled { cursor: pointer; }
+.one-hard:disabled { opacity: .4; }
+.one-hard:enabled:hover { background-color: var(--cm-cap); color: var(--cm-text); }
+.one-hard:is([data-on], [aria-pressed="true"]):is(:enabled, :disabled) { border-color: var(--deck); background-color: var(--deck); color: var(--cm-bg); font-weight: 600; }
+.one-hard:focus-visible { outline: 2px solid var(--cm-focus); outline-offset: 1px; }
+.one-hard > * { position: absolute; top: 0; left: round(50%, 1px); translate: round(-50%, 1px); }
+.one-hard > svg { top: calc(50% - 8px); }
+/* Two are today's buttons, which write their own letters: these begin on a whole pixel. */
+.one-hard.one-press { display: flex; padding-left: 9px; line-height: 16px; }
+.one-hard.one-bend { padding-left: 6px; border-radius: 5px; background-color: transparent; color: var(--cm-muted); font-size: 13px; line-height: 26px; touch-action: none; }
+.one-hard.one-bend:active { background-color: var(--cm-selected); color: var(--cm-text); }
+
+/* ── A word between them ── */
+.one-word, .one-fx > button {
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--cm-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  white-space: nowrap;
+  outline: none;
+}
+.one-word:enabled { cursor: pointer; }
+.one-word:disabled { opacity: .4; }
+.one-word:is(:enabled:hover, [data-state="open"]), .one-fx > button:is(:enabled:hover, [aria-expanded="true"]) { background: var(--cm-hover); color: var(--cm-text); }
+.one-word:focus-visible, .one-fx > button:focus-visible { box-shadow: 0 0 0 2px var(--cm-focus); }
+/* «Κατάσταση» just finds room at the small size. */
+.one-bank { gap: 3px; padding: 0 4px; }
+[data-one-decks][data-big] .one-bank { gap: 5px; padding: 0 6px; }
+.one-beats { justify-content: center; padding: 0; }
+.one-beats > * { position: absolute; left: round(50%, 1px); translate: round(-50%, 1px); }
+.one-fx { align-items: center; }
+.one-fx > button { height: 28px; color: var(--cm-text); }
+/* The mark of every word that opens something; a long name leaves no room for it. */
+.one-fx > button > svg { display: none; }
+.one-fx > button > span::after { content: "▾"; margin-left: 5px; color: var(--cm-faint); }
+/* With a controller the word is as low as its place under the read-outs. */
+.one-fx-low > button { height: 100%; }
+.one-fx-on > button { color: var(--deck); }
+.one-amount { padding-left: 6px; font-size: 11px; line-height: 16px; }
+[data-one-decks]:not([data-big]) .one-amount { line-height: 14px; }
+
+/* ── Pads ── */
+.one-pad { overflow: hidden; border: 1px solid var(--cm-border); border-radius: 5px; background: var(--cm-slot); text-align: left; white-space: nowrap; outline: none; user-select: none; }
+.one-pad:enabled:not([aria-disabled="true"]) { cursor: pointer; }
+.one-pad:enabled:not([aria-disabled="true"]):hover { background: var(--cm-panel-2); }
+.one-pad:active:enabled { background: var(--cm-selected); }
+.one-pad:is(:disabled, [aria-disabled="true"]) > * { opacity: .4; }
+.one-pad:focus-visible { outline: 2px solid var(--cm-focus); outline-offset: 1px; }
+.one-pad[data-ghost] { border-style: dashed; border-color: color-mix(in srgb, var(--pad) 50%, transparent); }
+.one-pad[data-current] { border-color: var(--pad); background: var(--cm-selected); }
+/* A jump that waits for the end of the part. */
+.one-pad[data-waits] { border-color: var(--cm-amber); }
+.one-pad > * { position: absolute; }
+.one-pad-number { top: 0; left: 7px; width: 8px; color: var(--pad, var(--cm-faint)); font-family: var(--font-mono); font-size: 12px; font-weight: 700; }
+.one-pad-name, .one-pad-time { left: 22px; right: 3px; overflow: hidden; text-overflow: ellipsis; }
+.one-pad-name { height: 14px; color: var(--cm-text); font-size: 11px; line-height: 14px; }
+.one-pad-under { left: 5px; right: 1px; }
+.one-pad-time { height: 12px; color: var(--cm-faint); font-family: var(--font-mono); font-size: 10px; line-height: 12px; }
+
+/* Today's editor of a cue: what is as wide as its letters would leave the words after it on a fraction. */
+.one-editor label { display: block; }
+.one-editor .justify-end > button { width: 64px; }
+.one-editor .justify-end > :last-child { width: 112px; }
+
+/* ── Faders: the cap stands `--at` pixels along its way, where today's shares of a width would leave it on a fraction. ── */
+.one-fader[data-orientation="horizontal"] > :last-child { left: var(--at) !important; transform: none !important; }
+.one-fader[data-orientation="vertical"] > :last-child { bottom: var(--at) !important; transform: none !important; }
+.one-fader[data-orientation="vertical"] [data-slot="slider-track"] { margin: 6px 0; }
+.one-fader[data-orientation="vertical"] [data-slot="slider-range"] { left: 1px; width: 2px; background: var(--deck); }
+.one-fader[data-orientation="vertical"] [data-slot="slider-thumb"] { width: 28px; height: 18px; border-radius: 4px; }
+.one-fader.one-cross [data-slot="slider-thumb"] {
+  width: 20px;
+  height: 24px;
+  border-radius: 4px;
+  background: linear-gradient(var(--cm-text) 0 0) center / 2px 14px no-repeat, linear-gradient(to bottom, color-mix(in oklch, var(--cm-cap), white 10%), var(--cm-cap));
+}
+
+/* ── A fader that is a filled box ── */
+.one-fill { overflow: hidden; border: 1px solid var(--cm-border-hi); border-radius: 5px; background: var(--cm-slot); }
+.one-fill:has(:focus-visible) { outline: 2px solid var(--cm-focus); outline-offset: 1px; }
+.one-fill [data-slot="slider-track"] { width: 100%; height: 100%; border-radius: 0; background: none; }
+.one-fill [data-slot="slider-range"] { right: auto !important; width: var(--at); background: oklch(from var(--cm-contrast) l c h / .1); }
+.one-fill[data-on] [data-slot="slider-range"] { background: color-mix(in oklab, var(--deck) 46%, transparent); }
+/* It takes the focus and no pointer: a press on it would else move nothing. */
+.one-fill [data-slot="slider-thumb"] { width: 1px; opacity: 0; pointer-events: none; }
+.one-fill > :last-child { width: 100%; padding-left: 7px; color: var(--cm-text); font-size: 11px; }
+/* «1.5 kHz», «1.4 οκτ.»: the place of beats is 44 px wide. */
+[data-one-slider] .one-fill > :last-child { padding-left: 4px; font-family: var(--font-sans); letter-spacing: -0.02em; }
+
+/* ── Mixer ── */
+.one-knob { --cm-knob: 28px; }
+[data-one-decks][data-big] .one-knob { --cm-knob: 38px; }
+.one-knob [aria-hidden] { padding-left: var(--name); }
+.one-knob [aria-hidden] > :first-child { display: block; }
+/* The value over a knob's name is a layer of its own, so half a pixel would show. */
+.one-knob [aria-hidden] > .absolute { left: calc(50% - 22px); top: -1px; width: 44px; justify-content: center; translate: none; }
+.one-letter { position: absolute; font-family: var(--font-mono); font-size: 12px; font-weight: 700; line-height: 20px; }
+.one-read { font-size: 10px; line-height: 14px; }

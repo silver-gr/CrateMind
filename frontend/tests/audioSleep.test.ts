@@ -219,6 +219,7 @@ describe("at work", () => {
     ["a DDJ-FLX4 message", () => win.dispatchEvent(new Event("cratemind:midi-flx4"))],
     ["a press on the dock", () => press("pointerdown", "data-dock-sides")],
     ["a press on the lanes", () => press("pointerdown", "data-deck-view-panel")],
+    ["a press on the decks of «Μία οθόνη»", () => press("pointerdown", "data-one-decks")],
     ["a deck that starts", () => noteDeckPlaying("A", true)],
   ])("%s wakes it at once", async (_, act) => {
     await sleep();

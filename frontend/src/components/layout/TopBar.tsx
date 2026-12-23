@@ -41,7 +41,7 @@ function subscribeMarker(onChange: () => void) {
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-native-titlebar"] });
   return () => observer.disconnect();
 }
-const useMarker = () => useSyncExternalStore(subscribeMarker, marker, () => undefined);
+export const useMarker = () => useSyncExternalStore(subscribeMarker, marker, () => undefined);
 
 /** «Ανάλυση 41%»'s number: a BPM / key analysis still pending or running, else null. */
 export function analysisPercent(job: Pick<Job, "kind" | "status" | "processed" | "total"> | null): number | null {
@@ -143,7 +143,7 @@ export function useRunningJobChips(): Chips {
  * sentence; null when none waits and while the count is not known (a failed read is not "none wait"). One count request
  * when the bar mounts and one after each scan, analysis or removal that ends; nothing per page or keystroke.
  */
-function useAnalysisWaiting(enabled: boolean): string | null {
+export function useAnalysisWaiting(enabled: boolean): string | null {
   const [pending, setPending] = useState<AnalysisPending | null>(null);
   useEffect(() => {
     if (!enabled) { setPending(null); return; }
@@ -157,7 +157,7 @@ function useAnalysisWaiting(enabled: boolean): string | null {
   return pending && waitingText(pending);
 }
 
-function useClock(): string {
+export function useClock(): string {
   const [now, setNow] = useState(() => clockText(new Date()));
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;

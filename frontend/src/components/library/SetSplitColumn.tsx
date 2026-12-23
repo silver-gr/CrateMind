@@ -43,7 +43,7 @@ const NO_ROWS: SetTrackRow[] = [];
 
 function SetSplitColumn({
   room, sets, setsState, activeSetId, onActiveSetChange, onRetrySets, onSetsChanged, trackMenu, selectedTrackId,
-  onOpenTrack, addToSet, onDropTrack, onSetUpsert, paneDrawer, onPaneDrawer, drawerHost, onPaneLayout,
+  onOpenTrack, onPlay, addToSet, onDropTrack, onSetUpsert, paneDrawer, onPaneDrawer, drawerHost, onPaneLayout,
   pickerPending, onPickerAck,
 }: {
   /** The most the column may take; null while the split has no room, and the column is then hidden (still mounted). */
@@ -58,6 +58,8 @@ function SetSplitColumn({
   trackMenu: MenuSource<TrackMenuSubject>;
   selectedTrackId: number | null | undefined;
   onOpenTrack: (id: number) => void;
+  /** The place's own play for a row's cover; default: routed play. */
+  onPlay?: (track: Track) => void;
   addToSet: (setId: number, trackId: number) => Promise<boolean>;
   onDropTrack: (track: Track) => Promise<void> | void;
   paneDrawer: PaneDrawerId | null;
@@ -247,7 +249,7 @@ function SetSplitColumn({
   } else if (loaded) {
     body = (
       <SetColumn editor={editor} trackMenu={trackMenu} browseBind={setBrowse.bind} playingTrackId={playingTrackId}
-        clockPlan={clockPlan} clockDrift={clockDrift} selectedTrackId={selectedTrackId} onSelect={onOpenTrack} onPlay={play}
+        clockPlan={clockPlan} clockDrift={clockDrift} selectedTrackId={selectedTrackId} onSelect={onOpenTrack} onPlay={onPlay ?? play}
         fit="container" emptyHint={SPLIT_EMPTY_HINT} mixFrom={mixFrom}
         rowAction={track => (
           <AddToOtherSetMenu track={track} sets={sets} currentSetId={activeSetId} disabled={editor.savingOrder}

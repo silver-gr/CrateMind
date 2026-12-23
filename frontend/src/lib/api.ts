@@ -86,6 +86,7 @@ import type {
   SetVideoArtItem,
   SetVideoArtList,
   SetVideoRender,
+  FitScore,
   Recommendation,
   SavedSearch,
   SearchMembership,
@@ -602,6 +603,9 @@ export const api = {
   /** Set-less next-track / bridge suggestions (Flow Finder; the decks' next-up strip also sends a direction off «Ελεύθερα»). */
   recommend: (body: { after_track_id: number; before_track_id?: number; limit?: number; energy_direction?: Exclude<EnergyDirection, "free">; exclude_ids?: number[] }) =>
     req<Recommendation[]>("/recommend", { method: "POST", body: JSON.stringify({ ...body, ...profileField() }) }),
+  /** The same scores for the tracks named, without a limit; the track itself, its open copies and missing files get none. */
+  scoreTracks: (after_track_id: number, track_ids: number[], reasons = false, signal?: AbortSignal) =>
+    req<{ items: FitScore[] }>("/recommend/score", { method: "POST", signal, body: JSON.stringify({ after_track_id, track_ids, reasons, ...profileField() }) }),
 
   // play history
   /** Newest first; `beforeId` is a keyset cursor (a play id; 404 when that play is gone). */

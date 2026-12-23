@@ -1,0 +1,2 @@
+/* Today's column starts under today's rounded bar. Here it stands flush in its pane, and the lines of the pane (one.css) go over it. */
+[data-one] [data-zone="set"] [data-split-head] { z-index: auto; border-radius: 0; background: none; box-shadow: none; }

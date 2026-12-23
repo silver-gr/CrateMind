@@ -10,7 +10,7 @@ const DECK_INK = { A: "text-cm-deck-a", B: "text-cm-deck-b" } as const;
 /** `deck`: the deck a title counts from («Μετά το A»). `plain`: takes no press. `onSort`: ⇧ and a press. */
 export function ColumnTitle({ slot, h, name, pad, deck, filtered, sorted, plain, onSort, className, style, onPointerDown, onMouseDown, onClick, ...button }: {
   slot: Slot; h: number; name: string; pad?: number; deck?: DeckId; filtered?: boolean; sorted?: 1 | -1; plain?: boolean; onSort?(): void;
-} & ComponentProps<"button">) {
+} & Omit<ComponentProps<"button">, "slot">) {
   const sorting = useRef(false);
   const words = useRef<HTMLSpanElement>(null);
   useWholeWidth(words, name);

@@ -491,7 +491,7 @@ describe("what «Μία οθόνη» remembers", () => {
     expect(normalizeOne(whole)).toEqual(whole);
     expect(normalizeOne({ ...whole, playhead: "left", list: { ...whole.list, rows: "tall", hide: ["genre", 3, null] } }))
       .toEqual({ ...whole, playhead: "third", list: { ...whole.list, rows: "dense", hide: ["genre"] } });
-    expect([1, 2, 7.6, 33, Number.NaN, "8"].map(waveBars => normalizeOne({ waveBars }).waveBars)).toEqual([2, 2, 8, 32, 8, 8]);
+    expect([1, 2, 7.6, 33, Number.NaN, "8"].map(waveBars => normalizeOne({ waveBars }).waveBars)).toEqual([2, 2, 7.6, 32, 8, 8]);
     expect(["/library?src=9", "/libraryx", "/sets", "https://x/library", 4].map(last => normalizeOne({ list: { last } }).list.last)).toEqual(["/library?src=9", "/library", "/library", "/library", "/library"]);
   });
 

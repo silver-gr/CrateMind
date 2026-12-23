@@ -159,7 +159,7 @@ export function FxRackPanel({ deck, presetId, noBpm, onPick, buttons = null, ass
 }
 
 /** The row's preset button and its popover (above the row; deck A's opens from the start edge, B's from the end). */
-export function FxRackPicker({ deck, mirrored, presetId, noBpm, disabled }: { deck: DeckId; mirrored: boolean; presetId: string; noBpm: boolean; disabled: boolean }) {
+export function FxRackPicker({ deck, mirrored, presetId, noBpm, disabled, onClosed }: { deck: DeckId; mirrored: boolean; presetId: string; noBpm: boolean; disabled: boolean; onClosed?: (e: Event) => void }) {
   const [open, setOpen] = useState(false);
   // A Shift + BEATS step on this deck shows the list while Shift is held (lib/fxPickerPeek). It takes no focus, and
   // the panel is mounted again on every step, so the list is centred on the effect just chosen.
@@ -185,7 +185,7 @@ export function FxRackPicker({ deck, mirrored, presetId, noBpm, disabled }: { de
       </Tip>
       {/* Portalled outside the deck, so it sets the deck colour itself. */}
       <PopoverContent side="top" align={mirrored ? "end" : "start"} collisionPadding={12} className="cm-fx-picker w-80 overflow-hidden p-0"
-        onOpenAutoFocus={e => { if (peek) e.preventDefault(); }} onCloseAutoFocus={e => { if (peeked.current) e.preventDefault(); }}
+        onOpenAutoFocus={e => { if (peek) e.preventDefault(); }} onCloseAutoFocus={e => { if (peeked.current) e.preventDefault(); else onClosed?.(e); }}
         style={{ "--deck": deck === "A" ? "var(--cm-deck-a)" : "var(--cm-deck-b)", "--cm-menu-accent": "var(--deck)" } as CSSProperties}>
         <FxRackPanel key={peek ? presetId : "own"} deck={deck} presetId={presetId} noBpm={noBpm} buttons={pickerFxButtons(showsFxButtons(isDesktopRuntime(), device), fxPick, fxSaved)} assignable={!peek} onPick={() => { setOpen(false); setFxPickerPeek(null); }} />
       </PopoverContent>

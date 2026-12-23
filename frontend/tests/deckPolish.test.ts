@@ -45,7 +45,7 @@ describe("deck hardware look", () => {
     const toaster = shell.slice(shell.indexOf("<Toaster"), shell.indexOf("toastOptions"));
     expect(toaster).toContain('position="bottom-right"');
     // 16 px from the right edge, and clear of the nav bar while it is pinned there.
-    expect(toaster).toContain("offset={one ? { bottom: 16, right: 16 } : { bottom: toastBottom, right: toastRight }}");
+    expect(toaster).toContain("offset={one ? { bottom: 64, right: 16 } : { bottom: toastBottom, right: toastRight }}");
     // Over the dock where it reaches the right edge; where the right panel's column runs down beside it, in the
     // window's own corner, as wide as anywhere else (capped to that column, a toast with an action broke into five lines).
     // Under the Settings window or the command palette the dock is dimmed: the window's own corner, 16 px each way.

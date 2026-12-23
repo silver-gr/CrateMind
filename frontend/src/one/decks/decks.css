@@ -1,0 +1,37 @@
+/* The decks of «Μία οθόνη»: what cells.ts does not say. Every size of type stands here; [data-big] is a window from 1800 px. */
+[data-one-decks] { background: var(--cm-bg-2); }
+
+/* ── Numbers: the time, BPM and key on one line of writing, the phrase and its part on another. ── */
+.one-time { font-size: 28px; line-height: 30px; font-weight: 500; letter-spacing: -0.02em; }
+.one-large { font-size: 18px; line-height: 33px; }
+.one-large:not(.font-semibold) { font-weight: 500; }
+.one-phrase { line-height: 16px; }
+.one-count { font-size: 14px; }
+.one-part { font-size: 12px; }
+[data-one-decks][data-big] .one-time { font-size: 46px; line-height: 48px; }
+[data-one-decks][data-big] .one-large { font-size: 28px; line-height: 54px; }
+[data-one-decks][data-big] .one-phrase { line-height: 22px; }
+[data-one-decks][data-big] .one-count { font-size: 18px; }
+[data-one-decks][data-big] .one-part { font-size: 14px; }
+
+/* ── The line between the decks: hairlines laid over it, so its boxes count from its corner. ── */
+.one-seam { box-shadow: inset 0 1px 0 var(--cm-border), inset 0 -1px 0 var(--cm-border), inset -1px 0 0 var(--cm-border); }
+
+/* ── Whole track ── */
+/* Names from the left on the strip's own line: centred, each would begin on a fraction of a pixel. */
+.one-parts :is([data-part-chip], [data-strip-label]) { justify-content: flex-start; align-items: stretch; padding-left: 6px; line-height: inherit; }
+/* Its ground is the waves' own, from edge to edge. */
+.one-overview, .one-overview > div:first-child { border-radius: 0; background: none; }
+
+/* ── The scrolling wave's own words, which are as wide as their letters: fixed widths, for they are counted from the right. ── */
+[data-one-cell="lane"] :is([role="status"], [data-downbeat-tools]) { line-height: 16px; }
+[data-one-cell="lane"] span:has(+ [data-downbeat-tools]) { min-width: 46px; line-height: 16px; text-align: right; }
+[data-one-cell="lane"] [data-downbeat-tools] > span { width: 53px; }
+[data-one-cell="lane"] [data-downbeat-tools] > .cursor-help { width: 63px; }
+[data-one-cell="lane"] [data-downbeat-tools] > button { width: 17px; }
+[data-one-cell="lane"] [data-downbeat-tools] > button:first-of-type { width: 46px; }
+
+.one-take { width: 150px; height: 30px; line-height: 28px; }
+[data-one-decks][data-big] .one-take { height: 36px; line-height: 34px; }
+/* Its words in the middle, rounded: a centre of an odd width lies on half a pixel. */
+.one-drop > * { position: absolute; left: round(50%, 1px); top: round(50%, 1px); translate: round(-50%, 1px) round(-50%, 1px); }
