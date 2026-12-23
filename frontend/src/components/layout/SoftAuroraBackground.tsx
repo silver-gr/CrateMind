@@ -33,7 +33,7 @@ const isQuiet = (background: BackgroundId) => (QUIET_BACKGROUNDS as readonly str
  * about two minutes and back (one compositor transform, no script); reduced motion (OS or in-app) and a hidden page
  * hold it still.
  */
-function QuietBackground({ drift, paused }: { drift: boolean; paused: boolean }) {
+export function QuietBackground({ drift, paused }: { drift: boolean; paused: boolean }) {
   return (
     <div className="cm-background-quiet" data-drift={drift ? "" : undefined} data-paused={paused ? "" : undefined}>
       <div className="cm-background-quiet-wash" />
@@ -42,7 +42,7 @@ function QuietBackground({ drift, paused }: { drift: boolean; paused: boolean })
   );
 }
 
-function StaticBackground({ reason }: { reason: string }) {
+export function StaticBackground({ reason }: { reason: string }) {
   return <div className="cm-background-static" data-background-fallback={reason} />;
 }
 
@@ -54,17 +54,20 @@ class RendererBoundary extends Component<{ children: ReactNode }, { failed: bool
   }
 }
 
-function SelectedRenderer({ background, light }: { background: BackgroundId; light: boolean }) {
+/** What Threads takes from the music on «Μία οθόνη»: the colour of the part that plays, and how high its lines stand. */
+export interface BackgroundMood { ink: string | null; swell: number }
+
+function SelectedRenderer({ background, light, still, mood }: { background: BackgroundId; light: boolean; still: boolean; mood?: BackgroundMood }) {
   // Preserve requested props; cap DPR/fps during audio playback. Iridescence
   // observes pointer movement passively without intercepting foreground controls.
   switch (background) {
     case "iridescence": return <Iridescence color="#ffffff" hueShift={-119} saturation={1.45} brightness={1} contrast={1} speed={0.75} scale={0.4} detail={8} warp={1.1} rotation={-55} mouseReact amplitude={0} stir={1.55} sheen={0.35} clickSwirl={false} grain={0.45} fade={0} />;
     // Violet: the supplied profile, click swirls included (window listeners are passive, so controls still get every click).
     case "iridescence-violet": return <Iridescence color="#a855f7" hueShift={-20} saturation={1.4} brightness={1.4} contrast={1.35} speed={0.55} scale={1.15} detail={9} warp={1.2} rotation={98} mouseReact amplitude={0.1} stir={1.2} sheen={0.3} clickSwirl grain={0.3} fade={0} />;
-    case "scanner": return <Scanner color1="#06b6d4" color2="#8b5cf6" color3="#b9e54c" speed={0.16} sweepSpeed={0.10} bandDensity={16} lineWidth={1.8} sweepWidth={2.5} trail={0.8} brightness={1.15} scanline={false} grainIntensity={0.025} mouseInteraction={false} clickEffect="none" intro={false} lightMode={light} dpr={1} />;
+    case "scanner": return <Scanner color1="#06b6d4" color2="#8b5cf6" color3="#b9e54c" speed={still ? 0 : 0.16} sweepSpeed={still ? 0 : 0.10} bandDensity={16} lineWidth={1.8} sweepWidth={2.5} trail={0.8} brightness={1.15} scanline={false} grainIntensity={0.025} mouseInteraction={false} clickEffect="none" intro={false} lightMode={light} dpr={1} />;
     case "grainient": return <Grainient colors={["#071318", "#0e7490", "#2dd4bf", "#ccfbf1"]} angle={144} flow={0} bands={1} softness={1} silk={0.35} grainAmount={0.08} grainSize={1.2} grainAnimated={false} speed={0} interactive={false} clickSwirl={false} intro={false} lightMode={light} dpr={1} />;
     case "grainient-aurora": return <Grainient colors={["#05110f", "#065f46", "#34d399", "#ecfccb"]} angle={100} flow={1.1} bands={3} softness={1} silk={0.6} grainAmount={0.08} grainSize={1.2} grainAnimated speed={1} interactive={false} clickSwirl={false} intro={false} lightMode={light} dpr={1} />;
-    case "threads": return <Threads color={light ? "#087e96" : "#06b6d4"} accentColor={light ? "#7a56bb" : "#b9e54c"} lineCount={90} amplitude={1.5} distance={1.1} speed={0.16} thickness={1.1} waves={3} enableMouseInteraction={false} parting={0} brightness={1.1} />;
+    case "threads": return <Threads color={mood?.ink ?? (light ? "#087e96" : "#06b6d4")} accentColor={light ? "#7a56bb" : "#b9e54c"} lineCount={90} amplitude={1.5 * (mood?.swell ?? 1)} glide={mood && 1.6} distance={1.1} speed={0.16} thickness={1.1} waves={3} enableMouseInteraction={false} parting={0} brightness={1.1} paused={still} />;
     case "aurora": return <Aurora colorStops={["#06b6d4", "#b9e54c", "#8b5cf6"]} speed={0.18} amplitude={0.8} height={0.45} blend={0.65} layers={1} brightness={0.8} mouseInteraction={false} intro={false} lightMode={light} dpr={1} />;
     case "prismatic-burst": return <PrismaticBurst colors={[]} animationType="rotate3d" intensity={2.75} speed={0.7} zoom={1.65} rayWidth={1.45} twist={-0.95} mouseInteraction={false} clickBurst intro rayCount={6} distort={3.1} flow={0.7} centerFade={1.15} glow={0.55} grain={0.75} mouseStrength={0.6} fade={0.25} lightMode={light} dpr={1} />;
     // The upstream «vortex» and «prism» presets on the demo's defaults (presets/PrismaticBurst.js); prism is the spectrum (no colours) at intensity 1.6.
@@ -86,7 +89,8 @@ function SelectedRenderer({ background, light }: { background: BackgroundId; lig
   }
 }
 
-function GuardedRenderer({ background, light, leaving = false }: { background: BackgroundId; light: boolean; leaving?: boolean }) {
+/** `still`: Scanner and Threads stand at the picture they are at; the others go on. */
+export function GuardedRenderer({ background, light, leaving = false, still = false, mood }: { background: BackgroundId; light: boolean; leaving?: boolean; still?: boolean; mood?: BackgroundMood }) {
   const ref = useRef<HTMLDivElement>(null);
   const [lost, setLost] = useState(false);
   useEffect(() => {
@@ -101,7 +105,7 @@ function GuardedRenderer({ background, light, leaving = false }: { background: B
       {lost ? <StaticBackground reason="context-lost" /> : (
         <RendererBoundary>
           <Suspense fallback={<StaticBackground reason="loading" />}>
-            <SelectedRenderer background={background} light={light} />
+            <SelectedRenderer background={background} light={light} still={still} mood={mood} />
           </Suspense>
         </RendererBoundary>
       )}

@@ -28,6 +28,7 @@ import { openPop } from "../blocks/pop";
 import { Fit, Word } from "../blocks/word";
 import { loadOnDeck, loadOnFree } from "../loadDeck";
 import { changeStep, useStep } from "../steps";
+import { tellListUsed } from "../look/useLook";
 import { useOneLayout } from "../useLayout";
 import { useCursor, type Cursor } from "./cursor";
 import { fitPop } from "./FitPop";
@@ -76,7 +77,7 @@ export function OneList({ aside }: { aside?: ReactNode }) {
       <div {...cursor.bind} className={cn("overflow-hidden", BROWSE_FOCUS_CLASS)} style={{ height: g.body }}>
         <Rows rows={rows} cursor={cursor} listen={listen} menu={menu} selected={selected} scroller={scroller} top={top} />
         {(failed || (!rows.loading && rows.rows.length === 0)) && (
-          <div role={failed ? "alert" : "status"} className="absolute inset-x-0 top-0 flex h-11 items-center gap-2 bg-cm-bg px-3 text-ui text-cm-muted">
+          <div role={failed ? "alert" : "status"} className="one-said absolute inset-x-0 top-0 flex h-11 items-center gap-2 px-3 text-ui text-cm-muted">
             {failed ? <><Fit text="Δεν φορτώθηκε η λίστα" /><Word text="Ξανά" act onClick={rows.retry}>Ξανά</Word></>
               : <><Fit text="Κανένα track δεν ταιριάζει εδώ." />{a.q && <Word text="Χωρίς φίλτρα" act onClick={() => changeStep(writeListAddress({ ...a, q: "" }))}>Χωρίς φίλτρα</Word>}</>}
           </div>
@@ -199,6 +200,10 @@ function Rows({ rows, cursor, listen, menu, selected, scroller, top }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scroll]);
 
+  // Under the last row the scene of the see-through look begins.
+  const total = v.getTotalSize();
+  useLayoutEffect(() => tellListUsed(total), [total]);
+
   /** Nothing in a row keeps the focus after a press: on a wave the keys would rest without a word, and ↵ on a pressed band would clear
    *  the rating. A Tab may stand on what the open row holds. */
   const byPointer = useRef(false);
@@ -220,11 +225,11 @@ function Rows({ rows, cursor, listen, menu, selected, scroller, top }: {
           className="cm-overlay-scroller h-full overflow-x-hidden overflow-y-auto outline-none" style={look.letters ? tableTextVars("large") : undefined}
           onPointerDownCapture={() => { byPointer.current = true; }} onKeyDownCapture={() => { byPointer.current = false; }} onFocus={takeBack}
           onScroll={e => { top.current = e.currentTarget.scrollTop; }}>
-          <div className={cn("relative", STALE_FADE, rows.loading && STALE_DIM)} style={{ height: v.getTotalSize() }}>
+          <div className={cn("relative", STALE_FADE, rows.loading && STALE_DIM)} style={{ height: total }}>
             {v.getVirtualItems().map(({ key, index: i, start, size }) => {
               const line = lines[i];
               if (line.kind === "header") return (
-                <div key={key} role="row" data-one-line="" className="absolute inset-x-0 flex items-center bg-cm-bg-2 px-3 shadow-[inset_0_-1px_0_var(--cm-border)]" style={{ top: start, height: size }}>
+                <div key={key} role="row" data-one-line="" className="one-group absolute inset-x-0 flex items-center px-3 shadow-[inset_0_-1px_0_var(--cm-border)]" style={{ top: start, height: size }}>
                   <button type="button" tabIndex={-1} aria-expanded={!line.collapsed} onClick={() => rows.toggleGroup(line.groupId)}
                     className="flex h-6 w-full cursor-pointer items-center gap-2 overflow-hidden text-xs">
                     {line.collapsed ? <ChevronRight aria-hidden className="size-3.5 shrink-0 text-cm-faint" /> : <ChevronDown aria-hidden className="size-3.5 shrink-0 text-cm-faint" />}

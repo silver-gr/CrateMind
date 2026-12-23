@@ -19,10 +19,11 @@ import { useControllerDevice } from "../../lib/controllers";
 import { controllerStatusName } from "../../lib/controllerUi";
 import { designSwitchEntry, useDesignSwitch } from "../../lib/design";
 import { isDesktopRuntime } from "../../lib/desktopRuntime";
-import { HistoryIcon, Info, Spiral } from "../../lib/icons";
+import { HistoryIcon, Info, SettingsIcon, Spiral } from "../../lib/icons";
 import { useRunningJob } from "../../lib/jobRun";
 import { SEPARATOR, tidy } from "../../lib/menus/entries";
 import { useMidiConnected } from "../../lib/mixer";
+import { setOne, useOne } from "../../lib/onePrefs";
 import { useTwoDeck } from "../../lib/player";
 import { usePref } from "../../lib/prefs";
 import { useOutsideMaster, useRecording } from "../../lib/recorder";
@@ -62,7 +63,7 @@ function App({ left }: { left: number }) {
   };
   return (
     <WordMenu entries={entries} back={activePane}>
-      <Word text="CrateMind" className="pointer-events-auto absolute top-1.5" style={{ left }}><span className="cm-wordmark-type text-base text-cm-text">CrateMind</span></Word>
+      <Word text="CrateMind" className="pointer-events-auto absolute top-1.5" style={{ left }}><span className="cm-wordmark-type block text-base text-cm-text">CrateMind</span></Word>
     </WordMenu>
   );
 }
@@ -111,17 +112,27 @@ function Rec({ right, outside }: { right: number; outside: boolean }) {
   return <div data-one-bar-rec data-hours={long || undefined} className="absolute flex justify-end [--spacing:0.3125rem]" style={{ top: 6, right, width: REC_W }}><TopBarRecord outside={outside} /></div>;
 }
 
-/** Which controller there is; while the decks' size waits for the music to stop, the word that changes it at once. */
+/** Which controller there is, and whether the decks keep their buttons beside it; while their size waits for the music to stop, the word
+ *  that changes it at once. */
 function Controller() {
-  const { waits, apply } = useDecksMode();
+  const { waits, apply } = useDecksMode(), { controls } = useOne();
   const name = controllerStatusName(useMidiConnected(), useControllerDevice());
   if (waits) {
     const text = waits === "mouse" ? "Δείξε τα χειριστήρια" : "Κρύψε τα χειριστήρια";
     return <Word text={text} title={waits === "mouse" ? "Ο controller αποσυνδέθηκε" : "Ο controller συνδέθηκε"} onClick={apply} className="pointer-events-auto text-cm-amber enabled:hover:text-cm-amber">{text}</Word>;
   }
   if (!isDesktopRuntime()) return null;
-  const text = name ? name.short + name.rest : "Χωρίς controller";
-  return <Word text={text} onClick={() => openSettings("controller")} className={cn("pointer-events-auto", name && "text-cm-text")}>{text}</Word>;
+  const settings = () => openSettings("controller");
+  if (!name) return <Word text="Χωρίς controller" onClick={settings} className="pointer-events-auto">Χωρίς controller</Word>;
+  const text = name.short + name.rest, choice = (label: string, value: typeof controls) => ({ type: "radio", label, checked: controls === value, onSelect: () => setOne({ controls: value }) }) as const;
+  return (
+    <WordMenu back={activePane} entries={() => [
+      { type: "label", label: "Decks και mixer στην οθόνη" }, choice("Μόνο ενδείξεις", "auto"), choice("Όλα τα κουμπιά", "always"), SEPARATOR,
+      { type: "item", icon: SettingsIcon, label: "Ρυθμίσεις controller", onSelect: settings },
+    ]}>
+      <Word text={text} className="pointer-events-auto text-cm-text">{text}</Word>
+    </WordMenu>
+  );
 }
 
 const Loudness = () => <div className="cm-dense p-3"><LoudnessPanel onGlossary={closePop} /></div>;

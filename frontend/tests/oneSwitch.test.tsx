@@ -294,7 +294,7 @@ describe("the switch's own places", () => {
     setPref("design", "one");
     setPref("testTools", false);
     expect(row()).toMatch(/aria-pressed="false".*>Κλασικός<.*aria-pressed="true".*>Μία οθόνη</);
-    expect(row()).toContain("Φόντο, διαφάνεια, διάταξη και πίνακας από κάτω αλλάζουν μόνο τον κλασικό σχεδιασμό.");
+    expect(row()).toContain("Φόντο, διαφάνεια, διάταξη και πίνακας από κάτω είναι του κλασικού. Η «Μία οθόνη» έχει τα δικά της στο «Φόντο» της επάνω μπάρας.");
     spy(spyOn(mixSession, "getMixSession").mockReturnValue({ ...mixSession.getMixSession(), status: "transitioning" }));
     expect(row()).toContain("Τώρα δεν αλλάζει: γίνεται μίξη.");
     expect(row().match(/ disabled=""/g)).toHaveLength(2);

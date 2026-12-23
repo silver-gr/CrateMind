@@ -481,16 +481,16 @@ describe("the way back to the address today's design had", () => {
 describe("what «Μία οθόνη» remembers", () => {
   const FIRST: OnePrefs = {
     setOpen: true, list: { hide: ["quality", "genre", "made", "scp", "scl"], rows: "dense", letters: "normal", marks: "bands", last: "/library" },
-    playhead: "third", waveBars: 8, look: null,
+    playhead: "third", waveBars: 8, controls: "auto", look: null,
   };
 
   test("nothing or junk is the first state; a wrong value falls back alone; an empty `hide` stays empty", () => {
     for (const junk of [null, undefined, 1, "x", [], { list: "x" }, { list: [] }]) expect(normalizeOne(junk)).toEqual(FIRST);
     expect(normalizeOne(null).list.hide).not.toBe(CLOSED_AT_FIRST);
-    const whole: OnePrefs = { setOpen: false, list: { hide: [], rows: "wide", letters: "big", marks: "digits", last: "/library?q=ψυ" }, playhead: "quarter", waveBars: 16, look: { kind: "glass" } };
+    const whole: OnePrefs = { setOpen: false, list: { hide: [], rows: "wide", letters: "big", marks: "digits", last: "/library?q=ψυ" }, playhead: "quarter", waveBars: 16, controls: "always", look: { kind: "glass" } };
     expect(normalizeOne(whole)).toEqual(whole);
-    expect(normalizeOne({ ...whole, playhead: "left", list: { ...whole.list, rows: "tall", hide: ["genre", 3, null] } }))
-      .toEqual({ ...whole, playhead: "third", list: { ...whole.list, rows: "dense", hide: ["genre"] } });
+    expect(normalizeOne({ ...whole, playhead: "left", controls: "never", list: { ...whole.list, rows: "tall", hide: ["genre", 3, null] } }))
+      .toEqual({ ...whole, playhead: "third", controls: "auto", list: { ...whole.list, rows: "dense", hide: ["genre"] } });
     expect([1, 2, 7.6, 33, Number.NaN, "8"].map(waveBars => normalizeOne({ waveBars }).waveBars)).toEqual([2, 2, 7.6, 32, 8, 8]);
     expect(["/library?src=9", "/libraryx", "/sets", "https://x/library", 4].map(last => normalizeOne({ list: { last } }).list.last)).toEqual(["/library?src=9", "/library", "/library", "/library", "/library"]);
   });

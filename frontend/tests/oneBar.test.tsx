@@ -8,12 +8,15 @@ import * as recording from "../src/components/RecordingControls";
 import * as update from "../src/lib/appUpdate";
 import * as analysisWindow from "../src/lib/analysisWindow";
 import * as capabilities from "../src/lib/capabilities";
+import * as controllerUi from "../src/lib/controllerUi";
 import * as desktop from "../src/lib/desktopRuntime";
 import { designSwitchEntry } from "../src/lib/design";
 import { setRunningJob } from "../src/lib/jobRun";
 import { resetMixer } from "../src/lib/mixer";
+import { normalizeOne } from "../src/lib/onePrefs";
 import * as player from "../src/lib/player";
-import { resetPrefs, setPref } from "../src/lib/prefs";
+import { preferenceStorage } from "../src/lib/preferenceStorage";
+import { getPref, resetPrefs, setPref } from "../src/lib/prefs";
 import * as recorder from "../src/lib/recorder";
 import * as settings from "../src/lib/settingsWindow";
 import { shortcutSections, type ShortcutsContext } from "../src/lib/shortcuts";
@@ -110,6 +113,23 @@ test("the controller's word, and in its place the one that changes the decks' si
   await show();
   await press("Κρύψε τα χειριστήρια");
   expect(went).toEqual(["settings controller", "apply", "apply"]);
+});
+
+test("with a controller its name opens a menu: whether the decks keep their buttons on the screen, and its settings", async () => {
+  spyOn(desktop, "isDesktopRuntime").mockReturnValue(true);
+  // The app writes no preference before its own are read, and here there are none to read.
+  spyOn(preferenceStorage, "isLoaded").mockReturnValue(true);
+  spyOn(controllerUi, "controllerStatusName").mockReturnValue({ short: "Mixtrack", rest: " Platinum FX" });
+  await show();
+  expect(at.text()).toContain("Mixtrack Platinum FX");
+  const entry = (label: string) => menu.find(one => "label" in one && one.label === label) as { checked?: boolean; onSelect(): void };
+  const checked = () => ["Μόνο ενδείξεις", "Όλα τα κουμπιά"].map(label => entry(label).checked);
+  expect(checked()).toEqual([true, false]);
+  await act(async () => entry("Όλα τα κουμπιά").onSelect());
+  expect(checked()).toEqual([false, true]);
+  expect(normalizeOne(getPref("one")).controls).toBe("always");
+  entry("Ρυθμίσεις controller").onSelect();
+  expect(went).toEqual(["settings controller"]);
 });
 
 test("Master opens the loudness as a pop-up, so the keys go on; the app's menu begins with the way back", async () => {

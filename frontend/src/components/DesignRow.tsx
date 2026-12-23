@@ -3,7 +3,7 @@ import { ChoiceGroup, SettingRow } from "./settings/SettingRow";
 
 const HELP: Record<Design, string> = {
   classic: "Η «Μία οθόνη» δείχνει decks, λίστα και set μαζί. Ο κλασικός μένει όπως είναι.",
-  one: "Φόντο, διαφάνεια, διάταξη και πίνακας από κάτω αλλάζουν μόνο τον κλασικό σχεδιασμό.",
+  one: "Φόντο, διαφάνεια, διάταξη και πίνακας από κάτω είναι του κλασικού. Η «Μία οθόνη» έχει τα δικά της στο «Φόντο» της επάνω μπάρας.",
 };
 
 // Whole-pixel widths: the choice stands at the row's right edge, and a text's own width would put it between two pixels.

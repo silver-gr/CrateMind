@@ -40,6 +40,9 @@
   [data-one-line] { will-change: transform; }
 }
 [data-one-row] { box-shadow: inset 0 -1px 0 var(--cm-border); }
+/* What the list says in the place of rows, and the line over a group. */
+.one-said { background: var(--cm-bg); }
+.one-group { background: var(--cm-bg-2); }
 [data-one-row]:hover { background: var(--cm-hover); }
 [data-one-row][data-live="true"] { background: color-mix(in oklab, var(--cm-cyan) 9%, transparent); }
 [data-one-row][data-cur="true"] { background: var(--cm-selected); box-shadow: inset 0 0 0 1px oklch(from var(--cm-contrast) l c h / .3); }

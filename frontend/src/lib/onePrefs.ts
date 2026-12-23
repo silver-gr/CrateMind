@@ -12,6 +12,8 @@ export interface OnePrefs {
   playhead: "center" | "third" | "quarter";
   /** Zoom of the scrolling waves, in bars. */
   waveBars: number;
+  /** «auto»: with a controller the decks and the mixer only show; «always»: their buttons stay. */
+  controls: "auto" | "always";
   /** As stored: src/one/look repairs it. */
   look: unknown;
 }
@@ -38,6 +40,7 @@ export function normalizeOne(stored: unknown): OnePrefs {
     },
     playhead: oneOf(one.playhead, ["third", "center", "quarter"]),
     waveBars: typeof bars === "number" && Number.isFinite(bars) ? Math.min(32, Math.max(2, bars)) : 8,
+    controls: oneOf(one.controls, ["auto", "always"]),
     look: one.look ?? null,
   };
 }

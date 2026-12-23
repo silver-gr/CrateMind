@@ -4,6 +4,7 @@ import { ONE_MIN } from "../lib/design";
 import { getDeckPlayState, subscribeDeckPlayState } from "../lib/lastPlayingDeck";
 import { useMixStatus } from "../lib/mix/mixSession";
 import { useMidiConnected } from "../lib/mixer";
+import { useOne } from "../lib/onePrefs";
 import { usePlayer } from "../lib/player";
 import { useSeeThroughOn } from "../lib/seeThrough";
 import { nextDecksMode, type DecksMode, type Geometry } from "./layout";
@@ -56,16 +57,19 @@ export function useDecksMode(): { mode: DecksMode; waits: "mouse" | "hands" | nu
   const { slots } = usePlayer();
   const { playing } = useSyncExternalStore(subscribeDeckPlayState, getDeckPlayState, getDeckPlayState);
   const now = useSyncExternalStore(subscribe, () => decks, () => decks);
+  const { controls } = useOne(), before = useRef(controls);
   const facts = {
-    loaded: slots.A.track !== null || slots.B.track !== null, controller: useMidiConnected(),
+    loaded: slots.A.track !== null || slots.B.track !== null, controller: useMidiConnected() && controls === "auto",
     playing: playing.A || playing.B, mixing: useMixStatus() !== "idle",
   };
-  const mode = nextDecksMode(now, facts), wish = nextDecksMode(null, facts);
+  const wish = nextDecksMode(null, facts);
+  // «Όλα τα κουμπιά» is a press of his own: at once, also while music plays.
+  const mode = before.current === controls ? nextDecksMode(now, facts) : wish;
   useLayoutEffect(() => {
     readers += 1;
     return () => { readers -= 1; if (readers === 0) decks = null; };
   }, []);
-  useLayoutEffect(() => setDecks(mode), [mode]);
+  useLayoutEffect(() => { before.current = controls; setDecks(mode); }, [mode, controls]);
   return { mode, waits: wish === mode || wish === "slim" ? null : wish, apply: () => setDecks(wish) };
 }
 

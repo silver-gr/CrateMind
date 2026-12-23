@@ -54,6 +54,19 @@ const NEON: Record<Theme, { lit: number; colors: string[] }> = {
  */
 export function PageMark({ decksTop = false }: { decksTop?: boolean }) {
   const { pathname } = useLocation();
+  if (!hasPageMark(pathname)) return null;
+  return (
+    <div aria-hidden="true" data-page-mark className={decksTop
+      ? "pointer-events-none flex min-h-0 min-w-0 items-end justify-end overflow-hidden [grid-area:4/2]"
+      : "pointer-events-none flex min-h-0 min-w-0 items-end justify-end overflow-hidden [grid-area:2/2]"}>
+      {/* One grid cell for both layers: the glow first, so the picture lies over it, and neither is positioned. */}
+      <div className="-mr-[94px] -mb-[104px] grid aspect-square h-[min(488px,93%)] shrink-0"><LitMark /></div>
+    </div>
+  );
+}
+
+/** The picture and its glow, one over the other in the one grid cell of the box around them. */
+export function LitMark() {
   const [theme] = useTheme();
   const palette = useColorPalette();
   const [reduceMotion] = usePref("reduceMotion");
@@ -67,27 +80,21 @@ export function PageMark({ decksTop = false }: { decksTop?: boolean }) {
     return theme === "dark" ? ["#ffffff", action, secondary, tail] : [action, secondary, tail];
   }, [theme, palette]);
   const [plain, setPlain] = useState(false);
-  if (!hasPageMark(pathname)) return null;
   const neon = NEON[theme] ?? NEON.dark;
   return (
-    <div aria-hidden="true" data-page-mark className={decksTop
-      ? "pointer-events-none flex min-h-0 min-w-0 items-end justify-end overflow-hidden [grid-area:4/2]"
-      : "pointer-events-none flex min-h-0 min-w-0 items-end justify-end overflow-hidden [grid-area:2/2]"}>
-      {/* One grid cell for both layers: the glow first, so the picture lies over it, and neither is positioned. */}
-      <div className="-mr-[94px] -mb-[104px] grid aspect-square h-[min(488px,93%)] shrink-0">
-        {!plain && (
-          <div className="cm-page-mark-glow size-full min-h-0 [grid-area:1/1]">
-            <Suspense fallback={null}>
-              <NeonLogo src="/page-mark-glow.png" scale={MARK_SCALE} colors={colors} opacity={neon.lit} restOpacity={0}
-                radius={MARK_GLOW} softness={MARK_SOFTNESS} idle="none" igniteOnClick={false} igniteOnShow intro={false} plain={<span />} still={reduceMotion} tourEvery={MARK_TOUR_EVERY_S} tourSeconds={MARK_TOUR_S}
-                onUnsupported={() => setPlain(true)} />
-            </Suspense>
-          </div>
-        )}
-        <div className="flex size-full items-center justify-center [grid-area:1/1]">
-          <img src="/page-mark.webp" alt="" draggable={false} className="cm-page-mark-picture block size-[86%]" />
+    <>
+      {!plain && (
+        <div className="cm-page-mark-glow size-full min-h-0 [grid-area:1/1]">
+          <Suspense fallback={null}>
+            <NeonLogo src="/page-mark-glow.png" scale={MARK_SCALE} colors={colors} opacity={neon.lit} restOpacity={0}
+              radius={MARK_GLOW} softness={MARK_SOFTNESS} idle="none" igniteOnClick={false} igniteOnShow intro={false} plain={<span />} still={reduceMotion} tourEvery={MARK_TOUR_EVERY_S} tourSeconds={MARK_TOUR_S}
+              onUnsupported={() => setPlain(true)} />
+          </Suspense>
         </div>
+      )}
+      <div className="flex size-full items-center justify-center [grid-area:1/1]">
+        <img src="/page-mark.webp" alt="" draggable={false} className="cm-page-mark-picture block size-[86%]" />
       </div>
-    </div>
+    </>
   );
 }

@@ -1,0 +1,86 @@
+/* The see-through look of «Μία οθόνη»: three panes with the scene (Scene.tsx) behind them and in the gaps. They are flat. The scene is
+   made darker where there is something to read and nowhere else, by the dims of levels.ts; only what is open blurs, since it is read
+   alone. The hue is the palette's. */
+[data-one-look="glass"] {
+  --one-dark: .16 .008 var(--cm-surface-h, 274);
+  --one-read: oklch(var(--one-dark) / var(--one-dim-list));
+}
+:root[data-one-glass="desktop"] body { background: transparent; }
+/* Today's frost over its own background would lie over the scene. */
+:root[data-one-glass] [data-native-titlebar-strip] { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ── Colours of what stands in the panes. Never on the wrapper: the set's column keeps its own. ── */
+[data-one-look="glass"] :is([data-zone="title"], [data-zone="decks"], [data-zone="list"]) {
+  --cm-panel: oklch(.245 .01 var(--cm-surface-h, 274) / var(--one-fill-card));
+  --cm-panel-2: oklch(.275 .011 var(--cm-surface-h, 274) / var(--one-fill-card));
+  --cm-well: oklch(.165 .008 var(--cm-surface-h, 274) / .5);
+  --cm-slot: oklch(.14 .008 var(--cm-surface-h, 274) / .58);
+  --cm-wave-bg: oklch(.13 .008 var(--cm-surface-h, 274) / var(--one-fill-lane));
+  --cm-border: oklch(1 0 0 / .1);
+  --cm-border-hi: oklch(1 0 0 / .2);
+  --cm-muted: oklch(.86 .01 var(--cm-surface-h, 274));
+  --cm-faint: oklch(.8 .012 var(--cm-surface-h, 274));
+}
+[data-one-look="glass"] :is([data-zone="title"], [data-one-head]) {
+  --cm-muted: oklch(.9 .008 var(--cm-surface-h, 274));
+  --cm-faint: oklch(.87 .01 var(--cm-surface-h, 274));
+}
+
+/* ── The panes ── */
+.one-pane, [data-one-look="glass"] :is([data-zone="decks"], [data-zone="list"], [data-zone="set"]) { border-radius: var(--one-r); overflow: hidden; }
+[data-one-look="glass"] :is([data-zone="decks"], [data-zone="list"], [data-zone="set"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border: 1px solid oklch(1 0 0 / .14);
+  border-radius: var(--one-r);
+  pointer-events: none;
+}
+[data-one-look="glass"] [data-zone="title"] { background: oklch(var(--one-dark) / var(--one-dim-title)); }
+[data-one-look="glass"] [data-zone="decks"] { background: oklch(var(--one-dark) / var(--one-dim-deck)); }
+[data-one-look="glass"] [data-one-decks] { background: none; }
+[data-one-look="glass"] [data-one-head] { background: oklch(var(--one-dark) / var(--one-dim-head)); }
+
+/* The app's name in the palette's own colours, and each wave's side in its deck's, as in today's design: before a track begins there is
+   nothing else to see. */
+[data-one-look="glass"] [data-one-bar] .cm-wordmark-type { color: transparent; background: linear-gradient(95deg, var(--cm-cyan), var(--cm-wordmark-mid, var(--cm-blue)) 52%, var(--cm-violet)); -webkit-background-clip: text; background-clip: text; }
+[data-one-look="glass"] [data-one-cell="lane"] { background: linear-gradient(to right, color-mix(in oklch, var(--deck) 16%, transparent), transparent 28%); }
+
+/* ── Rows ── */
+[data-one-look="glass"] [data-one-row] { background: var(--one-read); }
+[data-one-look="glass"] [data-one-row]:hover { background: linear-gradient(oklch(1 0 0 / .06) 0 0), var(--one-read); }
+[data-one-look="glass"] [data-one-row][data-live="true"] { background: linear-gradient(color-mix(in oklab, var(--cm-cyan) 11%, transparent) 0 0), var(--one-read); }
+[data-one-look="glass"] [data-one-row][data-cur="true"] { background: linear-gradient(oklch(1 0 0 / .085) 0 0), oklch(var(--one-dark) / calc(var(--one-dim-list) + .1)); }
+[data-one-look="glass"] [data-one-row][data-sel="true"] { background: linear-gradient(var(--cm-selection) 0 0), var(--one-read); }
+[data-one-look="glass"] :is(.one-said, .one-group) { background: oklch(var(--one-dark) / calc(var(--one-dim-list) + .12)); }
+[data-one-look="glass"] [data-open-row] { background: linear-gradient(var(--cm-panel) 0 0), var(--one-read); }
+
+/* ── Today's set column: its pane carries the ground, not its cards, which lose theirs under the pointer and while they play. ── */
+[data-one-look="glass"] [data-zone="set"] {
+  --cm-glass: oklch(.245 .01 var(--cm-surface-h, 274) / var(--one-fill-card));
+  background: oklch(var(--one-dark) / calc(var(--one-dim-list) + .06));
+}
+[data-one-look="glass"] [data-zone="set"] .surface-menu { background-image: linear-gradient(var(--cm-overlay) 0 0); -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-one-look="glass"] [data-zone="set"] .cm-dense { background: var(--cm-overlay); }
+
+/* ── What is open ── */
+[data-one-look="glass"][data-one-pop],
+[data-one-look="glass"] [data-one-search] > [role="listbox"],
+:root[data-one-glass] :is(.cm-menu-panel, .cm-toast) {
+  border-color: oklch(1 0 0 / .2);
+  background: oklch(.235 .014 var(--cm-surface-h, 274) / .8);
+  -webkit-backdrop-filter: blur(28px) saturate(1.5);
+  backdrop-filter: blur(28px) saturate(1.5);
+}
+:root[data-one-glass] :is([data-slot="dialog-content"], .cm-settings-panel) {
+  background: oklch(.215 .012 var(--cm-surface-h, 274) / .86);
+  -webkit-backdrop-filter: blur(36px) saturate(1.4);
+  backdrop-filter: blur(36px) saturate(1.4);
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-one-look="glass"][data-one-pop],
+  [data-one-look="glass"] [data-one-search] > [role="listbox"],
+  :root[data-one-glass] :is(.cm-menu-panel, .cm-toast, .cm-settings-panel),
+  :root[data-one-glass] [data-slot="dialog-content"] { background: oklch(.235 .014 var(--cm-surface-h, 274)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

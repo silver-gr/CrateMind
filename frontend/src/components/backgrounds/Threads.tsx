@@ -1,7 +1,8 @@
 /** React Bits / David Haz. Adapted from e12c22192ac7b4b452c5e2feb9b586d74765d696.
  * https://github.com/DavidHDev/react-bits/blob/e12c22192ac7b4b452c5e2feb9b586d74765d696/src/ts-default/Backgrounds/Threads/Threads.tsx
  * License: MIT + Commons Clause; see REACT_BITS_LICENSE.txt.
- * CrateMind: bounded DPR, 30fps cap, initialization failure surfaced to fallback.
+ * CrateMind: bounded DPR, 30fps cap, initialization failure surfaced to fallback; `glide`: a new amplitude or colour arrives over so
+ * many seconds.
  */
 'use client';
 
@@ -30,6 +31,7 @@ export interface ThreadsProps extends Omit<HTMLAttributes<HTMLDivElement>, 'colo
   fade?: number;
   opacity?: number;
   paused?: boolean;
+  glide?: number;
 }
 
 type Settings = {
@@ -54,6 +56,7 @@ type Settings = {
   fade: number;
   opacity: number;
   paused: boolean;
+  glide: number;
 };
 
 const LINE_VERTEX = `#version 300 es
@@ -243,6 +246,7 @@ const Threads = ({
   fade = 0,
   opacity = 1,
   paused = false,
+  glide = 0,
   ...rest
 }: ThreadsProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -272,7 +276,8 @@ const Threads = ({
     brightness: clamp(brightness, 0.25, 2),
     fade: clamp(fade, 0, 1),
     opacity: clamp(opacity, 0, 1),
-    paused
+    paused,
+    glide
   };
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -359,6 +364,8 @@ const Threads = ({
       colorKey: '',
       color: [1, 1, 1] as number[],
       accent: [1, 1, 1] as number[],
+      aim: [1, 1, 1] as number[],
+      amplitude: settingsRef.current.amplitude,
       mouse: [0.5, 0.5],
       targetMouse: [0.5, 0.5],
       pointer: [0, 0],
@@ -384,8 +391,10 @@ const Threads = ({
 
     const resolveColors = (s: Settings) => {
       if (s.colorKey === state.colorKey) return;
+      const first = state.colorKey === '';
       state.colorKey = s.colorKey;
-      state.color = toRgb(s.color);
+      state.aim = toRgb(s.color);
+      if (first || !s.glide) state.color = state.aim;
       state.accent = s.accentColor === undefined || s.accentColor === null ? state.color : toRgb(s.accentColor);
     };
 
@@ -447,7 +456,7 @@ const Threads = ({
       gl.uniform1f(lineUniforms.uTime, state.time);
       gl.uniform2f(lineUniforms.uResolution, w, h);
       gl.uniform2f(lineUniforms.uFrame, length, across);
-      gl.uniform1f(lineUniforms.uAmplitude, s.amplitude);
+      gl.uniform1f(lineUniforms.uAmplitude, s.glide ? state.amplitude : s.amplitude);
       gl.uniform1f(lineUniforms.uDistance, s.distance);
       gl.uniform2f(lineUniforms.uMouse, mouse[0], mouse[1]);
       gl.uniform1f(lineUniforms.uCount, s.lineCount);
@@ -497,6 +506,10 @@ const Threads = ({
       last = now;
       const moving = !s.paused && !reduce;
       if (moving) state.time += dt * s.speed;
+      // Without `glide` at once, also when it is taken away half way.
+      const near = s.glide ? 1 - Math.exp(-dt / s.glide) : 1;
+      state.amplitude += (s.amplitude - state.amplitude) * near;
+      state.color = state.color.map((value, i) => value + (state.aim[i] - value) * near);
       const follow = 1 - Math.exp(-dt * 3);
       state.mouse[0] += (state.targetMouse[0] - state.mouse[0]) * follow;
       state.mouse[1] += (state.targetMouse[1] - state.mouse[1]) * follow;
@@ -510,7 +523,8 @@ const Threads = ({
         Math.abs(state.targetMouse[1] - state.mouse[1]) > 0.0005 ||
         Math.abs(state.targetPointer[0] - state.pointer[0]) > 0.05 ||
         Math.abs(state.targetPointer[1] - state.pointer[1]) > 0.05 ||
-        Math.abs((state.inside && s.parting > 0 ? 1 : 0) - state.presence) > 0.002;
+        Math.abs((state.inside && s.parting > 0 ? 1 : 0) - state.presence) > 0.002 ||
+        (s.glide > 0 && (Math.abs(s.amplitude - state.amplitude) > 0.005 || state.color.some((value, i) => Math.abs(value - state.aim[i]) > 0.004)));
       if (moving || settling) raf = requestAnimationFrame(frame);
       else last = 0;
     };
