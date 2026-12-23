@@ -244,6 +244,12 @@ describe("PartStripView", () => {
     expect(render({ onBracket: () => {}, brackets: [{ ...bracket, edges: [] }] })).not.toContain('role="slider"');
   });
 
+  test("a bracket stands on a whole pixel, whatever share of the strip its place is", () => {
+    const html = render({ brackets: [{ ...bracket, atS: 32 }, { ...bracket, kind: "start", atS: 7, edges: [] }] });
+    const marks = [...html.matchAll(/<span aria-hidden="true"[^>]*style="([^"]*)"[^>]*border-cm-cyan/g)].map(([, style]) => style);
+    expect(marks).toEqual([32, 7].map(at => `left:round(${(at / duration) * 100}%, 1px)`));
+  });
+
   test("a slider's grab area stays inside the strip at its ends, and its range always holds its value", () => {
     const atZero = render({ brackets: [{ ...bracket, kind: "start", atS: 0, label: PAIR_COPY.inStart }] });
     expect(atZero).toMatch(/role="slider"[^>]*left:clamp\(8px, 0%, calc\(100% - 8px\)\)/);

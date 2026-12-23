@@ -45,7 +45,8 @@ function BracketMark({ kind, atS, duration, dense, title, ghost, movable }: {
 }) {
   return <span aria-hidden="true" title={title}
     data-strip-bracket={ghost || movable ? undefined : kind} data-strip-ghost={ghost ? kind : undefined}
-    style={{ left: `${share(atS, duration)}%` }}
+    // On a whole pixel: the closing mark is shifted by its own width, a layer that WebKit draws soft on a fraction.
+    style={{ left: `round(${share(atS, duration)}%, 1px)` }}
     className={cn("absolute inset-y-0 border-y-2 border-cm-cyan",
       kind === "start" ? "border-l-2" : "-translate-x-full border-r-2",
       dense ? "w-[5px]" : "w-[7px]", (movable || ghost) && "pointer-events-none", ghost && "opacity-60")} />;
