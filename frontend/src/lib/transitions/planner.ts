@@ -4,7 +4,7 @@ import { barSeconds, beatPosition, snapToBar, timeAfterBars, type BeatGrid } fro
 import { STRUCTURE_SURE } from "../trackStructure";
 import type { TrackCue } from "../types";
 import { curvesAt, sampleCurves, type CurveSet } from "./curves";
-import { echoWindow, type EchoWindow } from "./echoOut";
+import { ECHO_CUT_U, echoLineCutU, echoWindow, type EchoWindow } from "./echoOut";
 import { recipeOf, recipeWindow } from "./recipePlacement";
 import { barsForIntro, bassEntryS, structureInStart, structureOutStart, swapBar, type LaneStructure } from "./structurePlacement";
 import { BARS_MAX, BARS_MIN, type TransitionParams } from "./types";
@@ -36,7 +36,7 @@ export interface TransitionPlan {
   loop: { start: number; end: number } | null;
   curves: CurveSet | null;
   reasons: string[];
-  /** Only with the volume curves that cut at the middle under an echo: when the outgoing deck's Echo rises. */
+  /** Only with the volume curves that cut under an echo: when the outgoing deck's Echo rises. */
   echo?: EchoWindow;
 }
 
@@ -55,6 +55,9 @@ export function tempoMatchRate(outGridTempo: number, rateOut: number, inGridTemp
   while (r < Math.SQRT1_2) r *= 2;
   return Math.abs(r - 1) > MAX_TEMPO_DEVIATION ? null : r;
 }
+
+/** The most «Αυτόματο» lets two tempos that do not match run side by side: 24 to 48 bars of it are 40 to 80 seconds. */
+const UNMATCHED_BARS = 8;
 
 /** Above this much stretch a pair gets a warning chip (the match itself is allowed up to MAX_TEMPO_DEVIATION). */
 export const STRETCH_WARN = 0.08;
@@ -185,8 +188,11 @@ function fitWindow(out: LaneInput, inn: LaneInput, params: TransitionParams): { 
   // `|| BARS_MIN`: a missing or NaN bars value would never fit and never halve, looping forever.
   let bars = clamp(Math.round(params.bars) || BARS_MIN, BARS_MIN, BARS_MAX);
   // A recipe finds its own window and length; a saved anchor on either side means the row's own values play.
-  const recipe = recipeOf(params);
-  const placed = recipe && params.out_anchor_s == null && params.in_anchor_s == null ? recipeWindow(out, inn, recipe, bars, params) : null;
+  const recipe = recipeOf(params), free = params.out_anchor_s == null && params.in_anchor_s == null;
+  // «Αυτόματο» chose its length by the files' tempos. The pitch the outgoing track plays at can take the next one out of a match's reach.
+  if (recipe && free && params.preset === "auto" && params.tempo_match
+    && tempoMatchRate(60 / beatS(outGrid, outAnchor(out, outGrid, params, bars, [])), out.rate, 60 / beatS(inGrid, todayInS)) == null) bars = Math.min(bars, UNMATCHED_BARS);
+  const placed = recipe && free ? recipeWindow(out, inn, recipe, bars, params) : null;
   if (placed) {
     const { outStartS, inStartS, reasons: why } = placed, reasons = [...base, ...why];
     const outEndS = timeAfterBars(outGrid, outStartS, placed.bars), windowAudioS = (outEndS - outStartS) / out.rate;
@@ -259,6 +265,7 @@ export function planTransition(out: LaneInput, inn: LaneInput, params: Transitio
   return {
     kind: "mix", outStartS: fit.outStartS, outEndS: fit.outEndS, inStartS: fit.inStartS, inEndS: fit.inEndS,
     windowAudioS: fit.windowAudioS, bars: fit.bars, rateIn: fit.rateIn, rampBackBars: 8, loop, curves, reasons,
-    ...((params.volume_curve === "echo_out" || params.volume_curve === "echo_line") && !params.curve_points?.volume?.out && { echo: echoWindow(beat / span) }),
+    ...((params.volume_curve === "echo_out" || params.volume_curve === "echo_line") && !params.curve_points?.volume?.out
+      && { echo: echoWindow(beat / span, params.volume_curve === "echo_line" ? echoLineCutU(fit.bars) : ECHO_CUT_U) }),
   };
 }

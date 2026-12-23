@@ -22,7 +22,7 @@ export function structureLine(grid: BeatGrid, t: number): number {
 /**
  * The bars after the window start at which the incoming bass is heard. An incoming high-pass opens only at the end,
  * whatever the EQ does; curves without a bass swap count the window end as theirs (a decision, not read from the curves).
- * A recipe's swap is where its curves have it; «Έξοδος με echo» cuts at the middle, which only its volume says.
+ * A recipe's swap is where its curves have it; «Έξοδος με echo» cuts at the middle's bar line, which only its volume says.
  */
 export function swapBar(eq: EqCurve, filter: FilterCurve, bars: number, volume?: VolumeCurve): number {
   if (filter === "hpf_in" || filter === "hpf_in_hpf_out" || filter === "hpf_in_lpf_out") return bars;

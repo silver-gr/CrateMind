@@ -2,14 +2,14 @@
 // (`runConductor`) that the headless <MixConductor/> runs. Timers are wake-ups, never clocks: every step re-reads the
 // audio clock. The runner (`transitionRunner.ts`) executes each transition; this file decides when and what.
 import { useSyncExternalStore } from "react";
-import { barSeconds, snapToBar } from "../beatGrid";
+import { barSeconds, snapToBar, timeAfterBars } from "../beatGrid";
 import type { DeckId, DeckSlots, LoadOptions } from "../player";
 import { getCrossfaderCurve, mixCentreRoom } from "../mixer";
 import { MIX_COPY } from "../transitions/copy";
-import { cutPoint, planTransition, type LaneInput, type TransitionPlan } from "../transitions/planner";
+import { cutPoint, planTransition, tempoMatchRate, type LaneInput, type TransitionPlan } from "../transitions/planner";
 import { PRESETS } from "../transitions/presets";
 import { recipeOf } from "../transitions/recipePlacement";
-import type { LaneStructure } from "../transitions/structurePlacement";
+import { swapBar, type LaneStructure } from "../transitions/structurePlacement";
 import type { Preset, SetTransition, TransitionParams } from "../transitions/types";
 import type { Track } from "../types";
 import type { DeckTransport } from "./deckTransport";
@@ -424,8 +424,18 @@ export function pairParams(s: MixSession): TransitionParams {
   return s.plain ? PLAIN_PARAMS : s.queue[s.index]?.transition ?? DEFAULT_PARAMS;
 }
 /** A recipe's length away from its own place. «Αυτόματο» can ask 48 bars: while the next deck loads, counting them back from
- *  the track's end would call that deck late, and cut, a minute early; and a «Παράλειψη» asks for the next track now. */
+ *  the track's end would call that deck late, and cut, a minute early, and its cut after a late call would move that much on
+ *  once the deck is ready; a saved window keeps its bars in both. A «Παράλειψη» asks for the next track now, saved or not. */
 const UNPLACED_BARS = 8;
+/** The saved start of a recipe shortened to `bars` from `outS` on: moved on with the change, so the same bass still lands on it. */
+function startFor(bars: number, p: TransitionParams, out: DeckTransport, inn: DeckTransport | null, outS: number): number | null {
+  const at = p.in_anchor_s;
+  if (at == null || !out.grid || !inn?.grid) return at;
+  const barS = barSeconds(out.grid, outS), inBarS = barSeconds(inn.grid, at);
+  const rateIn = (p.tempo_match ? tempoMatchRate(240 / barS, out.rate, 240 / inBarS) : null) ?? 1;
+  const change = (n: number) => swapBar(p.eq_curve, p.filter_curve, n, p.volume_curve);
+  return timeAfterBars(inn.grid, at, ((change(p.bars) - change(bars)) * (barS / out.rate) * rateIn) / inBarS);
+}
 /** A cut where the mix window would have ended, or at `atS`. */
 const asCut = (p: TransitionPlan, atS = p.outEndS): TransitionPlan => p.kind === "cut" ? p
   : { ...p, kind: "cut", outStartS: atS, outEndS: atS, inEndS: p.inStartS, windowAudioS: 0, bars: 0, rateIn: null, loop: null, curves: null };
@@ -597,7 +607,10 @@ export function runConductor(deps: ConductorDeps): Conductor {
       params = { ...params, out_anchor_s: null };
       dropped = true;
     }
-    if ((outAnchor != null || !inReady) && params.out_anchor_s == null && recipeOf(params)) params = { ...params, bars: Math.min(params.bars, UNPLACED_BARS) };
+    if (recipeOf(params) && params.bars > UNPLACED_BARS) {
+      if (outAnchor != null) params = { ...params, bars: UNPLACED_BARS, in_anchor_s: startFor(UNPLACED_BARS, params, out, inn, outAnchor) };
+      else if ((!inReady || s.forceCut) && params.out_anchor_s == null) params = { ...params, bars: UNPLACED_BARS };
+    }
     if (outAnchor != null) params = { ...params, out_anchor_s: outAnchor };
     const outLane = s.plain ? { ...laneOf(out), cues: [] } : laneOf(out);
     // The sound's end only once the incoming deck is ready (until then the file's end stays its last chance) and while it

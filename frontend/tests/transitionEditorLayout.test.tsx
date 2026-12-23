@@ -1,15 +1,29 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { createRef } from "react";
+import { act, createRef, useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { toast } from "sonner";
+import { TransitionEditorDialog } from "../src/components/transitions/TransitionEditorDialog";
+import * as overviewUi from "../src/components/transitions/TransitionOverview";
+import * as paramsUi from "../src/components/transitions/TransitionParams";
+import * as stageUi from "../src/components/transitions/TransitionWaveform";
+import * as dialogUi from "../src/components/ui/dialog";
+import * as lengthUi from "../src/components/transitions/TransitionLength";
 import { ZoomControls } from "../src/components/transitions/TransitionLength";
 import { CARD_MAX_WIDTH, CARD_TILE_WIDTH, TAG_SHARE, TransitionOverview, cardWidth, overviewCardModes } from "../src/components/transitions/TransitionOverview";
 import { TransitionPresets } from "../src/components/transitions/TransitionPresets";
 import { TransitionWaveform } from "../src/components/transitions/TransitionWaveform";
 import { Button } from "../src/components/ui/button";
+import { api } from "../src/lib/api";
+import * as beatGrid from "../src/lib/beatGrid";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import { ZOOM_MIN_BARS } from "../src/lib/deckScroll";
-import { CONTROL_COPY, EDITOR_COPY, MIX_COPY, STRUCTURE_COPY, type StretchChip } from "../src/lib/transitions/copy";
+import * as player from "../src/lib/player";
+import { resetPrefs, setPref } from "../src/lib/prefs";
+import * as trackCues from "../src/lib/trackCues";
+import * as trackDownbeat from "../src/lib/trackDownbeat";
+import * as structures from "../src/lib/trackStructureStore";
+import { CONTROL_COPY, EDITOR_COPY, GUIDE_COPY, MIX_COPY, STRUCTURE_COPY, type StretchChip } from "../src/lib/transitions/copy";
 import {
   LABEL_ROW, LANE_GAP, STAGE_BORDER, VIEW_MIN_BARS, WAVEFORM_COPY, markLabelPlacement, stageHeight, wheelGate, zoomStep, type LaneSpec, type WheelGesture,
 } from "../src/lib/transitions/dualWaveform";
@@ -17,6 +31,11 @@ import {
   BAND_GAP, BAND_HEIGHT, BAND_PAD_TOP, BODY_PAD_BOTTOM, BODY_PAD_TOP, BODY_PAD_X, COMPACT_BELOW, DIALOG_BORDER, EDITOR_MAX_WIDTH, EDITOR_TOP,
   HEADER_HEIGHT, LANE_MAX, LANE_MIN, OPTIONS_HEIGHT, OPTIONS_WIDTH, OPTIONS_WIDTH_COMPACT, OVERVIEW_HEIGHT, OVERVIEW_GAP, PLAY_SIZE, TOAST_BAND, editorFit, editorHeight,
 } from "../src/lib/transitions/editorLayout";
+import { CLASH_BARS } from "../src/lib/transitions/presetGuide";
+import { HAND_PRESETS, HAND_RECIPES, PRESETS, swapBars } from "../src/lib/transitions/presets";
+import type { Preset, SetTransition, TransitionParams } from "../src/lib/transitions/types";
+import type { SetTrackRow, TrackCue } from "../src/lib/types";
+import { onePage } from "./onePage";
 
 const src = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 const dialog = src("components/transitions/TransitionEditorDialog.tsx");
@@ -119,14 +138,13 @@ describe("the editor fits its lanes to the app window", () => {
     expect(dialog).toContain("seedLine(litKey, side, p, beatFraction, halfBars, bars);");
   });
 
-  test("picking a type that brings its place freezes the window on screen first, then makes one edit; «Εισαγωγή» goes with a recipe", () => {
+  test("picking a type that brings its place freezes the window on screen first, then makes one edit", () => {
     const pick = dialog.slice(dialog.indexOf("const pickPreset ="), dialog.indexOf("// ---- guidance"));
     expect(pick.indexOf("ensureAnchors()")).toBeGreaterThan(0);
     expect(pick.indexOf("ensureAnchors()")).toBeLessThan(pick.indexOf("dispatch({"));
     expect(pick.match(/dispatch\(/g)).toHaveLength(1);
     expect(pick).toContain("setViewState(null)");
     expect(dialog).toContain("onChange={pickPreset}");
-    expect(dialog).toContain("const intro = timing && !cut && firstBass != null && !isRecipe(played) ? (");
     // A recipe picked by hand reads the structure whatever the switch says.
     expect(dialog).toContain("planLanes(timing || handRecipe)");
     expect(dialog).toContain("planLanes(timing || isRecipe(preset))");
@@ -495,11 +513,12 @@ describe("header and the unsaved-changes card", () => {
     expect(gapTag).toContain("height: OVERVIEW_GAP");
   });
 
-  test("opening focuses the pressed preset or first button without scrolling", () => {
+  test("opening focuses the pressed preset, or the dialog itself, without scrolling", () => {
     const focus = dialog.slice(dialog.indexOf("const focusPresets"), dialog.indexOf("const description"));
     expect(dialog).toContain("onOpenAutoFocus={focusPresets}");
-    expect(focus).toContain('[data-transition-presets]');
-    expect(focus).toMatch(/\[aria-pressed="true"\]'.*\?\? group.*"button".*\.focus\(\{ preventScroll: true \}\)/);
+    // Never «the first button»: that is «Οδηγίες», which a wide editor does not show, and a hidden element takes no focus.
+    expect(focus).toContain('[data-transition-presets] [aria-pressed="true"]');
+    expect(focus).toContain("(pressed ?? contentRef.current)?.focus({ preventScroll: true })");
   });
 });
 
@@ -515,4 +534,308 @@ test("the band is its hairline, its padding and the taller of the picker and the
   const { PRESET_PICKER_HEIGHT } = await import("../src/lib/transitions/presetGroups");
   expect(BAND_HEIGHT).toBe(1 + BAND_PAD_TOP + Math.max(PRESET_PICKER_HEIGHT, OPTIONS_HEIGHT));
   expect([PRESET_PICKER_HEIGHT, OPTIONS_HEIGHT, BAND_HEIGHT]).toEqual([222, 222, 237]);
+});
+
+describe("the dialog on a made-up page: what the DJ does and the window it leaves", () => {
+  const at = onePage();
+  type Part = [bars: number, kind: "bass" | "quiet"];
+  type Stage = ComponentProps<typeof stageUi.TransitionWaveform>;
+  const RealStage = stageUi.TransitionWaveform;
+  let realStage = false, stage: Stage, params: ComponentProps<typeof paramsUi.TransitionParams>, sent: (TransitionParams & { from_track_id: number })[];
+  let tracks: Map<number, { dto: unknown; structure: unknown; cues: TrackCue[] }>;
+
+  beforeEach(() => {
+    resetPrefs(); sent = []; tracks = new Map(); realStage = false;
+    spyOn(beatGrid, "useBeatGridDtoState").mockImplementation((id => tracks.get(id!)!.dto) as never);
+    spyOn(structures, "useTrackStructureState").mockImplementation((id => tracks.get(id!)!.structure) as never);
+    spyOn(trackCues, "useTrackCues").mockImplementation((id => ({ cues: tracks.get(id!)!.cues })) as never);
+    spyOn(trackDownbeat, "useDownbeat").mockImplementation((() => ({ value: null })) as never);
+    spyOn(player, "usePlayer").mockImplementation((() => ({ slots: {}, load() {}, deckIsPlaying: () => false })) as never);
+    spyOn(api, "saveSetTransition").mockImplementation((async (set_id: number, body: TransitionParams & { from_track_id: number; to_track_id: number }) => {
+      sent.push(body);
+      return { ...body, id: 9, set_id, persisted: true, resolved_preset: null, reasons: [], updated_at: "2026-12-23T20:00:00" };
+    }) as never);
+    spyOn(toast, "success").mockReturnValue("");
+    spyOn(dialogUi, "Dialog").mockImplementation((({ children }: { children: ReactNode }) => children) as never);
+    spyOn(dialogUi, "DialogTitle").mockImplementation((({ children }: { children: ReactNode }) => <h2>{children}</h2>) as never);
+    spyOn(dialogUi, "DialogDescription").mockImplementation((({ children }: { children: ReactNode }) => <p>{children}</p>) as never);
+    // The box takes the opening focus as Radix gives it: asked first, itself unless that was prevented.
+    spyOn(dialogUi, "DialogContent").mockImplementation((({ ref, children, onOpenAutoFocus, onKeyDown }: ComponentProps<typeof dialogUi.DialogContent>) => {
+      const own = useRef<HTMLDivElement | null>(null);
+      useEffect(() => {
+        const opening = new Event("open", { cancelable: true });
+        onOpenAutoFocus?.(opening);
+        if (!opening.defaultPrevented) own.current!.focus();
+      }, []); // eslint-disable-line react-hooks/exhaustive-deps
+      return <div role="dialog" tabIndex={-1} onKeyDown={onKeyDown} ref={box => { own.current = box; (ref as { current: HTMLDivElement | null }).current = box; }}>{children}</div>;
+    }) as never);
+    spyOn(overviewUi, "TransitionOverview").mockImplementation((() => null) as never);
+    // The page has no lists that open: the two that would are read by their props.
+    spyOn(lengthUi, "IntroLead").mockImplementation((() => <i data-intro-lead />) as never);
+    spyOn(paramsUi, "TransitionParams").mockImplementation(((p: typeof params) => { params = p; return null; }) as never);
+    spyOn(stageUi, "TransitionWaveform").mockImplementation(((p: Stage) => {
+      stage = p;
+      if (realStage) return <RealStage {...p} slots={undefined} />;
+      return <div data-fake-stage>{p.slots?.railLength}{p.slots?.railIntro}{p.slots?.outCorner}{p.slots?.inCorner}</div>;
+    }) as never);
+  });
+  afterEach(() => { mock.restore(); resetPrefs(); });
+
+  const track = (id: number, bpm: number, parts: Part[], key = "8A", cues: TrackCue[] = []) => {
+    const bar = 240 / bpm;
+    let bars = 0;
+    const sections = parts.map(([n, kind]) => {
+      const section = { start_s: bars * bar, beats: 4 * n, bass: kind === "bass", level: kind === "bass" ? 1 : 0.3 };
+      bars += n;
+      return section;
+    });
+    tracks.set(id, {
+      cues, structure: { quality: 1, sections, anchors: [], phrases: [] },
+      dto: { bpm, straight: true, anchor_s: 0, first_downbeat_index: null, beats: null, source: "cratemind", phrases: Array.from({ length: Math.ceil(bars / 8) }, (_, i) => 8 * i * bar) },
+    });
+    return { position: id, profile: null, track: { id, title: `Track ${id}`, file_name: `${id}.wav`, bpm, duration: bars * bar, key_text: key, modified_time: 1 } } as unknown as SetTrackRow;
+  };
+  const OUT: Part[] = [[32, "quiet"], [128, "bass"], [40, "quiet"]];
+  const intro = (n: number): Part[] => [[n, "quiet"], [128, "bass"], [40, "quiet"]];
+  const autoRow = (bpm: number, over: Partial<SetTransition> = {}): SetTransition => ({
+    id: null, set_id: 7, from_track_id: 1, to_track_id: 2, persisted: false, preset: "auto", resolved_preset: "bass_swap", reasons: [], updated_at: null,
+    ...PRESETS.bass_swap, bars: swapBars(bpm), out_anchor_s: null, in_anchor_s: null, tempo_match: true, curve_points: null, ...over,
+  });
+  const oldRow = (over: Partial<SetTransition> = {}) => autoRow(138, { id: 3, persisted: true, resolved_preset: null, preset: "blend", ...PRESETS.blend, ...over });
+  const open = (from: SetTrackRow, to: SetTrackRow, row = autoRow(from.track.bpm!)) =>
+    at.render(<TransitionEditorDialog open setId={7} from={from} to={to} transition={row} onClose={noop} onSaved={noop} />);
+  const pick = (preset: Preset) => at.press(at.get(`[data-preset="${preset}"]`));
+  const press = (label: string) => at.press(at.get(`[aria-label="${label}"]`));
+  const change = (patch: Partial<TransitionParams>) => act(async () => params.onChange(patch));
+  /** The window on screen in bars of each track. */
+  const shown = () => {
+    const at4 = (s: number, grid: BeatGrid) => Math.round((s / beatGrid.barSeconds(grid)) * 1000) / 1000;
+    return { out: at4(stage.window.outStartS, stage.out.grid), in: at4(stage.in.anchorS, stage.in.grid), bars: stage.window.bars };
+  };
+  /** The view's edges in bars from the window's start. */
+  const view = () => {
+    const centre = stage.view.centerAudioS / beatGrid.barSeconds(stage.out.grid);
+    return [centre - stage.view.bars / 2, centre + stage.view.bars / 2].map(x => Math.round(x * 100) / 100 + 0);
+  };
+  const pair = () => [track(1, 138, OUT), track(2, 138, intro(32))] as const;
+
+  test("a recipe one bar shorter keeps its bass swap on its line in both tracks, and the bar put back is the same window", async () => {
+    await open(...pair());
+    await pick("bass_swap");
+    expect(shown()).toEqual({ out: 128, in: 0, bars: 48 });
+    await press(CONTROL_COPY.barsLess);
+    // 47 bars swap after 24: on bar 160, where the outgoing bass stops, with the incoming bass (bar 32) on it.
+    expect(shown()).toEqual({ out: 136, in: 8, bars: 47 });
+    await press(CONTROL_COPY.barsMore);
+    expect(shown()).toEqual({ out: 128, in: 0, bars: 48 });
+    // Longer than the intro: the incoming track starts at its beginning, and the way back ends where it began.
+    for (let i = 0; i < 12; i++) await press(CONTROL_COPY.barsMore);
+    expect(shown()).toEqual({ out: 120, in: 0, bars: 60 });
+    for (let i = 0; i < 12; i++) await press(CONTROL_COPY.barsLess);
+    expect(shown()).toEqual({ out: 128, in: 0, bars: 48 });
+  });
+  test("with a short outro the window ends with the track, and the next bass still comes in on the swap", async () => {
+    await open(track(1, 138, [[32, "quiet"], [128, "bass"], [16, "quiet"]]), track(2, 138, intro(32)));
+    await pick("bass_swap");
+    expect(shown()).toEqual({ out: 128, in: 0, bars: 48 });
+    await press(CONTROL_COPY.barsLess);
+    expect(shown()).toEqual({ out: 129, in: 8, bars: 47 });
+    await press(CONTROL_COPY.barsMore);
+    expect(shown()).toEqual({ out: 128, in: 0, bars: 48 });
+  });
+  test("on the lanes [ and ] and the window's edges set a recipe's length the same way", async () => {
+    realStage = true;
+    // The one call of the stage's drawing that the page does not know.
+    const box = at.document.createElement.bind(at.document);
+    at.document.createElement = tag => Object.assign(box(tag), { toggleAttribute() {} });
+    await open(...pair());
+    await pick("bass_swap");
+    const lanes = at.get("[data-transition-waveform]");
+    const drag = async (fromX: number, toX: number) => {
+      const mouse = { pointerId: 1, isPrimary: true, button: 0, clientY: 200 };
+      await at.send(lanes, "pointerdown", { ...mouse, clientX: fromX });
+      await at.send(lanes, "pointermove", { ...mouse, clientX: toX });
+      await at.send(lanes, "pointerup", { ...mouse, clientX: toX });
+    };
+    lanes.rect = { x: 0, y: 0, width: 960, height: 400 };
+    await at.measured(lanes);
+    lanes.focus();
+    await at.key("BracketLeft", "[");
+    expect(shown()).toEqual({ out: 144, in: 16, bars: 32 });
+    await press(EDITOR_COPY.undo);
+    expect(shown()).toEqual({ out: 128, in: 0, bars: 48 });
+    // 96 bars on 960 px: the window stands from 240 to 720.
+    for (const [from, to] of [[720, 640], [240, 320]]) {
+      await act(async () => stage.onViewChange({ bars: 96, centerAudioS: 24 * 240 / 138 }));
+      await drag(from, to);
+      expect([from, shown()]).toEqual([from, { out: 136, in: 8, bars: 40 }]);
+      await press(EDITOR_COPY.undo);
+    }
+  });
+  test("a length edit leaves the waveforms still; the opening view opens again only when the window outgrows it", async () => {
+    await open(...pair());
+    await pick("bass_swap");
+    expect(view()).toEqual([-24, 72]);
+    await press(CONTROL_COPY.barsLess);
+    expect(view()).toEqual([-32, 64]);
+    // Zoomed in on the swap, which stays where it was on screen.
+    await act(async () => stage.onViewChange({ bars: 8, centerAudioS: 24 * 240 / 138 }));
+    await press(CONTROL_COPY.barsMore);
+    expect(view()).toEqual([28, 36]);
+    await at.unmount();
+    await open(...pair());
+    await pick("short_lull");
+    expect([shown().bars, view()]).toEqual([4, [-2, 6]]);
+    const field = at.get('input[role="spinbutton"]');
+    await at.type(field, "24");
+    await at.key("Enter", "Enter");
+    expect(shown()).toEqual({ out: 136, in: 8, bars: 24 });
+    expect(view()).toEqual([-12, 36]);
+    await press(EDITOR_COPY.undo);
+    expect([shown().bars, view()]).toEqual([4, [-2, 6]]);
+  });
+  test("an older type keeps its starts when only its length changes", async () => {
+    await open(...pair(), oldRow({ out_anchor_s: 100 * 240 / 138, in_anchor_s: 0 }));
+    await press(CONTROL_COPY.barsLess);
+    expect(shown()).toEqual({ out: 100, in: 0, bars: 7 });
+  });
+
+  test("a setting or «Ταίριασμα tempo» changes on the window on screen, never another one", async () => {
+    setPref("transitionStructureTiming", true);
+    await open(track(1, 138, OUT), track(2, 140, intro(16)));
+    const before = shown();
+    expect(before).toEqual({ out: 144, in: 0, bars: 32 });
+    await change({ filter_curve: "hpf_half_out" });
+    expect(shown()).toEqual(before);
+    await press(EDITOR_COPY.undo);
+    expect(shown()).toEqual(before);
+    expect(at.all("[data-unsaved-mark]")).toHaveLength(0);
+    await at.unmount();
+    // The switch off, as it is by default: «Αυτόματο» does not read the structure, the type it leaves behind does.
+    setPref("transitionStructureTiming", false);
+    await open(track(1, 138, OUT), track(2, 140, intro(16)));
+    const loose = shown(), tempo = () => at.get('[data-editor-switches] [role="switch"]');
+    expect(loose).toEqual({ out: 151, in: 0, bars: 48 });
+    for (const on of ["false", "true"]) {
+      await at.press(tempo());
+      expect([tempo().getAttribute("aria-checked"), shown()]).toEqual([on, loose]);
+    }
+  });
+  test("where no window fits, a setting saves no place", async () => {
+    const [from, to] = pair();
+    (from.track as { duration: number | null }).duration = null;
+    await open(from, to);
+    await change({ filter_curve: "hpf_half_out" });
+    await act(async () => { at.all("button").find(b => b.textContent === MIX_COPY.save)!.click(); });
+    expect(sent[0]).toMatchObject({ filter_curve: "hpf_half_out", out_anchor_s: null, in_anchor_s: null });
+  });
+
+  test("undo and redo of a type open on the window they bring back; of a nudge they leave the waveforms still", async () => {
+    await open(track(1, 138, [...OUT, [16, "bass"], [48, "quiet"]]), track(2, 138, intro(32)));
+    const start = shown(), opening = view();
+    for (const preset of ["borrowed_drop", "cut_on_one", "short_lull", "journey"] as const) {
+      await pick(preset);
+      const placed = shown(), there = view();
+      await press(EDITOR_COPY.undo);
+      expect([preset, shown(), view()]).toEqual([preset, start, opening]);
+      await press(EDITOR_COPY.redo);
+      expect([preset, shown(), view()]).toEqual([preset, placed, there]);
+      // Zoomed in on the new place first: the type that comes back opens all the same.
+      await act(async () => stage.onViewChange({ bars: 4, centerAudioS: 0 }));
+      await press(EDITOR_COPY.undo);
+      expect([preset, view()]).toEqual([preset, opening]);
+    }
+    await act(async () => stage.onViewChange({ bars: 8, centerAudioS: 4 * 240 / 138 }));
+    await press(CONTROL_COPY.windowBarBack);
+    expect(view()).toEqual([1, 9]);
+    await press(EDITOR_COPY.undo);
+    expect(view()).toEqual([0, 8]);
+    // A window that would come back out of sight is shown, at the zoom in force.
+    await act(async () => stage.onWindowChange({ outStartS: 20 * 240 / 138, bars: start.bars, inStartS: 0 }));
+    await act(async () => stage.onViewChange({ bars: 64, centerAudioS: 24 * 240 / 138 }));
+    await press(EDITOR_COPY.undo);
+    expect([shown(), view()]).toEqual([start, [-8, 56]]);
+  });
+
+  test("a simple type after a recipe with a knob turned, or after «Χωρίς μετάβαση», finds its own place", async () => {
+    const wanted = async (steps: () => Promise<void>) => { await open(...pair()); await steps(); await pick("fade"); const w = shown(); await at.unmount(); return w; };
+    const own = await wanted(() => pick("bass_swap"));
+    expect(own.bars).toBe(4);
+    expect(own.out).toBeGreaterThan(160);
+    expect(await wanted(async () => { await pick("bass_swap"); await change({ filter_curve: "hpf_half_out" }); })).toEqual(own);
+    expect(await wanted(async () => { await pick("journey"); await pick("none"); })).toEqual(own);
+    // Between simple types a window moved by hand stays, «Χωρίς μετάβαση» in between or not.
+    await open(...pair(), oldRow({ out_anchor_s: 100 * 240 / 138, in_anchor_s: 0 }));
+    await change({ filter_curve: "hpf_half_out" });
+    await pick("none");
+    await pick("fade");
+    expect(shown()).toEqual({ out: 100, in: 0, bars: 4 });
+  });
+
+  test("on a key clash «Αλλαγή μπάσου» goes in with 8 bars, and a length set by hand stays", async () => {
+    await open(track(1, 138, OUT, "8A"), track(2, 138, intro(32), "3B"));
+    await pick("bass_swap");
+    expect(shown()).toEqual({ out: 156, in: 28, bars: CLASH_BARS });
+    expect(at.text()).toContain("(8A → 3B): γι' αυτό μπαίνει με 8 bars");
+    await press(CONTROL_COPY.barsMore);
+    expect(shown().bars).toBe(CLASH_BARS + 1);
+    // The card follows the length on screen.
+    expect(at.text()).toContain("(8A → 3B): με 9 bars οι μελωδίες μπλέκουν πιο πολύ απ' ό,τι με 8.");
+    expect(at.text()).not.toContain("μπαίνει με 8 bars");
+    await change({ loop_beats: 4 });
+    expect(shown().bars).toBe(CLASH_BARS + 1);
+  });
+
+  test("the guidance reads the tracks' cues", async () => {
+    const cue = (kind: TrackCue["kind"], bar: number) => ({ id: 1, track_id: 2, kind, position_ms: bar * 240_000 / 138, label: null, created_at: "", updated_at: "" }) as TrackCue;
+    await open(track(1, 138, OUT), track(2, 138, intro(32), "8A", [cue("entry", 24)]), autoRow(138, { bars: 16 }));
+    expect(at.text()).toContain("Από το entry cue το επόμενο έχει 8 bars χωρίς μπάσο");
+    await at.unmount();
+    const late: Part[] = [...OUT, [16, "bass"], [48, "quiet"]], tip = () => at.get('[data-preset="borrowed_drop"]').getAttribute("data-tip");
+    await open(track(1, 138, late), track(2, 138, intro(32)));
+    expect(tip()).toContain("στη θέση του πέφτει το επόμενο");
+    await at.unmount();
+    await open(track(1, 138, late, "8A", [cue("exit", 230)]), track(2, 138, intro(32)));
+    expect(tip()).toContain(GUIDE_COPY.unknown.cue);
+  });
+
+  test("«Εισαγωγή» stands only where it changes the window: an older type without one of its own", async () => {
+    const there = () => at.all("[data-intro-lead]").length > 0;
+    setPref("transitionStructureTiming", true);
+    await open(...pair(), oldRow());
+    expect(there()).toBe(true);
+    for (const preset of ["bass_swap", "fade"] as const) { await pick(preset); expect([preset, there()]).toEqual([preset, false]); }
+    await at.unmount();
+    await open(...pair(), oldRow({ in_anchor_s: 0, out_anchor_s: 200 }));
+    expect(there()).toBe(false);
+    await at.unmount();
+    await open(...pair());
+    expect(there()).toBe(false);
+    await at.unmount();
+    // The choice made for this track does not reach a type picked now, where nothing shows it.
+    setPref("transitionIntroLeads", [[2, 16]]);
+    await open(...pair());
+    await pick("fade");
+    expect(shown().bars).toBe(PRESETS.fade.bars);
+  });
+
+  test("a fitted «Αυτόματο» window moved by one bar is saved as «Αυτόματο», with the bars on screen", async () => {
+    setPref("transitionStructureTiming", true);
+    await open(track(1, 138, OUT), track(2, 138, intro(16)));
+    expect(shown().bars).toBe(32);
+    await press(CONTROL_COPY.windowBarBack);
+    await act(async () => { at.all("button").find(b => b.textContent === MIX_COPY.save)!.click(); });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ preset: "auto", bars: 32, volume_curve: "carry" });
+  });
+
+  test("an older type has no cell to focus: the dialog itself takes the opening focus, so Space and ⌘Z reach it", async () => {
+    for (const [preset, specs] of [["blend", PRESETS.blend], ["long_blend", HAND_PRESETS.long_blend], ["melt", PRESETS.melt]] as const) {
+      await open(...pair(), oldRow({ preset, ...specs }));
+      expect([preset, at.document.activeElement.getAttribute("role")]).toEqual([preset, "dialog"]);
+      await at.unmount();
+    }
+    await open(...pair(), oldRow({ preset: "journey", ...HAND_RECIPES.journey }));
+    expect(at.document.activeElement.getAttribute("data-preset")).toBe("journey");
+  });
 });

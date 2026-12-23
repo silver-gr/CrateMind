@@ -1,6 +1,6 @@
 import { timeAfterBars, type BeatGrid } from "../beatGrid";
 import { chipEdges, type PartChip } from "../partStrip";
-import { audioToSource, snapWindow, windowAudioS, type LaneBounds, type WindowState } from "./dualWaveform";
+import { audioToSource, snapToBeat, snapWindow, windowAudioS, type LaneBounds, type WindowState } from "./dualWaveform";
 
 export const PAIR_COPY = {
   outEnd: "Τέλος του track που φεύγει",
@@ -19,12 +19,13 @@ export function bracketWindow(kind: BracketKind, atS: number, w: WindowState, ou
 
 const LANDING_S = 0.001;
 
-/** Edges where the snapped window will keep both its length and its other anchor. */
+/** Edges on a grid line where the snapped window will keep both its length and its other anchor. */
 export function bracketEdges(kind: BracketKind, chips: readonly PartChip[], w: WindowState,
   out: LaneBounds, inn: LaneBounds, notBeforeS = 0): number[] {
   if (chips.some(chip => chip.bars === 0)) return [];
   return chipEdges(chips).filter(edge => {
-    const next = snapWindow(bracketWindow(kind, edge, w, out.grid), out, inn, kind === "end" ? "bar" : "beat");
+    const at = kind === "end" ? edge : snapToBeat(inn.grid, edge, "nearest");
+    const next = snapWindow(bracketWindow(kind, at, w, out.grid), out, inn, kind === "end" ? "bar" : "beat");
     if (next.bars !== w.bars || next.outStartS < notBeforeS) return false;
     const outEnd = timeAfterBars(out.grid, next.outStartS, next.bars);
     // snapWindow can return its minimum-length fallback even when neither lane has room for it.
@@ -32,6 +33,7 @@ export function bracketEdges(kind: BracketKind, chips: readonly PartChip[], w: W
     if (outEnd > out.duration + 1e-6 || inEnd > inn.duration + 1e-6) return false;
     return kind === "end"
       ? Math.abs(outEnd - edge) <= LANDING_S && Math.abs(next.inStartS - w.inStartS) <= LANDING_S
-      : Math.abs(next.inStartS - edge) <= LANDING_S && Math.abs(next.outStartS - w.outStartS) <= LANDING_S;
+      // A recipe that starts on 0:00 can stand a few ms after its beat (`recipeWindow`): going back onto it is no move.
+      : Math.abs(next.inStartS - edge) <= LANDING_S && Math.abs(next.outStartS - snapToBeat(out.grid, w.outStartS, "nearest")) <= LANDING_S;
   });
 }

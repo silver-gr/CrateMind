@@ -15,7 +15,7 @@ import { NEUTRAL_FX, type MixerState } from "../src/lib/mixer";
 import type { DeckId, DeckSlots } from "../src/lib/player";
 import { resetPrefs } from "../src/lib/prefs";
 import { MIX_COPY } from "../src/lib/transitions/copy";
-import { HAND_PRESETS, PRESETS } from "../src/lib/transitions/presets";
+import { HAND_PRESETS, HAND_RECIPES, PRESETS } from "../src/lib/transitions/presets";
 import type { SetTransition } from "../src/lib/transitions/types";
 import type { Track, TrackCue } from "../src/lib/types";
 
@@ -1030,8 +1030,16 @@ describe("conductor: timed from the structure", () => {
   });
 
   /** «Αυτόματο» as the resolver gives it at 120 BPM and up: 48 bars asked, no anchors. */
-  const autoSwap = () => startMixSession({ mode: "set", setId: 7, setTitle: "Βράδυ", tracks: T, startIndex: 0, restore,
-    transitions: [blend(1, 2, { ...PRESETS.bass_swap, preset: "auto", bars: 48 }), TR[1]] });
+  const autoSwap = () => startPair(blend(1, 2, { ...PRESETS.bass_swap, preset: "auto", bars: 48 }));
+  /** A set whose first pair plays `transition`, both decks loaded. */
+  function startPair(transition: SetTransition) {
+    slots = { A: { track: T[0], token: 5, autoPlay: true }, B: { track: T[1], token: 3, autoPlay: false } };
+    startMixSession({ mode: "set", setId: 7, setTitle: "Βράδυ", tracks: T, startIndex: 0, restore, transitions: [transition, TR[1]] });
+  }
+  /** «Αλλαγή μπάσου» saved with its window: 48 bars from 64 s, the next track from its beginning. */
+  const savedSwap = (o: Partial<SetTransition> = {}) => blend(1, 2, { ...PRESETS.bass_swap, preset: "bass_swap", bars: 48, out_anchor_s: 64, in_anchor_s: 0, persisted: true, resolved_preset: null, ...o });
+  /** An older type, 32 bars long, saved without a window. */
+  const olderBlend = blend(1, 2, { ...HAND_PRESETS.long_blend, preset: "long_blend", persisted: true, resolved_preset: null });
 
   test("a long recipe asks for no earlier deck: while the next one loads its window counts 8 bars, then the real one", () => {
     withGrids(100);
@@ -1059,7 +1067,93 @@ describe("conductor: timed from the structure", () => {
     expect(getMixSession().window?.bars).toBe(32);
     skipToTransition();
     at(10);
-    expect(getMixSession()).toMatchObject({ status: "armed", window: { kind: "mix", bars: 8 } });
+    // On the next bar line at least 0.5 s ahead of 60 s, and not at the recipe's own place near the bass stop.
+    expect(getMixSession()).toMatchObject({ status: "armed", transitionAt: 12, window: { kind: "mix", outStartS: 62, bars: 8 } });
+    c.dispose();
+  });
+
+  test("«Παράλειψη» on a saved recipe: 8 bars too, from the next bar, with the bass it was saved for still on the change", () => {
+    for (const [transition, bars, inStartS] of [
+      // 48 bars change 32 bars in, on the next track's bar 32; 8 bars change 4 bars in, so the track starts at bar 28.
+      [savedSwap(), 8, 56],
+      // «Ταξίδι» of 32 bars changes at bar 16 and waits for the bass; the wait stays as long: from bar 12.
+      [savedSwap({ ...HAND_RECIPES.journey, preset: "journey" }), 8, 24],
+      // Shorter than 8 bars already: as saved.
+      [savedSwap({ ...PRESETS.cut_on_one, preset: "cut_on_one", in_anchor_s: 30 }), 2, 30],
+    ] as const) {
+      settle();
+      withGrids(40);
+      decks.B.media = new FakeMedia("B");
+      const c = conduct({ ...makeDeps(), structure: () => sections });
+      startPair(transition);
+      at(10);
+      expect(getMixSession().window).toMatchObject({ outStartS: 64, bars: transition.bars });
+      skipToTransition();
+      at(10);
+      expect(getMixSession()).toMatchObject({ status: "armed", transitionAt: 12, window: { kind: "mix", outStartS: 42, bars, inStartS } });
+      c.dispose();
+    }
+  });
+
+  test("a saved recipe keeps its bars while the next deck loads, once it is ready, and in the late call", () => {
+    withGrids(40);
+    decks.B.ready = false;
+    const c = conduct({ ...makeDeps(), structure: () => sections });
+    startPair(savedSwap());
+    at(10);
+    expect(getMixSession()).toMatchObject({ transitionAt: 34, window: { outStartS: 64, bars: 48, provisional: true } });
+    // Still loading 4 s before its window: the late call cuts where the saved window ends, before and after the deck is ready.
+    at(30);
+    expect(getMixSession()).toMatchObject({ forceCut: true });
+    at(30.25);
+    expect(getMixSession().window).toMatchObject({ kind: "cut", outEndS: 160 });
+    decks.B.ready = true;
+    at(31);
+    expect(getMixSession().window).toMatchObject({ kind: "cut", outEndS: 160, provisional: false });
+    c.dispose();
+    settle();
+
+    withGrids(40);
+    decks.B = { media: new FakeMedia("B"), ready: true, trackId: 2, grid: phrased };
+    const ready = conduct({ ...makeDeps(), structure: () => sections });
+    startPair(savedSwap());
+    at(10);
+    expect(getMixSession().window).toMatchObject({ outStartS: 64, inStartS: 0, bars: 48, provisional: false });
+    ready.dispose();
+  });
+
+  test("the 8 bars are the recipes' only: an older type without a window keeps its 32 on a «Παράλειψη» and while the deck loads", () => {
+    withGrids(60);
+    decks.B.ready = false;
+    const c = conduct(makeDeps());
+    startPair(olderBlend);
+    at(10);
+    expect(getMixSession().window).toMatchObject({ kind: "mix", bars: 32, provisional: true });
+    decks.B.ready = true;
+    at(11);
+    expect(getMixSession().window).toMatchObject({ bars: 32, provisional: false });
+    skipToTransition();
+    at(11);
+    expect(getMixSession()).toMatchObject({ status: "armed", window: { kind: "mix", outStartS: 62, bars: 32 } });
+    c.dispose();
+  });
+
+  test("a recipe called late with an exit cue cuts where the notice said, also once the deck is ready", () => {
+    withGrids(100);
+    decks.A.cues = [cue(1, "exit", 120)];
+    decks.B.ready = false;
+    const c = conduct({ ...makeDeps(), structure: () => sections });
+    autoSwap();
+    at(10);
+    expect(getMixSession()).toMatchObject({ transitionAt: 30, window: { outStartS: 120, bars: 8 } });
+    at(26);
+    expect(getMixSession().forceCut).toBe(true);
+    at(26.25);
+    expect(getMixSession().window).toMatchObject({ kind: "cut", outEndS: 136 });
+    decks.B.ready = true;
+    at(27);
+    // Not at 184 s or later, the end of the length «Αυτόματο» asks for: 48 s of the track alone after its own exit cue.
+    expect(getMixSession()).toMatchObject({ transitionAt: 46, window: { kind: "cut", outEndS: 136, provisional: false } });
     c.dispose();
   });
 

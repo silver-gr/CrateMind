@@ -1,10 +1,13 @@
 import { describe, expect, test } from "bun:test";
+import { barSeconds, timeAfterBars, type BeatGrid } from "../src/lib/beatGrid";
+import { snapWindow } from "../src/lib/transitions/dualWaveform";
 import {
-  draftTransition, editorReducer, initEditor, isDirty, savePayload, setBuilderModal, type EditorState,
+  draftTransition, editorReducer, initEditor, isDirty, resizeWindow, savePayload, setBuilderModal, type EditorState,
 } from "../src/lib/transitions/editorState";
-import { resolveAnchors, type LaneInput } from "../src/lib/transitions/planner";
-import { PRESETS } from "../src/lib/transitions/presets";
-import type { SetTransition } from "../src/lib/transitions/types";
+import { planTransition, resolveAnchors, type LaneInput } from "../src/lib/transitions/planner";
+import { HAND_PRESETS, PRESETS, applyPreset } from "../src/lib/transitions/presets";
+import { swapBar } from "../src/lib/transitions/structurePlacement";
+import { BARS_MAX, RECIPES, type HandPreset, type NamedPreset, type SetTransition, type TransitionParams } from "../src/lib/transitions/types";
 
 /** An unsaved Auto row the resolver turned into «Ανάμειξη». */
 const autoRow = (over: Partial<SetTransition> = {}): SetTransition => ({
@@ -178,7 +181,7 @@ describe("save payload and preview row", () => {
     expect(body).toEqual({ ...PRESETS.blend, preset: "auto", bars: 8, out_anchor_s: 196, in_anchor_s: 4, tempo_match: true, from_track_id: 11, to_track_id: 12 });
   });
 
-  test("the payload never sends preset auto with bars or tempo match other than the Auto row's (the server re-resolves them)", () => {
+  test("the payload never sends preset auto with a length or tempo match the DJ chose: those are not Auto's", () => {
     const base = run(initEditor(autoRow()), { type: "setAnchors", outStartS: 200, inStartS: 4 });
     const edits: Parameters<typeof editorReducer>[1][] = [
       { type: "bars", bars: 4 }, { type: "bars", bars: 32 }, { type: "tempoMatch", on: false },
@@ -273,12 +276,12 @@ describe("editorReducer: intro windows", () => {
     expect(isDirty(frozen)).toBe(false);
   });
 
-  test("an entry nudge saves an Auto draft as its matched preset with the full window", () => {
+  test("an entry nudge of a fitted window stays Auto and saves the full window", () => {
     const moved = run(freezeIntro(opened), { type: "window", outStartS: 212, inStartS: 14, bars: 32 });
     expect(moved.draft.preset).toBe("auto");
     const body = savePayload(moved);
-    expect(body).toMatchObject({ preset: "blend", bars: 32, out_anchor_s: 212, in_anchor_s: 14 });
-    const reloaded = run(moved, { type: "saved", row: savedRow(body), sent: moved.draft });
+    expect(body).toMatchObject({ preset: "auto", bars: 32, out_anchor_s: 212, in_anchor_s: 14 });
+    const reloaded = run(moved, { type: "saved", row: savedRow({ ...body, resolved_preset: "blend" }), sent: moved.draft });
     expect(isDirty(reloaded)).toBe(false);
     expect(resolveAnchors(out, inn, reloaded.draft)).toMatchObject({ outStartS: 212, inStartS: 14, bars: 32, reasons: [] });
   });
@@ -344,8 +347,14 @@ describe("editorReducer: recipes", () => {
       expect(isDirty(s)).toBe(false);
     }
   });
-  test("a moved Auto window of a fitted length is saved under the recipe's name with that length", () => {
-    expect(savePayload(run(frozen, { type: "window", outStartS: 202, inStartS: 0, bars: 24 }))).toMatchObject({ preset: "bass_swap", bars: 24, out_anchor_s: 202, in_anchor_s: 0 });
+  test("a moved Auto window of a fitted length is saved as Auto with that length, as the editor shows it; another length is the DJ's", () => {
+    const moved = { type: "window", outStartS: 202, inStartS: 0, bars: 24 } as const;
+    expect(savePayload(run(frozen, moved))).toMatchObject({ preset: "auto", bars: 24, out_anchor_s: 202, in_anchor_s: 0 });
+    // Not frozen yet: the save fits the window on screen and is still Auto's.
+    expect(savePayload(opened, { outStartS: 200, inStartS: 0, bars: 24 })).toMatchObject({ preset: "auto", bars: 24, out_anchor_s: 200 });
+    expect(savePayload(run(frozen, { ...moved, bars: 23 }))).toMatchObject({ preset: "bass_swap", bars: 23 });
+    // Another type's window says nothing about Auto's length.
+    expect(run(opened, { type: "preset", preset: "fade" }, { type: "setAnchors", outStartS: 200, inStartS: 0, bars: 4 }).auto?.bars).toBe(48);
   });
   test("a type picked after «Έξοδος με echo» matches the tempo again", () => {
     const echo = run(frozen, { type: "preset", preset: "echo_tail", place });
@@ -355,6 +364,62 @@ describe("editorReducer: recipes", () => {
   test("a loop longer than the fitted window shrinks with it", () => {
     const s = run(initEditor(autoRow({ ...PRESETS.surge, bars: 4, loop_beats: 16, resolved_preset: null })), { type: "setAnchors", outStartS: 9, inStartS: 0, bars: 1 });
     expect(s.draft).toMatchObject({ bars: 1, loop_beats: 4 });
+  });
+});
+
+describe("resizeWindow: a recipe's change stays on its line", () => {
+  const BPM = 138, BAR = 240 / BPM;
+  const straight: BeatGrid = { kind: "straight", anchor: 0, period: 60 / BPM, estimated: false, overridden: false };
+  /** Every beat stored, and slower towards the end: 138 to 126 BPM over 400 bars. */
+  const slowing: BeatGrid = { kind: "list", downIndex: 0, estimated: false, overridden: false, times: Array.from({ length: 1600 }, (_, i) => (60 / BPM) * i * (1 + i * 3e-5)) };
+  const lane = (trackId: number, grid: BeatGrid): LaneInput => ({ trackId, grid, duration: 380 * BAR, cues: [], rate: 1, onEngine: true });
+  const base: TransitionParams = { preset: "custom", bars: 8, volume_curve: "linear", eq_curve: "none", filter_curve: "none", loop_beats: null, out_anchor_s: null, in_anchor_s: null, tempo_match: true };
+  const lead = (p: TransitionParams, bars: number) => swapBar(p.eq_curve, "none", bars, p.volume_curve);
+  /** Where the change falls in each track, as the planner plays the window. */
+  const change = (p: TransitionParams, w: { outStartS: number; bars: number; inStartS: number }, out: BeatGrid, inn: BeatGrid) => {
+    const plan = planTransition(lane(1, out), lane(2, inn), { ...p, out_anchor_s: w.outStartS, in_anchor_s: w.inStartS, bars: w.bars });
+    expect(plan.bars).toBe(w.bars);
+    const outS = timeAfterBars(out, plan.outStartS, lead(p, w.bars));
+    return [outS, plan.inStartS + (outS - plan.outStartS) * (plan.rateIn ?? 1)];
+  };
+
+  test("at every length, for every recipe and on uneven beats, the change is where it was in both tracks", () => {
+    for (const [out, inn] of [[straight, straight], [slowing, straight], [straight, slowing]] as const) for (const preset of RECIPES) {
+      const p = applyPreset(preset, base, BPM), first = { outStartS: timeAfterBars(out, 0, 200), bars: p.bars, inStartS: timeAfterBars(inn, 0, 80) };
+      const [outS, inS] = change(p, first, out, inn);
+      for (let bars = 1; bars <= BARS_MAX; bars++) {
+        const at = change(p, resizeWindow(p, first, bars, out, inn)!, out, inn);
+        // The planner reads the rate from the bar at the start, so on uneven beats it is a few ms off, as for a placed window.
+        expect([preset, bars, Math.abs(at[0] - outS) < 1e-6, Math.abs(at[1] - inS) < 0.02]).toEqual([preset, bars, true, true]);
+      }
+      expect(resizeWindow(p, first, first.bars, out, inn)).toEqual(first);
+      expect(resizeWindow(p, first, 200, out, inn)!.bars).toBe(BARS_MAX);
+    }
+  });
+
+  test("the finding's case: 48 to 47 bars moves both starts 8 bars later, 24 to 25 none", () => {
+    const p = applyPreset("bass_swap", base, BPM), first = { outStartS: 128 * BAR, bars: 48, inStartS: 0 };
+    const next = resizeWindow(p, first, 47, straight, straight)!;
+    expect([next.outStartS / BAR, next.inStartS / BAR, next.bars].map(x => Math.round(x * 1e6) / 1e6)).toEqual([136, 8, 47]);
+    expect(resizeWindow(p, { ...first, bars: 24 }, 25, straight, straight)).toEqual({ ...first, bars: 25 });
+  });
+
+  test("with a knob turned the swap is still the recipe's; an older type and a bass line drawn by hand keep their starts", () => {
+    const first = { outStartS: 128 * BAR, bars: 48, inStartS: 0 }, swap = applyPreset("bass_swap", base, BPM);
+    for (const filter_curve of ["hpf_half_out", "hpf_in"] as const)
+      expect(resizeWindow({ ...swap, preset: "custom", filter_curve }, first, 47, straight, straight)!.outStartS / BAR).toBeCloseTo(136, 6);
+    expect(resizeWindow({ ...swap, preset: "custom", curve_points: { eq_lo: { out: [[0, 0], [0.6, 0], [1, -1]] } } }, first, 47, straight, straight)).toBeNull();
+    for (const preset of [...Object.keys(PRESETS), ...Object.keys(HAND_PRESETS)] as (NamedPreset | HandPreset)[]) {
+      if ((RECIPES as readonly string[]).includes(preset)) continue;
+      expect([preset, resizeWindow(applyPreset(preset, base), first, 47, straight, straight)]).toEqual([preset, null]);
+    }
+  });
+
+  test("a start with no room is put at its track's beginning, never before it", () => {
+    const p = applyPreset("bass_swap", base, BPM), next = resizeWindow(p, { outStartS: 128 * BAR, bars: 48, inStartS: 0 }, 64, straight, straight)!;
+    expect(next.inStartS).toBeLessThan(0);
+    const w = snapWindow(next, { grid: straight, duration: 380 * BAR, rate: 1 }, { grid: straight, duration: 380 * BAR, rate: 1 }, "beat");
+    expect([Math.round(w.outStartS / barSeconds(straight)), w.inStartS, w.bars]).toEqual([120, 0, 64]);
   });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { eqAt, filterAt, leadBars, ringLeadBars, sampleCurves, volumeAt, type Lane } from "../src/lib/transitions/curves";
+import { swapBar } from "../src/lib/transitions/structurePlacement";
 import { EQ_CURVES, FILTER_CURVES, VOLUME_CURVES, type EqCurve, type FilterCurve, type VolumeCurve } from "../src/lib/transitions/types";
 
 const N = 101;
@@ -157,6 +158,19 @@ describe("the recipes' curves", () => {
     expect(volumeAt("enter_build", 0.99, beat)).toEqual({ out: 1, in: 0 });
     expect(eqAt("bass_out_last", 1 - 2 * beat, beat).out.lo).toBe(-1);
     for (const u of [0, 0.49, 0.5, 1]) expect(volumeAt("echo_line", u)).toEqual(volumeAt("center_cut", u));
+  });
+  test("«Έξοδος με echo» cuts on the bar line the planner counts (`swapBar`) at every length; the older echo at the middle", () => {
+    for (let bars = 1; bars <= 64; bars++) {
+      const beat = 1 / (4 * bars), cut = swapBar("none", "none", bars, "echo_line") / bars;
+      expect(cut * bars).toBe(Math.floor(bars / 2));
+      if (cut > 0) expect(volumeAt("echo_line", cut - beat / 100, beat, bars)).toEqual({ out: 1, in: 0 });
+      expect(volumeAt("echo_line", cut, beat, bars)).toEqual({ out: 0, in: 1 });
+      // An even length plays as it did, and so does the older type at any length.
+      for (let i = 0; i <= 128; i++) {
+        if (bars % 2 === 0) expect(volumeAt("echo_line", i / 128, beat, bars)).toEqual(volumeAt("center_cut", i / 128, beat, bars));
+        expect(volumeAt("echo_out", i / 128, beat, bars)).toEqual(volumeAt("center_cut", i / 128, beat, bars));
+      }
+    }
   });
   test("«Πρίμα πρώτα»: highs, then mids, then the bass inside the last beat", () => {
     const beat = 1 / 64, half = eqAt("top_first", 0.55, beat);

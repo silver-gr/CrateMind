@@ -175,7 +175,12 @@ export const structureHint = (reasons: readonly string[], anchored: boolean, int
 };
 
 /** The guidance beside the types (`presetGuide.ts`): what each says for the pair on screen, in plain words for a DJ who is learning. */
-const lead = (bars: number, end: "bass" | "drop") => (end === "drop" ? `${bars} bars ως το drop του` : `${bars} bars χωρίς μπάσο`);
+const nBars = (n: number) => (n === 1 ? "1 bar" : `${n} bars`);
+const inBars = (n: number) => (n === 1 ? "στο 1 bar" : `στα ${n} bars`);
+/** The next track's bars before its bass, from its entry cue when it has one; `outBars`: as many as they last on the outgoing track. */
+interface Intro { bars: number; outBars: number; end: "bass" | "drop"; cue: boolean }
+const has = (i: Intro, only = "") => `${i.cue ? "Από το entry cue το επόμενο" : "Το επόμενο"} έχει ${only}${nBars(i.bars)} ${i.end === "drop" ? "ως το drop του" : "χωρίς μπάσο"}${i.outBars === i.bars ? "" : ` (όσο ${i.outBars} του άλλου)`}`;
+const hasOnly = (i: Intro) => has(i, "μόνο ");
 const SIDE = { out: "αυτού που φεύγει", in: "του επόμενου", both: "των δύο" } as const;
 export const GUIDE_COPY = {
   open: "Οδηγίες", card: "Οδηγίες για αυτό το ζευγάρι", oldType: "παλιός τύπος",
@@ -192,23 +197,31 @@ export const GUIDE_COPY = {
     lines: (side: keyof typeof SIDE) => `Το beatgrid ${SIDE[side]} δεν έχει γραμμές φράσης: βρες με το αυτί πού αλλάζει το μπάσο.`,
     noBass: "Δεν βρέθηκε μπάσο στο πρώτο μισό του επόμενου: άκου πού μπαίνει πριν διαλέξεις.",
     window: "Το παράθυρο δεν χωράει εδώ, οπότε δεν μπορεί να κριθεί.",
+    cue: "Το entry ή το exit cue βγάζει τον τύπο από τη θέση του: άκου την αλλαγή πριν την κρατήσεις.",
   },
   why: {
     bassFirst: "Το επόμενο έχει μπάσο από το πρώτο bar: δεν έχει intro για να μπει κάτω από το groove.",
-    swapGood: (n: number, end: "bass" | "drop") => `Το επόμενο έχει ${lead(n, end)}: χωράει κάτω από το groove ως την αλλαγή.`,
-    swapOk: (n: number, end: "bass" | "drop") => `Το επόμενο έχει μόνο ${lead(n, end)}: η αλλαγή θα έρθει γρήγορα.`,
-    swapAvoid: (n: number) => `Το επόμενο έχει μόνο ${n} bars πριν από το μπάσο: δεν προλαβαίνει να μπει από κάτω.`,
-    journeyGood: (n: number, end: "bass" | "drop", tail: number) => `Το επόμενο έχει ${lead(n, end)} και αυτό που φεύγει ${tail} bars κλείσιμο: ακούγονται και τα δύο.`,
-    journeyOk: (n: number, end: "bass" | "drop") => `Το επόμενο έχει μόνο ${lead(n, end)}: το ταξίδι θα είναι σύντομο.`,
-    journeyShort: (n: number) => `Το επόμενο μπαίνει στο μπάσο μετά από ${n} bars: το ταξίδι θέλει τουλάχιστον 9.`,
+    cueBass: "Το entry cue του επόμενου είναι πάνω στο μπάσο: δεν μένει intro για να μπει από κάτω.",
+    farTempo: (pct: number) => `Τα tempo απέχουν ${pct}% και δεν ταιριάζουν: θα ακούγονται δύο ρυθμοί μαζί.`,
+    swapGood: (i: Intro) => `${has(i)}: χωράει κάτω από το groove ως την αλλαγή.`,
+    swapOk: (i: Intro) => `${hasOnly(i)}: η αλλαγή θα έρθει γρήγορα.`,
+    swapAvoid: (i: Intro) => `${hasOnly(i)}: δεν προλαβαίνει να μπει από κάτω.`,
+    swapClash: (keys: string, bars: number) => `Τα κλειδιά συγκρούονται (${keys}): γι' αυτό μπαίνει με ${nBars(bars)}, να μην μπλέξουν πολύ οι μελωδίες.`,
+    swapClashLong: (keys: string, bars: number, short: number) => `Τα κλειδιά συγκρούονται (${keys}): με ${bars} bars οι μελωδίες μπλέκουν πιο πολύ απ' ό,τι με ${short}.`,
+    // With a cue, or an octave apart, the opening is long enough without the outro's number.
+    journeyGood: (i: Intro, tail: number) => `${has(i)}${i.cue || i.outBars !== i.bars ? "" : ` και αυτό που φεύγει ${nBars(tail)} κλείσιμο`}: ακούγονται και τα δύο.`,
+    journeyOk: (i: Intro) => `${hasOnly(i)}: το ταξίδι θα είναι σύντομο.`,
+    journeyShort: (i: Intro) => `${hasOnly(i)}: το ταξίδι θέλει τουλάχιστον 9.`,
+    journeyClash: (keys: string) => `Τα κλειδιά συγκρούονται (${keys}) και οι μελωδίες ακούγονται μαζί: άκου το πριν το κρατήσεις.`,
     journeyBass: "Το επόμενο έχει μπάσο από το πρώτο bar: δεν έχει intro να ακουστεί.",
-    journeyTail: (tail: number) => tail > 0 ? `Αυτό που φεύγει έχει μόνο ${tail} bars κλείσιμο: δεν μένει κάτι να σβήσει.` : "Αυτό που φεύγει έχει μπάσο ως το τέλος του: δεν μένει κλείσιμο να σβήσει.",
+    journeyTail: (tail: number) => tail > 0 ? `Αυτό που φεύγει έχει μόνο ${nBars(tail)} κλείσιμο: δεν μένει κάτι να σβήσει.` : "Αυτό που φεύγει έχει μπάσο ως το τέλος του: δεν μένει κλείσιμο να σβήσει.",
     dropGood: (at: string) => `Αυτό που φεύγει έχει drop στο ${at}: στη θέση του πέφτει το επόμενο.`,
     dropAvoid: (half: string) => `Αυτό που φεύγει δεν έχει drop στο δεύτερο μισό του, μετά το ${half}.`,
-    topGood: (n: number, end: "bass" | "drop", keys: string) => `Το επόμενο έχει ${lead(n, end)} και τα κλειδιά ταιριάζουν (${keys}).`,
-    topTexture: (n: number, end: "bass" | "drop") => `Το επόμενο έχει ${lead(n, end)} και τα δύο είναι «υφή», χωρίς μελωδίες να συγκρουστούν.`,
+    topGood: (i: Intro, keys: string) => `${has(i)} και τα κλειδιά ταιριάζουν (${keys}).`,
+    // Fewer words with a cue or an octave apart: the longest sentence is the one the card was measured with (116 characters).
+    topTexture: (i: Intro) => `${has(i)} και τα δύο είναι «υφή», χωρίς μελωδίες${i.cue || i.outBars !== i.bars ? "" : " να συγκρουστούν"}.`,
     topKey: "Δεν είναι σίγουρα τα κλειδιά: άκου αν ταιριάζουν οι μελωδίες πριν το κρατήσεις.",
-    topShort: (n: number, end: "bass" | "drop") => `Το επόμενο έχει μόνο ${lead(n, end)}: πρίμα και μεσαία αλλάζουν γρήγορα.`,
+    topShort: (i: Intro) => `${hasOnly(i)}: πρίμα και μεσαία αλλάζουν γρήγορα.`,
     topBass: "Το επόμενο έχει μπάσο από το πρώτο bar: μένει κλειστό 8 bars, ως την αλλαγή.",
     topClash: (keys: string) => `Τα κλειδιά συγκρούονται (${keys}) και εδώ οι μελωδίες ακούγονται μαζί.`,
     cutGood: (bpm: number) => `Στα ${bpm} BPM ένα beat παύσης κρατάει την ορμή.`,
@@ -216,12 +229,12 @@ export const GUIDE_COPY = {
     cutAvoid: (bpm: number) => `Στα ${bpm} BPM ακούγεται απότομο: ταιριάζει από 145 BPM και πάνω.`,
     echoTempo: (pct: number) => `Τα tempo απέχουν ${pct}%: η ηχώ σκεπάζει την αλλαγή και δεν χρειάζεται ταίριασμα.`,
     echoKey: (keys: string) => `Τα κλειδιά συγκρούονται (${keys}): με την ηχώ οι μελωδίες δεν παίζουν μαζί.`,
-    echoOk: (pct: number) => `Δεν το χρειάζεσαι εδώ: ${pct > 0 ? `τα tempo απέχουν μόνο ${pct}%` : "έχουν το ίδιο tempo"}, άρα τα beats ταιριάζουν.`,
+    echoOk: (pct: number, octave: boolean) => `Δεν το χρειάζεσαι εδώ: ${octave ? `το ένα tempo είναι ${pct > 0 ? "περίπου " : ""}διπλάσιο από το άλλο` : pct > 0 ? `τα tempo απέχουν μόνο ${pct}%` : "έχουν το ίδιο tempo"}, άρα τα beats ταιριάζουν.`,
     lullGood: (at: string) => `Το επόμενο ανοίγει με drop στο ${at}, μετά από build-up (το ανέβασμα πριν από το drop).`,
     lullOk: "Κρατάει μόνο 4 bars και κάνει για κάθε ζευγάρι, αλλά το επόμενο δεν ανοίγει με build-up (ανέβασμα) και drop.",
-    fadeGood: (n: number) => `Κανένα από τα δύο δεν έχει μπάσο στα ${n} bars της αλλαγής.`,
-    fadeOk: (n: number) => `Μόνο το ένα έχει μπάσο στα ${n} bars της αλλαγής: δεν θολώνει, αλλά ακούγεται η αλλαγή στο βάρος.`,
-    fadeAvoid: (n: number) => `Έχουν μπάσο και τα δύο στα ${n} bars της αλλαγής: θα ακουστούν μαζί και θα θολώσει.`,
+    fadeGood: (n: number) => `Κανένα από τα δύο δεν έχει μπάσο ${inBars(n)} της αλλαγής.`,
+    fadeOk: (n: number) => `Μόνο το ένα έχει μπάσο ${inBars(n)} της αλλαγής: δεν θολώνει, αλλά ακούγεται η αλλαγή στο βάρος.`,
+    fadeAvoid: (n: number) => `Έχουν μπάσο και τα δύο ${inBars(n)} της αλλαγής: θα ακουστούν μαζί και θα θολώσει.`,
     afterglow: "Απλή λύση 8 bars για κάθε ζευγάρι, όταν τίποτα άλλο δεν ταιριάζει καλύτερα.",
   },
   old: "Είναι παλιός τύπος: παίζει ακριβώς όπως τον αποθήκευσες, αλλά δεν προσφέρεται πια.",
@@ -231,7 +244,7 @@ export const GUIDE_COPY = {
   place: {
     swap: (at: string, rel: string) => `Τα μπάσα αλλάζουν στο ${at}${rel}.`,
     journey: (at: string, gap: number) => gap > 0
-      ? `Το μπάσο κλείνει στο ${at} και το νέο έρχεται ${gap} bars μετά: το κενό είναι η ανάσα του.`
+      ? `Το μπάσο κλείνει στο ${at} και το νέο έρχεται ${nBars(gap)} μετά: το κενό είναι η ανάσα του.`
       : `Το μπάσο κλείνει στο ${at} και αμέσως μπαίνει το νέο.`,
     top: (at: string) => `Τα μπάσα αλλάζουν τελευταία, στο ${at}.`,
     drop: (at: string, onDrop: boolean) => `Το επόμενο πέφτει στο ${at}${onDrop ? ", στη θέση του drop αυτού που φεύγει" : ""}.`,
@@ -240,8 +253,8 @@ export const GUIDE_COPY = {
     echo: (at: string) => `Το cut γίνεται στο ${at} και η ηχώ σβήνει πάνω στο επόμενο.`,
     fade: (from: string, to: string) => `Τα δύο αλλάζουν σιγά σιγά, από το ${from} ως το ${to}.`,
     atStop: ", εκεί που σταματά το μπάσο αυτού που φεύγει",
-    beforeStop: (n: number) => `, ${n} bars πριν σταματήσει το μπάσο αυτού που φεύγει`,
-    afterStop: (n: number) => `, ${n} bars αφού σταμάτησε το μπάσο αυτού που φεύγει`,
+    beforeStop: (n: number) => `, ${nBars(n)} πριν σταματήσει το μπάσο αυτού που φεύγει`,
+    afterStop: (n: number) => `, ${nBars(n)} αφού σταμάτησε το μπάσο αυτού που φεύγει`,
   },
   listenFor: {
     bass_swap: "Ως την αλλαγή ακούς ένα μόνο μπάσο. Το νέο πρέπει να πέσει πάνω στο «1», χωρίς κενό.",
@@ -262,7 +275,7 @@ export const GUIDE_COPY = {
     cut_on_one: "το set κυλάει αργά, κάτω από 143 BPM.",
     echo_tail: "tempo και κλειδιά ταιριάζουν: κόβεις μια ροή που θα κρατούσε.",
     short_lull: "το επόμενο μπαίνει μαλακά: η παύση ακούγεται σαν κενό.",
-    fade: "παίζει μπάσο σε κάποιο από τα δύο.",
+    fade: "παίζει μπάσο και στα δύο.",
     afterglow: "δεν θέλεις να φύγει καθόλου το μπάσο.",
   },
 } as const;

@@ -121,13 +121,11 @@ export function EntryNudges({ onNudge }: { onNudge(dir: Dir, unit: Unit): void }
   );
 }
 
-/** A per-track choice, still editable when this pair has its own saved window and ignores it. */
-export function IntroLead({ bars, onChange, ownWindow = false }: {
-  bars: 16 | 32 | null; onChange(bars: 16 | 32 | null): void; ownWindow?: boolean;
-}) {
-  const tip = `${ownWindow ? "Δεν ισχύει σε αυτή τη μετάβαση: έχει δικό της παράθυρο. " : ""}Το track που μπαίνει παίζει 16 ή 32 bars από την εισαγωγή του πριν το πρώτο μπάσο. Η «Διάρκεια» γίνεται όσο η εισαγωγή. Ισχύει σε κάθε μετάβαση προς αυτό το track που δεν έχει δικό της παράθυρο.`;
+/** A per-track choice, offered only where the planner reads it: an older type without a window of its own. */
+export function IntroLead({ bars, onChange }: { bars: 16 | 32 | null; onChange(bars: 16 | 32 | null): void }) {
+  const tip = "Το track που μπαίνει παίζει 16 ή 32 bars από το intro του πριν το μπάσο, και η «Διάρκεια» προσαρμόζεται. Ισχύει μόνο σε παλιές μεταβάσεις προς αυτό το track που δεν έχουν δικό τους παράθυρο. Το «Αυτόματο» και οι τύποι που διαλέγεις εδώ βρίσκουν μόνοι τους τη θέση τους.";
   return (
-    <div className={cn("flex w-max items-center gap-1.5 rounded-[8px] bg-cm-bg-2 pl-2 pr-0.5 whitespace-nowrap", ownWindow && "opacity-50")}>
+    <div className="flex w-max items-center gap-1.5 rounded-[8px] bg-cm-bg-2 pl-2 pr-0.5 whitespace-nowrap">
       <span aria-hidden="true" className={LEGEND}>Εισαγωγή</span>
       <Select value={bars == null ? "0" : String(bars)} onValueChange={value => onChange(value === "16" ? 16 : value === "32" ? 32 : null)}>
         <Tip text={tip}>

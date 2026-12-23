@@ -1,7 +1,12 @@
 // The transition editor's state (pure): the row as loaded or saved, the clean baseline, the draft being edited, and
 // Auto's resolved parameters when the row is an Auto row. <TransitionEditorDialog/> drives it with `useReducer`.
+import { barSeconds, timeAfterBars, type BeatGrid } from "../beatGrid";
 import { lineError, normalisePoints, samePoints } from "./curvePoints";
-import { applyPreset, presetFor } from "./presets";
+import type { WindowState } from "./dualWaveform";
+import { tempoMatchRate } from "./planner";
+import { applyPreset, presetFor, recipeMotion } from "./presets";
+import { recipeOf } from "./recipePlacement";
+import { swapBar } from "./structurePlacement";
 import { BARS_MAX, BARS_MIN, LOOP_BEATS, type CurveLine, type CurvePointKey, type LoopBeats, type Preset, type SetTransition, type TransitionParams } from "./types";
 
 export interface EditorState {
@@ -9,7 +14,8 @@ export interface EditorState {
   /** The baseline the draft is compared with: the row's parameters plus anchors filled in at open. */
   clean: TransitionParams;
   draft: TransitionParams;
-  /** What «Αυτόματο» means for this pair (the resolver's choice); null when the row is not an Auto row. */
+  /** What «Αυτόματο» means for this pair (the resolver's choice, at the length the planner fitted once its window is
+   *  frozen); null when the row is not an Auto row. */
   auto: TransitionParams | null;
 }
 
@@ -53,9 +59,8 @@ function fitLoop(p: TransitionParams): TransitionParams {
   return { ...p, loop_beats: (fits[fits.length - 1] ?? null) as LoopBeats | null };
 }
 const withDraft = (s: EditorState, draft: TransitionParams): EditorState => (same(draft, s.draft) ? s : { ...s, draft });
-/** Under Auto only the anchors are the user's: the server re-resolves bars, curves, loop and tempo match on every read.
- *  A length or tempo-match edit therefore leaves Auto for the preset its curves match (the resolver's choice;
- *  «Προσαρμογή» if they match none), so the save keeps it. */
+/** Under Auto only the anchors are the user's. A length or tempo-match edit leaves Auto for the preset its curves match
+ *  (the resolver's choice; «Προσαρμογή» if they match none). */
 const leaveAuto = (s: EditorState, next: TransitionParams): TransitionParams =>
   s.draft.preset === "auto" && (next.bars !== s.draft.bars || next.tempo_match !== s.draft.tempo_match)
     ? { ...next, preset: presetFor(next) }
@@ -115,9 +120,31 @@ export function editorReducer(s: EditorState, a: EditorAction): EditorState {
       const fill = (p: TransitionParams): TransitionParams =>
         fitLoop({ ...p, out_anchor_s: p.out_anchor_s ?? a.outStartS, in_anchor_s: p.in_anchor_s ?? a.inStartS, bars: a.bars ?? p.bars });
       // Another type's window is not the baseline's: that one stays without anchors and finds its own again.
-      return { ...s, clean: s.clean.preset === s.draft.preset ? fill(s.clean) : s.clean, draft: fill(s.draft) };
+      const draft = fill(s.draft);
+      // The fitted length is Auto's own, not an edit: the window can then move and still be saved as «Αυτόματο».
+      const auto = s.auto && s.draft.preset === "auto" ? { ...s.auto, bars: draft.bars } : s.auto;
+      return { ...s, clean: s.clean.preset === s.draft.preset ? fill(s.clean) : s.clean, draft, auto };
     }
   }
+}
+
+/**
+ * The window `first` at `bars` bars, for a draft that moves as a recipe does: its bars before the change go by whole phrases
+ * (48 bars: 32, 47 bars: 24), so both starts move with them and the change keeps its line in both tracks. Null for the older
+ * types, which keep their starts, and for a bass line drawn by hand, which stretches with the window. It can pass a track's
+ * end: `snapWindow` brings that side back, and the next bass still comes in on the change, or is held until it.
+ */
+export function resizeWindow(p: TransitionParams, first: WindowState, bars: number, outGrid: BeatGrid, inGrid: BeatGrid): WindowState | null {
+  if (!recipeMotion(p) || p.curve_points?.eq_lo) return null;
+  const lead = (n: number) => swapBar(p.eq_curve, "none", n, p.volume_curve), next = { ...first, bars: clampBars(bars) };
+  if (lead(next.bars) === lead(first.bars)) return next;
+  const rateAt = (outS: number, inS: number) => (p.tempo_match ? tempoMatchRate(240 / barSeconds(outGrid, outS), 1, 240 / barSeconds(inGrid, inS)) : null) ?? 1;
+  const lineS = timeAfterBars(outGrid, first.outStartS, lead(first.bars));
+  const heardS = first.inStartS + (lineS - first.outStartS) * rateAt(first.outStartS, first.inStartS);
+  next.outStartS = timeAfterBars(outGrid, lineS, -lead(next.bars));
+  // The planner reads the rate at the start itself: settle on that one, as `recipeWindow` does.
+  for (let i = 0; i < 3; i++) next.inStartS = heardS - (lineS - next.outStartS) * rateAt(next.outStartS, next.inStartS);
+  return next;
 }
 
 // ---- undo and redo --------------------------------------------------------------------------------------------
@@ -129,6 +156,9 @@ export interface EditorHistory {
   future: TransitionParams[];
   /** The last edit, to fold a run of the same kind (a scrubbed length, held arrow keys) into one step. */
   last: { type: EditorAction["type"]; at: number; foldKey?: string } | null;
+  /** The window before the length edits in a row that led here. `resizeWindow` counts each from it, so a length tried and
+   *  taken back is the same window, also where a track had no room for one in between. */
+  lengthFrom: WindowState | null;
 }
 /** `at` is the event's time in ms (from the caller: the reducer stays pure). */
 export type HistoryAction = ((EditorAction | { type: "undo" } | { type: "redo" }) & { at?: number });
@@ -136,7 +166,7 @@ export const HISTORY_MAX = 50;
 export const HISTORY_FOLD_MS = 500;
 const EDITS: ReadonlySet<EditorAction["type"]> = new Set(["preset", "params", "bars", "window", "tempoMatch", "curvePoints"]);
 
-export const initHistory = (row: SetTransition): EditorHistory => ({ state: initEditor(row), past: [], future: [], last: null });
+export const initHistory = (row: SetTransition): EditorHistory => ({ state: initEditor(row), past: [], future: [], last: null, lengthFrom: null });
 export const canUndo = (h: EditorHistory) => h.past.length > 0;
 export const canRedo = (h: EditorHistory) => h.future.length > 0;
 
@@ -144,24 +174,24 @@ export function historyReducer(h: EditorHistory, a: HistoryAction): EditorHistor
   if (a.type === "undo") {
     const draft = h.past[h.past.length - 1];
     if (!draft) return h;
-    return { state: { ...h.state, draft }, past: h.past.slice(0, -1), future: [h.state.draft, ...h.future], last: null };
+    return { state: { ...h.state, draft }, past: h.past.slice(0, -1), future: [h.state.draft, ...h.future], last: null, lengthFrom: null };
   }
   if (a.type === "redo") {
     const [draft, ...future] = h.future;
     if (!draft) return h;
-    return { state: { ...h.state, draft }, past: [...h.past, h.state.draft], future, last: null };
+    return { state: { ...h.state, draft }, past: [...h.past, h.state.draft], future, last: null, lengthFrom: null };
   }
   const state = editorReducer(h.state, a);
   if (state === h.state) return h;
   // Another row, or the server's Auto row: nothing before it can be gone back to.
-  if (a.type === "reset") return { state, past: [], future: [], last: null };
+  if (a.type === "reset") return { state, past: [], future: [], last: null, lengthFrom: null };
   if (a.type === "load") {
     // The dialog reloads a clean row whenever its prop changes, and that happens right after a save, when the list
     // re-reads the pair. That echo of our own save keeps the steps; another pair or other values start over.
     const r = h.state.row;
     const echo = a.row.set_id === r.set_id && a.row.from_track_id === r.from_track_id && a.row.to_track_id === r.to_track_id
       && same(paramsOf(a.row), h.state.draft);
-    return echo ? { ...h, state, last: null } : { state, past: [], future: [], last: null };
+    return echo ? { ...h, state, last: null } : { state, past: [], future: [], last: null, lengthFrom: null };
   }
   if (a.type === "saved") return { ...h, state, last: null };
   if (a.type === "setAnchors") {
@@ -170,7 +200,8 @@ export function historyReducer(h: EditorHistory, a: HistoryAction): EditorHistor
     return { ...h, state, past: h.past.map(fill), future: h.future.map(fill) };
   }
   if (!EDITS.has(a.type)) return { ...h, state };
-  const at = a.at ?? 0;
+  const at = a.at ?? 0, was = h.state.draft;
+  const before = was.out_anchor_s == null || was.in_anchor_s == null ? null : { outStartS: was.out_anchor_s, bars: was.bars, inStartS: was.in_anchor_s };
   const foldKey = a.type === "curvePoints" ? a.foldKey : undefined;
   const folded = h.last != null && h.last.type === a.type && at - h.last.at < HISTORY_FOLD_MS && h.past.length > 0
     && (a.type !== "curvePoints" || (foldKey !== undefined && foldKey === h.last.foldKey));
@@ -179,14 +210,23 @@ export function historyReducer(h: EditorHistory, a: HistoryAction): EditorHistor
     past: folded ? h.past : [...h.past, h.state.draft].slice(-HISTORY_MAX),
     future: [],
     last: { type: a.type, at, ...(foldKey !== undefined && { foldKey }) },
+    lengthFrom: a.type === "window" && state.draft.bars !== was.bars ? h.lengthFrom ?? before : null,
   };
+}
+
+/** Whether the draft stands on a recipe's place, which a simple type does not keep: the last named type says so, since
+ *  «Προσαρμογή» and «Χωρίς μετάβαση» keep the window they found. A row opened as one of them has only its curves to tell. */
+export function onRecipePlace(h: EditorHistory): boolean {
+  const drafts = [h.state.draft, ...[...h.past].reverse()].filter(d => d.preset !== "none");
+  const named = drafts.find(d => d.preset !== "custom");
+  return named ? recipeOf(named) != null : !drafts.length || recipeMotion(drafts[0]);
 }
 
 /** Freeze the window on screen for the request even when the edit only touched curves or tempo. */
 export function savePayload(s: EditorState, window?: { outStartS: number; inStartS: number; bars: number }):
   TransitionParams & { from_track_id: number; to_track_id: number } {
-  const draft = window ? editorReducer(s, { type: "setAnchors", ...window }).draft : s.draft;
-  const preset = draft.preset === "auto" && draft.bars !== s.auto?.bars ? presetFor(draft) : draft.preset;
+  const { draft, auto } = window ? editorReducer(s, { type: "setAnchors", ...window }) : s;
+  const preset = draft.preset === "auto" && draft.bars !== auto?.bars ? presetFor(draft) : draft.preset;
   const curve_points = normalisePoints(draft.curve_points);
   return { ...baseParamsOf(draft), ...(curve_points && { curve_points }), preset, from_track_id: s.row.from_track_id, to_track_id: s.row.to_track_id };
 }

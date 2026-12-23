@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { HAND_PRESETS, HAND_RECIPES, PRESETS, applyPreset, presetFor, swapBars } from "../src/lib/transitions/presets";
+import { HAND_PRESETS, HAND_RECIPES, PRESETS, applyPreset, presetFor, recipeMotion, swapBars } from "../src/lib/transitions/presets";
 import { RECIPES, isRecipe, pairKey, type Preset, type TransitionParams } from "../src/lib/transitions/types";
 import { readFileSync } from "node:fs";
 import { isMixable } from "../src/lib/transitions/mixable";
@@ -38,6 +38,14 @@ describe("presets", () => {
     expect(applyPreset("journey", base, 138).bars).toBe(32);
     expect([118, 125, 142.9, 143, 172.9, 173, 190, null, undefined, 0].map(swapBars)).toEqual([16, 48, 48, 24, 24, 16, 16, 24, 24, 24]);
     for (const p of [...NAMED, ...Object.keys(HAND_PRESETS)] as Preset[]) expect(isRecipe(p)).toBe(false);
+  });
+
+  test("a recipe's motion is known by its curves, so «Προσαρμογή» made from one still has it; no older type does", () => {
+    for (const p of RECIPES) {
+      expect([p, recipeMotion(applyPreset(p, base))]).toEqual([p, true]);
+      expect(recipeMotion({ ...applyPreset(p, base), filter_curve: "hpf_in" })).toBe(true);
+    }
+    for (const p of [...NAMED, ...Object.keys(HAND_PRESETS)] as Preset[]) expect([p, recipeMotion(applyPreset(p, base))]).toEqual([p, false]);
   });
 
   test("every type differs in curves + loop, so the round trip is unambiguous", () => {

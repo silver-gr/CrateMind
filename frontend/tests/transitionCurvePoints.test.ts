@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { lineError, normalisePoints, pointsAt, pointsError, POINTS_MAX, samePoints } from "../src/lib/transitions/curvePoints";
-import { eqAt, filterAt, sampleCurves, seedLine, volumeAt, type Lane } from "../src/lib/transitions/curves";
+import { addOnLine, halfBarUs } from "../src/lib/transitions/curveEdit";
+import { eqAt, filterAt, leadBars, sampleCurves, seedLine, volumeAt, type Lane } from "../src/lib/transitions/curves";
+import type { BeatGrid } from "../src/lib/beatGrid";
 import { transitionFlags, type FlagLane } from "../src/lib/transitions/flags";
 import { planTransition, type LaneInput } from "../src/lib/transitions/planner";
 import {
@@ -187,10 +189,29 @@ test("a recipe's seeds follow its swap at every length: «carry» within 2% of i
   for (const side of SIDES) for (let bars = 1; bars <= BARS_MAX; bars++) {
     const beat = 1 / (4 * bars), seed = (key: CurvePointKey, p: Partial<TransitionParams>) => seedLine(key, side, { ...params, ...p }, beat, halfBars(bars), bars);
     if (bars >= 4) checkSeed("volume", side, seed("volume", { volume_curve: "carry" }), u => volumeAt("carry", u, beat, bars)[side], bars < 8 ? 0.0705 : 0.02);
+    checkSeed("volume", side, seed("volume", { volume_curve: "echo_line" }), u => volumeAt("echo_line", u, beat, bars)[side], 1e-6);
     checkSeed("volume", side, seed("volume", { volume_curve: "ring" }), u => volumeAt("ring", u, beat, bars)[side], 1e-6);
     checkSeed("eq_lo", side, seed("eq_lo", { eq_curve: "bass_swap_beat" }), u => eqAt("bass_swap_beat", u, beat, bars)[side].lo, 1e-6);
     checkSeed("eq_lo", side, seed("eq_lo", { eq_curve: "bass_swap_ring" }), u => eqAt("bass_swap_ring", u, beat, bars)[side].lo, 1e-6);
     checkSeed("filter", side, seed("filter", { filter_curve: "lpf_tail" }), u => filterAt("lpf_tail", u, beat, bars)[side], 1e-6);
+  }
+});
+
+test("one point on the swap, on the real half-bar lines: a drag there bends the line and a press beside it adds no twin", () => {
+  const changing: BeatGrid = { kind: "list", downIndex: 0, estimated: false, overridden: false, times: Array.from({ length: 400 }, (_, i) => i * 0.4 + Math.max(0, i - 90) * 0.004) };
+  for (const [name, on, start] of [["150 BPM", { ...grid, period: 0.4 }, 64], ["a tempo change", changing, 0]] as const) for (let bars = 2; bars <= BARS_MAX; bars++) {
+    const us = halfBarUs(on, start, bars), beat = 1 / (4 * bars), swap = leadBars(bars) / bars;
+    const line = seedLine("volume", "out", { ...params, volume_curve: "carry" }, beat, us, bars);
+    expect(lineError(line, "volume", "out")).toBeNull();
+    // Between the last full-volume point and the next one there is at least most of a bar.
+    const full = line.filter(([u, v]) => u > 0 && v > 0.9999);
+    expect([name, bars, full.length]).toEqual([name, bars, 1]);
+    expect(Math.abs(full[0][0] - swap)).toBeLessThan(1e-6);
+    if (name !== "150 BPM") continue;
+    // The half-bar line of the swap is taken by that point, so a press just after it goes to the next free line.
+    expect(us).toContain(full[0][0]);
+    const pressed = addOnLine(line, swap + 0.1 / bars, us);
+    if (pressed) expect(pressed.line[pressed.index][0] - swap).toBeGreaterThan(0.4 / bars);
   }
 });
 

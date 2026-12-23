@@ -4,8 +4,8 @@ import { expect, test } from "bun:test";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import type { Lane } from "../src/lib/transitions/curves";
 import { planTransition, resolveAnchors, type LaneInput, type TransitionPlan } from "../src/lib/transitions/planner";
-import { PRESETS } from "../src/lib/transitions/presets";
-import type { NamedPreset, TransitionParams } from "../src/lib/transitions/types";
+import { HAND_RECIPES, PRESETS } from "../src/lib/transitions/presets";
+import type { NamedPreset, Recipe, TransitionParams } from "../src/lib/transitions/types";
 import type { TrackCue } from "../src/lib/types";
 
 const straight = (bpm = 120, anchor = 0, estimated = false): BeatGrid => ({ kind: "straight", anchor, period: 60 / bpm, estimated, overridden: false });
@@ -16,13 +16,15 @@ const list = (): BeatGrid => ({
 });
 const cue = (kind: TrackCue["kind"], s: number) => ({ id: Math.round(s * 1000), track_id: 1, kind, position_ms: s * 1000, label: null, created_at: "", updated_at: "" }) as TrackCue;
 const lane = (o: Partial<LaneInput> = {}): LaneInput => ({ trackId: 1, grid: straight(), duration: 240, cues: [], rate: 1, onEngine: true, ...o });
-const params = (preset: NamedPreset, o: Partial<TransitionParams> = {}): TransitionParams => ({
-  ...PRESETS[preset], preset, out_anchor_s: null, in_anchor_s: null, tempo_match: true, ...o,
+/** The mirrored table and the four recipes only a DJ picks, which play from saved rows too. The older hand presets: transitionLegacyPlans. */
+const SPECS = { ...PRESETS, ...HAND_RECIPES } as Record<NamedPreset | Recipe, typeof PRESETS[NamedPreset]>;
+const params = (preset: NamedPreset | Recipe, o: Partial<TransitionParams> = {}): TransitionParams => ({
+  ...SPECS[preset], preset, out_anchor_s: null, in_anchor_s: null, tempo_match: true, ...o,
 });
 
 export interface GoldenCase { name: string; out: LaneInput; inn: LaneInput; params: TransitionParams; saved?: boolean }
 
-const NAMED = Object.keys(PRESETS) as NamedPreset[];
+const NAMED = Object.keys(SPECS) as (NamedPreset | Recipe)[];
 export const GOLDEN_CASES: GoldenCase[] = [
   ...NAMED.flatMap((preset): GoldenCase[] => [
     { name: `${preset} · straight`, out: lane(), inn: lane({ grid: straight(124, 0.31) }), params: params(preset) },

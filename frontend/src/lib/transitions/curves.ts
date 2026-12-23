@@ -1,6 +1,6 @@
 // Transition automation curves (plan Appendix B), sampled for `AudioParam.setValueCurveAtTime`.
 // u ∈ [0,1] across the window; volume is amplitude 0..1, EQ/filter are mixer knob values −1..1 (eqDb / filterParams).
-import { ECHO_CUT_U } from "./echoOut";
+import { ECHO_CUT_U, echoLineCutU } from "./echoOut";
 import { lockedEnd, pointsAt } from "./curvePoints";
 import type { CurveLine, CurvePoint, CurvePointKey, CurveShape, EqCurve, FilterCurve, TransitionParams, VolumeCurve } from "./types";
 
@@ -52,7 +52,7 @@ export function volumeAt(c: VolumeCurve, u: number, beatFraction = 1 / 64, bars 
     case "fade_cut": return { out: u < 1 ? 1 : 0, in: Math.min(1, 2 * u) };
     case "center_cut":
     case "echo_line":
-    case "echo_out": return u < ECHO_CUT_U ? { out: 1, in: 0 } : { out: 0, in: 1 }; // the echo itself is the plan's `echo`
+    case "echo_out": return u < (c === "echo_line" ? echoLineCutU(bars) : ECHO_CUT_U) ? { out: 1, in: 0 } : { out: 0, in: 1 }; // the echo itself is the plan's `echo`
     case "fade_fast": return { out: u < 0.75 ? 1 : 1 - (u - 0.75) / 0.25, in: u };
     // The outgoing deck falls over the second half to the lull level, holds it through the lull and stops at the end,
     // where the incoming deck (silent until then) comes in at full weight.
@@ -158,11 +158,12 @@ const EQ_BREAKS: Partial<Record<EqCurve, readonly Breakpoint[]>> = {
 function recipeBreaks(key: CurvePointKey, side: Side, p: CurveParams, beatFraction: number, halfBars: readonly number[], bars: number): readonly Breakpoint[] | null {
   const s = swapU(bars), r = swapU(bars, ringLeadBars);
   if (key === "volume") switch (p.volume_curve) {
-    case "carry": return side === "in" ? [0.75 * s] : s === 1 ? [step(1)] : [s, ...halfBars.filter((u, i) => u > s + 1e-9 && u < 1 && i % 2 === 0)];
+    // The bar lines after the swap's own, counted and not compared: the swap is there already, and `halfBarUs` rounds.
+    case "carry": return side === "in" ? [0.75 * s] : s === 1 ? [step(1)] : [s, ...halfBars.filter((u, i) => i > 2 * leadBars(bars) && i % 2 === 0 && u > s && u < 1)];
     case "ring": return side === "in" ? [r] : [r < 1 ? r + 0.6 * (1 - r) : step(1)];
     case "enter_end": return side === "in" ? [step(1)] : [step(1 - beatFraction)];
     case "enter_build": return [step(1)];
-    case "echo_line": return CUT[side]!;
+    case "echo_line": return [step(echoLineCutU(bars))];
   }
   if (key === "eq_lo") switch (p.eq_curve) {
     case "bass_swap_beat": return [s - beatFraction, s];
@@ -192,8 +193,10 @@ export function seedLine(key: CurvePointKey, side: Side, p: CurveParams, beatFra
   const end = lockedEnd(key, side) ?? at(1);
   const points: CurvePoint[] = [[0, at(0)]];
   for (const breakpoint of breaks) {
-    const u = typeof breakpoint === "number" ? breakpoint : breakpoint.stepAt;
-    const v = u === 1 ? end : at(u);
+    const exact = typeof breakpoint === "number" ? breakpoint : breakpoint.stepAt;
+    const v = exact === 1 ? end : at(exact);
+    // On a half-bar line the point takes that line's own rounded number, or a press beside it would add a second one there.
+    const u = halfBars.find(h => Math.abs(h - exact) < 1e-6) ?? exact;
     if (typeof breakpoint !== "number") {
       // Each named step is flat on the segment immediately before the cut.
       const before = points[points.length - 1][1];

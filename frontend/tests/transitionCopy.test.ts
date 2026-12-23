@@ -144,13 +144,23 @@ describe("transition copy", () => {
     const made = (table: Record<string, string | ((...args: never[]) => string)>, args: unknown[]) =>
       Object.values(table).map(text => (typeof text === "string" ? text : (text as (...a: unknown[]) => string)(...args)));
     const parts = made(Object.fromEntries(Object.entries(place).filter(([key]) => key.endsWith("Stop"))), [8]);
-    const sentences = [...Object.values(listenFor), ...Object.values(avoidWhen), ...made(why, [12, "drop", 24]), ...made(unknown, ["both"]),
+    // One stand-in for every first argument: an intro, and printed where a sentence takes the keys or a number.
+    const intro = { bars: 12, outBars: 6, end: "drop", cue: true, toString: () => "12" };
+    const sentences = [...Object.values(listenFor), ...Object.values(avoidWhen), ...made(why, [intro, 24, 8]), ...made(unknown, ["both"]),
       ...made(Object.fromEntries(Object.entries(place).filter(([key]) => !key.endsWith("Stop"))), ["5:06", ""])];
     for (const text of [...plain, ...parts, ...sentences]) {
       expect(stray(text)).toEqual([]);
       expect(text).toMatch(GREEK);
     }
     for (const text of sentences) expect(text).toMatch(/[.;]$/);
+  });
+
+  test("a count of 1 is «1 bar»", () => {
+    const { why, place } = GUIDE_COPY;
+    expect(why.journeyTail(1)).toBe("Αυτό που φεύγει έχει μόνο 1 bar κλείσιμο: δεν μένει κάτι να σβήσει.");
+    expect([why.fadeGood(1), why.fadeOk(1), why.fadeAvoid(1)].map(text => text.match(/στ\S+ \d+ bars? της αλλαγής/)?.[0])).toEqual(Array(3).fill("στο 1 bar της αλλαγής"));
+    expect(why.fadeGood(4)).toContain("στα 4 bars της αλλαγής");
+    expect([place.beforeStop(1), place.afterStop(1), place.journey("5:06", 1)].join()).not.toContain("1 bars");
   });
 
   test("the right-click menu on a curve names its entries in Greek", () => {

@@ -87,7 +87,10 @@ export function recipeWindow(out: LaneInput, inn: LaneInput, recipe: Recipe, ask
 
   function bassSwap(asked: number): RecipeWindow | null {
     const upTo = (lengths: number[]) => lengths.filter(bars => bars <= asked);
-    if (intro < INTRO_MIN - EPS) return first(onBoth(upTo([Math.min(asked, 24), 16, 8, 4])), Math.min(asked, 4), (line, bars) => place(line, bars, leadBars(bars), 0));
+    // Bass from the start, held by the EQ until the swap: the window starts on it when the swap then falls on the next track's own
+    // 8-bar count, and with a lead under one phrase that much further in, so that it still does.
+    if (intro < INTRO_MIN - EPS) return first(onBoth(upTo([Math.min(asked, 24), 16, 8, 4])), Math.min(asked, 4),
+      (line, bars) => (leadBars(bars) < phrase - 0.5 ? silent(line, bars, leadBars(bars)) : place(line, bars, leadBars(bars), 0)));
     return first([...onBoth(upTo([asked, 48, 32, 24, 16])), ...upTo([8, 4]).map((bars): [number, number] => [bars, 0])], Math.min(asked, 4),
       (line, bars) => (leadBars(bars) <= intro + EPS ? place(line, bars, leadBars(bars)) : null));
   }
@@ -100,6 +103,8 @@ export function recipeWindow(out: LaneInput, inn: LaneInput, recipe: Recipe, ask
         for (let lead = Math.floor(left - breath + EPS); lead >= 1 && left - breath - lead < PHRASE; lead--) {
           const bars = lead + tail, skip = left - breath - lead;
           if (bars > BARS_MAX || ringLeadBars(bars) !== lead) continue;
+          // The outro has to be heard: a file's silent end is none. A bar's grace, since the last hit dies away inside its bar.
+          if (timeAfterBars(outGrid!, exit != null ? timeAfterBars(outGrid!, exit, lead) : line, tail - 1) > soundEndS + EPS) continue;
           // Costs are at least a bar apart, so the fractions only settle ties: less skipped, then the longer tail, then the shorter breath.
           const cost = skip + breathCost + tailCost + (lead < 4 ? 2 : 0) + skip / 1e2 - tail / 1e4 + breath / 1e7;
           const window = cost < least - 1e-9 ? place(line, bars, lead, lead + breath) : null;
@@ -118,7 +123,7 @@ export function recipeWindow(out: LaneInput, inn: LaneInput, recipe: Recipe, ask
     return first(onBoth(inside), 4, (line, bars) => place(line, bars, bars));
   }
 
-  /** The incoming track is silent up to the swap, so a bass with no room before it moves on by whole phrases of its own. */
+  /** The incoming track, or its bass, is not heard before the swap: a bass with no room before it moves on by whole phrases of its own. */
   function silent(line: number, bars: number, lead: number): RecipeWindow | null {
     for (let atS = bass!; atS < inn.duration; atS = timeAfterBars(inGrid!, atS, PHRASE)) {
       const window = place(line, bars, lead, lead, atS);

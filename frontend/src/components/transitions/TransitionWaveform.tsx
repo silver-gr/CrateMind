@@ -25,7 +25,7 @@ import { phraseBars } from "../../lib/transitions/structurePlacement";
 import { BARS_MAX, FAMILY_KEY, type CurveLine, type CurvePointKey, type LoopBeats } from "../../lib/transitions/types";
 import {
   applyWheel, audioToSource, audioToX, curveLevel, curvePolyline, DRAG_THRESHOLD_PX, GRID_BAR_EVERY, gridDensity, hitTestWindow, LABEL_ROW, LANE_GAP,
-  laneBeats, laneColumns, markLabelPlacement, NARROW_WINDOW_PX, nudgeInLane, nudgeInLaneBar, playheadXs, rubberband, snapWindow, sourceToAudio,
+  laneBeats, laneColumns, markLabelPlacement, NARROW_WINDOW_PX, nudgeInLane, nudgeInLaneBar, playheadXs, rubberband, snapToBeat, snapWindow, sourceToAudio,
   STAGE_BORDER, stageHeight, stepBars, stepBeat, viewGeometry, WAVEFORM_COPY, wheelGate, windowAudioS, windowDescription, xToAudio,
   type AudioBeat, type LaneMap, type LaneSpec, type TransitionView, type ViewGeometry, type WheelAction, type WheelGesture, type WindowHit, type WindowState,
 } from "../../lib/transitions/dualWaveform";
@@ -64,6 +64,9 @@ export interface TransitionWaveformProps {
   onSeek?(outS: number): void;
   /** The length a drag of the window's edge would give, while it runs; null once it ends. */
   onLiveBars?(bars: number | null): void;
+  /** The window at another length when its type keeps the change on its line (a recipe); null or absent: a length moves the
+   *  end, and the window's start edge moves the start. */
+  resize?(bars: number): WindowState | null;
   /** Controls drawn over the stage at fixed places: siblings of the lanes, never inside them (the lanes capture the
    *  pointer on press and read the arrow keys). */
   slots?: StageSlots;
@@ -1004,13 +1007,14 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       const atS = audioToSource(outMap, xToAudio(g, x));
       const bar = barSeconds(P.out.grid, o.outStartS);
       if (d.mode === "end") {
-        const bars = Math.round((atS - o.outStartS) / bar);
-        pending.current = snapWindow({ ...o, bars: Math.max(1, bars) }, bounds.out, bounds.in, "beat");
+        const bars = Math.max(1, Math.round((atS - o.outStartS) / bar));
+        pending.current = snapWindow(P.resize?.(bars) ?? { ...o, bars }, bounds.out, bounds.in, "beat");
       } else {
-        // The start edge moves in whole bars and keeps the end where it is (snapWindow keeps it inside the track).
+        // The start edge moves in whole bars and keeps the end where it is (snapWindow keeps it inside the track). On a recipe
+        // either edge sets the length and the change keeps its line, so the next track's bass does not slide off it.
         const end = timeAfterBars(P.out.grid, o.outStartS, o.bars);
         const bars = Math.max(1, Math.min(BARS_MAX, Math.round((end - atS) / bar)));
-        pending.current = snapWindow({ ...o, outStartS: timeAfterBars(P.out.grid, end, -bars), bars }, bounds.out, bounds.in, "beat");
+        pending.current = snapWindow(P.resize?.(bars) ?? { ...o, outStartS: timeAfterBars(P.out.grid, end, -bars), bars }, bounds.out, bounds.in, "beat");
       }
       const nowBars = pending.current.bars;
       if (nowBars !== (liveBars.current ?? o.bars)) { liveBars.current = nowBars; P.onLiveBars?.(nowBars); }
@@ -1050,7 +1054,8 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
     const cur = pending.current ?? d.origin;
     const bounds = [{ grid: P.out.grid, duration: P.out.duration, rate: P.out.rate }, { grid: P.in.grid, duration: P.in.duration, rate: P.in.rate }] as const;
     if (d.mode === "body") settle(snapWindow(cur, bounds[0], bounds[1], "bar"));
-    else if (d.mode === "in") settle(snapWindow(cur, bounds[0], bounds[1], "beat"));
+    // The entry the pointer let go of is no beat yet, and `snapWindow` keeps the one it is given.
+    else if (d.mode === "in") settle(snapWindow({ ...cur, inStartS: snapToBeat(P.in.grid, cur.inStartS, "nearest") }, bounds[0], bounds[1], "beat"));
     else commit(cur);
   }
 
@@ -1130,7 +1135,8 @@ export function TransitionWaveform(props: TransitionWaveformProps) {
       else if (e.shiftKey) next = { ...ws, outStartS: timeAfterBars(P.out.grid, ws.outStartS, dir) };
       else next = { ...ws, outStartS: stepBeat(P.out.grid, ws.outStartS, dir) };
     } else if ((e.key === "[" || e.key === "]") && !e.metaKey && !e.ctrlKey) {
-      next = { ...ws, bars: stepBars(ws.bars, e.key === "]" ? 1 : -1) };
+      const bars = stepBars(ws.bars, e.key === "]" ? 1 : -1);
+      next = P.resize?.(bars) ?? { ...ws, bars };
     }
     if (!next) return;
     e.preventDefault();

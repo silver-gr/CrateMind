@@ -3,7 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { timeAfterBars, type BeatGrid } from "../src/lib/beatGrid";
 import { leadBars, type Lane } from "../src/lib/transitions/curves";
 import { planTransition, resolveAnchors, type LaneInput } from "../src/lib/transitions/planner";
-import { applyPreset } from "../src/lib/transitions/presets";
+import { transitionFlags, type FlagLane } from "../src/lib/transitions/flags";
+import { applyPreset, HAND_PRESETS } from "../src/lib/transitions/presets";
 import { recipeWindow } from "../src/lib/transitions/recipePlacement";
 import { bassEntryS, bassStopS, phraseBars, structureLine } from "../src/lib/transitions/structurePlacement";
 import type { Recipe, TransitionParams } from "../src/lib/transitions/types";
@@ -91,6 +92,32 @@ describe("bass_swap: intros against file tails, 48 bars asked", () => {
   });
 });
 
+describe("bass_swap from a next track with bass from its start, asked 8 or 4 bars (keys that clash or are unknown)", () => {
+  /** The swap in the next track's own bars, counted from its bass, and what the editor's own flags say. */
+  const swapAt = (out: LaneInput, inn: LaneInput, bars: number, inBpm = 120) => {
+    const p = of("bass_swap", { bars }), plan = planTransition(out, inn, p), k = resolveAnchors(out, inn, p).swapBar!;
+    const swapS = plan.inStartS + ((timeAfterBars(out.grid!, plan.outStartS, k) - plan.outStartS) / out.rate) * (plan.rateIn ?? 1);
+    const flags = transitionFlags(out as FlagLane, inn as FlagLane, {}, {}, p, { outStartS: plan.outStartS, inStartS: plan.inStartS, bars: plan.bars, rateIn: plan.rateIn });
+    return { bars: plan.bars, startBar: Math.round((plan.inStartS / barOf(inBpm)) * 1e6) / 1e6, swapBar: Math.round((swapS / barOf(inBpm)) * 1e6) / 1e6, offPhrase: flags.offPhrase, eq: plan.curves!.in.eqLo[Math.floor(((k - 0.5) / plan.bars) * (plan.curves!.n - 1))] };
+  };
+  test("the swap falls on its own 8-bar phrase, so «Αυτόματο» never flags its own window; the bass is held until then", () => {
+    for (const [asked, startBar] of [[8, 4], [4, 6]]) {
+      expect(checked(leaving(16), entering(0), of("bass_swap", { bars: asked })).line).toBe(STOP);
+      expect(swapAt(leaving(16), entering(0), asked)).toEqual({ bars: asked, startBar, swapBar: 8, offPhrase: false, eq: -1 });
+    }
+    // Longer ones start with the track, as before: their swap is on a phrase already.
+    for (const [asked, swapBar] of [[24, 16], [16, 8]]) expect(swapAt(leaving(16), entering(0), asked)).toEqual({ bars: asked, startBar: 0, swapBar, offPhrase: false, eq: -1 });
+  });
+  test("at half or double the tempo the phrase is the next track's own", () => {
+    const slow = lane({ grid: steady(90), duration: 176 * barOf(90), structure: sections([0, false], [40 * barOf(90), true], [160 * barOf(90), false]) });
+    const fast = lane({ grid: steady(180), duration: 352 * barOf(180), structure: sections([0, false], [80 * barOf(180), true], [320 * barOf(180), false]) });
+    const from = (bpm: number) => lane({ grid: steady(bpm), structure: sections([0, true]) });
+    // 4 bars at 90 are 8 at 180, and 8 bars at 180 are 4 at 90.
+    expect(swapAt(slow, from(180), 8, 180)).toMatchObject({ bars: 8, startBar: 0, swapBar: 8, offPhrase: false });
+    expect(swapAt(fast, from(90), 16, 90)).toMatchObject({ bars: 16, startBar: 4, swapBar: 8, offPhrase: false });
+  });
+});
+
 describe("journey: intros against file tails", () => {
   const TABLE: Record<number, Window[]> = {
     0: [[16, 1, 0], [16, 1, 0], [16, 1, 0], [16, 0, 0], [16, 0, 0], [16, 0, 0]],
@@ -100,6 +127,10 @@ describe("journey: intros against file tails", () => {
     17: [[5, 1, 0, 16], [5, 1, 0, 16], [5, 0, 0, 16], [5, 0, 0, 16], [25, 0, 0, 8], [25, 0, 0, 8]],
     24.5: [[16, 1, 0.5, 16], [16, 1, 0.5, 16], [11, 0, 1.5, 16], [16, 0, 0.5, 16], [24, 0, 0.5, 16], [24, 0, 0.5, 16]],
     32: [[23, 1, 1, 16], [23, 1, 1, 16], [11, 0, 1, 24], [23, 0, 1, 16], [32, 0, 0, 16], [32, 0, 0, 16]],
+    // With 8 bars of outro: at 33 a breath of 24 from the track's beginning costs as much as 16 with 2 bars skipped, and less skipped wins;
+    // at 41 a breath of 24 with 2 bars skipped costs less than one of 32.
+    33: [[17, 1, 0, 24], [17, 1, 0, 24], [11, 0, 2, 24], [17, 0, 0, 24], [33, 0, 0, 16], [33, 0, 0, 16]],
+    41: [[23, 1, 2, 24], [23, 1, 2, 24], [11, 0, 2, 32], [23, 0, 2, 24], [41, 0, 0, 16], [41, 0, 0, 16]],
     36: [[20, 1, 0, 24], [20, 1, 0, 24], [8, 0, 0, 32], [20, 0, 0, 24], [36, 0, 0, 16], [36, 0, 0, 16]],
     52: [[23, 1, 5, 32], [23, 1, 5, 32], [11, 0, 13, 32], [23, 0, 5, 32], [52, 0, 0, 16], [52, 0, 0, 16]],
     90: [[23, 1, 43, 32], [23, 1, 43, 32], [11, 0, 51, 32], [23, 0, 43, 32], [64, 0, 10, 32], [64, 0, 10, 32]],
@@ -111,6 +142,24 @@ describe("journey: intros against file tails", () => {
       expect(got.reasons.includes("no_intro")).toBe(Number(intro) < 9);
       if (breath) expect(got.swapBar! + breath + got.inStartS / 2).toBeCloseTo(Number(intro), 9);
     });
+  });
+});
+
+describe("journey: only the outro that is heard rings out", () => {
+  const at = (out: LaneInput) => { const w = recipeWindow(out, entering(32), "journey", 24, of("journey"))!; return [w.bars, w.swapBar, w.outStartS / 2 + w.swapBar, w.inStartS / 2]; };
+  test("a file's silent end is no outro: the window of the same file without it", () => {
+    for (const silence of [4, 8, 24]) expect(at(leaving(silence, { soundEndS: 2 * STOP }))).toEqual(at(leaving(0)));
+    expect(at(leaving(0))).toEqual([23, 15, STOP - 8, 1]);
+  });
+  test("a heard outro rings as long as it lasts, and its last hit may die away inside its last bar", () => {
+    expect(at(leaving(24, { soundEndS: 2 * (STOP + 6) }))).toEqual(at(leaving(6)));   // 6 heard bars of 24: 4 ring
+    expect(at(leaving(16, { soundEndS: 2 * (STOP + 16) - 0.8 }))).toEqual(at(leaving(16)));
+    expect(at(leaving(16))).toEqual([32, 16, STOP, 0]);
+    // From an exit cue at bar 144 the outro is counted from the change the cue gives, not from the cue.
+    const cued = (soundBar: number) => at(leaving(24, { cues: [cue("exit", 288)], soundEndS: 2 * soundBar }));
+    expect(cued(STOP + 24)).toEqual([32, 16, STOP, 0]);
+    const short = cued(STOP + 6);
+    expect(short[2] + (short[0] - short[1])).toBeLessThanOrEqual(STOP + 7);
   });
 });
 
@@ -131,6 +180,14 @@ describe("the other recipes", () => {
     expect(at("cut_on_one", 0, 9, { pauseS: 1 })).toEqual([2, STOP, 6, 2]);
     expect(at("short_lull", 16, 3, { pauseS: 0.5 })).toEqual([4, STOP, 12, 4]);
     expect(at("short_lull", 2, 3, { pauseS: 0.5 })).toEqual([4, STOP, 6, 4]);
+  });
+  test("borrowed_drop: of three real drops, the last one; one in the first half is none", () => {
+    // Drops at bars 48, 96 and 128 of 176 (the middle is 88), each after 16 bars without bass.
+    const drops = (...bars: number[]) => sections([0, false], [32, true], ...bars.flatMap((b): [number, boolean][] => [[2 * b - 32, false], [2 * b, true]]), [320, false]);
+    const got = checked(leaving(16, { structure: drops(48, 96, 128) }), entering(16), of("borrowed_drop"));
+    expect([got.bars, got.line, got.reasons.includes("no_drop")]).toEqual([8, 128, false]);
+    const early = checked(leaving(16, { structure: drops(48) }), entering(16), of("borrowed_drop"));
+    expect([early.bars, early.line, early.reasons.includes("no_drop")]).toEqual([8, STOP, true]);
   });
   test("borrowed_drop: in place of the outgoing track's last real drop of its second half", () => {
     // A 16-bar break before the bass returns at bar 112; a short stop before bar 136 makes no drop.
@@ -157,6 +214,18 @@ describe("the other recipes", () => {
       expect(plan.echo).toEqual({ fromU: bars === 8 ? 0.25 : 0, toU: 0.5 });
     }
     expect(checked(leaving(9), entering(0), of("echo_tail")).inStartS / 2).toBe(4);
+  });
+  test("echo_tail with an odd length set by hand: the cut and the echo's rise end on a bar line, and the card's bar is that one", () => {
+    const [out, inn] = [leaving(9), entering(16)], placed = planTransition(out, inn, of("echo_tail"));
+    for (const [bars, cut] of [[7, 3], [9, 4], [3, 1]]) {
+      const p = of("echo_tail", { bars, out_anchor_s: placed.outStartS, in_anchor_s: placed.inStartS }), plan = planTransition(out, inn, p);
+      expect(plan.echo).toEqual({ fromU: Math.max(0, (cut - 2) / bars), toU: cut / bars });
+      expect(resolveAnchors(out, inn, p).swapBar).toBe(cut);
+      const { n, out: a, in: b } = plan.curves!, at = Math.ceil((cut / bars) * (n - 1) - 1e-9);
+      expect([a.volume[at - 1], b.volume[at - 1], a.volume[at], b.volume[at]]).toEqual([1, 0, 0, 1]);
+    }
+    // The older echo keeps its cut at the middle.
+    expect(planTransition(out, inn, { ...of("echo_tail"), preset: "echo_out", volume_curve: "echo_out", bars: 7, out_anchor_s: 300, in_anchor_s: 0 }).echo?.toU).toBe(0.5);
   });
 });
 
@@ -227,6 +296,10 @@ describe("other grids, limits and cues", () => {
     const got = checked(out, inn, of("bass_swap", { bars: 24 }));
     expect([got.bars, got.line, got.inStartS]).toEqual([24, STOP + 0.5, 1]);
   });
+  test("2 bars before the bass are an intro, less is bass from the start", () => {
+    const at = (intro: number, held: boolean) => { const w = checked(leaving(16), entering(intro), of("bass_swap"), { held }); return [w.bars, w.inStartS / 2]; };
+    expect([at(2, false), at(3, false), at(1.5, true)]).toEqual([[4, 0], [4, 1], [24, 1.5]]);
+  });
   test("a shorter length asked (a key clash) is the most a bass swap takes", () => {
     const got = checked(leaving(16), entering(32), of("bass_swap", { bars: 8 }));
     expect([got.bars, got.line, got.inStartS / 2]).toEqual([8, STOP, 28]);
@@ -272,6 +345,38 @@ describe("other grids, limits and cues", () => {
     const saved = { ...auto, bars: 24, out_anchor_s: 250, in_anchor_s: 3 };
     expect(planTransition(leaving(16), entering(16), saved)).toMatchObject({ outStartS: 250, inStartS: 3, bars: 24 });
     expect(planTransition(leaving(16), entering(32, { introBars: 16 }), auto)).toEqual(planTransition(leaving(16), entering(32), auto));
+  });
+  test("Auto between tempos the playing pitch took out of reach: 8 bars, not 24 of two tempos running side by side", () => {
+    const bar = barOf(145), out = (rate: number, o: Partial<LaneInput> = {}) => lane({ grid: steady(145), duration: 176 * bar, rate, structure: sections([0, false], [40 * bar, true], [160 * bar, false]), ...o });
+    const inn = (o: Partial<LaneInput> = {}) => lane({ grid: steady(128), structure: sections([0, false], [32 * barOf(128), true]), ...o });
+    const auto = of("bass_swap", { preset: "auto", bars: 24 }), plain = { structure: null };
+    // 145 to 128 is 13.3% by the files and matched; at +3% it is 16.7% and is not.
+    expect(planTransition(out(1), inn(), auto)).toMatchObject({ bars: 24, rateIn: 145 / 128 });
+    for (const o of [{}, plain]) {
+      const plan = planTransition(out(1.03, o), inn(o), auto);
+      expect(plan).toMatchObject({ kind: "mix", bars: 8, rateIn: null });
+      expect(plan.reasons).toContain("bpm_out_of_range");
+    }
+    // The other way the pitch brings a pair closer: the full length.
+    expect(planTransition(out(0.97), inn(), auto)).toMatchObject({ bars: 24 });
+    // A saved window, a length picked by hand and a mix that asks for no match stay as they are.
+    expect(planTransition(out(1.03), inn(), { ...auto, out_anchor_s: 200, in_anchor_s: 3 })).toMatchObject({ outStartS: 200, inStartS: 3, bars: 24, rateIn: null });
+    expect(planTransition(out(1.03), inn(), of("bass_swap", { bars: 24 }))).toMatchObject({ bars: 24, rateIn: null });
+    expect(planTransition(out(1.03), inn(), { ...auto, tempo_match: false })).toMatchObject({ bars: 24, rateIn: null });
+  });
+  test("one anchor is enough to keep a recipe where it is: a «Παράλειψη» holds the outgoing side, a saved entry the incoming one", () => {
+    const own = planTransition(leaving(16), entering(32), of("bass_swap", { bars: 8 }));
+    expect([own.outStartS, own.inStartS]).toEqual([2 * (STOP - 4), 2 * 28]);
+    // 8 bars from 62 s on, the bass still on the swap; not the recipe's own place, 250 s later.
+    expect(planTransition(leaving(16), entering(32), of("bass_swap", { bars: 8, out_anchor_s: 62 }))).toMatchObject({ outStartS: 62, inStartS: 2 * 28, bars: 8 });
+    // The entry stays on 10 s, and the length on what was asked.
+    expect(planTransition(leaving(16), entering(32), of("bass_swap", { bars: 24, in_anchor_s: 10 }))).toMatchObject({ inStartS: 10, bars: 24 });
+  });
+  test("only a recipe halves a default window that starts behind the playhead; an older type keeps its bars, and the mix cuts it", () => {
+    const late = { structure: null, notBeforeS: 2 * 160 }, older = { ...of("bass_swap"), ...HAND_PRESETS.long_blend, preset: "long_blend" as const };
+    const at = (p: TransitionParams) => planTransition(leaving(16, late), entering(32, { structure: null }), p);
+    expect(at(older)).toMatchObject({ kind: "mix", bars: 32, outStartS: 2 * (STOP + 16 - 33) });
+    expect(at(of("bass_swap"))).toMatchObject({ kind: "mix", bars: 12, outStartS: 2 * (STOP + 16 - 13) });
   });
   test("the window saved as it is plays the same again", () => {
     for (const recipe of ["bass_swap", "journey", "borrowed_drop", "top_first", "cut_on_one", "echo_tail", "short_lull"] as const) {

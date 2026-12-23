@@ -22,7 +22,7 @@ import type { TrackStructure } from "../src/lib/trackStructure";
 import { bracketEdges, PAIR_COPY } from "../src/lib/transitions/brackets";
 import { MIX_COPY } from "../src/lib/transitions/copy";
 import * as planner from "../src/lib/transitions/planner";
-import { PRESETS } from "../src/lib/transitions/presets";
+import { applyPreset, PRESETS } from "../src/lib/transitions/presets";
 import type { SetTransition } from "../src/lib/transitions/types";
 import type { Track } from "../src/lib/types";
 
@@ -168,6 +168,71 @@ describe("liveMark lock order", () => {
     const options = { deck: "B" as const, trackId: 2, decks: { A: playing, B } };
     expect(mark({ ...options, s: { ...session(), window: { ...planned, rateIn: 0.94 } } })?.bracket?.edges).toContain(96);
     expect(mark({ ...options, s: { ...session(), window: { ...planned, rateIn: null } } })?.bracket?.edges).not.toContain(96);
+  });
+});
+
+describe("windows a recipe placed off the beats", () => {
+  const at = (bpm: number, anchor = 0): BeatGrid => ({ kind: "straight", anchor, period: 60 / bpm, estimated: false, overridden: false, source: "cratemind",
+    phrases: Array.from({ length: 28 }, (_, i) => anchor + (i * 32 * 60) / bpm) });
+  /** 32 bars of intro, then bass; with `stop` it ends there and 40 bars follow. */
+  const track = (bpm: number, stop?: number, anchor = 0) => {
+    const bar = 240 / bpm, grid = at(bpm, anchor), bars = stop ? stop + 40 : 200;
+    const s: TrackStructure = { ...structure, phrases: [...grid.phrases!], anchors: [grid.phrases![0]], sections: [
+      { start_s: 0, beats: 128, bass: false, level: 0.2 }, { start_s: anchor + 32 * bar, beats: 4 * ((stop ?? bars) - 32), bass: true, level: 0.8 },
+      ...(stop ? [{ start_s: anchor + stop * bar, beats: 160, bass: false, level: 0.2 }] : []) ] };
+    return { grid, duration: bars * bar + 0.5, structure: s };
+  };
+  /** The live marks of the window the planner gives `recipe`, saved or not: the same numbers. */
+  const marks = (recipe: "bass_swap" | "echo_tail", outBpm: number, inBpm: number, anchor = 0) => {
+    const a = track(outBpm, 128, 0), b = track(inBpm, undefined, anchor);
+    const lane = (t: typeof a, trackId: number) => ({ trackId, grid: t.grid, duration: t.duration, cues: [], rate: 1, onEngine: true, structure: t.structure });
+    const params = applyPreset(recipe, row, outBpm), plan = planner.planTransition(lane(a, 1), lane(b, 2), params);
+    const w: PlannedWindow = { ...plan, kind: "mix", provisional: false };
+    const s = { ...session({}, w), transitionAt: 100 };
+    const decks = { A: { ...playing, ...a, positionS: 10 }, B: { ...next, ...b } };
+    const edges = (deck: DeckId, t: typeof a) => liveMark({ s, now: 0, deck, trackId: deck === "A" ? 1 : 2, chips: partChips(t.structure, t.grid, t.duration), decks, saving: false })!.bracket!;
+    return { plan, end: edges("A", a), start: edges("B", b) };
+  };
+
+  test("«Έξοδος με echo» between two tempos: `]` moves, and the entry stays where the bass was put on the cut", () => {
+    for (const [outBpm, inBpm] of [[128, 170], [140, 150], [145, 130], [150, 174]]) {
+      const { plan, end, start } = marks("echo_tail", outBpm, inBpm);
+      const offBeat = (plan.inStartS * inBpm) / 60;
+      expect(Math.abs(offBeat - Math.round(offBeat))).toBeGreaterThan(0.1);
+      expect([outBpm, end.locked, start.locked]).toEqual([outBpm, undefined, undefined]);
+      expect(end.edges!.length).toBeGreaterThan(5);
+    }
+  });
+
+  test("a next track that starts on 0:00 with its first bar line a few ms before it: both brackets move, and `[` can come back", () => {
+    const { plan, end, start } = marks("bass_swap", 138, 140, -0.004);
+    expect([plan.bars, plan.inStartS]).toEqual([48, 0]);
+    expect([end.locked, start.locked]).toEqual([undefined, undefined]);
+    expect(end.edges!.length).toBeGreaterThan(2);
+    expect(start.edges!.length).toBeGreaterThan(2);
+    expect(start.edges).toContain(0);
+    // The window ends the same few ms after its chip edge; the slider stands on the edge, so a step or a snap back moves nothing.
+    expect(plan.outEndS - end.atS).toBeCloseTo(0.004, 2);
+    expect(end.edges).toContain(end.atS);
+    // A track whose first beat comes 0.2 s in: its beginning is an edge of the strip and of no beat, so `[` is not offered it.
+    const late = marks("bass_swap", 138, 140, 0.2).start;
+    expect(late.edges!.length).toBeGreaterThan(2);
+    expect(late.edges).not.toContain(0);
+  });
+
+  test("dropping `]` keeps an entry between two beats as it was, in the plan and in what is saved", async () => {
+    const w = { ...planned, inStartS: 0.2, inEndS: 16.2 };
+    const saved = { ...row, preset: "fade" as const, persisted: true, out_anchor_s: 64, in_anchor_s: 0.2 };
+    const f = fixture(session({ setId: 7, transitions: [saved] }, w));
+    f.io.read.mockResolvedValue([saved]);
+    expect(moveLiveBracket("end", 96, seen, f.io)).toBeNull();
+    expect(f.io.dispatch).toHaveBeenCalledWith({ ...endOverride, inStartS: 0.2 });
+    await flush();
+    f.saveResult.resolve({ ...saved, out_anchor_s: 80 });
+    await f.saveResult.promise;
+    await flush();
+    expect(f.io.save).toHaveBeenCalledWith(7, expect.objectContaining({ out_anchor_s: 80, in_anchor_s: 0.2, bars: 8 }));
+    expect(f.io.toast.success).toHaveBeenCalledWith(MIX_COPY.saved);
   });
 });
 
@@ -400,7 +465,8 @@ describe("live saves", () => {
   test.each([
     ["shrinks a 16-beat loop to 8 and keeps curve points", { preset: "custom", loop_beats: 16, curve_points: points },
       { preset: "custom", loop_beats: 8, curve_points: points }],
-    ["turns Auto into the named preset when the bars change", {}, { preset: "fade", loop_beats: null }],
+    // A bracket moves the window and never its length, so fewer bars than the row's are the planner's own choice (as in the editor).
+    ["keeps «Αυτόματο» at the length the planner fitted", {}, { preset: "auto", loop_beats: null }],
   ] as const)("%s", async (_label, original, expected) => {
     const f = fixture(session({ setId: 7, transitions: [{ ...row, ...original }] }, shorter));
     try {
@@ -485,7 +551,7 @@ describe("live saves", () => {
     try {
       expect(moveLiveBracket("end", 96, seen, g.io)).toBeNull();
       await flush();
-      expect(g.io.save).toHaveBeenCalledWith(7, expect.objectContaining({ preset: "fade", from_track_id: 1, out_anchor_s: 92 }));
+      expect(g.io.save).toHaveBeenCalledWith(7, expect.objectContaining({ preset: "auto", from_track_id: 1, out_anchor_s: 92 }));
     } finally {
       g.saveResult.resolve(saved);
       await g.saveResult.promise;

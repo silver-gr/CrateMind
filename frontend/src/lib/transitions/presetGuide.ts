@@ -7,10 +7,13 @@ import { texturePair } from "../tasteProfile";
 import { GUIDE_COPY, PRESET_LABELS } from "./copy";
 import { leadBars, ringLeadBars } from "./curves";
 import { keyClashBars, type FlagWindow } from "./flags";
-import { STRETCH_WARN, tempoDeviation } from "./planner";
+import { MAX_TEMPO_DEVIATION, STRETCH_WARN, entryCueS, exitCueS, tempoDeviation, type LaneInput } from "./planner";
 import { PRESET_GRID, type CellPreset } from "./presetGroups";
-import { bassStopS, entrance, firstBarLine, structureLine } from "./structurePlacement";
-import type { Preset } from "./types";
+import { applyPreset } from "./presets";
+import { recipeWindow } from "./recipePlacement";
+import { bassStopS, entrance, firstBarLine, sectionLine, structureLine } from "./structurePlacement";
+import { isRecipe, type Preset, type Recipe } from "./types";
+import type { TrackCue } from "../types";
 
 /** The types with guidance: every one the picker offers but «Γενικά», in its order. */
 export type GuidedPreset = "bass_swap" | "journey" | "top_first" | "borrowed_drop" | "cut_on_one" | "short_lull" | "echo_tail" | "fade" | "afterglow";
@@ -19,34 +22,46 @@ export const isGuided = (p: Preset): p is GuidedPreset => (GUIDED as Preset[]).i
 /** A saved transition can hold a type the picker no longer offers. */
 export const isOldType = (p: Preset): boolean => p !== "custom" && !PRESET_GRID.flat().includes(p as CellPreset);
 
-export interface GuideLane { track: KeySources; bpm: number | null; grid: BeatGrid; duration: number; structure: Pick<TrackStructure, "sections" | "quality"> | null }
+/** `cues`: the track's own; the planner reads an entry cue of the incoming track and an exit cue of the outgoing one. */
+export interface GuideLane { track: KeySources; bpm: number | null; grid: BeatGrid; duration: number; cues?: TrackCue[]; structure: Pick<TrackStructure, "sections" | "quality" | "sound_end_s"> | null }
 type Side = "out" | "in" | "both";
 type Unknown = "missing" | "unsure" | "lines";
 export interface PairFacts {
   /** Whole BPM, as the cards show them: the tempo rules read what the sentence says. */
   outBpm: number; inBpm: number;
   gap: number | null;
+  /** One tempo is about double the other: the pair is matched beat for two beats, and `gap` is what is left. */
+  octave: boolean;
   key: "fits" | "texture" | "clash" | "unknown";
   /** «8A → 9A»; null when either key is missing or unsure. */
   keys: string | null;
   /** Why the structure of a side cannot be read; null when both are sure and their phrase lines are on the grid. */
   unknown: { why: Unknown; side: Side } | null;
-  /** Whole incoming bars before its first bass (or the drop its build-up leads to); 0: bass from the start; null: none found. */
+  /** Whole incoming bars before its first bass (or the drop its build-up leads to), from its entry cue when it has one
+   *  (`introCue`); 0: bass from the start; null: none found. `introOutBars`: the same in the outgoing track's bars, which the
+   *  placement counts in. They differ at half or double tempo only. */
   introBars: number | null;
+  introOutBars: number;
+  introCue: boolean;
   introEnd: "bass" | "drop";
   opensWithDrop: boolean;
   bassEntryS: number | null;
-  /** The outgoing track: where its bass stops for good, the whole bars after it, and its last real drop in the second half. */
+  /** The outgoing track: where its bass stops for good, the bars after it that are heard (a file can end in silence), and its
+   *  last real drop in the second half. */
   bassStopS: number | null;
   tailBars: number;
   lateDropS: number | null;
   halfS: number;
+  /** With an entry or exit cue: the types whose window still stands where their sentence says. Null: no cue. */
+  cued: Recipe[] | null;
   out: GuideLane; in: GuideLane;
 }
 export type Verdict = "good" | "ok" | "avoid" | "unknown";
 export interface Judged { verdict: Verdict; why: string }
 export type Verdicts = Record<GuidedPreset, Judged>;
 
+/** «Αλλαγή μπάσου» on a key clash: as short as «Αυτόματο» makes it (`KEY_CLASH_BARS` in the backend's `set_transitions.py`). */
+export const CLASH_BARS = 8;
 /** An intro shorter than this is bass from the start (the placement's own rule). */
 const NO_INTRO_BARS = 2;
 const EPS = 1e-6;
@@ -63,6 +78,30 @@ const sureCode = (track: KeySources): string | null => {
 };
 const buildsUp = (s: StructureSection) => s.kind === "buildup" || s.role === "buildup" || (s.changes ?? []).some(c => c.role === "buildup");
 
+/** Where a track's bass is next heard from `from` on, `from` itself inside a part with bass; a build-up brings its own. */
+function nextBassS({ structure, grid, duration }: GuideLane, from: number): number | null {
+  const sections = structure!.sections, half = barSeconds(grid, from) / 2;
+  const next = sections.find((s, i) => s.bass && (sections[i + 1]?.start_s ?? duration) > from + half);
+  return next ? Math.max(from, sectionLine(grid, next.start_s)) : null;
+}
+
+const laneInput = (lane: GuideLane): LaneInput => ({ trackId: 0, grid: lane.grid, duration: lane.duration, cues: lane.cues ?? [], rate: 1, onEngine: true, structure: lane.structure, soundEndS: lane.structure?.sound_end_s });
+const NO_TYPE = { preset: "custom", bars: 0, volume_curve: "smooth", eq_curve: "none", filter_curve: "none", loop_beats: null, out_anchor_s: null, in_anchor_s: null, tempo_match: true } as const;
+
+/** A cue fixes its side of the window, so a type can miss the place its sentence names: asked from the placement itself. */
+function placedWithCues(f: Omit<PairFacts, "cued">): Recipe[] {
+  const out = laneInput(f.out), inn = laneInput(f.in);
+  const near = (a: number, b: number | null, grid: BeatGrid) => b != null && Math.abs(a - b) < barSeconds(grid, a);
+  return GUIDED.filter(isRecipe).filter(preset => {
+    const params = applyPreset(preset, NO_TYPE, f.out.bpm);
+    const w = recipeWindow(out, inn, preset, preset === "bass_swap" && f.key === "clash" ? CLASH_BARS : params.bars, params);
+    if (!w) return false;
+    if (preset === "journey") return !w.reasons.includes("no_intro");
+    if (preset === "borrowed_drop") return near(timeAfterBars(f.out.grid, w.outStartS, w.swapBar), f.lateDropS, f.out.grid);
+    return preset !== "short_lull" || !f.opensWithDrop || near(timeAfterBars(f.in.grid, w.inStartS, w.swapBar), f.bassEntryS, f.in.grid);
+  });
+}
+
 export function pairFacts(out: GuideLane, inn: GuideLane): PairFacts {
   const bpmOf = (lane: GuideLane) => lane.bpm ?? 240 / barSeconds(lane.grid);
   const outWhy = unread(out), inWhy = unread(inn);
@@ -72,26 +111,37 @@ export function pairFacts(out: GuideLane, inn: GuideLane): PairFacts {
   const into = inn.structure ? entrance(inn.structure, inn.grid, inn.duration) : null;
   const first = into?.index ?? sectionKinds(inSections).indexOf("main");
   const entry = into?.atS ?? null;
-  const lead = entry == null ? null : wholeBars(beatPosition(inn.grid, entry) - beatPosition(inn.grid, firstBarLine(inn.grid)));
+  const entryCue = entryCueS(laneInput(inn), inn.grid), exitCue = exitCueS(laneInput(out), out.grid);
+  const from = Math.max(firstBarLine(inn.grid), entryCue ?? -Infinity), introCue = from > firstBarLine(inn.grid) + EPS;
+  // A cue past the entrance leaves the quiet bars after it, if there are any.
+  const until = entry != null && entry > from - EPS ? entry : introCue && (entry != null || first === 0) ? nextBassS(inn, from) ?? inn.duration : null;
+  const leadBeats = until == null ? 0 : beatPosition(inn.grid, until) - beatPosition(inn.grid, from), lead = wholeBars(leadBeats);
+  // How many outgoing bars one incoming bar lasts once the tempos are matched: 1, or 2 and ½ an octave apart.
+  const fold = 2 ** Math.round(Math.log2(barSeconds(inn.grid) / barSeconds(out.grid)));
   const drops = realDrops(outSections), kinds = sectionKinds(outSections);
   const late = outSections.reduce((at, s, i) => (kinds[i] === "main" && drops[i] && s.start_s >= out.duration / 2 ? i : at), -1);
-  const stop = out.structure && bassStopS(out.structure);
+  const stop = out.structure && bassStopS(out.structure), stopS = stop == null ? null : structureLine(out.grid, stop);
+  const beatsAfterStop = (t: number) => beatPosition(out.grid, t) - beatPosition(out.grid, stopS!);
+  const soundEnd = out.structure?.sound_end_s;
   const built = first > 0 && inSections.slice(0, first).some(buildsUp);
-  return {
-    outBpm: Math.round(bpmOf(out)), inBpm: Math.round(bpmOf(inn)), gap: tempoDeviation(bpmOf(out), bpmOf(inn)),
+  const facts: Omit<PairFacts, "cued"> = {
+    outBpm: Math.round(bpmOf(out)), inBpm: Math.round(bpmOf(inn)), gap: tempoDeviation(bpmOf(out), bpmOf(inn)), octave: fold !== 1,
     key: texturePair(out.track.melody, inn.track.melody) ? "texture" : !a || !b ? "unknown" : keyClashBars(out.track, inn.track, TOGETHER) != null ? "clash" : "fits",
     keys: a && b ? `${a} → ${b}` : null,
     unknown: outWhy && outWhy === inWhy ? { why: outWhy, side: "both" } : inWhy ? { why: inWhy, side: "in" } : outWhy ? { why: outWhy, side: "out" } : null,
-    introBars: first === 0 ? 0 : lead == null ? null : lead < NO_INTRO_BARS ? 0 : lead,
+    introBars: first === 0 && !introCue ? 0 : until == null ? null : lead < NO_INTRO_BARS ? 0 : lead,
+    introOutBars: wholeBars(leadBeats * fold), introCue,
     introEnd: built || into?.teaser ? "drop" : "bass",
     opensWithDrop: built && realDrops(inSections)[first],
     bassEntryS: entry,
-    bassStopS: stop == null ? null : structureLine(out.grid, stop),
-    tailBars: stop == null ? 0 : wholeBars(beatPosition(out.grid, out.duration) - beatPosition(out.grid, structureLine(out.grid, stop))),
+    bassStopS: stopS,
+    // The last hit dies away a little before its bar ends, so the sound's end counts to the nearest bar.
+    tailBars: stopS == null ? 0 : Math.max(0, Math.min(wholeBars(beatsAfterStop(out.duration)), soundEnd == null ? Infinity : Math.round(beatsAfterStop(soundEnd) / 4))),
     lateDropS: late < 0 ? null : structureLine(out.grid, outSections[late].start_s),
     halfS: out.duration / 2,
     out, in: inn,
   };
+  return { ...facts, cued: entryCue == null && exitCue == null ? null : placedWithCues(facts) };
 }
 
 /** Whether a track has bass anywhere between two of its seconds (half a second at either end does not count). */
@@ -112,49 +162,60 @@ export function pairVerdicts(f: PairFacts, fade: FlagWindow | null): Verdicts {
   const W = GUIDE_COPY.why;
   const pct = Math.round((f.gap ?? 0) * 100);
   const unknown = f.unknown && { verdict: "unknown" as const, why: GUIDE_COPY.unknown[f.unknown.why](f.unknown.side) };
-  const { introBars: n, introEnd: end, keys } = f;
-  /** What reads the incoming intro: nothing is said about it without a sure structure and a first bass. */
-  const byIntro = (judge: (bars: number) => Judged): Judged =>
-    unknown ?? (n == null ? { verdict: "unknown", why: GUIDE_COPY.unknown.noBass } : judge(n));
+  const { introBars: n, introOutBars: bars, keys } = f, clash = f.key === "clash";
+  const intro = { bars: n ?? 0, outBars: bars, end: f.introEnd, cue: f.introCue };
+  /** Two rhythms that cannot be matched, heard together for the whole window. */
+  const far = (f.gap ?? 0) > MAX_TEMPO_DEVIATION ? { verdict: "avoid" as const, why: W.farTempo(pct) } : null;
+  /** What enters on the incoming bass: nothing is said about it without a sure structure and a first bass. */
+  const noBass = unknown ?? (n == null ? { verdict: "unknown" as const, why: GUIDE_COPY.unknown.noBass } : null);
+  /** With a cue, only a type whose window still stands where its sentence says is praised. */
+  const placed = (preset: Recipe, judged: Judged): Judged =>
+    judged.verdict !== "avoid" && judged.verdict !== "unknown" && f.cued && !f.cued.includes(preset) ? { verdict: "unknown", why: GUIDE_COPY.unknown.cue } : judged;
   return {
-    bass_swap: byIntro(bars => bars === 0 ? { verdict: "avoid", why: W.bassFirst }
-      : bars >= 8 ? { verdict: "good", why: W.swapGood(bars, end) }
-        : bars >= 4 ? { verdict: "ok", why: W.swapOk(bars, end) } : { verdict: "avoid", why: W.swapAvoid(bars) }),
-    journey: byIntro(bars => bars === 0 ? { verdict: "avoid", why: W.journeyBass }
-      : bars < 9 ? { verdict: "avoid", why: W.journeyShort(bars) }
+    bass_swap: placed("bass_swap", far ?? noBass ?? (n === 0 ? { verdict: "avoid", why: f.introCue ? W.cueBass : W.bassFirst }
+      : bars < 4 ? { verdict: "avoid", why: W.swapAvoid(intro) }
+        : clash ? { verdict: "ok", why: W.swapClash(keys!, CLASH_BARS) }
+          : bars >= 8 ? { verdict: "good", why: W.swapGood(intro) } : { verdict: "ok", why: W.swapOk(intro) })),
+    journey: placed("journey", far ?? noBass ?? (n === 0 ? { verdict: "avoid", why: f.introCue ? W.cueBass : W.journeyBass }
+      : bars < 9 ? { verdict: "avoid", why: W.journeyShort(intro) }
         : f.tailBars < 4 ? { verdict: "avoid", why: W.journeyTail(f.tailBars) }
-          : bars >= 16 ? { verdict: "good", why: W.journeyGood(bars, end, f.tailBars) } : { verdict: "ok", why: W.journeyOk(bars, end) }),
-    top_first: f.key === "clash" ? { verdict: "avoid", why: W.topClash(keys!) }
-      : byIntro(bars => bars === 0 ? { verdict: "ok", why: W.topBass }
-        : bars < 4 ? { verdict: "avoid", why: W.swapAvoid(bars) }
-          : bars < 16 ? { verdict: "ok", why: W.topShort(bars, end) }
+          : clash ? { verdict: "ok", why: W.journeyClash(keys!) }
+            : bars >= 16 ? { verdict: "good", why: W.journeyGood(intro, f.tailBars) } : { verdict: "ok", why: W.journeyOk(intro) })),
+    top_first: placed("top_first", clash ? { verdict: "avoid", why: W.topClash(keys!) }
+      : far ?? noBass ?? (n === 0 ? { verdict: "ok", why: W.topBass }
+        : bars < 4 ? { verdict: "avoid", why: W.swapAvoid(intro) }
+          : bars < 16 ? { verdict: "ok", why: W.topShort(intro) }
             : f.key === "unknown" ? { verdict: "ok", why: W.topKey }
-              : { verdict: "good", why: f.key === "texture" ? W.topTexture(bars, end) : W.topGood(bars, end, keys!) }),
-    borrowed_drop: unknown ?? (f.lateDropS != null ? { verdict: "good", why: W.dropGood(formatClock(f.lateDropS)) } : { verdict: "avoid", why: W.dropAvoid(formatClock(f.halfS)) }),
-    cut_on_one: f.outBpm < 143 ? { verdict: "avoid", why: W.cutAvoid(f.outBpm) }
-      : unknown ?? (f.outBpm >= 145 ? { verdict: "good", why: W.cutGood(f.outBpm) } : { verdict: "ok", why: W.cutOk(f.outBpm) }),
-    short_lull: unknown ?? (f.opensWithDrop && f.bassEntryS != null ? { verdict: "good", why: W.lullGood(formatClock(f.bassEntryS)) } : { verdict: "ok", why: W.lullOk }),
+              : { verdict: "good", why: f.key === "texture" ? W.topTexture(intro) : W.topGood(intro, keys!) })),
+    borrowed_drop: placed("borrowed_drop", unknown ?? (f.lateDropS == null ? { verdict: "avoid", why: W.dropAvoid(formatClock(f.halfS)) }
+      : noBass ?? { verdict: "good", why: W.dropGood(formatClock(f.lateDropS)) })),
+    cut_on_one: placed("cut_on_one", f.outBpm < 143 ? { verdict: "avoid", why: W.cutAvoid(f.outBpm) }
+      : noBass ?? (f.outBpm >= 145 ? { verdict: "good", why: W.cutGood(f.outBpm) } : { verdict: "ok", why: W.cutOk(f.outBpm) })),
+    short_lull: placed("short_lull", noBass ?? (f.opensWithDrop && f.bassEntryS != null ? { verdict: "good", why: W.lullGood(formatClock(f.bassEntryS)) } : { verdict: "ok", why: W.lullOk })),
     echo_tail: (f.gap ?? 0) > STRETCH_WARN ? { verdict: "good", why: W.echoTempo(pct) }
-      : f.key === "clash" ? { verdict: "good", why: W.echoKey(keys!) } : { verdict: "ok", why: W.echoOk(pct) },
+      : clash ? { verdict: "good", why: W.echoKey(keys!) } : { verdict: "ok", why: W.echoOk(pct, f.octave) },
     fade: unknown ?? fadeVerdict(f, fade),
     afterglow: { verdict: "ok", why: W.afterglow },
   };
 }
 
 /** The one type marked «Προτείνεται»: the echo for tempos too far apart, else the first good one in the order of the
- *  outgoing tempo, else the first that will do. */
+ *  outgoing tempo, then a good echo (a key clash) or lull, else the first that will do. «Απόηχος» says that nothing fits
+ *  better, so it stands back for a good fade. */
 export function suggestedPreset(f: PairFacts, verdicts: Verdicts): GuidedPreset {
   if ((f.gap ?? 0) > STRETCH_WARN) return "echo_tail";
   const order: GuidedPreset[] = f.outBpm < 143 ? ["bass_swap", "journey", "borrowed_drop"]
     : f.outBpm < 173 ? ["bass_swap", "borrowed_drop", "top_first", "cut_on_one"] : ["bass_swap", "cut_on_one", "top_first"];
-  return order.find(p => verdicts[p].verdict === "good")
-    ?? [...order, "short_lull" as const, "afterglow" as const].find(p => verdicts[p].verdict === "ok")!;
+  return [...order, "echo_tail" as const, "short_lull" as const].find(p => verdicts[p].verdict === "good")
+    ?? [...order, "short_lull" as const].find(p => verdicts[p].verdict === "ok")
+    ?? (verdicts.fade.verdict === "good" ? "fade" : "afterglow");
 }
 
 /** Bars into the window at which the change is heard, as the type's own curves have it; null for a type without one. */
 export function swapOffsetBars(preset: GuidedPreset, bars: number): number | null {
   if (preset === "fade") return null;
-  if (preset === "echo_tail" || preset === "afterglow") return bars / 2;
+  if (preset === "echo_tail") return Math.floor(bars / 2);
+  if (preset === "afterglow") return bars / 2;
   return preset === "bass_swap" ? leadBars(bars) : preset === "journey" ? ringLeadBars(bars) : bars;
 }
 
@@ -168,8 +229,10 @@ function whereText(preset: GuidedPreset, f: PairFacts, w: FlagWindow): string {
   const sure = !f.unknown;
   switch (preset) {
     case "journey": {
-      const gap = sure && f.bassEntryS != null ? Math.round((w.outStartS + (f.bassEntryS - w.inStartS) / (w.rateIn ?? 1) - swapS) / bar) : null;
-      return gap == null ? P.swap(at, "") : P.journey(at, gap);
+      // Where the incoming track stands at the change, and its next bass from there: a build-up's is heard as well.
+      const rate = w.rateIn ?? 1, heardS = w.inStartS + (swapS - w.outStartS) * rate;
+      const next = sure && f.introBars != null ? nextBassS(f.in, heardS) : null;
+      return next == null ? P.swap(at, "") : P.journey(at, Math.round((next - heardS) / rate / bar));
     }
     case "top_first": return P.top(at);
     case "borrowed_drop": return P.drop(at, sure && f.lateDropS != null && Math.abs(f.lateDropS - swapS) < bar);
@@ -189,8 +252,11 @@ export interface GuideCard { verdict: Verdict | null; suggested: boolean; why: s
 export function guideFor(preset: Preset, f: PairFacts | null, verdicts: Verdicts | null, suggested: GuidedPreset | null, w: FlagWindow | null): GuideCard {
   if (!f || !verdicts || !suggested) return { verdict: null, suggested: false, why: GUIDE_COPY.noPair, rows: [] };
   if (isGuided(preset)) {
+    // On a key clash the verdict names the bars a pick gives; the card stands beside a window that can have others.
+    const clash = preset === "bass_swap" && f.key === "clash" && verdicts[preset].verdict === "ok" && w && w.bars > 0;
     return {
       ...verdicts[preset], suggested: preset === suggested,
+      ...(clash && { why: w.bars > CLASH_BARS ? GUIDE_COPY.why.swapClashLong(f.keys!, w.bars, CLASH_BARS) : GUIDE_COPY.why.swapClash(f.keys!, w.bars) }),
       rows: [
         ...(w && w.bars > 0 ? [{ label: GUIDE_COPY.where, text: whereText(preset, f, w) }] : []),
         { label: GUIDE_COPY.listen, text: GUIDE_COPY.listenFor[preset] },

@@ -39,6 +39,12 @@ export function swapBars(bpm: number | null | undefined): number {
 const SPECS: Record<NamedPreset | HandPreset | Recipe, PresetSpec> = { ...PRESETS, ...HAND_PRESETS, ...HAND_RECIPES };
 const NAMED = Object.keys(SPECS) as (NamedPreset | HandPreset | Recipe)[];
 
+const RECIPE_VOLUMES: readonly VolumeCurve[] = ["carry", "ring", "enter_end", "enter_build", "echo_line"];
+const RECIPE_EQS: readonly EqCurve[] = ["bass_swap_beat", "bass_swap_ring", "top_first", "bass_out_last"];
+/** Whether the draft moves as a recipe does, by a curve only the recipes have: also as «Προσαρμογή», after a knob was turned on one. */
+export const recipeMotion = (p: Pick<TransitionParams, "volume_curve" | "eq_curve">): boolean =>
+  RECIPE_VOLUMES.includes(p.volume_curve) || RECIPE_EQS.includes(p.eq_curve);
+
 /** The named preset whose curves + loop match (bars are free), `none` for zero bars, else `custom`. Never `auto`. */
 export function presetFor(params: TransitionParams): Preset {
   if (hasPoints(params.curve_points)) return "custom";

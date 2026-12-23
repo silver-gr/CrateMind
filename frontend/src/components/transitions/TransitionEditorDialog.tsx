@@ -32,17 +32,17 @@ import {
   BAND_GAP, BAND_HEIGHT, BAND_PAD_TOP, BODY_PAD_BOTTOM, BODY_PAD_TOP, BODY_PAD_X, EDITOR_MAX_WIDTH, EDITOR_TOP, OPTIONS_WIDTH, OPTIONS_WIDTH_COMPACT,
   OVERVIEW_GAP, OVERVIEW_HEIGHT, editorFit,
 } from "../../lib/transitions/editorLayout";
-import { canRedo, canUndo, draftTransition, historyReducer, initHistory, isDirty, savePayload, type HistoryAction } from "../../lib/transitions/editorState";
+import { canRedo, canUndo, draftTransition, historyReducer, initHistory, isDirty, onRecipePlace, resizeWindow, savePayload, type HistoryAction } from "../../lib/transitions/editorState";
 import { transitionFlags } from "../../lib/transitions/flags";
 import { introFor, withIntro } from "../../lib/transitions/introLead";
 import { laneParts, laneUnsure } from "../../lib/transitions/laneParts";
 import { isMixable } from "../../lib/transitions/mixable";
 import { resolveAnchors, tempoDeviation, tempoMatchRate, type LaneInput } from "../../lib/transitions/planner";
-import { guideFor, pairFacts, pairVerdicts, suggestedPreset } from "../../lib/transitions/presetGuide";
+import { CLASH_BARS, guideFor, pairFacts, pairVerdicts, suggestedPreset } from "../../lib/transitions/presetGuide";
 import { applyPreset, presetFor } from "../../lib/transitions/presets";
 import { recipeWindow } from "../../lib/transitions/recipePlacement";
 import { bassStopS, entrance, structureLine } from "../../lib/transitions/structurePlacement";
-import { FAMILY_KEY, isRecipe, pairKey, type CurveLine, type Preset, type SetTransition } from "../../lib/transitions/types";
+import { FAMILY_KEY, isRecipe, pairKey, type CurveLine, type Preset, type SetTransition, type TransitionParams as Params } from "../../lib/transitions/types";
 import type { SetTrackRow, Track } from "../../lib/types";
 import { usePartChips } from "../../lib/usePartChips";
 import type { StripBracket } from "../structure/PartStrip";
@@ -72,6 +72,8 @@ export interface TransitionEditorDialogProps {
 
 const trackName = (t: Track) => t.title || t.file_name;
 const beatOf = (grid: BeatGrid, t: number) => barSeconds(grid, t) / 4;
+/** The type a draft plays: Auto's own choice under «Αυτόματο». */
+const playedType = (p: Params): Preset => (p.preset === "auto" ? presetFor(p) : p.preset);
 /** The families whose lines can be shaped on the lanes. */
 const EDITABLE_CURVES: readonly CurveFamily[] = ["volume", "eq", "filter"];
 /** Space toggles the preview unless a control that owns Space (or typing) has focus. */
@@ -221,14 +223,18 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
       in: { ...lane(inn, grids.in, to.track.id, structured), introBars: introBars ?? undefined },
     });
   }, [grids?.out, grids?.in, out.duration, inn.duration, out.cues, inn.cues, from.track.id, to.track.id, introBars, out.structure, inn.structure]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** The type the draft plays: Auto's own choice under «Αυτόματο». */
-  const played = p.preset === "auto" ? presetFor(p) : p.preset;
+  const played = playedType(p);
   const handRecipe = isRecipe(p.preset);
   const resolved = useMemo(() => {
     if (!planLanes) return null;
     const lane = planLanes(timing || handRecipe);
     return resolveAnchors(lane.out, lane.in, p);
   }, [planLanes, timing, handRecipe, p]);
+  /** «Εισαγωγή» is offered only where the planner reads it: an older type without a window of its own. */
+  const introActs = useMemo(() => {
+    const lane = timing && planLanes ? planLanes(true) : null;
+    return lane != null && resolveAnchors(lane.out, { ...lane.in, introBars: 16 }, p).intro != null;
+  }, [planLanes, timing, p]);
   // Without anchors of its own the draft is the planner's window as fitted: its place and its length, everywhere below.
   const fitted = resolved && !cut && resolved.bars > 0
     && (p.out_anchor_s == null && p.in_anchor_s == null || p.in_anchor_s == null && resolved.reasons.includes("structure_intro")) ? resolved : undefined;
@@ -239,7 +245,6 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   // Where the next track's bass comes in to stay: past a teaser that is its first drop, and the mark says so.
   const into = useMemo(() => inn.grid && inn.structure ? entrance(inn.structure, inn.grid, inn.duration) : null,
     [inn.grid, inn.structure, inn.duration]);
-  const firstBass = into?.atS ?? null;
 
   const lanes = useMemo((): { out: LaneSpec; in: LaneSpec } | null => {
     if (!grids) return null;
@@ -317,9 +322,11 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   const view = fitView(viewState ?? opening, maxBars, pairCentre);
   const zoomTo = (zoomBars: number) => setViewState(zoomView(view, zoomBars, { max: maxBars, pairCentre, windowCentre }));
 
-  /** Freeze the planner's window into the draft before the first window edit, as part of the baseline. */
+  /** Freeze the planner's window into the draft before the first edit, as part of the baseline: an edit works on the window
+   *  on screen, and never on another one the planner would find for the edited type. */
   const ensureAnchors = () => {
-    if ((p.out_anchor_s == null || p.in_anchor_s == null) && resolved) {
+    // No window fits (0 bars): there is no place to keep, and the cut's own point is none.
+    if ((p.out_anchor_s == null || p.in_anchor_s == null) && resolved && resolved.bars > 0) {
       dispatch({ type: "setAnchors", outStartS: resolved.outStartS, inStartS: resolved.inStartS, bars: fitted?.bars });
     }
   };
@@ -329,13 +336,13 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     const next = snapWindow(w, { grid: grids.out, duration: out.duration, rate: 1 }, { grid: grids.in, duration: inn.duration, rate: rateIn ?? 1 }, unit);
     ensureAnchors();
     // The axis origin follows the window: shift the view so the waveforms stay put and the window moves.
+    const halfAudioS = view.bars * barSeconds(grids.out, next.outStartS) / 2;
+    const followed = (center: number) => followWindow(center, halfAudioS, windowAudioS(grids.out, next.outStartS, next.bars, 1));
     let centerAudioS = view.centerAudioS - (next.outStartS - outStartS);
-    if (follow) {
-      const halfAudioS = view.bars * barSeconds(grids.out, next.outStartS) / 2;
-      const lenAudioS = windowAudioS(grids.out, next.outStartS, next.bars, 1);
-      centerAudioS = followWindow(centerAudioS, halfAudioS, lenAudioS);
-    }
-    if (centerAudioS !== view.centerAudioS) setViewState({ bars: view.bars, centerAudioS });
+    if (follow) centerAudioS = followed(centerAudioS);
+    // The opening view opens again when the window outgrows it: a recipe's length moves its start too.
+    const outgrown = viewState === null && followed(centerAudioS) !== centerAudioS;
+    if (centerAudioS !== view.centerAudioS && !outgrown) setViewState({ bars: view.bars, centerAudioS });
     dispatch({ type: "window", ...next });
   };
   const onBracket = (kind: StripBracket["kind"], atS: number) => {
@@ -343,24 +350,36 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     if (!grids) return;
     commitWindow(bracketWindow(kind, atS, { outStartS, bars, inStartS }, grids.out), kind === "end" ? "bar" : "beat", true);
   };
-  /** Undo or redo one edit. The view follows a moved window as it does for the length controls: the waveforms stay put. */
+  /** Undo or redo one edit. A type that comes back with its place opens on it, as when it is picked, and the opening view
+   *  stays one for another length. Any other moved window leaves the waveforms still, as the length controls do, unless none
+   *  of it would be left in view. */
   const stepHistory = (type: "undo" | "redo") => {
     const target = type === "undo" ? history.past[history.past.length - 1] : history.future[0];
     if (!target) return;
     const nextOut = target.out_anchor_s;
-    if (nextOut != null && nextOut !== outStartS) setViewState({ bars: view.bars, centerAudioS: view.centerAudioS - (nextOut - outStartS) });
+    if (grids && nextOut != null && nextOut !== outStartS) {
+      const centerAudioS = view.centerAudioS - (nextOut - outStartS);
+      const halfAudioS = view.bars * barSeconds(grids.out, nextOut) / 2, lenAudioS = windowAudioS(grids.out, nextOut, target.bars, 1);
+      const away = centerAudioS + halfAudioS <= 0 || centerAudioS - halfAudioS >= lenAudioS;
+      const reopen = playedType(target) !== played || viewState === null && target.bars !== bars;
+      setViewState(reopen ? null : { bars: view.bars, centerAudioS: away ? followWindow(centerAudioS, halfAudioS, lenAudioS) : centerAudioS });
+    }
     setSelected(null);
     dispatch({ type });
   };
   /** Where picking `preset` puts the window, null where it keeps its place: a recipe has its own (the planner's for it when
-   *  the structure gives none); a simple type after a recipe goes back to the planner's, since a recipe's long window is no
-   *  place for its few bars. */
+   *  the structure gives none); a simple type on a recipe's place goes back to the planner's, since a recipe's long window is
+   *  no place for its few bars. */
   const placeOf = (preset: Preset) => {
-    if (!planLanes || preset === "none" || !(isRecipe(preset) || isRecipe(played))) return null;
+    if (!planLanes || preset === "none" || !(isRecipe(preset) || onRecipePlace(history))) return null;
     // As the reducer: «Έξοδος με echo» had turned the tempo match off for itself.
     const from = p.preset === "echo_tail" ? { ...p, tempo_match: true } : p;
     const next = { ...applyPreset(preset, from, out.bpm), out_anchor_s: null, in_anchor_s: null };
+    // Two melodies whose keys clash play together as briefly as under «Αυτόματο»; a length set by hand afterwards stays.
+    if (preset === "bass_swap" && facts?.key === "clash") next.bars = CLASH_BARS;
     const lane = planLanes(timing || isRecipe(preset));
+    // «Εισαγωγή» is not offered for a type picked now, so a choice made for this track earlier does not set its length.
+    lane.in.introBars = undefined;
     const place = (isRecipe(preset) ? recipeWindow(lane.out, lane.in, preset, next.bars, next) : null) ?? resolveAnchors(lane.out, lane.in, next);
     return place.bars > 0 ? { outStartS: place.outStartS, inStartS: place.inStartS, bars: place.bars } : null;
   };
@@ -378,9 +397,9 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
 
   // ---- guidance: what the two tracks' measurements say about every type -----------------------------------------
   const facts = useMemo(() => (grids && out.read && inn.read ? pairFacts(
-    { track: { ...from.track, melody: dj ? from.profile?.melody : null }, bpm: out.bpm, grid: grids.out, duration: out.duration, structure: out.structure },
-    { track: { ...to.track, melody: dj ? to.profile?.melody : null }, bpm: inn.bpm, grid: grids.in, duration: inn.duration, structure: inn.structure },
-  ) : null), [grids?.out, grids?.in, out.read, inn.read, from, to, dj, out.bpm, inn.bpm, out.duration, inn.duration, out.structure, inn.structure]); // eslint-disable-line react-hooks/exhaustive-deps
+    { track: { ...from.track, melody: dj ? from.profile?.melody : null }, bpm: out.bpm, grid: grids.out, duration: out.duration, cues: out.cues, structure: out.structure },
+    { track: { ...to.track, melody: dj ? to.profile?.melody : null }, bpm: inn.bpm, grid: grids.in, duration: inn.duration, cues: inn.cues, structure: inn.structure },
+  ) : null), [grids?.out, grids?.in, out.read, inn.read, from, to, dj, out.bpm, inn.bpm, out.duration, inn.duration, out.cues, inn.cues, out.structure, inn.structure]); // eslint-disable-line react-hooks/exhaustive-deps
   const onScreen = { outStartS, inStartS, bars: cut ? 0 : bars, rateIn };
   const guide = (() => {
     if (!facts || !mixable) {
@@ -391,8 +410,10 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     const verdicts = pairVerdicts(facts, fade), suggested = suggestedPreset(facts, verdicts);
     return { verdicts, suggested, card: guideFor(played, facts, verdicts, suggested, onScreen) };
   })();
+  /** The window at `n` bars with the change of a recipe on its line; null for a type that keeps its starts. */
+  const resize = (n: number) => grids && resizeWindow(p, history.lengthFrom ?? { outStartS, bars, inStartS }, n, grids.out, grids.in);
   const setBars = (n: number) => {
-    if (grids) commitWindow({ outStartS, bars: n, inStartS }, "beat");
+    if (grids) commitWindow(resize(n) ?? { outStartS, bars: n, inStartS }, "beat");
     else dispatch({ type: "bars", bars: n });
   };
 
@@ -523,8 +544,9 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
 
   const focusPresets = (e: Event) => {
     e.preventDefault();
-    const group = contentRef.current?.querySelector<HTMLElement>("[data-transition-presets]");
-    (group?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? group?.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
+    // An older type has no pressed cell: the dialog itself then, where Space and ⌘Z are heard.
+    const pressed = contentRef.current?.querySelector<HTMLElement>('[data-transition-presets] [aria-pressed="true"]');
+    (pressed ?? contentRef.current)?.focus({ preventScroll: true });
   };
 
   const description = `${trackName(from.track)} → ${trackName(to.track)}`;
@@ -548,8 +570,8 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     </Tip>
   );
   const duration = <DurationPicker bars={liveBars ?? bars} onBars={setBars} />;
-  const intro = timing && !cut && firstBass != null && !isRecipe(played) ? (
-    <IntroLead bars={introBars} ownWindow={p.in_anchor_s != null} onChange={n => {
+  const intro = introActs ? (
+    <IntroLead bars={introBars} onChange={n => {
       setIntroLeads(withIntro(introLeads, to.track.id, n));
       setViewState(null);
     }} />
@@ -668,6 +690,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                 onWindowChange={next => { ensureAnchors(); dispatch({ type: "window", ...next }); }}
                 onViewChange={setViewState}
                 onLiveBars={setLiveBars}
+                resize={resize}
                 slots={{
                   play,
                   outCorner: <WindowNudges onNudge={(dir, unit) => {
@@ -712,11 +735,11 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                   <span className="micro-label w-20 shrink-0 text-cm-muted">{CONTROL_COPY.settings}</span>
                   <span className="min-w-0 flex-1 truncate text-right text-2xs text-cm-faint">{CONTROL_COPY.settingsHint}</span>
                 </div>
-                <TransitionParams value={p} lit={family} onChange={patch => { setSelected(null); dispatch({ type: "params", patch }); }}
+                <TransitionParams value={p} lit={family} onChange={patch => { setSelected(null); ensureAnchors(); dispatch({ type: "params", patch }); }}
                   onFocusCurve={f => { if ((lineCurve ?? f) !== family) setSelected(null); setFocusCurve(f); }} />
                 {/* One row of two at full width; stacked in the compact column (2 × 28 + 4), the same height. */}
                 <div data-editor-switches className="mt-0.5 flex h-7 shrink-0 items-center justify-between gap-3 *:min-h-7 *:last:w-[170px] @max-[1100px]/editor:mt-0 @max-[1100px]/editor:h-15 @max-[1100px]/editor:flex-col @max-[1100px]/editor:items-stretch @max-[1100px]/editor:justify-center @max-[1100px]/editor:gap-1">
-                  <TempoMatch on={p.tempo_match} disabled={cut} onChange={on => dispatch({ type: "tempoMatch", on })} rateText={formatRate(p.tempo_match ? rateIn : 1)} />
+                  <TempoMatch on={p.tempo_match} disabled={cut} onChange={on => { ensureAnchors(); dispatch({ type: "tempoMatch", on }); }} rateText={formatRate(p.tempo_match ? rateIn : 1)} />
                   {/* A global switch: it stays usable on a «Χωρίς μετάβαση» pair. */}
                   <TransitionStructureTiming
                     on={timing}

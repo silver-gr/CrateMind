@@ -180,6 +180,26 @@ describe('snapping the window', () => {
     expect(source).toContain('Alt+Shift+ArrowLeft Alt+Shift+ArrowRight');
   });
 
+  test('dragging the entry on the lanes lets it go on one of its beats, and the window stays', () => {
+    // The component's real release handler, as above. `snapWindow` keeps the entry it is given, so the drag must choose the beat.
+    const source = readFileSync(new URL('../src/components/transitions/TransitionWaveform.tsx', import.meta.url), 'utf8');
+    const at = source.indexOf('  function endDrag('), end = source.indexOf('\n  /** Delete or Backspace', at);
+    expect(at).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(at);
+    const code = new Bun.Transpiler({ loader: 'tsx' }).transformSync(source.slice(at, end));
+    const ws = { outStartS: 100.5, bars: 8, inStartS: 10.75 }, settled: WindowState[] = [];
+    const scope = {
+      curveUp: () => false, drag: { current: { pointerId: 1, moved: true, mode: 'in', origin: ws } }, liveBars: { current: null },
+      live: { current: { props: { out, in: inn } } }, pending: { current: { ...ws, inStartS: 12.43 } },
+      localX: () => 0, setCursor: () => {}, hitAt: () => null, settle: (next: WindowState) => settled.push(next), snapToBeat, snapWindow,
+    };
+    const handler = new Function('scope', `const { ${Object.keys(scope).join(', ')} } = scope;\n${code}\nreturn endDrag;`)(scope);
+    handler({ pointerId: 1, currentTarget: { hasPointerCapture: () => false } }, false);
+    expect(settled).toHaveLength(1);
+    expect(settled[0]).toMatchObject({ outStartS: 100.5, bars: 8 });
+    expect(settled[0].inStartS).toBeCloseTo(12.25, 9);
+  });
+
   test('snapToBeat goes down, nearest and up on the grid', () => {
     expect(snapToBeat(outGrid, 10.2, 'down')).toBeCloseTo(10, 9);
     expect(snapToBeat(outGrid, 10.2, 'nearest')).toBeCloseTo(10, 9);
@@ -189,12 +209,29 @@ describe('snapping the window', () => {
   });
 
   test('the window start lands on a bar line and bars stay in 1..64', () => {
-    const w = snapWindow({ outStartS: 101.2, bars: 8.4, inStartS: 30.1 }, out, inn);
+    const w = snapWindow({ outStartS: 101.2, bars: 8.4, inStartS: 30.25 }, out, inn);
     expect(w.outStartS).toBeCloseTo(100.5, 9);
     expect(w.bars).toBe(8);
-    expect(w.inStartS).toBeCloseTo(30.25, 9); // incoming offset snaps to its own beats
+    expect(w.inStartS).toBe(30.25);
     expect(snapWindow({ outStartS: 100, bars: 0, inStartS: 30 }, out, inn).bars).toBe(1);
     expect(snapWindow({ outStartS: 100, bars: 99, inStartS: 30 }, out, inn).bars).toBe(64);
+  });
+
+  // «Έξοδος με echo» runs the next track at its own tempo: its start, counted back from its bass, is between two of its beats.
+  test('an entry between two beats is a chosen one: no edit of the window moves it, only the track\'s own bounds do', () => {
+    const at = 30.1, w = { outStartS: 100.5, bars: 8, inStartS: at };
+    for (const unit of ['bar', 'beat'] as const) for (const edit of [{ ...w, outStartS: 102.5 }, { ...w, outStartS: 101 }, { ...w, bars: 9 }]) {
+      expect(snapWindow(edit, out, inn, unit).inStartS).toBe(at);
+    }
+    // A bar of «Είσοδος» keeps the place in the bar, so the bass stays as far from the cut as whole bars take it.
+    expect(snapWindow({ ...w, inStartS: nudgeInLaneBar(inGrid, at, -1) }, out, inn, 'beat').inStartS).toBeCloseTo(at + 2, 9);
+    expect(snapWindow({ ...w, inStartS: 170 }, out, inn).inStartS).toBeCloseTo(163.75, 9); // the last beat with 8 bars left
+  });
+
+  test('a next track whose first bar line is a few ms before 0:00 starts, and stays, on 0:00', () => {
+    const early = { ...inn, grid: straight(120, -0.004) };
+    expect(snapWindow({ outStartS: 102.504, bars: 8, inStartS: 0 }, out, early, 'beat')).toEqual({ outStartS: 102.5, bars: 8, inStartS: 0 });
+    for (const inStartS of [-0.004, -3]) expect(snapWindow({ outStartS: 100.5, bars: 8, inStartS }, out, early).inStartS).toBe(0);
   });
 
   test('beat units keep a beat-aligned start', () => {

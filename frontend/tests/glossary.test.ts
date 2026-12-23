@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { filterGlossary, GLOSSARY_ALL as GLOSSARY, glossaryFor, glossaryHref } from "../src/lib/glossary";
 import { eqDb, LOW_KILL_START, PITCH_RANGES, trimDb } from "../src/lib/mixer";
+import { PRESET_LABELS } from "../src/lib/transitions/copy";
 import { MAX_TEMPO_DEVIATION, STRETCH_WARN } from "../src/lib/transitions/planner";
+import { isOldType } from "../src/lib/transitions/presetGuide";
+import { HAND_RECIPES } from "../src/lib/transitions/presets";
+import { PRESET_KEYS } from "../src/lib/transitions/types";
 import { NEXT_PART_SOON_BARS } from "../src/lib/deckFacts";
 import { PEAK_HOLD_MS } from "../src/lib/masterMeter";
 import { KEY_SHIFT_MAX, shiftCamelot, shiftedCode } from "../src/lib/keyShift";
@@ -20,6 +24,14 @@ import {
 
 const byId = (id: string) => GLOSSARY.find(t => t.id === id)!;
 const text = (id: string) => { const t = byId(id); return `${t.what} ${t.hear} ${t.act}`.replace(/−/g, "-"); };
+
+test("an entry names only transition types the picker still offers", () => {
+  const old = PRESET_KEYS.filter(isOldType).map(key => `«${PRESET_LABELS[key]}»`);
+  for (const { id } of GLOSSARY) for (const name of old) expect(text(id)).not.toContain(name);
+  // The two whose curves turn the FILTER by themselves.
+  expect(byId("filter").act).toContain(`τύποι όπως «${PRESET_LABELS.journey}» και «${PRESET_LABELS.short_lull}»`);
+  for (const key of ["journey", "short_lull"] as const) expect(HAND_RECIPES[key].filter_curve).not.toBe("none");
+});
 
 describe("the taste profile's entries", () => {
   const TASTE_IDS = ["status", "energy", "darkness", "melody", "set-role", "voice", "floor-risk"];

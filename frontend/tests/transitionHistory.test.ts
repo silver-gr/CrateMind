@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  canRedo, canUndo, HISTORY_FOLD_MS, HISTORY_MAX, historyReducer, initHistory, isDirty, type EditorHistory, type HistoryAction,
+  canRedo, canUndo, HISTORY_FOLD_MS, HISTORY_MAX, historyReducer, initHistory, isDirty, onRecipePlace, type EditorHistory, type HistoryAction,
 } from "../src/lib/transitions/editorState";
-import { PRESETS } from "../src/lib/transitions/presets";
+import { HAND_RECIPES, PRESETS } from "../src/lib/transitions/presets";
 import type { SetTransition } from "../src/lib/transitions/types";
 
 const row = (over: Partial<SetTransition> = {}): SetTransition => ({
@@ -147,6 +147,39 @@ describe("the transition editor's undo and redo", () => {
     expect(back.state.draft).toMatchObject({ preset: "auto", bars: 24, out_anchor_s: 250, in_anchor_s: 0 });
     expect(isDirty(back.state)).toBe(false);
     expect(run(back, { type: "redo" }).state.draft).toEqual(h.state.draft);
+  });
+
+  test("length edits in a row are counted from the window before the first; anything else in between starts over", () => {
+    const start = initHistory(row());
+    const moved = { type: "window", outStartS: 200, bars: 12, inStartS: 9 } as const;
+    const first = { outStartS: 180, bars: PRESETS.melt.bars, inStartS: 8 };
+    const one = run(start, { ...moved, at: 0 });
+    expect(start.lengthFrom).toBeNull();
+    expect(one.lengthFrom).toEqual(first);
+    const two = run(one, { ...moved, bars: 13, at: 5000 });
+    expect(two.lengthFrom).toEqual(first);
+    // The save and the list's echo of it are no edit.
+    const saved = run(two, { type: "saved", row: row({ out_anchor_s: 200, in_anchor_s: 9, bars: 13 }), sent: two.state.draft });
+    expect(saved.lengthFrom).toEqual(first);
+    for (const other of [{ ...moved, bars: 13, outStartS: 210 }, { type: "params", patch: { loop_beats: 2 } }, { type: "preset", preset: "blend" }, { type: "undo" }, { type: "load", row: row({ to_track_id: 99 }) }] as HistoryAction[]) {
+      expect([other.type, run(two, other).lengthFrom]).toEqual([other.type, null]);
+    }
+    expect(run(two, { type: "undo" }, { type: "redo" }).lengthFrom).toBeNull();
+  });
+
+  test("a draft stands on a recipe's place until another type brings its own, also as «Προσαρμογή» or «Χωρίς μετάβαση»", () => {
+    const recipe = run(initHistory(row()), { type: "preset", preset: "journey", at: 0, place: { outStartS: 150, inStartS: 0, bars: 32 } });
+    const knob = { type: "params", patch: { volume_curve: "linear", eq_curve: "none" }, at: 1000 } as const;
+    const none = { type: "preset", preset: "none", at: 2000 } as const, fade = { type: "preset", preset: "fade", at: 3000 } as const;
+    expect([recipe, run(recipe, knob), run(recipe, none), run(recipe, knob, none)].map(onRecipePlace)).toEqual([true, true, true, true]);
+    expect([initHistory(row()), run(initHistory(row()), knob), run(initHistory(row()), none), run(recipe, fade), run(recipe, fade, knob)].map(onRecipePlace)).toEqual([false, false, false, false, false]);
+    // A row opened as «Προσαρμογή» has only its curves to tell, and one opened as «Χωρίς μετάβαση» shows no window to keep.
+    const opened = (over: Partial<SetTransition>) => onRecipePlace(initHistory(row(over)));
+    expect(opened({ ...HAND_RECIPES.journey, filter_curve: "none", preset: "custom" })).toBe(true);
+    expect(opened({ preset: "custom", volume_curve: "linear" })).toBe(false);
+    expect(opened({ ...PRESETS.none, preset: "none" })).toBe(true);
+    // Auto plays what it was resolved to.
+    expect([opened({ preset: "auto", ...PRESETS.bass_swap }), opened({ preset: "auto", ...PRESETS.blend })]).toEqual([true, false]);
   });
 
   test("the dialog routes every edit through the history and leaves text fields their own undo", () => {

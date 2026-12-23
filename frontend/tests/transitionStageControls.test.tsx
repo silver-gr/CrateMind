@@ -94,13 +94,9 @@ describe("the stage's controls", () => {
       expect(html).toMatch(/<span[^>]*class="text-2xs [^"]*">Εισαγωγή<\/span>/);
       expect(attr(html, "Εισαγωγή πριν το μπάσο για αυτό το track (bars)")).toContain("w-[104px]");
       expect(html).not.toContain('disabled=""');
-      expect(html).not.toContain("Δεν ισχύει σε αυτή τη μετάβαση");
+      // It says where it counts: not under «Αυτόματο», nor for a type picked in the editor.
+      expect(html).toContain("Ισχύει μόνο σε παλιές μεταβάσεις προς αυτό το track που δεν έχουν δικό τους παράθυρο. Το «Αυτόματο» και οι τύποι που διαλέγεις εδώ βρίσκουν μόνοι τους τη θέση τους.");
     }
-    const own = renderToStaticMarkup(<IntroLead bars={16} onChange={noop} ownWindow />);
-    expect(own).toContain("opacity-50");
-    expect(own).toContain('data-tip="Δεν ισχύει σε αυτή τη μετάβαση: έχει δικό της παράθυρο.');
-    expect(own).toContain("Ισχύει σε κάθε μετάβαση προς αυτό το track που δεν έχει δικό της παράθυρο.");
-    expect(own).not.toContain('disabled=""');
   });
 
   test("TempoMatch: a labelled switch that shows the rate", () => {

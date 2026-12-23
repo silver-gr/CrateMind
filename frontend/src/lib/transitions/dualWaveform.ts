@@ -9,6 +9,7 @@ import { sampleBands } from "../deckScroll";
 import { barIndexAt, barSeconds, beatsInRange, snapToBar, timeAfterBars, type BeatGrid, type GridBeat } from "../beatGrid";
 import { CONTROL_COPY } from "./copy";
 import type { LaneParts } from "./laneParts";
+import { EARLY_BAR_S } from "./structurePlacement";
 import { BARS_MAX, BARS_MIN } from "./types";
 
 /** One lane of the editor: which track, its grid and how its source seconds map onto the audio axis. */
@@ -253,25 +254,32 @@ export const nudgeInLaneBar = (grid: BeatGrid, inStartS: number, dir: 1 | -1) =>
 /**
  * The window snapped onto the grids and kept inside both tracks, in source time:
  * the outgoing start on a bar (`unit` "bar") or beat line, `bars` a whole number in 1..64, the outgoing end ≤ its duration,
- * the incoming start on one of its own beats with `inStartS + window audio · rateIn ≤ in.duration`. When a track is
+ * the incoming start inside its track with `inStartS + window audio · rateIn ≤ in.duration`. When a track is
  * shorter than the window, bars shrink one at a time.
+ *
+ * The incoming start keeps its place between two beats: a recipe counts it back from the bass, which at the track's own
+ * tempo («Έξοδος με echo») or on uneven beats is on none, and moving it takes the bass off the change. The caller that
+ * picks a new one by hand (the entry's drag, `[`) puts it on a beat first.
  */
 export function snapWindow(w: WindowState, out: LaneBounds, inn: LaneBounds, unit: "bar" | "beat" = "bar"): WindowState {
   const snapOut = (t: number, dir: "down" | "nearest" | "up") => (unit === "bar" ? snapToBar(out.grid, t, dir) : snapToBeat(out.grid, t, dir));
   const outLo = snapOut(0, "up");
-  const inLo = snapToBeat(inn.grid, 0, "up");
+  // A first beat a few ms before 0:00 is the track's beginning (as `firstBarLine`), not the beat after it.
+  const inLo = Math.max(0, snapToBeat(inn.grid, -EARLY_BAR_S, "up"));
   const wanted = clamp(Math.round(Number.isFinite(w.bars) ? w.bars : BARS_MIN), BARS_MIN, BARS_MAX);
   for (let bars = wanted; bars >= BARS_MIN; bars--) {
     let outStart = Math.max(outLo, snapOut(w.outStartS, "nearest"));
     if (timeAfterBars(out.grid, outStart, bars) > out.duration + EPS) outStart = snapOut(timeAfterBars(out.grid, out.duration, -bars), "down");
     if (outStart < outLo - EPS || timeAfterBars(out.grid, outStart, bars) > out.duration + EPS) continue;
     const inSpan = windowAudioS(out.grid, outStart, bars, out.rate) * safeRate(inn.rate);
-    let inStart = Math.max(inLo, snapToBeat(inn.grid, w.inStartS, "nearest"));
-    if (inStart + inSpan > inn.duration + EPS) inStart = snapToBeat(inn.grid, inn.duration - inSpan, "down");
-    if (inStart < inLo - EPS) continue;
+    let inStart = w.inStartS >= 0 ? w.inStartS : inLo;
+    if (inStart + inSpan > inn.duration + EPS) {
+      inStart = snapToBeat(inn.grid, inn.duration - inSpan, "down");
+      if (inStart < inLo - EPS) continue;
+    }
     return { outStartS: outStart, bars, inStartS: inStart };
   }
-  return { outStartS: Math.max(outLo, w.outStartS), bars: BARS_MIN, inStartS: Math.max(inLo, w.inStartS) };
+  return { outStartS: Math.max(outLo, w.outStartS), bars: BARS_MIN, inStartS: w.inStartS >= 0 ? w.inStartS : inLo };
 }
 
 /** `[`/`]`: the next length on 1, 2, 4, 8, 16, 32, 64 (a value between two steps goes to the neighbour in that direction). */

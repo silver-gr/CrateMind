@@ -11,6 +11,7 @@ import { MIX_COPY } from "../transitions/copy";
 import { snapWindow, type WindowState } from "../transitions/dualWaveform";
 import { editorReducer, initEditor, savePayload } from "../transitions/editorState";
 import { planTransition } from "../transitions/planner";
+import { EARLY_BAR_S } from "../transitions/structurePlacement";
 import type { SetTransition } from "../transitions/types";
 import { deckTransportOf, type DeckTransport } from "./deckTransport";
 import {
@@ -180,10 +181,10 @@ export function liveMark({ s, now, deck, trackId, chips, decks, saving }: {
 
   const edges = bracketEdges(kind, chips, w, { grid: out.grid, duration: out.duration, rate },
     { grid: inn.grid, duration: inn.duration, rate: w.rateIn ?? 1 }, out.positionS + LIVE_EDGE_LEAD_S * rate);
-  if (!edges.some(edge => !withinLanding(edge, atS))) return lock(LIVE_COPY.noRoom);
-  // The planner's end can sit a few ulps off its chip edge: the slider stands on the edge, so a step or a snap back
-  // to where it is moves nothing.
-  const on = edges.find(edge => withinLanding(edge, atS)) ?? atS;
+  // The planner's end can sit a few ulps off its chip edge, or a few ms when the next track's first bar line is just before
+  // 0:00 (`recipeWindow`): the slider stands on the edge, so a step or a snap back to where it is moves nothing.
+  const on = edges.find(edge => Math.abs(edge - atS) <= EARLY_BAR_S + LANDING_S) ?? atS;
+  if (!edges.some(edge => edge !== on)) return lock(LIVE_COPY.noRoom);
   return { ...mark, bracket: { ...bracket, atS: on, edges } };
 }
 
@@ -226,7 +227,9 @@ export async function saveLiveWindow(setId: number, row: SetTransition, w: Windo
     const fresh = await io.read(setId).then(
       list => list.find(t => t.from_track_id === row.from_track_id && t.to_track_id === row.to_track_id),
       () => undefined);
-    const draft = editorReducer(initEditor(fresh ?? row), { type: "window", outStartS: w.outStartS, bars: w.bars, inStartS: w.inStartS });
+    // The planner's length is frozen first, as the editor does: a bracket never changes it, so «Αυτόματο» stays «Αυτόματο».
+    const frozen = editorReducer(initEditor(fresh ?? row), { type: "setAnchors", outStartS: w.outStartS, inStartS: w.inStartS, bars: w.bars });
+    const draft = editorReducer(frozen, { type: "window", outStartS: w.outStartS, bars: w.bars, inStartS: w.inStartS });
     const transition = await io.save(setId, savePayload(draft));
     io.dispatch({ type: "pairSaved", transition });
     io.emitRow(transition);
