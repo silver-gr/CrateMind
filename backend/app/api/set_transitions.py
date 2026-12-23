@@ -68,7 +68,8 @@ def _out(session: Session, set_id: int, a: Track, b: Track, row: SetTransition |
 
     A saved Auto row with an anchor plays the bars, curves, loop and tempo match saved with it (what Auto
     meant when the DJ placed it), and ``resolved_preset`` names them. Without an anchor, or with curves no
-    preset has, the pair is resolved again on every read. The reasons are always the pair's today.
+    preset has, the pair is resolved again on every read. The reasons are the pair's today, so a stored type
+    they do not explain (the key or BPM changed since, or the rule did) is answered without any.
     """
     if row is None or row.preset == "auto":
         resolved = _resolve(session, a, b, dj)
@@ -81,6 +82,9 @@ def _out(session: Session, set_id: int, a: Track, b: Track, row: SetTransition |
         if row is not None and _carries(row):
             name = stored_preset(row.volume_curve, row.eq_curve, row.filter_curve, row.loop_beats)
             if name is not None:
+                # Fewer bars than today's are still today's choice: the planner fits a window to the intro.
+                if (name, row.tempo_match) != (resolved.preset, resolved.tempo_match) or row.bars > resolved.bars:
+                    reasons = []
                 resolved_preset, values = name, _read_fields(row)
     else:
         resolved_preset, reasons = None, []

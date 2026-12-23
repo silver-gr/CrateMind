@@ -137,7 +137,7 @@ def test_a_tuned_auto_row_plays_what_was_saved(client, three, anchors):
     assert saved.status_code == 200, saved.text
     out = saved.json()
     assert out["persisted"] is True and isinstance(out["id"], int) and out["updated_at"]
-    assert out["reasons"] == ["same_key", "bpm_close"]
+    assert out["reasons"] == []  # today's Auto would pick «Αλλαγή μπάσου»: its reasons are not this blend's
     want = ("auto", "blend", 8, "overlap", "three_band", "none", None, True, out_s, in_s)
     assert tuple(out[name] for name in _PLAYED) == want
     with Session(_engine()) as session:
@@ -162,6 +162,49 @@ def test_a_tuned_auto_row_is_named_by_its_curves(client, three, stored, name):
     first = _list(client, set_id)[0]
     assert (first["preset"], first["resolved_preset"]) == ("auto", name)
     assert {key: first[key] for key in stored} == stored
+
+
+@pytest.mark.parametrize("bars, changed, want", [
+    (48, {}, ["same_key", "bpm_close"]),
+    (16, {}, ["same_key", "bpm_close"]),       # the planner fits a window to the intro: still today's choice
+    (48, {"key_manual": "3B"}, []),            # today's 8 bars for a clash do not explain the stored 48
+    (8, {"key_manual": "3B"}, ["key_clash", "bpm_close"]),
+    (48, {"bpm": 98.0}, []),                   # today's echo_tail does not explain a bass swap
+    (48, {"bpm": None}, []),
+])
+def test_a_tuned_auto_row_gives_reasons_only_while_they_explain_it(client, three, bars, changed, want):
+    """The pill's tooltip is why Auto chose the type, so a pair that changed since the save gives no reason
+    for the stored one; what plays is the stored row either way."""
+    set_id, (a, b, _c) = three
+    stored = dict(bars=bars, volume_curve="carry", eq_curve="bass_swap_beat", out_anchor_s=120.0, in_anchor_s=0.0)
+    assert client.post(f"/api/sets/{set_id}/transitions", json=_body(a, b, preset="auto", **stored)).status_code == 200
+    with Session(_engine()) as session:
+        for name, value in changed.items():
+            setattr(session.get(Track, b), name, value)
+        session.commit()
+    first = _list(client, set_id)[0]
+    assert (first["resolved_preset"], first["bars"], first["tempo_match"]) == ("bass_swap", bars, True)
+    assert first["reasons"] == want
+
+
+@pytest.mark.parametrize("side, switch, cuts", [
+    ("to", "can_cut_into", True), ("from", "can_cut_out_of", True),
+    ("from", "can_cut_into", False), ("to", "can_cut_out_of", False),
+])
+def test_a_cut_switch_counts_on_its_own_side_of_the_pair(client, side, switch, cuts):
+    """Out of the tempo range the profile's cut switches choose the type: into the next track, out of the first."""
+    a, b = _track(bpm=98.0, key_text="9A", duration=300.0), _track(bpm=160.0, key_text="9A", duration=300.0)
+    with Session(_engine()) as session:
+        session.add(TrackDJProfile(track_id=b if side == "to" else a, **{switch: True}))
+        session.commit()
+    set_id = _set(client, [a, b])
+    want = (("cut_on_one", ["bpm_out_of_range", "same_key", "profile_cut"]) if cuts
+            else ("echo_tail", ["bpm_out_of_range", "same_key"]))
+    unsaved = _list(client, set_id)[0]
+    saved = client.post(f"/api/sets/{set_id}/transitions", json=_body(a, b, preset="auto")).json()
+    listed = client.post("/api/transitions/auto", json={"track_ids": [a, b]}).json()["transitions"][0]
+    for row in (unsaved, saved, listed):
+        assert (row["resolved_preset"], row["reasons"]) == want and row["tempo_match"] is False
 
 
 def test_a_tuned_auto_row_no_preset_names_falls_back_to_the_resolver(client, three):
