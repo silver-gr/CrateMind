@@ -8,6 +8,7 @@ import type { Track } from "../lib/types";
 import { filterRoutes, useCapabilities } from "../lib/capabilities";
 import { energyMapTitle } from "../lib/energyMapAxes";
 import { getPref, usePref } from "../lib/prefs";
+import { useDesignSwitch } from "../lib/design";
 import { CHANGELOG_TITLE, openAbout, openReleaseHistory } from "../lib/appInfo";
 import { openGlossary } from "../lib/glossary";
 import { PREP_DEFAULT_QUERY, PREP_PATH } from "../lib/prepQueue";
@@ -290,6 +291,8 @@ export default function CommandPalette() {
   const syncLock = useSyncLock(); // and «sync» says whether it turns the lock on or off
   const size = usePaletteHeight(open);
   const [theme, setTheme] = useTheme();
+  const design = useDesignSwitch();
+  const designLabel = design.design === "one" ? "Σχεδιασμός: Κλασικός" : "Σχεδιασμός: Μία οθόνη";
   const [search, setSearch] = useState("");
   const [page, setPage] = useState<Track | null>(null);
   /** The text typed before Tab opened a track's actions, given back on the way back to the list. */
@@ -701,6 +704,12 @@ export default function CommandPalette() {
                 {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                 <span>{theme === "dark" ? "Εναλλαγή σε Ηλιακό Φως (Solar Void)" : "Εναλλαγή σε Νυχτερινό Κενό (Night Void)"}</span>
               </CommandItem>
+              {design.shown && (
+                <CommandItem value={designLabel} keywords={["εμφάνιση", "κλασικός", "μία οθόνη", "design"]} onSelect={() => { setOpen(false); design.toggle(); }}>
+                  <LayoutDashboard className="h-4 w-4" />
+                  <span>{designLabel}</span>
+                </CommandItem>
+              )}
               <CommandItem value="Επιλογή φόντου" keywords={["φόντο", "background", "Balatro"]} onSelect={() => go("/settings?section=appearance")}>
                 <ImageIcon className="h-4 w-4" />
                 <span>Επιλογή φόντου</span>

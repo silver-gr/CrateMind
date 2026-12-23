@@ -109,7 +109,7 @@ const sameChip = (a: AnalysisState | ScanState | null, b: AnalysisState | ScanSt
 
 /** The running analysis or scan, asked every few seconds while the window is visible, and at once when a page starts a
  * job (JOB_STARTED). The same answer feeds the running-job store and the time-left estimate (lib/jobRun.ts). */
-function useRunningJobChips(): Chips {
+export function useRunningJobChips(): Chips {
   const [state, setState] = useState<Chips>({ analysis: null, scan: null });
   useEffect(() => {
     let alive = true;

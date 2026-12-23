@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ErrorBoundary, PageErrorView, RootErrorView, errorReport } from "../src/components/ErrorBoundary";
 import { api } from "../src/lib/api";
+import { resetPrefs, setPref } from "../src/lib/prefs";
 import { apiError, errorStatus } from "../src/lib/labels";
 
 const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
@@ -57,6 +58,31 @@ describe("error boundary", () => {
     boundary.componentDidUpdate({ children: null, scope: "page", resetKey: "dj:/sets" });
     boundary.retry();
     expect(states).toEqual([{ error: null, report: "" }, { error: null, report: "" }]);
+  });
+
+  test("a caller's own view stands in the page's place, with the report and the retry", () => {
+    const boundary = new ErrorBoundary({ children: null, scope: "page", fallback: (report, retry) => <button type="button" onClick={retry}>{report}</button> });
+    boundary.state = { error: new Error("x"), report: "r" };
+    const view = boundary.render() as React.ReactElement<{ onClick: () => void }>;
+    expect(renderToStaticMarkup(view)).toBe('<button type="button">r</button>');
+    expect(view.props.onClick).toBe(boundary.retry);
+  });
+
+  test("the last-resort view offers the way back to today's design only while «Μία οθόνη» is chosen", () => {
+    const view = () => renderToStaticMarkup(<RootErrorView report="TypeError: y" />);
+    resetPrefs();
+    try {
+      const today = view();
+      expect(today).not.toContain("σχεδιασμό");
+      expect(today.match(/<button/g)).toHaveLength(2);
+      setPref("design", "one");
+      expect(view()).toContain("Επαναφόρτωση με τον κλασικό σχεδιασμό");
+      expect(view().match(/<button/g)).toHaveLength(3);
+      setPref("design", "classic");
+      expect(view()).toBe(today);
+    } finally { resetPrefs(); }
+    // Written before the reload, and a save that fails does not hold the reload back.
+    expect(source("components/ErrorBoundary.tsx")).toMatch(/setPref\("design", "classic"\);\s*await preferenceStorage\.flush\(\)\.catch\([^\n]*\);\s*location\.reload\(\);/);
   });
 
   test("the routed page sits inside one boundary in the shell, and the whole tree inside a last-resort one", () => {

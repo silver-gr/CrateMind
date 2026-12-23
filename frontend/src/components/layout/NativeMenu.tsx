@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { openAnalysis } from "../../lib/analysisWindow";
 import { openReleaseHistory } from "../../lib/appInfo";
 import { useCapabilities } from "../../lib/capabilities";
+import { designSwitchEntry, useDesignSwitch } from "../../lib/design";
 import { openLogsFolder } from "../../lib/desktopRuntime";
 import { openExportFolder } from "../../lib/exportDone";
 import { openFirstSteps } from "../../lib/firstSteps";
@@ -44,7 +45,9 @@ const inFront = (open: () => void) => () => { closeVisuals(); open(); };
  *  the dialogs its deck menus open. Everything is read when a menu opens, so a playing deck never renders this. */
 export default function NativeMenu() {
   const navigate = useNavigate();
-  const place = usePagePlace();
+  const design = useDesignSwitch();
+  const one = design.design === "one";
+  const place = usePagePlace(one);
   const panels = usePagePanels();
   const recording = useRecording();
   const { analysis } = useCapabilities();
@@ -112,6 +115,7 @@ export default function NativeMenu() {
       theme: getThemeChoice(), setTheme: setThemeChoice,
       background: () => openSettings("appearance"),
       visuals: openVisuals, visualsWindow: openVisualsWindowOrNotify,
+      design: { one, entry: designSwitchEntry(design, false) },
     }),
     screens: screensMenu(currentMenuScreens(), route => { if (route === "settings") toggleSettings(); else requestNavigation(`/${route}`); }),
     "deck-a": deckMenu("A", opening),

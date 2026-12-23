@@ -452,7 +452,7 @@ describe("the step's screens", () => {
 
   test("the app shows the step in the pages' place, after the first-launch question", () => {
     const app = read("app/App.tsx");
-    expect(app).toContain("{!profileChosen ? <ProfileChooser /> : firstRun ? <FirstRun /> : <PageTransition");
+    expect(app).toContain("{!profileChosen ? <ProfileChooser /> : firstRun ? <FirstRun /> : one || returning ? null : <PageTransition");
     const chooser = read("components/ProfileChooser.tsx");
     expect(chooser.indexOf("beginFirstRun();")).toBeGreaterThan(0);
     expect(chooser.indexOf("beginFirstRun();")).toBeLessThan(chooser.indexOf('setPref("profileChosen", true);'));

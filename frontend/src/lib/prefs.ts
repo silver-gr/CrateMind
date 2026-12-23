@@ -70,6 +70,8 @@ export interface Prefs {
   deckViewPosition: "top" | "bottom"; // two-deck waveform panel: under the title bar, or above the dock
   deckViewLayout: DeckViewLayout;
   decksOnTop: boolean; // «Decks στην κορυφή»: with two decks the panel, the mix strip and the dock stand under the title bar across the window, the page and its side panels below them (components/layout/AppShell.tsx)
+  design: "classic" | "one"; // «Σχεδιασμός»: what he chose, today's screens or the trial of «Μία οθόνη»; lib/design.ts says which is in force
+  one: object | null; // what «Μία οθόνη» remembers for itself, as stored: lib/onePrefs.ts reads and writes it
   navBarPosition: "right" | "left" | "bottom"; // where the folded sidebar's bar of icons with captions stands (lib/navBar.ts)
   navBarAutoHide: boolean; // that bar hides by itself and comes when the pointer rests at its edge
   dockCollapsed: boolean; // bottom deck dock folded to a thin strip (decks stay mounted and keep playing)
@@ -200,6 +202,8 @@ export const DEFAULT_PREFS: Prefs = {
   deckViewPosition: "top",
   deckViewLayout: "lanes",
   decksOnTop: false,
+  design: "classic",
+  one: null,
   navBarPosition: "left",
   navBarAutoHide: false,
   dockCollapsed: false,
@@ -376,6 +380,7 @@ function read(): Prefs {
       librarySplit: stored?.librarySplit === true,
       deckViewLayout: deckViewLayoutOf(stored?.deckViewLayout),
       decksOnTop: stored?.decksOnTop === true,
+      design: stored?.design === "one" ? "one" : "classic",
       learnedDrops: stored?.learnedDrops === true,
       seeThrough: normalizeSeeThrough(stored?.seeThrough),
       librarySplitPart: stored?.librarySplitPart === "tag" ? "tag" : "set",

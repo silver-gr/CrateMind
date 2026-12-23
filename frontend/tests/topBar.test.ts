@@ -142,7 +142,7 @@ describe("the bar over the title strip", () => {
   const css = read("../src/index.css");
   test("the strip stays bare and drag-only; the bar is a separate layer in every host, and the floating REC pill is gone", () => {
     expect(shell).toContain('<div data-native-titlebar-strip data-tauri-drag-region aria-hidden="true" />');
-    expect(shell).toMatch(/<WindowControls \/>\s*<TopBar \/>/);
+    expect(shell).toMatch(/<WindowControls \/>\s*\{!one && <TopBar \/>\}/);
     expect(shell).not.toContain("RecordingPill");
     expect(read("../src/components/RecordingControls.tsx")).not.toContain("RecordingPill");
   });

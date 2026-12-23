@@ -14,6 +14,8 @@ import { OscOutSettings } from "../components/OscOutSettings";
 import BackgroundPicker from "../components/backgrounds/BackgroundPicker";
 import { FactsPartSetting, WaveformStructureSettings } from "../components/WaveformStructureSettings";
 import { DeckLayoutSettings } from "../components/DeckLayoutSettings";
+import { DesignRow } from "../components/DesignRow";
+import { profileBusy, sayDesignWaits } from "../lib/design";
 import { MilkdropSettings } from "../components/MilkdropSettings";
 import { SeeThroughSettings } from "../components/SeeThroughSettings";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -546,7 +548,7 @@ export default function Settings() {
                 <ChoiceGroup
                   ariaLabel="Προφίλ χρήσης"
                   value={libraryProfile}
-                  onChange={setLibraryProfile}
+                  onChange={next => { const why = profileBusy(next); if (why) sayDesignWaits(why); else setLibraryProfile(next); }}
                   options={[{ value: "dj", label: "DJ" }, { value: "therapy", label: "Μουσικοθεραπεία" }]}
                 />
               </SettingRow>
@@ -623,6 +625,7 @@ export default function Settings() {
         return (
           <>
             <SettingsCard title="Θέμα">
+              <DesignRow />
               <SettingRow label="Θέμα εμφάνισης">
                 <ThemeSwitch />
               </SettingRow>

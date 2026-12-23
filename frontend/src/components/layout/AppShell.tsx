@@ -35,6 +35,7 @@ import { PLAYER_DEFAULT_HEIGHT, PLAYER_MIN_HEIGHT, PLAYER_MAX_HEIGHT, DECK_DEFAU
 import { PageLeftRailContext, PageRailContext } from "../../lib/pageRail";
 import { preferenceStorage } from "../../lib/preferenceStorage";
 import { useTwoDeck } from "../../lib/player";
+import { useDecksFollow, useDesign } from "../../lib/design";
 import { usePref } from "../../lib/prefs";
 import { cn } from "../../lib/cn";
 import { ChevronDown, ChevronUp } from "../../lib/icons";
@@ -67,13 +68,19 @@ import { isMacPlatform } from "../../lib/settingsWindow";
 import PwaTitlebar from "./PwaTitlebar";
 import NativeMenu from "./NativeMenu";
 import TopBar from "./TopBar";
+import OneMount from "./OneMount";
 
 /** App chrome: aurora backdrop, sidebar, routed content, page rail, player dock, ⌘K palette, install prompt, toasts. */
 export default function AppShell({ children }: { children: ReactNode }) {
   const [theme] = useTheme();
   const [profile] = usePref("libraryProfile");
 
-  const twoDeck = useTwoDeck();
+  // «Μία οθόνη» (lib/design.ts) hides the grid below and draws its own screen: the decks and the mix stay where they are in the
+  // tree, and for this shell's own layout there is no two-deck panel then. Only the sound asks for the real answer (`decks`).
+  const one = useDesign() === "one";
+  useDecksFollow(one);
+  const decks = useTwoDeck();
+  const twoDeck = decks && !one;
   const [deckLayout] = usePref("deckViewLayout");
   const tracksDock = twoDeck && deckLayout === "tracks";
   // «Decks στην κορυφή»: with two decks the panel, the mix strip and the dock stand under the title bar across the window,
@@ -85,8 +92,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useMaximizer();
   // The audio engine sleeps while nothing needs it (lib/audio/audioSleep.ts).
   useEffect(() => installAudioSleep(), []);
-  useMasterHostWatcher(twoDeck);
-  useFxRack(twoDeck);
+  useMasterHostWatcher(decks);
+  useFxRack(decks);
   usePlayHistory();
   useNowPlaying();
   useVisualsFeed();
@@ -147,8 +154,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const totalHeight = decksTop ? 0 : combinedPlayerHeight(stackHeight, twoDeck && deckViewPosition === "bottom" ? panelHeight : 0);
 
   useEffect(() => {
-    document.documentElement.style.setProperty("--cm-player-height", `${totalHeight}px`);
-  }, [totalHeight]);
+    document.documentElement.style.setProperty("--cm-player-height", `${one ? 0 : totalHeight}px`);
+  }, [one, totalHeight]);
 
   // The widths of the page column and the two side columns (none depends on where the dock sits: a grid item that spans the
   // flexible page column never sizes the side columns), from which the two-deck dock picks the span it sits in.
@@ -177,7 +184,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     const observer = new ResizeObserver(measure);
     for (const el of els) observer.observe(el!);
     return () => { observer.disconnect(); root.removeProperty("--cm-solid-top"); };
-  }, [decksTop]);
+  }, [decksTop, one]);
   // The dock's rounded top corners, for the see-through (two decks, unfolded: the only dock that has them).
   const dockRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => watchDockCorners(dockRef.current, mainRef.current, twoDeck && !dockCollapsed), [twoDeck, dockCollapsed]);
@@ -262,10 +269,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
     <TooltipProvider delayDuration={300}>
       <meta name="cratemind-audio-worklet" content={peakLimiterWorkletUrl} />
       <div className="relative flex h-full flex-col overflow-clip">
-        <SoftAuroraBackground />
+        {!one && <SoftAuroraBackground />}
         <div data-native-titlebar-strip data-tauri-drag-region aria-hidden="true" />
         <WindowControls />
-        <TopBar />
+        {!one && <TopBar />}
         <PwaTitlebar />
         <CommandPalette key={profile} />
         <ShortcutsDialog />
@@ -278,7 +285,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <VisualsMode />
         <WhatsNewDialog />
         <AnalysisDialog />
-        <TourCoach />
+        {!one && <TourCoach />}
         {/* Not keyed by profile: the profile switch lives inside it. */}
         <SettingsDialog />
         <InstallPrompt />
@@ -289,7 +296,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             The nav bar pinned on the right stands in the padding at the grid's right edge (NavBar, a fixed strip).
             «Decks στην κορυφή»: the panel, the mix strip and the dock are rows 1 to 3 across the window, the side columns and
             the page row 4. */}
-        <div className={decksTop ? "relative z-10 grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto_auto_minmax(0,1fr)]" : "relative z-10 grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto_auto_auto]"} style={nav.right ? { paddingRight: nav.right } : undefined}>
+        <div className={decksTop ? "relative z-10 grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_auto_auto_minmax(0,1fr)]" : "relative z-10 grid min-h-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto_auto_auto]"} hidden={one} style={nav.right ? { paddingRight: nav.right } : undefined}>
           {/* Above the panels beside it, so its resize handle stays whole next to the deck panel. */}
           <div ref={leftRef} className={cn("relative z-30 flex min-h-0 [grid-column:1]", leftRows)}>
             <Sidebar key={profile} onPlacement={setNav} />
@@ -324,6 +331,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               isDragging={isPlayerDragging}
               handleProps={playerHandleProps}
               collapsed={dockCollapsed}
+              bare={one}
               top={decksTop}
             />
             <MixConductor />
@@ -335,6 +343,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             {decksTop && <span aria-hidden data-dock-lower-edge className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-cm-border-hi" />}
           </div>
         </div>
+        {one && <OneMount />}
         <MixAnnouncer />
 
         <Toaster
@@ -345,8 +354,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
           // floats at the bottom (it stands 12 px over the dock and is about 46 px tall).
           position="bottom-right"
           containerAriaLabel="Ειδοποιήσεις"
-          offset={{ bottom: toastBottom, right: toastRight }}
-          mobileOffset={{ bottom: toastBottom, right: toastRight, left: 16 }}
+          offset={one ? { bottom: 16, right: 16 } : { bottom: toastBottom, right: toastRight }}
+          mobileOffset={one ? { bottom: 16, right: 16, left: 16 } : { bottom: toastBottom, right: toastRight, left: 16 }}
           // The widest a toast may get; each toast is as wide as its text needs (see `toast` below), against the
           // right edge of this (sonner sets `right: 0`; `ml-auto` does the same under 600 px, where it sets both sides).
           // pointer-events: a modal dialog (Settings) sets `none` on <body>, which toasts would inherit: their X and

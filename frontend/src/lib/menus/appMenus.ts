@@ -71,6 +71,8 @@ export interface ViewMenuContext {
   background(): void;
   visuals(): void;
   visualsWindow(): void;
+  /** «Μία οθόνη» (lib/design.ts): whether it is on, and its entry. While it is on, what writes today's look or walks its pages is out. */
+  design?: { one: boolean; entry: MaybeEntry };
 }
 
 /** The three choices of `ThemeSwitch`, in its order. */
@@ -81,30 +83,32 @@ const THEMES: readonly { value: ThemeChoice; label: string; icon: AppIcon }[] = 
 ];
 
 export function viewMenu(c: ViewMenuContext): MenuEntry[] {
+  const today = !c.design?.one;
   const keys = HISTORY_KEYS(MAC);
   const panel = (side: PanelSide, own: PagePanel | null, icon: AppIcon, shortcut: string): MaybeEntry =>
     own && { type: "check", icon, label: own.title, shortcut, checked: own.shown, onSelect: () => c.togglePanel(side) };
   return tidy([
     { type: "item", icon: Search, label: "Παλέτα εντολών", shortcut: "⌘K", onSelect: c.palette },
-    { type: "item", icon: ChevronLeft, label: HISTORY_LABELS.back, shortcut: keys.back, disabled: !c.back, onSelect: () => c.step(-1) },
-    { type: "item", icon: ChevronRight, label: HISTORY_LABELS.forward, shortcut: keys.forward, disabled: !c.forward, onSelect: () => c.step(1) },
+    today && { type: "item", icon: ChevronLeft, label: HISTORY_LABELS.back, shortcut: keys.back, disabled: !c.back, onSelect: () => c.step(-1) },
+    today && { type: "item", icon: ChevronRight, label: HISTORY_LABELS.forward, shortcut: keys.forward, disabled: !c.forward, onSelect: () => c.step(1) },
     SEPARATOR,
     panel("left", c.panels.left, PanelLeft, leftPanelShortcutText(MAC)),
     panel("split", c.panels.split, SplitView, splitShortcutText(MAC)),
     panel("right", c.panels.right, PanelRight, rightPanelShortcutText(MAC)),
     SEPARATOR,
-    { type: "check", icon: Disc3, label: "Εμφάνιση decks", checked: c.decksShown, onSelect: () => c.set("decksShown", !c.decksShown) },
-    {
+    today && { type: "check", icon: Disc3, label: "Εμφάνιση decks", checked: c.decksShown, onSelect: () => c.set("decksShown", !c.decksShown) },
+    today && {
       type: "check", icon: LayoutNavbar, label: "Decks στην κορυφή", checked: c.decksOnTop, disabled: !c.twoDeck,
       reason: c.twoDeck ? undefined : "μόνο με δύο decks", onSelect: () => c.set("decksOnTop", !c.decksOnTop),
     },
-    { type: "check", icon: Gauge, label: "Γρήγορη βαθμολογία στα decks", checked: c.deckRating, onSelect: () => c.set("deckRating", !c.deckRating) },
+    today && { type: "check", icon: Gauge, label: "Γρήγορη βαθμολογία στα decks", checked: c.deckRating, onSelect: () => c.set("deckRating", !c.deckRating) },
     SEPARATOR,
+    c.design?.entry,
     {
       type: "sub", icon: Moon, label: "Θέμα εμφάνισης",
       entries: THEMES.map(({ value, label, icon }): MenuEntry => ({ type: "radio", icon, label, checked: c.theme === value, onSelect: () => c.setTheme(value) })),
     },
-    { type: "item", icon: ImageIcon, label: "Επιλογή φόντου…", onSelect: c.background },
+    today && { type: "item", icon: ImageIcon, label: "Επιλογή φόντου…", onSelect: c.background },
     { type: "item", icon: Spiral, label: "Οπτικά σε όλο το παράθυρο", shortcut: visualsShortcutText(MAC), onSelect: c.visuals },
     { type: "item", icon: AppWindow, label: "Οπτικά σε ξεχωριστό παράθυρο", onSelect: c.visualsWindow },
   ]);

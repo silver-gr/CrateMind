@@ -68,6 +68,17 @@ export function setCrossfaderCurve(curve: CrossfaderCurve) {
   listeners.forEach(listener => listener());
 }
 
+// «Μία οθόνη» shows both decks whatever is loaded, so it asks for two-deck mode by itself (lib/design.ts `useDecksFollow`, the one
+// caller). Beside the store, as the curve above; false in today's design, where the answer stays `isTwoDeck`'s own.
+let always = false;
+export const alwaysTwoDecks = () => always;
+export const useAlwaysTwoDecks = () => useSyncExternalStore(subscribe, alwaysTwoDecks, alwaysTwoDecks);
+export function setAlwaysTwoDecks(on: boolean) {
+  if (on === always) return;
+  always = on;
+  listeners.forEach(listener => listener());
+}
+
 export function setMixerVolume(deck: DeckId, value: number) {
   update({ ...state, volume: { ...state.volume, [deck]: clamp(value, 0, 1) } });
 }
@@ -228,6 +239,7 @@ export function resetMixer() {
   resetPickup();
   untouched = NEUTRAL_FX;
   xfCurve = "smooth";
+  always = false;
   update(initialMixer());
 }
 
@@ -291,9 +303,9 @@ export function planRate(fx: DeckFx, rate: number): PitchPlan | null {
   return null;
 }
 
-/** Two-deck dock: a controller is connected or Deck B holds a track. */
+/** Two-deck dock: a controller is connected, Deck B holds a track, or «Μία οθόνη» is on. */
 export function isTwoDeck(midiConnected: boolean, deckBTrack: unknown): boolean {
-  return midiConnected || deckBTrack != null;
+  return always || midiConnected || deckBTrack != null;
 }
 
 /** Controller CC 0..127 -> -1..1 with 64 at the exact centre. */

@@ -93,7 +93,7 @@ describe("the shell moves by class strings only", () => {
 
   test("the see-through: the page's solid area starts at <main>'s top only while on top, and the event follows a change only", () => {
     expect(shell).toContain('if (decksTop) root.setProperty("--cm-solid-top", `${Math.round(page.top)}px`);\n      else root.removeProperty("--cm-solid-top");');
-    expect(shell).toContain('return () => { observer.disconnect(); root.removeProperty("--cm-solid-top"); };\n  }, [decksTop]);');
+    expect(shell).toContain('return () => { observer.disconnect(); root.removeProperty("--cm-solid-top"); };\n  }, [decksTop, one]);');
     expect(shell).toContain("const placedTop = useRef(decksTop);\n  useLayoutEffect(() => {\n    if (placedTop.current === decksTop) return;\n    placedTop.current = decksTop;\n    window.dispatchEvent(new Event(LAYOUT_MOVED));\n  }, [decksTop]);");
     expect(LAYOUT_MOVED).toBe("cm:layout-moved");
     const css = read("../src/index.css");
@@ -257,7 +257,7 @@ class ElementHost extends EventTarget {
 }
 
 describe("continuity across flips (Decision 12)", () => {
-  test("flipping, folding and flipping back keeps both decks and the dock's root mounted; only the handle's class changes", async () => {
+  test("flipping, folding, «Μία οθόνη» (`bare`) and back keep both decks and the dock's root mounted; only the handle's class and the mixer change", async () => {
     const MiniPlayerModule = await import("../src/components/MiniPlayer");
     const player = await import("../src/lib/player");
     const handleModule = await import("../src/components/ui/ResizeHandle");
@@ -296,16 +296,18 @@ describe("continuity across flips (Decision 12)", () => {
     const host = new ElementHost(document);
     const root = createRoot(host as unknown as Element);
     try {
-      const render = (top: boolean, collapsed = false) => act(async () => {
-        root.render(createElement(DeckDock, { height: 214, isDragging: false, handleProps: undefined, collapsed, top }));
+      const render = (top: boolean, collapsed = false, bare = false) => act(async () => {
+        root.render(createElement(DeckDock, { height: 214, isDragging: false, handleProps: undefined, collapsed, bare, top }));
       });
+      const mixers = () => (host.children[0] as ElementHost).children.filter(node => node instanceof ElementHost && node.attributes.get("class")?.includes("cm-mixer-enter")).length;
       await render(false);
       const dockRoot = host.children[0];
       const decks = (dockRoot as ElementHost).children.filter(node => node instanceof ElementHost && node.attributes.get("class")?.includes("flex-1"));
       expect(decks).toHaveLength(2);
       expect(handles.at(-1)).toBe("absolute -top-1.5 inset-x-0 z-40");
-      for (const [top, collapsed] of [[true, false], [true, true], [false, true], [false, false], [true, false], [false, false]] as const) {
-        await render(top, collapsed);
+      for (const [top, collapsed, bare] of [[true, false], [true, true], [false, true], [false, false], [true, false], [false, false], [false, false, true], [true, true, true], [false, false]] as const) {
+        await render(top, collapsed, bare);
+        expect(mixers()).toBe(bare ? 0 : 1);
         // The same root and the same two deck wrappers, never a new element.
         expect(host.children[0]).toBe(dockRoot);
         expect((dockRoot as ElementHost).children.filter(node => decks.includes(node as ElementHost))).toHaveLength(2);

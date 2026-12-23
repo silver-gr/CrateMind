@@ -90,6 +90,8 @@ export interface MiniPlayerProps {
     onPointerDown: (e: React.PointerEvent) => void;
     onDoubleClick: () => void;
   };
+  /** «Μία οθόνη» is on: the deck runs hidden, without the display that stands in the dock itself. */
+  bare?: boolean;
 }
 
 export default function MiniPlayer({
@@ -98,12 +100,13 @@ export default function MiniPlayer({
   height = PLAYER_DEFAULT_HEIGHT,
   isDragging = false,
   handleProps,
+  bare = false,
 }: MiniPlayerProps = {}) {
   const twoDeck = useTwoDeck();
   const [deckLayout] = usePref("deckViewLayout");
   const [dockFolded] = usePref("dockCollapsed");
   const tracksDock = twoDeck && deckLayout === "tracks";
-  const deckDisplay = tracksDock && !dockFolded;
+  const deckDisplay = tracksDock && !dockFolded && !bare;
   const [displaySlot, setDisplaySlot] = useState<HTMLElement | null>(null);
   const dockHeight = playerDockHeight(height, twoDeck, tracksDock);
   const [keyFormat] = usePref("keyFormat");

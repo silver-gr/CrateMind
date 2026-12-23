@@ -8,10 +8,12 @@ import { rememberDeckLoad } from "./deckHistory";
 import { unlockPlaybackAudio } from "./playbackAudio";
 import { toast } from "sonner";
 import type { MediaLike } from "./media";
-import { getMixer, isTwoDeck, setDeckKeyShift, useMidiConnected } from "./mixer";
+import { getMixer, isTwoDeck, setDeckKeyShift, useAlwaysTwoDecks, useMidiConnected } from "./mixer";
 import { noteDeckPlaying } from "./lastPlayingDeck";
 import { afterLoad, seekWhenLoaded } from "./loadSettings";
 import { deckTransportOf, transportOwnerOf } from "./mix/deckTransport";
+import { getMixSession } from "./mix/mixSession";
+import { loadInfoOf } from "./transitionNote";
 
 export type DeckId = "A" | "B";
 export type DeckSlot = { track: Track | null; token: number; autoPlay: boolean };
@@ -170,6 +172,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     afterLoad("A", track, "deck");
     if (at > 0) seekWhenLoaded("A", track.id, Promise.resolve(at));
   };
+  // «Μία οθόνη» has two decks from the start. Only a deck A that was loaded paused and never played moves: a new load would split
+  // a play in two in the history, or take the start away from a track pressed a moment ago.
+  const always = useAlwaysTwoDecks();
+  useEffect(() => {
+    if (always && getMixSession().status === "idle" && !slotsRef.current.A.autoPlay && loadInfoOf("A")?.startedAt == null) moveDeckAToEngine();
+  }, [always]);
   const load = (deck: DeckId, track: Track, opts: LoadOptions = {}): boolean => {
     const wasTwoDeck = isTwoDeck(getMixer().midiConnected, slotsRef.current.B.track);
     const next = loadIntoSlots(slotsRef.current, deck, track, opts, deckIsPlaying(deck));
@@ -236,5 +244,6 @@ export function usePlayer(): PlayerState {
 }
 
 export function useTwoDeck(): boolean {
+  useAlwaysTwoDecks(); // `isTwoDeck` reads it
   return isTwoDeck(useMidiConnected(), usePlayer().slots.B.track);
 }

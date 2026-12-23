@@ -4,6 +4,7 @@ import { useNavBarHidden } from "../../lib/navBarState";
 import { NAV_BAR_BOTTOM_CLEARANCE, navPlacement, type NavPlacement } from "../../lib/navBar";
 import NavBar from "./NavBar";
 import { useCapabilities, visibleNavGroups } from "../../lib/capabilities";
+import { useDesign } from "../../lib/design";
 import { usePref } from "../../lib/prefs";
 import { menuScreens, publishMenuScreens } from "../../lib/nativeMenu";
 import { toolsHeading } from "../../lib/profileCopy";
@@ -136,6 +137,8 @@ export default function Sidebar({ onPlacement }: { onPlacement?: (placement: Nav
   const location = useLocation();
   const capabilities = useCapabilities();
   const [profile] = usePref("libraryProfile");
+  // Under «Μία οθόνη» it stays mounted for the menu's sake and draws nothing: a bar at an edge is a portal and would float over it.
+  const one = useDesign() === "one";
   const groups = visibleNavGroups(GROUPS, capabilities, profile).map(group =>
     group.tools ? { ...group, heading: toolsHeading(profile) } : group);
   // The macOS «Οθόνες» menu offers the same pages, under the same names, and the profile's views of «Αρχεία»
@@ -152,7 +155,7 @@ export default function Sidebar({ onPlacement }: { onPlacement?: (placement: Nav
   // Before the first paint, so a page's left panel never starts in the wrong column and the shell's room is right at once.
   useLayoutEffect(() => { onPlacement?.(placement); }, [placement, onPlacement]);
   // The pinned bottom bar covers the bottom of the page: scroll lists that run under it pad by this much.
-  const island = placement.kind === "island";
+  const island = !one && placement.kind === "island";
   useEffect(() => {
     if (!island) return;
     const root = document.documentElement.style;
@@ -160,6 +163,7 @@ export default function Sidebar({ onPlacement }: { onPlacement?: (placement: Nav
     return () => { root.removeProperty("--cm-dock-clearance"); };
   }, [island]);
   if (hidden) return null;
+  if (one) return null;
 
   const inCollections = COLLECTION_ROUTES.some(route => location.pathname === route || location.pathname.startsWith(`${route}/`));
   const barGroups = groups.map(group => ({ items: group.items.flatMap(item => (inCollections && item.subItems ? [item, ...item.subItems] : [item])) }));

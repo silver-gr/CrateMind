@@ -160,7 +160,7 @@ function MixerStrip() {
  * The global dock. Deck A's MiniPlayer keeps the same tree position in both modes
  * (remounting would restart its audio); two-deck mode only adds the mixer and Deck B.
  */
-export default function DeckDock({ height, isDragging, handleProps, collapsed = false, top = false }: Pick<MiniPlayerProps, "height" | "isDragging" | "handleProps"> & { collapsed?: boolean; top?: boolean }) {
+export default function DeckDock({ height, isDragging, handleProps, collapsed = false, bare = false, top = false }: Pick<MiniPlayerProps, "height" | "isDragging" | "handleProps"> & { collapsed?: boolean; bare?: boolean; top?: boolean }) {
   const twoDeck = useTwoDeck();
   return (
     // Collapsed: hidden, never unmounted, so the decks keep their media and keep playing.
@@ -171,12 +171,13 @@ export default function DeckDock({ height, isDragging, handleProps, collapsed = 
           className={top ? "absolute -bottom-1.5 inset-x-0 z-40" : "absolute -top-1.5 inset-x-0 z-40"} {...handleProps} />
       )}
       <div className="cm-deck-enter-a min-w-0 flex-1">
-        <MiniPlayer deck="A" height={height} isDragging={isDragging} handleProps={twoDeck ? undefined : handleProps} />
+        <MiniPlayer deck="A" height={height} isDragging={isDragging} handleProps={twoDeck ? undefined : handleProps} bare={bare} />
       </div>
-      {twoDeck && <MixerStrip />}
+      {/* `bare`: «Μία οθόνη» is on and draws the mixer and the decks' display itself. */}
+      {twoDeck && !bare && <MixerStrip />}
       {twoDeck && (
         <div className="cm-deck-enter min-w-0 flex-1">
-          <MiniPlayer deck="B" mirrored height={height} />
+          <MiniPlayer deck="B" mirrored height={height} bare={bare} />
         </div>
       )}
     </div>

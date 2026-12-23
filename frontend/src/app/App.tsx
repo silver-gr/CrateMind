@@ -8,6 +8,7 @@ import { ProfileChooser } from "../components/ProfileChooser";
 import { SettingsRoute } from "../components/SettingsDialog";
 import GlossaryRoute from "../pages/Glossary";
 import ReleaseHistoryRoute from "../pages/Changelog";
+import { useClassicReturn, useDesign } from "../lib/design";
 import { useFirstRunOpen } from "../lib/firstRun";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { usePref } from "../lib/prefs";
@@ -50,13 +51,16 @@ function AppContent() {
   const [profileChosen] = usePref("profileChosen");
   // The first-run step («Πρόσθεσε τη μουσική σου») takes the pages' place while it is open (lib/firstRun.ts).
   const firstRun = useFirstRunOpen();
+  // «Μία οθόνη» has no routed page; on the way back the page mounts once its own address stands again (lib/design.ts).
+  const one = useDesign() === "one";
+  const returning = useClassicReturn(one);
   // The routed subtree remounts on a profile switch (label helpers read the pref per call).
   // AppShell is never keyed: it holds the deck dock and its players, so playback survives the switch.
   return (
     <AppShell>
       {/* A display error inside the page stays inside it: the shell, the dock and its decks keep running and playing. */}
       <ErrorBoundary scope="page" resetKey={`${profile}:${location.pathname}`}>
-      {!profileChosen ? <ProfileChooser /> : firstRun ? <FirstRun /> : <PageTransition key={`${profile}:${location.pathname}`}>
+      {!profileChosen ? <ProfileChooser /> : firstRun ? <FirstRun /> : one || returning ? null : <PageTransition key={`${profile}:${location.pathname}`}>
         <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Φόρτωση...</div>}>
           {canAccessRoute(capabilities, location.pathname, profile) ? <Routes location={location}>
             <Route path="/" element={<Navigate to="/library" replace />} />

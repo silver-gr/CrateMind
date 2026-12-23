@@ -2,6 +2,8 @@ import { Component, useState, type ErrorInfo, type ReactNode } from "react";
 import { APP_COMMIT, APP_VERSION } from "../lib/appInfo";
 import { isDesktopRuntime } from "../lib/desktopRuntime";
 import { Copy, RotateCcw, TriangleAlert } from "../lib/icons";
+import { preferenceStorage } from "../lib/preferenceStorage";
+import { getPref, setPref } from "../lib/prefs";
 import { Button } from "./ui/button";
 import { EmptyState } from "./ui/EmptyState";
 
@@ -29,6 +31,8 @@ type Props = {
   scope: "page" | "root";
   /** A page error clears when this changes (another page, another profile), so navigating away always works. */
   resetKey?: string;
+  /** What stands in the place of children that broke, instead of the page's own view: «Μία οθόνη» and its parts. */
+  fallback?: (report: string, retry: () => void) => ReactNode;
 };
 
 /**
@@ -59,6 +63,7 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.error) return this.props.children;
     const report = this.state.report || errorReport(this.state.error, null, "");
+    if (this.props.fallback) return this.props.fallback(report, this.retry);
     return this.props.scope === "root"
       ? <RootErrorView report={report} />
       : <PageErrorView report={report} onRetry={this.retry} />;
@@ -66,7 +71,7 @@ export class ErrorBoundary extends Component<Props, State> {
 }
 
 /** Copies the error text; says so in place, since the root view has no toasts. */
-function CopyReport({ report }: { report: string }) {
+export function CopyReport({ report }: { report: string }) {
   const [copied, setCopied] = useState<"" | "ok" | "failed">("");
   return (
     <Button variant="outline" size="sm" onClick={() => {
@@ -78,7 +83,7 @@ function CopyReport({ report }: { report: string }) {
 }
 
 /** The error text itself, folded, selectable by hand when the clipboard refuses. */
-function ReportText({ report }: { report: string }) {
+export function ReportText({ report }: { report: string }) {
   return (
     <details className="w-full max-w-2xl text-left">
       <summary className="cursor-pointer text-xs text-cm-muted">Κείμενο σφάλματος</summary>
@@ -109,6 +114,13 @@ export function PageErrorView({ report, onRetry, desktop = isDesktopRuntime() }:
   );
 }
 
+/** Out of a window that breaks again and again under «Μία οθόνη»: the choice is saved before the reload. */
+async function reloadClassic() {
+  setPref("design", "classic");
+  await preferenceStorage.flush().catch(() => { /* the reload is still the best way out */ });
+  location.reload();
+}
+
 export function RootErrorView({ report }: { report: string }) {
   return (
     <div role="alert" className="flex h-full min-h-screen flex-col items-center justify-center gap-4 bg-cm-bg px-6 py-8 text-center text-cm-text">
@@ -120,6 +132,7 @@ export function RootErrorView({ report }: { report: string }) {
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         <Button variant="soft" size="sm" onClick={() => location.reload()}><RotateCcw />Επαναφόρτωση</Button>
+        {getPref("design") === "one" && <Button variant="outline" size="sm" onClick={() => void reloadClassic()}><RotateCcw />Επαναφόρτωση με τον κλασικό σχεδιασμό</Button>}
         <CopyReport report={report} />
       </div>
       <ReportText report={report} />

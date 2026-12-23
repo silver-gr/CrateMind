@@ -55,7 +55,8 @@ test("the place follows the app's own navigations, and a reload keeps the way ba
   for (const [name, value] of Object.entries(globals)) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
   let navigate!: NavigateFunction;
   let place!: PagePlace;
-  function Probe() { navigate = useNavigate(); place = usePagePlace(); return null; }
+  let from = "";
+  function Probe() { navigate = useNavigate(); place = usePagePlace(from); return null; }
   const mount = async () => {
     const container = Object.assign(new EventTarget(), { nodeType: 1, tagName: "DIV", namespaceURI: "http://www.w3.org/1999/xhtml", ownerDocument: document });
     const root = createRoot(container as unknown as Element);
@@ -76,6 +77,13 @@ test("the place follows the app's own navigations, and a reload keeps the way ba
     await go(-2);
     expect(place).toEqual({ at: 0, last: 2 });
     await go("/sets");
+    expect(place).toEqual({ at: 1, last: 1 });
+    // After a visit to «Μία οθόνη» the way forward is what a menu asked for there: it counts from here again.
+    await go("/history");
+    await go(-1);
+    expect(place).toEqual({ at: 1, last: 2 });
+    from = "after the visit";
+    await act(async () => root.render(<BrowserRouter><Probe /></BrowserRouter>));
     expect(place).toEqual({ at: 1, last: 1 });
     await act(async () => root.unmount());
     root = await mount();

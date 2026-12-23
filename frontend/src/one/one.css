@@ -1,0 +1,41 @@
+/* «Μία οθόνη» (src/one/), loaded with its lazy module only. Colours come from the app's tokens. This sheet stands outside Tailwind's
+   layers, so its rules win over a class: it says nothing about position or size of what a part places itself.
+
+   Set by the parts:
+   data-one, data-one-look="solid|glass"      the wrapper, which has no box of its own, and every pop-up
+   data-one-pop                               an open pop-up (blocks/pop.tsx)
+   data-one-main                              the main box
+   data-zone="title|decks|list|set"           the four regions
+   data-one-head                              the list's head, and its row of titles
+   data-one-row; data-cur, data-sel, data-live="true"     a row; the current, a selected, the playing one
+   data-hover-only                            words of a row that show under the pointer and on the current row */
+
+[data-one] { color: var(--cm-text); font-size: var(--text-ui); line-height: var(--text-ui--line-height); }
+/* It takes the focus so that no control keeps it; a ring round the whole screen would say nothing. */
+[data-one-main] { outline: none; }
+
+/* ── Solid: hairlines alone. The ground of all four regions is the main box's. ── */
+[data-one-look="solid"][data-one-pop] { background: var(--cm-panel-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-one-look="solid"] [data-zone="title"] { box-shadow: inset 0 -1px 0 var(--cm-border); }
+/* The line over the lists, and the one between them, are laid over the panes, which keep their whole size. */
+[data-one-look="solid"] :is([data-zone="list"], [data-zone="set"])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0 solid var(--cm-border-hi);
+  border-top-width: 1px;
+  pointer-events: none;
+}
+[data-one-look="solid"] [data-zone="set"]::before { border-left-width: 1px; }
+[data-one-head] { box-shadow: inset 0 -1px 0 var(--cm-border); }
+
+/* ── Rows. None animates. ── */
+[data-one-row] { box-shadow: inset 0 -1px 0 var(--cm-border); }
+[data-one-row]:hover { background: var(--cm-hover); }
+[data-one-row][data-live="true"] { background: color-mix(in oklab, var(--cm-cyan) 9%, transparent); }
+[data-one-row][data-cur="true"] { background: var(--cm-selected); box-shadow: inset 0 0 0 1px oklch(from var(--cm-contrast) l c h / .3); }
+[data-one-row][data-sel="true"] { background: var(--cm-selection); }
+[data-one-row] [data-hover-only] { opacity: 0; }
+[data-one-row]:is(:hover, [data-cur="true"]) [data-hover-only],
+[data-one-row] [data-hover-only]:focus-within { opacity: 1; }
