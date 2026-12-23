@@ -9,7 +9,7 @@ import { leadBars, ringLeadBars } from "./curves";
 import { keyClashBars, type FlagWindow } from "./flags";
 import { STRETCH_WARN, tempoDeviation } from "./planner";
 import { PRESET_GRID, type CellPreset } from "./presetGroups";
-import { bassEntryS, bassStopS, structureLine } from "./structurePlacement";
+import { bassStopS, entrance, structureLine } from "./structurePlacement";
 import type { Preset } from "./types";
 
 /** The types with guidance: every one the picker offers but «Γενικά», in its order. */
@@ -68,8 +68,10 @@ export function pairFacts(out: GuideLane, inn: GuideLane): PairFacts {
   const outWhy = unread(out), inWhy = unread(inn);
   const [a, b] = [sureCode(out.track), sureCode(inn.track)];
   const outSections = out.structure?.sections ?? [], inSections = inn.structure?.sections ?? [];
-  const first = sectionKinds(inSections).indexOf("main");
-  const entry = inn.structure && bassEntryS(inn.structure, inn.grid, inn.duration);
+  // The entrance the placement times itself on: past a teaser, the drop.
+  const into = inn.structure ? entrance(inn.structure, inn.grid, inn.duration) : null;
+  const first = into?.index ?? sectionKinds(inSections).indexOf("main");
+  const entry = into?.atS ?? null;
   const lead = entry == null ? null : wholeBars(beatPosition(inn.grid, entry) - beatPosition(inn.grid, snapToBar(inn.grid, 0, "up")));
   const drops = realDrops(outSections), kinds = sectionKinds(outSections);
   const late = outSections.reduce((at, s, i) => (kinds[i] === "main" && drops[i] && s.start_s >= out.duration / 2 ? i : at), -1);
@@ -81,7 +83,7 @@ export function pairFacts(out: GuideLane, inn: GuideLane): PairFacts {
     keys: a && b ? `${a} → ${b}` : null,
     unknown: outWhy && outWhy === inWhy ? { why: outWhy, side: "both" } : inWhy ? { why: inWhy, side: "in" } : outWhy ? { why: outWhy, side: "out" } : null,
     introBars: first === 0 ? 0 : lead == null ? null : lead < NO_INTRO_BARS ? 0 : lead,
-    introEnd: built ? "drop" : "bass",
+    introEnd: built || into?.teaser ? "drop" : "bass",
     opensWithDrop: built && realDrops(inSections)[first],
     bassEntryS: entry,
     bassStopS: stop == null ? null : structureLine(out.grid, stop),

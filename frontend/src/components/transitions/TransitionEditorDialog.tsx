@@ -41,7 +41,7 @@ import { resolveAnchors, tempoDeviation, tempoMatchRate, type LaneInput } from "
 import { guideFor, pairFacts, pairVerdicts, suggestedPreset } from "../../lib/transitions/presetGuide";
 import { applyPreset, presetFor } from "../../lib/transitions/presets";
 import { recipeWindow } from "../../lib/transitions/recipePlacement";
-import { bassEntryS, bassStopS, structureLine } from "../../lib/transitions/structurePlacement";
+import { bassStopS, entrance, structureLine } from "../../lib/transitions/structurePlacement";
 import { FAMILY_KEY, isRecipe, pairKey, type CurveLine, type Preset, type SetTransition } from "../../lib/transitions/types";
 import type { SetTrackRow, Track } from "../../lib/types";
 import { usePartChips } from "../../lib/usePartChips";
@@ -236,8 +236,10 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
   const inStartS = p.in_anchor_s ?? resolved?.inStartS ?? 0;
   const bars = fitted?.bars ?? Math.max(1, p.bars);
   const rateIn = grids && p.tempo_match ? tempoMatchRate(60 / beatOf(grids.out, outStartS), 1, 60 / beatOf(grids.in, inStartS)) : null;
-  const firstBass = useMemo(() => inn.grid && inn.structure ? bassEntryS(inn.structure, inn.grid, inn.duration) : null,
+  // Where the next track's bass comes in to stay: past a teaser that is its first drop, and the mark says so.
+  const into = useMemo(() => inn.grid && inn.structure ? entrance(inn.structure, inn.grid, inn.duration) : null,
     [inn.grid, inn.structure, inn.duration]);
+  const firstBass = into?.atS ?? null;
 
   const lanes = useMemo((): { out: LaneSpec; in: LaneSpec } | null => {
     if (!grids) return null;
@@ -252,10 +254,10 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
       in: {
         trackId: to.track.id, revision: to.track.modified_time, grid: grids.in, duration: inn.duration, rate: rateIn ?? 1, anchorS: inStartS,
         parts: inn.parts,
-        marks: firstBass != null ? [{ timeS: firstBass, label: STRUCTURE_COPY.firstBass }] : undefined,
+        marks: into ? [{ timeS: into.atS, label: into.teaser ? STRUCTURE_COPY.firstDrop : STRUCTURE_COPY.firstBass }] : undefined,
       },
     };
-  }, [grids?.out, grids?.in, from.track, to.track, out.duration, inn.duration, outStartS, inStartS, rateIn, out.structure, firstBass, out.parts, inn.parts]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [grids?.out, grids?.in, from.track, to.track, out.duration, inn.duration, outStartS, inStartS, rateIn, out.structure, into, out.parts, inn.parts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const brackets = useMemo<{ out?: StripBracket; in?: StripBracket } | undefined>(() => {
     if (!lanes || cut) return;

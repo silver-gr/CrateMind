@@ -1,7 +1,7 @@
 // Where a transition window sits when it is timed from the tracks' measured structure (pure): the incoming track's first
 // bass lands on the bass swap, and the swap sits on the outgoing phrase line where its bass stops. Times are source seconds.
 import { beatPosition, snapToBar, timeAfterBars, timeAtBeat, type BeatGrid } from "../beatGrid";
-import { sectionKinds, type TrackStructure } from "../trackStructure";
+import { realDrops, sectionKinds, type TrackStructure } from "../trackStructure";
 import { leadBars, ringLeadBars } from "./curves";
 import type { EqCurve, FilterCurve, VolumeCurve } from "./types";
 
@@ -48,15 +48,37 @@ export function sectionLine(grid: BeatGrid, startS: number): number {
   return phraseBars(grid).find(line => Math.abs(beatPosition(grid, line) - beatPosition(grid, startS)) < 2.5) ?? structureLine(grid, startS);
 }
 
+/** A first bass that stays under this many bars, before a pause and a real drop, is a teaser and not the track's entrance. */
+export const TEASER_BARS = 16;
+/** The shortest pause, in bars, between a teaser and the drop that takes its place. */
+const TEASER_PAUSE_BARS = 4;
+
 /**
- * The line where the bass first comes in, when an intro precedes it and it is in the track's first half; else null.
- * With a build-up before it, this is the drop: the build-up's bass plays through the lead-in, as an intro would.
+ * Where the bass comes in to stay, in the track's first half: the first bass after an intro, or the first real drop after
+ * it when that first bass is only a teaser (the owner, 2026-12-23: "in many cases the drop should be the reference").
+ * A teaser from the first bar gives way to its drop too; bass from the first bar that stays has no entrance. Null: none.
+ * `index`: the section it starts. With a build-up before the first bass that bass is the drop already.
  */
-export function bassEntryS(s: LaneStructure, grid: BeatGrid, duration: number): number | null {
-  const first = sectionKinds(s.sections).indexOf("main");
+export function entrance(s: LaneStructure, grid: BeatGrid, duration: number): { atS: number; index: number; teaser: boolean } | null {
+  const kinds = sectionKinds(s.sections), first = kinds.indexOf("main");
+  if (first < 0) return null;
+  const beats = (from: number, to: number) => s.sections.slice(from, to).reduce((sum, section) => sum + section.beats, 0);
+  let end = first;
+  while (kinds[end] === "main") end++;
+  let next = end;
+  while (next < kinds.length && kinds[next] !== "main") next++;
+  if (next < kinds.length && beats(first, end) < 4 * TEASER_BARS && beats(end, next) >= 4 * TEASER_PAUSE_BARS && realDrops(s.sections)[next]) {
+    const drop = sectionLine(grid, s.sections[next].start_s);
+    if (drop <= duration / 2) return { atS: drop, index: next, teaser: true };
+  }
   if (first < 1) return null;
-  const t = sectionLine(grid, s.sections[first].start_s);
-  return t <= duration / 2 ? t : null;
+  const atS = sectionLine(grid, s.sections[first].start_s);
+  return atS <= duration / 2 ? { atS, index: first, teaser: false } : null;
+}
+
+/** The line of the track's `entrance`: where its bass first comes in to stay; else null. */
+export function bassEntryS(s: LaneStructure, grid: BeatGrid, duration: number): number | null {
+  return entrance(s, grid, duration)?.atS ?? null;
 }
 
 /** Where the bass stops for good (the outro's start); null when the track ends with bass. */

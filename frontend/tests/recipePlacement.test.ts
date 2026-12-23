@@ -1,7 +1,7 @@
 // Where each recipe's window goes: the plan's own cases with the windows worked out by hand, and what must hold in all of them.
 import { describe, expect, test } from "bun:test";
 import { timeAfterBars, type BeatGrid } from "../src/lib/beatGrid";
-import type { Lane } from "../src/lib/transitions/curves";
+import { leadBars, type Lane } from "../src/lib/transitions/curves";
 import { planTransition, resolveAnchors, type LaneInput } from "../src/lib/transitions/planner";
 import { applyPreset } from "../src/lib/transitions/presets";
 import { recipeWindow } from "../src/lib/transitions/recipePlacement";
@@ -157,6 +157,28 @@ describe("the other recipes", () => {
       expect(plan.echo).toEqual({ fromU: bars === 8 ? 0.25 : 0, toU: 0.5 });
     }
     expect(checked(leaving(9), entering(0), of("echo_tail")).inStartS / 2).toBe(4);
+  });
+});
+
+describe("a teaser before the drop (the owner's pair of 2026-12-23)", () => {
+  // 4 bars of intro, then bass for `stay` bars, a 12-bar pause and the drop; a phrase line on each of them.
+  const opening = (stay: number) => lane({ grid: { ...steady(), phrases: Array.from({ length: 24 }, (_, i) => 8 + 16 * i) },
+    structure: sections([0, false], [8, true], [8 + 2 * stay, false], [32 + 2 * stay, true], [360, false]) });
+  const at = (recipe: Recipe, stay: number) => {
+    const w = recipeWindow(leaving(16), opening(stay), recipe, 16, of(recipe))!;
+    return [w.bars, w.inStartS / 2, w.swapBar];
+  };
+  test("a first bass of 4 bars is passed over: every type times itself on the drop at bar 20", () => {
+    expect(at("top_first", 4)).toEqual([16, 4, 16]);
+    expect(at("bass_swap", 4)).toEqual([16, 20 - leadBars(16), leadBars(16)]);
+    expect(at("cut_on_one", 4)).toEqual([2, 18, 2]);
+    // The planner's own window is the same one, so the lanes, the preview and a set mix agree with the card.
+    const plan = planTransition(leaving(16), opening(4), of("top_first"));
+    expect([plan.bars, plan.inStartS / 2]).toEqual([16, 4]);
+  });
+  test("a first bass that stays 16 bars is the entrance, as before", () => {
+    expect(at("top_first", 16)).toEqual([4, 0, 4]);
+    expect(at("cut_on_one", 16)).toEqual([2, 2, 2]);
   });
 });
 

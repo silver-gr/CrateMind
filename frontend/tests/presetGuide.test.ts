@@ -40,6 +40,23 @@ describe("the facts of a pair", () => {
     const f = pairFacts(OUT(), lane(138, [[24, "quiet"], [8, "buildup"], [64, "bass"], [64, "bass"], [16, "quiet"]]));
     expect(f).toMatchObject({ introBars: 32, introEnd: "drop", opensWithDrop: true });
   });
+  test("a short first bass before a break and a real drop is a teaser: the intro runs to the drop", () => {
+    // The owner's pair of 2026-12-23: 4 bars of intro, 4 with bass, a 12-bar break, then the drop at bar 20.
+    const f = pairFacts(OUT(), lane(215, [[4, "quiet"], [4, "bass"], [12, "quiet"], [64, "bass"], [16, "quiet"], [64, "bass"], [24, "quiet"]]));
+    expect(f).toMatchObject({ introBars: 20, introEnd: "drop", opensWithDrop: false, unknown: null });
+    expect(f.bassEntryS).toBeCloseTo(20 * 4 * (60 / 215));
+    const v = pairVerdicts(f, null);
+    expect(v.bass_swap).toEqual({ verdict: "good", why: GUIDE_COPY.why.swapGood(20, "drop") });
+    expect(v.top_first.why).toBe(GUIDE_COPY.why.topGood(20, "drop", "8A → 8A"));
+    // A build-up inside that break makes the opening a drop after a build-up, as the sentence of «Ηρεμία και drop» says.
+    expect(pairFacts(OUT(), lane(215, [[4, "quiet"], [4, "bass"], [8, "quiet"], [4, "buildup"], [64, "bass"], [64, "bass"], [24, "quiet"]])))
+      .toMatchObject({ introBars: 20, introEnd: "drop", opensWithDrop: true });
+    // A teaser from the first bar is no «μπάσο από το πρώτο bar».
+    expect(pairFacts(OUT(), lane(215, [[4, "bass"], [12, "quiet"], [64, "bass"], [64, "bass"], [24, "quiet"]]))).toMatchObject({ introBars: 16, introEnd: "drop" });
+    // A first bass that stays two phrases is the entrance itself, and so is one with only a short pause after it.
+    expect(pairFacts(OUT(), lane(215, [[4, "quiet"], [16, "bass"], [12, "quiet"], [64, "bass"], [64, "bass"], [24, "quiet"]]))).toMatchObject({ introBars: 4, introEnd: "bass" });
+    expect(pairFacts(OUT(), lane(215, [[4, "quiet"], [4, "bass"], [2, "quiet"], [64, "bass"], [64, "bass"], [24, "quiet"]]))).toMatchObject({ introBars: 4, introEnd: "bass" });
+  });
   test("bass from the first bar is a fact, not missing data", () => {
     expect(pairFacts(OUT(), lane(138, [[96, "bass"], [16, "quiet"], [64, "bass"]]))).toMatchObject({ introBars: 0, unknown: null });
     expect(pairFacts(OUT(), lane(138, [[1, "quiet"], [96, "bass"], [16, "quiet"], [64, "bass"]])).introBars).toBe(0);

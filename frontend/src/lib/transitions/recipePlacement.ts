@@ -40,9 +40,9 @@ export function recipeWindow(out: LaneInput, inn: LaneInput, recipe: Recipe, ask
   const outGrid = out.grid, inGrid = inn.grid;
   if (!outGrid?.phrases?.length || !inGrid?.phrases?.length || !out.structure || !inn.structure) return null;
   const firstBar = snapToBar(inGrid, 0, "up");
-  // Bass from the first section is no intro at all, and not a missing one.
-  const bass = sectionKinds(inn.structure.sections)[0] === "main"
-    ? Math.max(firstBar, structureLine(inGrid, inn.structure.sections[0].start_s)) : bassEntryS(inn.structure, inGrid, inn.duration);
+  // Bass from the first section is no intro at all, and not a missing one; a teaser there gives way to its drop, as anywhere.
+  const bass = bassEntryS(inn.structure, inGrid, inn.duration) ?? (sectionKinds(inn.structure.sections)[0] === "main"
+    ? Math.max(firstBar, structureLine(inGrid, inn.structure.sections[0].start_s)) : null);
   if (bass == null) return null;
   const soundEndS = out.soundEndS != null && out.soundEndS < out.duration ? out.soundEndS : out.duration;
   // A cue keeps its side: the window starts on the exit cue, and only a window that starts on the entry cue counts.

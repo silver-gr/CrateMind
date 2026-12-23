@@ -163,7 +163,7 @@ export const STRUCTURE_COPY = {
   inBass: "Είσοδος: το πρώτο μπάσο στην εναλλαγή", inSame: "Είσοδος: όπως πριν",
   inIntro: (n: number) => `Είσοδος: το πρώτο μπάσο στην εναλλαγή αλλά με ${n} μπάρες εισαγωγή πριν το μπάσο`,
   introSkipped: "χωρίς εισαγωγή",
-  anchored: "Η μετάβαση έχει δικό της παράθυρο", firstBass: "Πρώτο μπάσο", bassEnd: "Τέλος μπάσου",
+  anchored: "Η μετάβαση έχει δικό της παράθυρο", firstBass: "Πρώτο μπάσο", firstDrop: "Πρώτο drop", bassEnd: "Τέλος μπάσου",
 } as const;
 
 /** What the structure decided for a pair, from the planner's reasons; `anchored`: the draft holds both anchors. */

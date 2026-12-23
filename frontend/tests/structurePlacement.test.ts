@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import { eqAt, leadBars, ringLeadBars } from "../src/lib/transitions/curves";
-import { barsForIntro, bassEntryS, bassStopS, phraseBars, structureInStart, structureLine, structureOutStart, swapBar, type LaneStructure } from "../src/lib/transitions/structurePlacement";
+import { barsForIntro, bassEntryS, bassStopS, entrance, phraseBars, structureInStart, structureLine, structureOutStart, swapBar, type LaneStructure } from "../src/lib/transitions/structurePlacement";
 import { EQ_CURVES, FILTER_CURVES, type EqCurve } from "../src/lib/transitions/types";
 
 /** 120 BPM: 2 s bars, 16 s phrases. */
@@ -84,6 +84,30 @@ describe("bass entry and stop", () => {
     expect(bassEntryS(structure([0, true], [150, false]), grid(), 200)).toBeNull();
     expect(bassEntryS(structure([0, false], [102, true]), grid(), 200)).toBeNull();
     expect(bassEntryS(structure([0, false]), grid(), 200)).toBeNull();
+  });
+  test("a short first bass before a pause and a real drop is a teaser: the drop is the entrance", () => {
+    // The owner's pair of 2026-12-23, in bars of 2 s: 4 of intro, 4 with bass, a 12-bar pause, then the drop.
+    const part = (start_s: number, bars: number, bass: boolean) => ({ start_s, beats: 4 * bars, bass, level: bass ? 1 : 0 });
+    const teaser: LaneStructure = { sections: [part(0, 4, false), part(8, 4, true), part(16, 12, false), part(40, 64, true), part(168, 16, false)] };
+    expect(entrance(teaser, grid(), 400)).toEqual({ atS: 40, index: 3, teaser: true });
+    expect(bassEntryS(teaser, grid(), 400)).toBe(40);
+    // Two parts with bass in a row are one stay: 8 + 7 bars is still a teaser, 8 + 8 is not.
+    expect(entrance({ sections: [part(0, 4, false), part(8, 8, true), part(24, 7, true), part(38, 12, false), part(62, 64, true)] }, grid(), 400))
+      .toEqual({ atS: 62, index: 4, teaser: true });
+    expect(entrance({ sections: [part(0, 4, false), part(8, 8, true), part(24, 8, true), part(40, 12, false), part(64, 64, true)] }, grid(), 400))
+      .toEqual({ atS: 8, index: 1, teaser: false });
+    // A teaser from the first bar gives way to its drop too.
+    expect(entrance({ sections: [part(0, 4, true), part(8, 12, false), part(32, 64, true)] }, grid(), 400)).toEqual({ atS: 32, index: 2, teaser: true });
+  });
+  test("the first bass stays the entrance when it stays 16 bars, the pause is short, the next part is no drop or the drop is late", () => {
+    const part = (start_s: number, bars: number, bass: boolean, extra = {}) => ({ start_s, beats: 4 * bars, bass, level: bass ? 1 : 0, ...extra });
+    const first = { atS: 8, index: 1, teaser: false };
+    expect(entrance({ sections: [part(0, 4, false), part(8, 16, true), part(40, 12, false), part(64, 64, true)] }, grid(), 400)).toEqual(first);
+    expect(entrance({ sections: [part(0, 4, false), part(8, 4, true), part(16, 3, false), part(22, 64, true)] }, grid(), 400)).toEqual(first);
+    // The owner's own answer on the next part («δεν είναι drop») keeps the first bass.
+    expect(entrance({ sections: [part(0, 4, false), part(8, 4, true), part(16, 12, false), part(40, 64, true, { drop_verdict: false })] }, grid(), 400)).toEqual(first);
+    expect(entrance({ sections: [part(0, 4, false), part(8, 4, true), part(16, 12, false), part(40, 64, true)] }, grid(), 70)).toEqual(first);
+    expect(entrance({ sections: [part(0, 4, false), part(8, 4, true), part(16, 12, false)] }, grid(), 400)).toEqual(first);
   });
   test("the bass stop is the outro's start; none when the track ends with bass", () => {
     expect(bassStopS(structure([0, false], [32, true], [64, false], [96, true], [160.5, false]))).toBe(160.5);
