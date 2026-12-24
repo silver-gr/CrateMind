@@ -124,7 +124,7 @@ def excerpt_features(audio: np.ndarray, bpm: Optional[float]) -> np.ndarray:
     import librosa
 
     audio = np.asarray(audio, dtype=np.float32)
-    if not np.all(np.isfinite(audio)):  # librosa refuses them with its own error, not a ValueError
+    if not np.all(np.isfinite(audio)):  # refused here, before librosa's own error (a ValueError only since 1.1.0)
         raise ValueError("non-finite samples")
     spec = np.abs(librosa.stft(audio, n_fft=N_FFT, hop_length=HOP, center=True)) ** 2
     freqs = librosa.fft_frequencies(sr=SAMPLE_RATE, n_fft=N_FFT)
