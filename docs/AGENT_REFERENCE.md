@@ -62,6 +62,8 @@ bun test             # unit tests in frontend/tests
 bun run build        # tsc --noEmit && vite build (also the type check)
 ```
 
+Since Vite 8.4 one checkout runs one dev server, one preview server and one build of a mode at a time: a second one stops with "Found another Vite … process for this project". Give it `--bypass-lock`, or run it from a worktree of its own (another root is another lock).
+
 Desktop schema/route checks after backend changes:
 
 ```bash

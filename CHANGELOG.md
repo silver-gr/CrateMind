@@ -38,6 +38,7 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 - **«Γραπτός απολογισμός» leaves out what no one can hear.** Level changes under 3 LU and zero differences are no longer sent, the instructions now say which deck held the outgoing and which the incoming track, and the wait shows a spinner with the time it has run. «Νέα προεπισκόπηση» is now «Νέο κείμενο…». A text you saved earlier no longer shows if its session's measurements changed with this version; ask for a new one if you want it.
 - **«Αναφορά ηχογράφησης» marks the worst hand-overs.** When more than three are flagged, the three with the largest difference stand out, and «Μεταβάσεις» lists them from the largest down. Limiter rows give their length in the title and the explanation once, and in an AAC recording the time over the ceiling is marked as approximate.
 - **Settings says that every mix log is kept** until you delete it, about 35 MB an hour.
+- **The libraries the app is built on are current again.** About 160 packages moved to releases at least a week old, among them FastAPI, uvicorn, SQLAlchemy, librosa, Vite and the desktop shell's crates. This closes published advisories in `urllib3`, `python-multipart`, `SQLAlchemy` and `PyYAML`. The analysis gives the same values as before: beat grids, structure, keys, BPM, waveforms and sound vectors were compared bit for bit on test signals on the Mac.
 
 ### Fixed
 
