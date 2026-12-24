@@ -39,11 +39,6 @@ id = "RUSTSEC-2026-0543"
 effectiveUntil = 2027-06-01
 reason = "chrono: unmaintained notice; listed in Cargo.lock but compiled for no target (cargo tree finds no path)."
 
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0594"
-effectiveUntil = 2027-06-01
-reason = "cookie: the repeated nonces are in private (encrypted) cookies, behind the crate's 'private' feature, which tauri does not turn on."
-
 # zip 8.6.0 is built into the Windows app: velopack 1.2.161 (the newest stable release, 2026-12-07)
 # requires zip "8.6" with only the "deflate" feature, so the fixes in zip 9 cannot be taken without a
 # new velopack. Checked on 2026-12-07 against velopack 1.2.161's source and updates.rs: in this process

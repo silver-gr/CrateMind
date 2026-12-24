@@ -13,21 +13,39 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "=2.7.4", features = [] }
 
 [dependencies]
+# Held (2026-12-24), with tauri-build above. tauri 2.13 needs tao 0.38 (see the tao line below), and 2.12.6 and 2.12.7
+# change only the relaunch after «Εγκατάσταση τώρα», to `open -g`, which leaves the app behind other windows.
+# single-instance 2.5.5 looks like a patch but frees its lock only after our RunEvent::Exit handler has returned: on
+# Windows the copy that updates.rs `reopen` starts from that handler would meet a live lock and quit. Take it
+# together with `tauri_plugin_single_instance::destroy(app)` before `updates::on_exit()` in lib.rs, and a Windows try.
 tauri = { version = "=2.12.5", features = [] }
 tauri-plugin-single-instance = "=2.5.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
 url = "2"
-ureq = { version = "3", default-features = false }
+# Held below 3.6 (2026-12-24): ureq 3.6 makes aws-lc-rs its default TLS, and velopack turns ureq's default features
+# on, so the Windows updater would swap ring for aws-lc-rs and its larger C and assembly build, which no test here
+# covers. Lift the cap together with the velopack release that asks for ureq 3.6.
+ureq = { version = ">=3.5, <3.6", default-features = false }
 rfd = "0.15"
 midir = "0.11"
+# Held, not used by name (2026-12-24): tao 0.37.3 and 0.38.0 stop a borderless Windows window from being dragged
+# after a quick click or a double-click on its strip (tao issue 1470; the fix, pull request 1472, is not released),
+# and a plain `cargo update` would take 0.37.3. The line goes with the move to tauri 2.13, once a tao with that fix
+# is a week old. No default features: tauri-runtime-wry chooses them.
+tao = { version = "=0.37.2", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 # Experimental VST3 master host (master_host.rs), macOS only.
 [target.'cfg(target_os = "macos")'.dependencies]
+# Held at 0.11.1 (2026-12-24). From 0.11.2 the host queues the messages a plugin sends from the audio thread and
+# hands them over inside service_host_requests, which master_host.rs `service` calls under the plugin lock, and a
+# busy lock turns that chunk dry. 0.12.0 gave the same offline result as 0.11.1 on five plugins, but none of them
+# sends such messages and the Ozone modules do not load in that check: listen to one in the app, editor open,
+# before taking 0.12.0 (it also fixes latency reports and bus activation).
 vst3-host = { version = "=0.11.1", default-features = false }
 cpal = "0.18"
 rtrb = "0.4"
