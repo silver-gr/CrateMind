@@ -39,8 +39,8 @@ let spies: { mockRestore(): void }[];
 let info: ReturnType<typeof spyOn<typeof toast, "info">>;
 function Hook() { listen = useListen(); renders++; return null; }
 const wait = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
-/** The fake clock turns the frames too. */
-const frame = () => wait(16);
+/** One frame: bun's fake clock turns the frames from 1.5 on; an older bun leaves them with the page, which turns them here. */
+const frame = async () => { await wait(16); await at.frame(); };
 const run = async (what: () => void) => { await act(async () => what()); await frame(); };
 /** The rows that were opened, in order, and where each one stands. */
 const heard = () => FakeAudio.all.map(one => [Number(/\d+/.exec(one.src)?.[0] ?? 0), one.currentTime]);
