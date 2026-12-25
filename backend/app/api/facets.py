@@ -39,6 +39,8 @@ def http_error(error: FacetError) -> HTTPException:
         status = 422
     elif error.code == "not_found":
         status = 404
+    elif error.code == "no_backup":  # as every refused backup; a 409 here means "ask first"
+        status = 503
     else:
         status = 409
     return HTTPException(status, str(error))

@@ -1,15 +1,19 @@
 """Facets service: vocabularies, the single-value rule, presets, safe rename and delete."""
 from __future__ import annotations
 
+import json
 import re
+import sqlite3
+from contextlib import closing
 
 import pytest
 from sqlalchemy import text
 from sqlmodel import select
 
 from app.db import reindex_track
-from app.models import Facet, SavedSearch, Tag, Track, TrackTag
+from app.models import AuditLog, Facet, SavedSearch, Tag, Track, TrackTag
 from app.services import facets, search
+from app.services.backup import verify_backup
 from app.services.facet_presets import THERAPY_PRESET
 from app.services.facets import FacetError
 
@@ -373,3 +377,69 @@ def test_seed_checks_existing_category_tags_before_writing(db):
     facets.seed_preset(db, "therapy")
     assert _fts_tags(db, t.id) == "a"
     assert search.search(db, "voice") == []
+
+
+# --- a delete leaves a backup and a record ---
+
+def _tagged_vocabulary(db):
+    track = _track(db, "/1.mp3")
+    voice = facets.create_facet(db, "Φωνή", True, key="voice")
+    choir, solo, unused = (facets.add_value(db, voice.id, value) for value in ("χορωδία", "σόλο", "καμία"))
+    facets.apply_tag_changes(db, track.id, [choir.id, solo.id], [])
+    return track.id, voice.id, choir.id, solo.id, unused.id
+
+
+def _deletes(db):
+    rows = db.exec(select(AuditLog).where(AuditLog.entity_type == "facet").order_by(AuditLog.id)).all()
+    return [(row.action, row.entity_id, json.loads(row.before_json)) for row in rows]
+
+
+def test_deleting_a_vocabulary_or_a_value_keeps_a_backup_and_every_link(db, tmp_path):
+    track, voice, choir, solo, _unused = _tagged_vocabulary(db)
+    facets.delete_value(db, choir, force=True)
+    [first] = (tmp_path / "bk").glob("cratemind-*")
+    assert verify_backup(first)["origin"] == "vocabulary"
+    facets.delete_facet(db, voice, force=True)
+    bundles = sorted((tmp_path / "bk").glob("cratemind-*"))
+    kept = []
+    for bundle in bundles:
+        with closing(sqlite3.connect(f"file:{bundle / 'catalog.sqlite'}?immutable=1", uri=True)) as catalog:
+            kept.append(catalog.execute("SELECT track_id, tag_id FROM track_tags ORDER BY tag_id").fetchall())
+    assert kept == [[(track, choir), (track, solo)], [(track, solo)]]  # each as it was before its own delete
+
+    (value_action, _, value), (facet_action, facet_id, whole) = _deletes(db)
+    assert (value_action, facet_action, facet_id) == ("facet.value_delete", "facet.delete", voice)
+    assert value["values"] == [{"id": choir, "name": "voice:χορωδία", "category": "voice"}]
+    assert value["track_tags"] == [{"tag_id": choir, "track_id": track, "source": "human", "confidence": None}]
+    assert whole["facet"]["label"] == "Φωνή" and whole["facet"]["multi"] is True
+    assert [tag["name"] for tag in whole["values"]] == ["voice:σόλο", "voice:καμία"]
+    assert [(link["tag_id"], link["track_id"]) for link in whole["track_tags"]] == [(solo, track)]
+
+
+def test_without_a_verified_backup_no_vocabulary_or_value_is_deleted(db, monkeypatch):
+    from app.api.facets import http_error
+    from app.services import backup
+
+    track, voice, choir, solo, _unused = _tagged_vocabulary(db)
+
+    def damaged(*_args, **_kwargs):
+        raise ValueError("Backup checksum mismatch")
+
+    monkeypatch.setattr(backup, "verify_backup", damaged)
+    for delete_it in (lambda: facets.delete_facet(db, voice, force=True), lambda: facets.delete_value(db, choir, force=True)):
+        with pytest.raises(FacetError) as refused:
+            delete_it()
+        answer = http_error(refused.value)
+        assert answer.status_code == 503
+        assert answer.detail == "Το αντίγραφο ασφαλείας δεν έγινε ή δεν επαληθεύτηκε. Δεν άλλαξε τίποτα."
+    db.rollback()
+    assert db.exec(select(TrackTag.tag_id).where(TrackTag.track_id == track).order_by(TrackTag.tag_id)).all() == [choir, solo]
+    assert db.get(Facet, voice) is not None and _deletes(db) == []
+
+
+def test_a_value_on_no_track_is_recorded_and_takes_no_backup(db, tmp_path):
+    *_rest, unused = _tagged_vocabulary(db)
+    assert facets.delete_value(db, unused) == {"removed_assignments": 0, "broken_searches": []}
+    assert list((tmp_path / "bk").glob("cratemind-*")) == []
+    [(action, _, value)] = _deletes(db)
+    assert action == "facet.value_delete" and value["values"][0]["name"] == "voice:καμία" and value["track_tags"] == []
