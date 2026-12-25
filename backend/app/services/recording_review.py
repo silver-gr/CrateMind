@@ -264,7 +264,7 @@ def probe_rate(ffprobe: str | None, path: Path) -> int | None:
         return None
     try:
         out = subprocess.run([ffprobe, "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate",
-                              "-of", "csv=p=0", str(path)], capture_output=True, text=True, timeout=60,
+                              "-of", "csv=p=0", str(path)], capture_output=True, encoding="utf-8", errors="replace", timeout=60,
                              stdin=subprocess.DEVNULL,
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
         rate = int(out.splitlines()[0]) if out else 0

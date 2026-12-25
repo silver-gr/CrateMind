@@ -120,8 +120,8 @@ def collection(id: str, original: bool=False):
 @router.get('/calibration', response_class=HTMLResponse)
 def calibration():
     try:
-        report = json.loads((CALIBRATION_DIR / 'calibration.json').read_text())
-        page = (CALIBRATION_DIR / 'calibration.html').read_text()
+        report = json.loads((CALIBRATION_DIR / 'calibration.json').read_text(encoding='utf-8'))
+        page = (CALIBRATION_DIR / 'calibration.html').read_text(encoding='utf-8')
     except (OSError, ValueError) as exc:
         raise HTTPException(503, 'Ο έλεγχος αντιστοιχίσεων δεν είναι διαθέσιμος ακόμη.') from exc
     if report.get('projection_build_at') != read(identity_library.summary).get('built_at'):

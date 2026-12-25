@@ -750,7 +750,7 @@ def _encoders(ffmpeg: str) -> str:
     """This ffmpeg's encoder list, kept once read; a probe that failed (a timeout) is tried again next time."""
     if ffmpeg not in _encoder_lists:
         try:
-            listed = subprocess.run([ffmpeg, "-hide_banner", "-encoders"], capture_output=True, text=True,
+            listed = subprocess.run([ffmpeg, "-hide_banner", "-encoders"], capture_output=True, encoding="utf-8",
                                     errors="replace", timeout=20).stdout
         except (OSError, subprocess.SubprocessError):
             return ""
@@ -1200,7 +1200,7 @@ def _encode(job: _Job, command: list[str]) -> bool:
     """Runs ffmpeg, reading its progress lines; False when stopped or stalled. What an ffmpeg that failed by itself
     said goes to the log, since the window says only that the video was not made."""
     with tempfile.TemporaryFile() as said:
-        process = _spawn(job, command, stdout=subprocess.PIPE, stderr=said, text=True, errors="replace", bufsize=1)
+        process = _spawn(job, command, stdout=subprocess.PIPE, stderr=said, encoding="utf-8", errors="replace", bufsize=1)
         last = [time.monotonic()]
 
         def watch():
