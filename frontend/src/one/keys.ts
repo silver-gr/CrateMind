@@ -83,6 +83,8 @@ const FIELD = 'input:not([type="range"]), textarea, select, [contenteditable="tr
 const ONE_FIELD = "[data-one-find]";
 /** The pitch keeps the focus after the mouse; it takes its arrows by itself and needs no letter. */
 const PITCH = '[data-one-decks] [role="slider"]';
+/** Of all sliders here only the pitch has the focus without having been asked for it, so only there are these keys taken away. */
+const PITCH_ITSELF = `${PITCH}[aria-label^="Pitch Deck"]`;
 
 function targetsOf(pane: PaneKeys): readonly Track[] {
   const track = pane.current();
@@ -144,8 +146,8 @@ function onKey(e: KeyboardEvent, slots: DeckSlots): void {
   rateRows(action, targetsOf(pane));
 }
 
-/** Before everybody else: ⌘[ and ⌘] go through the lists, never through the browser's history, where today's design stands; and
- *  ⌘K takes the list's field, from where a second one goes on to the palette. */
+/** Before everybody else: ⌘[ and ⌘] go through the lists, never through the browser's history, where today's design stands;
+ *  ⌘K takes the list's field, from where a second one goes on to the palette; and on the pitch Home and End are still the list's. */
 function onKeyFirst(e: KeyboardEvent): void {
   const by = historyStep(e, isMacPlatform());
   if (by) {
@@ -158,6 +160,12 @@ function onKeyFirst(e: KeyboardEvent): void {
     // The palette's own listener does not look whether somebody has taken the key.
     e.stopImmediatePropagation();
     find();
+  } else if (/^(Home|End|PageUp|PageDown)$/.test(e.key) && within(e, PITCH_ITSELF)) {
+    // Radix would throw the tempo of a playing deck to the end of its range, or ten steps on, whatever is held with them.
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const plain = !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey;
+    if (plain && !covered() && !e.key.startsWith("Page")) active()?.edge?.(e.key === "Home" ? "first" : "last");
   }
 }
 
