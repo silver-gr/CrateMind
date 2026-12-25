@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
-  HEARTBEAT_MS, MAX_TICK_MS, dayLabel, defaultTitle, emptyOpenPlays, groupSessionDays, groupSessions, isTaggingScreen, markPlayDead,
+  HEARTBEAT_MS, MAX_TICK_MS, dayLabel, defaultTitle, emptyOpenPlays, groupSessionDays, groupSessions, isRehearsal, isTaggingScreen, markPlayDead,
   mergePlays, retryPlayCreate,
   playSourceLabel, playsLabel, stepPlayHistory, tracksLabel, type DeckSample, type OpenPlays, type PlayAction,
 } from "../src/lib/playHistory";
@@ -151,6 +153,19 @@ test("isTaggingScreen", () => {
   expect(isTaggingScreen("/tag/12")).toBe(true);
   expect(isTaggingScreen("/tag-cloud")).toBe(false);
   expect(isTaggingScreen("/library")).toBe(false);
+});
+
+test("a transition's preview is a rehearsal, and the recorder counts nothing during one", () => {
+  expect(isRehearsal({ mode: "preview", status: "loading" })).toBe(true);
+  expect(isRehearsal({ mode: "preview", status: "transitioning" })).toBe(true);
+  expect(isRehearsal({ mode: "preview", status: "stopping" })).toBe(true);
+  expect(isRehearsal({ mode: "preview", status: "idle" })).toBe(false);   // the last session, after it ended
+  expect(isRehearsal({ mode: "set", status: "transitioning" })).toBe(false);
+  // 60 s heard, the last 40 of them in a preview: 20 s count, so no play is logged.
+  const { actions } = run(60, i => ({ currentTime: i }), { counting: i => !isRehearsal({ mode: "preview", status: i < 20 ? "idle" : "playing" }) });
+  expect(actions).toEqual([]);
+  const hook = readFileSync(fileURLToPath(new URL("../src/lib/usePlayHistory.ts", import.meta.url)), "utf8");
+  expect(hook).toContain("!isTaggingScreen(pathRef.current) && !isRehearsal(getMixSession())");
 });
 
 const entry = (id: number, startMin: number, patch: Partial<PlayHistoryEntry> = {}): PlayHistoryEntry => ({

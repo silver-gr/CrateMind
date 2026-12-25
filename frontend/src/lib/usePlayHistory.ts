@@ -4,10 +4,11 @@ import { attachMixHost, mixPlayCreated } from "./mixCapture";
 import type { PlayRecord } from "./types";
 import { api } from "./api";
 import { errorStatus } from "./labels";
+import { getMixSession } from "./mix/mixSession";
 import { deckGain, getMixer, isTwoDeck } from "./mixer";
 import { deckPlayback, usePlayer } from "./player";
 import {
-  AUDIBLE_GAIN, PLAY_LOGGED, emptyOpenPlays, isTaggingScreen, markPlayDead, retryPlayCreate, stepPlayHistory,
+  AUDIBLE_GAIN, PLAY_LOGGED, emptyOpenPlays, isRehearsal, isTaggingScreen, markPlayDead, retryPlayCreate, stepPlayHistory,
   type DeckSample, type PlayAction,
 } from "./playHistory";
 
@@ -74,7 +75,7 @@ export function usePlayHistory() {
           audible: !twoDeck || deckGain(deck, mixer) >= AUDIBLE_GAIN,
         };
       });
-      const step = stepPlayHistory(open, samples, now, dt, !isTaggingScreen(pathRef.current));
+      const step = stepPlayHistory(open, samples, now, dt, !isTaggingScreen(pathRef.current) && !isRehearsal(getMixSession()));
       open = step.open;
       step.actions.forEach(send);
     }, TICK_MS);

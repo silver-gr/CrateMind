@@ -124,6 +124,9 @@ export function retryPlayCreate(open: OpenPlays, key: string): OpenPlays {
 /** The tagging screen (`/tag`, `/tag/…`; not `/tag-cloud`), where nothing counts. */
 export const isTaggingScreen = (pathname: string) => pathname === "/tag" || pathname.startsWith("/tag/") || taggingShown();
 
+/** A transition's «Προεπισκόπηση» plays both decks to rehearse a hand-over: like the tagging screen, it is no play. */
+export const isRehearsal = (mix: { mode: string; status: string }) => mix.mode === "preview" && mix.status !== "idle";
+
 export const playStartMs = (play: PlayHistoryEntry) => Date.parse(play.played_at);
 export function playEndMs(play: PlayHistoryEntry): number {
   if (play.ended_at) return Date.parse(play.ended_at);
