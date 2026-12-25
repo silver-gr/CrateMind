@@ -10,6 +10,13 @@
 // focus; the capture is of this program's own window, so it needs no screen-recording permission. Pass only pages
 // built from synthetic fixtures: never the live dataset.
 //
+// Exit codes: 0 measured, 1 no capture, 2 usage, 3 UNKNOWN: the page could not be seen (screen locked or asleep, page
+// drawing no frames as a hidden one does, capture of one flat colour). Then one line says why, and no rects and no
+// capture are given: a hidden page still answers with rects, its entrance animations standing still. Report a 3 as
+// not measured.
+// WEBKIT_SHOT_TEST_UNSEEN=locked | hidden | blank is a test switch for that path: it fakes the lock reading, takes the
+// window off the screen or empties the page. Never set it for a measurement.
+//
 // Audio: a page that starts its audio engine opens the Mac's default output, and a script this tool runs counts as a
 // user gesture, so nothing holds the engine back. A web process killed while its output runs can leave that output
 // held open inside coreaudiod for good (2026-12-21: 56 such leftovers on a USB output, each failing every cycle, kept
@@ -28,12 +35,6 @@ let selectors = Array(args.dropFirst(5))
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let window = NSWindow(contentRect: NSRect(x: 60, y: 60, width: width, height: height), styleMask: [.borderless], backing: .buffered, defer: false)
-// A window behind others stops drawing unless occlusion detection is off.
-let occlusion = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
-if window.responds(to: occlusion) {
-    typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
-    unsafeBitCast(window.method(for: occlusion), to: Setter.self)(window, occlusion, false)
-}
 let configuration = WKWebViewConfiguration()
 configuration.userContentController.addUserScript(WKUserScript(source: """
 (() => {
@@ -45,6 +46,29 @@ configuration.userContentController.addUserScript(WKUserScript(source: """
 })()
 """, injectionTime: .atDocumentStart, forMainFrameOnly: false))
 let web = WKWebView(frame: NSRect(x: 0, y: 0, width: width, height: height), configuration: configuration)
+// A page behind other windows counts as hidden and stops drawing unless its view's occlusion detection is off.
+let occlusion = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
+if web.responds(to: occlusion) {
+    typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
+    unsafeBitCast(web.method(for: occlusion), to: Setter.self)(web, occlusion, false)
+}
+let testUnseen = ProcessInfo.processInfo.environment["WEBKIT_SHOT_TEST_UNSEEN"]
+
+/// Why nothing on this Mac's screen can be seen now, or nil. With occlusion detection off the page itself cannot tell.
+func screenUnseen() -> String? {
+    guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return "there is no screen session" }
+    // The key is there only while the screen is locked.
+    if session["CGSSessionScreenIsLocked"] as? Bool == true || testUnseen == "locked" { return "the screen is locked" }
+    return CGDisplayIsAsleep(CGMainDisplayID()) != 0 ? "the display is asleep" : nil
+}
+
+/// True when every pixel is the same: nothing was drawn.
+func isBlank(_ image: CGImage) -> Bool {
+    guard let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return false }
+    let pixel = image.bitsPerPixel / 8, row = image.width * pixel
+    return memcmp(bytes, bytes + pixel, row - pixel) == 0
+        && (1..<image.height).allSatisfy { memcmp(bytes, bytes + $0 * image.bytesPerRow, row) == 0 }
+}
 
 /// Closes every audio context the page made, gives the output a moment to stop, then ends.
 @MainActor func finish(_ code: Int32) {
@@ -53,6 +77,11 @@ let web = WKWebView(frame: NSRect(x: 0, y: 0, width: width, height: height), con
         if case .success(let count) = result, let closed = count as? Int, closed > 0 { print("closed \(closed) audio context(s)") }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { exit(code) }
     }
+}
+
+@MainActor func unknown(_ reason: String) {
+    print("UNKNOWN: not measured, \(reason). No rects and no capture.")
+    finish(3)
 }
 window.contentView = web
 window.orderBack(nil)
@@ -73,22 +102,37 @@ let probe = """
   return s + ": " + v.join(", ") + (v.some(n => Math.abs(n - Math.round(n)) > 0.01) ? "  FRACTIONAL" : "");
 }).concat("devicePixelRatio " + devicePixelRatio).join("\\n"))()
 """
+// Two frames in a row prove that the page is being drawn; a hidden page gets none, and its timer answers instead.
+let drawn = """
+const frame = () => new Promise(done => requestAnimationFrame(() => done("")));
+const late = new Promise(done => setTimeout(() => done("the page draws no frames"), 3000));
+return await Promise.race([frame().then(frame), late]);
+"""
 // Long enough for entrance animations to end.
 DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {
-    web.evaluateJavaScript(probe) { value, error in
-        print(value ?? "", error.map { "\($0)" } ?? "")
-        // CGWindowListCreateImage is closed to new SDKs but still exported; an own window needs no permission.
-        typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
-        let capture = unsafeBitCast(dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"), to: Capture.self)
-        guard let image = capture(.null, 8, UInt32(window.windowNumber), 1)?.takeRetainedValue(),
-              let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
-            print("no capture")
-            finish(1)
-            return
+    if testUnseen == "hidden" { window.orderOut(nil) }
+    if testUnseen == "blank" { web.evaluateJavaScript("document.documentElement.replaceChildren()", completionHandler: nil) }
+    // In a world of its own, so that a page with timers or frames of its own making cannot answer for WebKit.
+    web.callAsyncJavaScript(drawn, in: nil, in: .defaultClient) { result in
+        guard case .success(let answer) = result, let reason = answer as? String else { return unknown("the page did not answer") }
+        guard reason.isEmpty else { return unknown(reason) }
+        web.evaluateJavaScript(probe) { value, error in
+            // CGWindowListCreateImage is closed to new SDKs but still exported; an own window needs no permission.
+            typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+            let capture = unsafeBitCast(dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"), to: Capture.self)
+            let image = capture(.null, 8, UInt32(window.windowNumber), 1)?.takeRetainedValue()
+            if let reason = screenUnseen() { return unknown(reason) }
+            if let image, isBlank(image) { return unknown("the capture is one flat colour") }
+            print(value ?? "", error.map { "\($0)" } ?? "")
+            guard let image, let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+                print("no capture")
+                finish(1)
+                return
+            }
+            try! png.write(to: URL(fileURLWithPath: out))
+            print("saved \(out) \(image.width) x \(image.height)")
+            finish(0)
         }
-        try! png.write(to: URL(fileURLWithPath: out))
-        print("saved \(out) \(image.width) x \(image.height)")
-        finish(0)
     }
 }
 app.run()
