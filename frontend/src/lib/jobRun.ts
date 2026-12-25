@@ -41,6 +41,20 @@ export const useRunningJob = () => useSyncExternalStore(subscribe, runningJob, (
 /** Window event: a job was just started from a page, so the top bar asks for the status now instead of at its next poll. */
 export const JOB_STARTED = "cratemind:job-started";
 
+/** `ask`, one at a time: a call made while the last answer is still out is made once, when it comes. The jobs' status
+ * waits for a lock that a file import or a removal holds for minutes; asked again every few seconds meanwhile, it
+ * took every connection the web view has (six), and each other request of the app waited behind them. */
+export function oneAtATime(ask: () => Promise<unknown>): () => void {
+  let out = false, again = false;
+  const run = () => {
+    if (out) { again = true; return; }
+    out = true;
+    const done = () => { out = false; if (again) { again = false; run(); } };
+    ask().then(done, done);
+  };
+  return run;
+}
+
 // ── Time left, from the job's own pace ─────────────────────────────────────────────────────────────────────────
 
 /** The job's message while `analyze_all` waits for the decks (PLAYBACK_PAUSE_MESSAGE in audio_analysis.py). */

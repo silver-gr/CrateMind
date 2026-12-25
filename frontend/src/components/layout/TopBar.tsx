@@ -16,7 +16,7 @@ import { useTwoDeck } from "../../lib/player";
 import { useOutsideMaster } from "../../lib/recorder";
 import type { Job } from "../../lib/types";
 import { scanPhase } from "../../lib/analysisRun";
-import { DECK_PAUSE, JOB_STARTED, observeJob, setRunningJob, timeLeftText, useRunningJob, waitingText, type AnalysisPending } from "../../lib/jobRun";
+import { DECK_PAUSE, JOB_STARTED, observeJob, oneAtATime, setRunningJob, timeLeftText, useRunningJob, waitingText, type AnalysisPending } from "../../lib/jobRun";
 import { AutomixBarButton } from "../AutomixBarButton";
 import { barChip, TopBarRecord } from "../RecordingControls";
 import DecryptedText from "../ui/DecryptedText";
@@ -114,19 +114,17 @@ export function useRunningJobChips(): Chips {
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const ask = () => {
-      api.scanStatus().then(job => {
-        if (!alive) return;
-        // Every running scan or analysis, wherever it started, ends in ANALYSIS_FINISHED (the Library's cache follows it).
-        if (job) followAnalysisJob(job, api.scanStatus);
-        setRunningJob(job);
-        const left = timeLeftText(observeJob(job));
-        const analysis = analysisState(job);
-        const scan = scanState(job);
-        const next: Chips = { analysis: analysis && { ...analysis, left }, scan: scan && { ...scan, left } };
-        setState(now => (sameChip(now.analysis, next.analysis) && sameChip(now.scan, next.scan) ? now : next));
-      }, () => {});
-    };
+    const ask = oneAtATime(() => !alive ? Promise.resolve() : api.scanStatus().then(job => {
+      if (!alive) return;
+      // Every running scan or analysis, wherever it started, ends in ANALYSIS_FINISHED (the Library's cache follows it).
+      if (job) followAnalysisJob(job, api.scanStatus);
+      setRunningJob(job);
+      const left = timeLeftText(observeJob(job));
+      const analysis = analysisState(job);
+      const scan = scanState(job);
+      const next: Chips = { analysis: analysis && { ...analysis, left }, scan: scan && { ...scan, left } };
+      setState(now => (sameChip(now.analysis, next.analysis) && sameChip(now.scan, next.scan) ? now : next));
+    }, () => {}));
     const poll = () => {
       timer = setTimeout(poll, POLL_MS);
       if (document.visibilityState === "visible") ask();

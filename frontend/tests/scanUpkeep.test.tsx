@@ -18,7 +18,7 @@ const { canStopScan, scanPhase, wasStopped } = await import("../src/lib/analysis
 const { jobMark } = await import("../src/lib/jobMark");
 const { translateJobMessage } = await import("../src/lib/labels");
 const {
-  DECK_PAUSE, ESTIMATE_MIN_MS, jobSecondsLeft, jobToastId, observeJob, runningJob, setRunningJob, timeLeftText, waitingText,
+  DECK_PAUSE, ESTIMATE_MIN_MS, jobSecondsLeft, jobToastId, observeJob, oneAtATime, runningJob, setRunningJob, timeLeftText, waitingText,
 } = await import("../src/lib/jobRun");
 const { scanMissingCount } = await import("../src/lib/relink");
 
@@ -219,5 +219,37 @@ describe("the Library", () => {
     expect(runningJob()).toBeNull();
     expect(jobToastId(7)).toBe("job-7");
     expect(read("../src/pages/Settings.tsx")).toContain("announceJobEnd(terminal);");   // one toast id for both starters
+  });
+});
+
+describe("the top bar's status poll", () => {
+  const turn = async () => { await Promise.resolve(); await Promise.resolve(); };
+
+  test("asks one at a time, and once more for what was asked meanwhile", async () => {
+    const answers: Array<() => void> = [];
+    const ask = oneAtATime(() => new Promise<void>(done => { answers.push(done); }));
+    ask(); ask(); ask();
+    expect(answers.length).toBe(1);   // a status that waits holds one connection, not one more at every poll
+    answers[0]();
+    await turn();
+    expect(answers.length).toBe(2);   // the asks made meanwhile, as one
+    answers[1]();
+    await turn();
+    expect(answers.length).toBe(2);
+    ask();
+    expect(answers.length).toBe(3);
+  });
+
+  test("an ask that fails frees the next one", async () => {
+    let calls = 0;
+    const ask = oneAtATime(() => { calls += 1; return Promise.reject(new Error("dropped")); });
+    ask();
+    await turn();
+    ask();
+    expect(calls).toBe(2);
+  });
+
+  test("the top bar's poll is made through it", () => {
+    expect(read("../src/components/layout/TopBar.tsx")).toContain("const ask = oneAtATime(() => !alive ? Promise.resolve() : api.scanStatus().then(");
   });
 });
