@@ -113,6 +113,14 @@ test("what the cells say", async () => {
   expect([row(1).getAttribute("draggable"), row(2).getAttribute("draggable"), row(2).querySelector("[data-opens]")!.textContent]).toEqual(["false", "true", "93απόψε"]);
 });
 
+test("«Παίχτηκε» says «απόψε» for what was played since the list was read, with no deck to count from too", async () => {
+  // The spy says that track 2 was played since the app started.
+  give([track(1, { last_played_at: null }), track(2, { last_played_at: null }), track(3, { last_played_at: "2020-03-05 10:00:00" })]);
+  await draw();
+  const played = (id: number) => row(id).querySelectorAll('[role="gridcell"]').map(box => box.textContent).filter(text => /ποτέ|απόψε|2020/.test(text));
+  expect([1, 2, 3].map(played)).toEqual([["ποτέ"], ["απόψε"], ["5 Μαρ 2020"]]);
+});
+
 test("the open row has its place under the current one and moves with it", async () => {
   await draw();
   await act(async () => scroller().focus());
