@@ -83,7 +83,7 @@ The «Αυτόματος έλεγχος για ενημερώσεις» (Automat
 3. **Let it read.** Tracks appear in «Αρχεία» (Files) as the scan goes on. The analysis of a large collection takes hours, and you do not need to wait for it.
 4. **Listen and rate.** Click a track and give it a status, a role and an energy in «Αξιολόγηση track» (Track rating). Every press is saved at once.
 5. **Mix.** «→ A» and «→ B» load the two decks. Press play and Sync, and cross over with the crossfader.
-6. **Build a set.** In «Sets» add tracks and press «Πρότεινε επόμενο track» (Suggest next track): every suggestion says why it fits.
+6. **Build a set.** Add tracks from «Αρχεία» with a right-click, and in «Sets» press «Πρότεινε επόμενο track» (Suggest next track): every suggestion says why it fits.
 
 All of this step by step, together with the controller, recording and backups: [«Πρώτα βήματα» (First steps)](docs/FIRST_STEPS.en.md). The same guide also opens inside the app, from ⌘K (Ctrl+K on Windows).
 
