@@ -24,7 +24,7 @@ import { sendDeck, usePitchOff } from "./playback";
 export function OneHands({ deck, track }: { deck: DeckId; track: Track }) {
   const cells = deckCells(useOneLayout(), deck).hands!;
   return (
-    <div className="contents" onMouseDown={passFocus}>
+    <div className="contents" onPointerDownCapture={passFocus} onMouseDown={passFocus}>
       <Bank deck={deck} box={cells.bank} />
       <OnePads deck={deck} track={track} boxes={cells.pads} />
       <span aria-hidden className="absolute bg-cm-border" style={place(cells.loopLine)} />

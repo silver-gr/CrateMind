@@ -93,10 +93,14 @@ export function Fill({ box, on, text, ...fader }: { box: Box; on?: boolean; text
 /** A knob or a fader that the mouse moved gives the focus back: on it J, K, the ratings, I, O, C and the arrows would rest. */
 export const letGo = (): void => activePane()?.focus({ preventScroll: true });
 
-/** A button that is held takes no focus from the mouse, or Space would be its own from then on. */
+/**
+ * A button that is held takes no focus from the mouse, or Space would be its own from then on. It hears both events of a press: the
+ * pointer's on the way down, before the hold begins, because a button that has the focus from a key lets go as it loses it; and the
+ * mouse's, which would bring the focus back.
+ */
 export function passFocus(event: MouseEvent): void {
   if (!(event.target as Element).closest("[data-hold-key]")) return;
-  event.preventDefault();
+  if (event.type === "mousedown") event.preventDefault();
   activePane()?.focus({ preventScroll: true });
 }
 

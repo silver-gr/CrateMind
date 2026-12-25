@@ -112,6 +112,30 @@ test("CUE with Space or Enter: held as long as the key, once however often it re
   expect(heard).toEqual(["cue", "cue-release"]);
 });
 
+test("a held button that had the focus from Tab is held by the mouse too: the focus goes to the pane before the hold, not in the middle of it", async () => {
+  await show();
+  const holds = () => [heard.join(), getFxRack().decks.A.held, getMixer().fx.A.bend.dir];
+  for (const [name, on] of [["Cue, Deck A", ["cue", false, 0]], ["Εφέ, Deck A", ["", true, 0]], ["Bend + Deck A", ["", false, 1]]] as const) {
+    heard = [];
+    const button = named(name);
+    await act(async () => button.focus());
+    await at.send(button, "pointerdown", DOWN);
+    // What the browser sends next, in the same press.
+    expect((await at.send(button, "mousedown", DOWN)).defaultPrevented, name).toBe(true);
+    expect(holds(), name).toEqual([...on]);
+    expect(at.document.activeElement === pane, name).toBe(true);
+    await at.send(button, "pointerup", DOWN); await at.send(at.window, "blur");
+    if (name.startsWith("Cue")) expect(heard).toEqual(["cue", "cue-release"]);
+    await act(async () => resetFxRack());
+  }
+  // Held with a key, the mouse takes over: one hold ends, the next begins.
+  heard = [];
+  const cue = named("Cue, Deck A");
+  await act(async () => cue.focus());
+  await at.key("Space"); await at.send(cue, "pointerdown", DOWN); await at.send(cue, "mousedown", DOWN);
+  expect(heard).toEqual(["cue", "cue-release", "cue"]);
+});
+
 test("FX and bend held as the window loses the focus let go too", async () => {
   await show();
   await at.send(named("Εφέ, Deck A"), "pointerdown", DOWN); await at.send(named("Bend + Deck A"), "pointerdown", DOWN);
