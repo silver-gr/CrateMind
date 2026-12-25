@@ -5,7 +5,7 @@ import sys
 import time
 from contextlib import ExitStack, asynccontextmanager
 from contextvars import copy_context
-from threading import Timer
+from threading import Thread, Timer
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -120,6 +120,15 @@ async def lifespan(app: FastAPI):
             names_check.start()
             stack.callback(names_check.join)
             stack.callback(names_check.cancel)
+        if app.state.runtime_profile is RuntimeProfile.DESKTOP_CORE:
+            # The Library's first list, built while the window loads its page instead of after the page has asked for it.
+            from .api import tracks
+            first_list = Thread(target=copy_context().run, args=(tracks.build_first_list,), daemon=True,
+                                name=tracks.FIRST_LIST_THREAD)
+            first_list.start()
+            # Closed again within its few seconds: a short wait, so that a quit is not held up. It only reads, and the
+            # process ends right after.
+            stack.callback(first_list.join, 1)
         yield
 
 

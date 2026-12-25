@@ -101,6 +101,7 @@ def _background_work_ends_with_its_test():
 
 def _end_background_work(timeout: float = 30.0) -> None:
     import app.db as dbmod
+    from app.api.tracks import FIRST_LIST_THREAD
     from app.jobs import worker
     from app.services import gig_copy, milkdrop_presets, names_store, recorder
     from app.services.streaming_sync import live_run, live_store, loopback, oauth
@@ -119,10 +120,11 @@ def _end_background_work(timeout: float = 30.0) -> None:
         names_store._reset_queue()  # nothing waits, so the dispatcher's next turn ends it
         with worker.submission_lock:
             threads = list(worker._active_threads.values())
-        # The analysis child's monitor, «Εισαγωγή αρχείου…» running on after its POST answered, and the live connections'.
+        # The analysis child's monitor, «Εισαγωγή αρχείου…» running on after its POST answered, the live connections' and
+        # the desktop start's first list.
         threads += [t for t in threading.enumerate() if t.name in (
             worker.ANALYSIS_MONITOR, APPLY_THREAD, live_run.RUN_THREAD, live_store.SWEEP_THREAD, oauth.SIGN_IN_THREAD, oauth.CLEAN_UP_THREAD,
-            loopback.LISTENER_THREAD)]
+            loopback.LISTENER_THREAD, FIRST_LIST_THREAD)]
         threads.append(names_store._dispatcher)
         alive = [t for t in threads if t is not None and t.is_alive()]
         if not alive:

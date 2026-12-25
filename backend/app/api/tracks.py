@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
+import sys
 import threading
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
@@ -14,7 +17,7 @@ from pydantic import BaseModel, model_validator
 from sqlmodel import Session, select
 
 from ..config import get_settings
-from ..db import get_session, reindex_track
+from ..db import get_engine, get_session, reindex_track
 from ..models import (
     PlayEvent,
     SoundCloudTrack,
@@ -38,6 +41,7 @@ from ..services.recommender import effective_key
 from ..services.sql_ids import ids_in
 from ..services.tempo import effective_bpm
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/tracks", tags=["tracks"])
 
 
@@ -194,6 +198,24 @@ def list_tracks(
     # The rows are JSON values already (model_dump(mode="json") plus the overlay's plain fields), so FastAPI's second
     # pass through jsonable_encoder (about 0.3 s on 4,700 rows) is skipped; JSONResponse renders them the same way.
     return JSONResponse(_list_payload(session, tracks))
+
+
+FIRST_LIST_THREAD = "first-list"
+
+
+def build_first_list() -> None:
+    """The Library's own request, made once by the desktop start (app_factory.lifespan) before the page asks: the first build
+    after a start costs seconds, and until 2026-12-25 the page waited for all of them. It is the route itself, so it can
+    only leave the answer the route would have given, under the same stamp and the same lock: a request that comes during
+    the build waits for the rest of it and takes its bytes; after a write in between it builds again. Reads only. Its
+    seconds go to the log, beside the start's other phases."""
+    begun = time.perf_counter()
+    try:
+        with Session(get_engine(), expire_on_commit=False) as session:
+            list_tracks(q=None, limit=LIST_LIMIT_MAX, offset=0, after=None, session=session)
+        print(f"CrateMind backend phase: first_list={time.perf_counter() - begun:.2f}s", file=sys.stderr, flush=True)
+    except Exception:  # noqa: BLE001 - the page's own request builds the list and tells what is wrong
+        logger.exception("first_list_failed")
 
 
 @router.get("/search")
