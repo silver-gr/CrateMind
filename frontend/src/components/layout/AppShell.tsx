@@ -70,6 +70,9 @@ import NativeMenu from "./NativeMenu";
 import TopBar from "./TopBar";
 import OneMount from "./OneMount";
 
+/** Stable, so the toaster's key listener is not set again at every render. */
+const NO_TOAST_KEY: string[] = [];
+
 /** App chrome: aurora backdrop, sidebar, routed content, page rail, player dock, ⌘K palette, install prompt, toasts. */
 export default function AppShell({ children }: { children: ReactNode }) {
   const [theme] = useTheme();
@@ -355,6 +358,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
           // at the foot of the set, or it could not be pressed while a toast shows.
           position="bottom-right"
           containerAriaLabel="Ειδοποιήσεις"
+          // No key of the toasts' own: sonner's ⌥T unfolds the pile, takes the focus and stops the toasts' clocks, and on
+          // «Μία οθόνη» ⌥T rates a track «δοκιμή» while a deck holds one. It also kept «altKey+T» in the region's name.
+          hotkey={NO_TOAST_KEY}
           offset={one ? { bottom: 64, right: 16 } : { bottom: toastBottom, right: toastRight }}
           mobileOffset={one ? { bottom: 64, right: 16, left: 16 } : { bottom: toastBottom, right: toastRight, left: 16 }}
           // The widest a toast may get; each toast is as wide as its text needs (see `toast` below), against the
