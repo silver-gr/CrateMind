@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Input } from "../components/ui/input";
 import { SearchField } from "../components/ui/SearchField";
 import { Button } from "../components/ui/button";
 import CollectionPicker from "../components/CollectionPicker";
+import { invalidateCollectionOptions } from "../lib/collectionOptions";
 import { collectionAccountLabel } from "../lib/collectionLabels";
 import {
   Choice,
@@ -53,6 +54,7 @@ const metricHints: Record<string, string> = {
 };
 export default function Recovery() {
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const [q, setQ] = useState(params.get("q") || ""),
     [availability, setAvailability] = useState(""),
     [scope, setScope] = useState(params.get("collection") ? "missing" : "all"),
@@ -173,7 +175,8 @@ export default function Recovery() {
         },
         save_name: saveName,
       });
-      window.location.assign(`/collections?id=${encodeURIComponent(r.saved_collection_id)}`);
+      invalidateCollectionOptions();   // the pickers' shared list is from before this save
+      navigate(`/collections?id=${encodeURIComponent(r.saved_collection_id)}`);
     } catch (e) {
       setError((e as Error).message);
     } finally {
