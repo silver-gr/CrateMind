@@ -19,7 +19,7 @@ Two things are worth knowing from the start:
    - «Αργά / downtempo (70–125)» (Slow / downtempo): downtempo, chill out, hip-hop, reggae.
 4. Press «Έναρξη σάρωσης» (Start scan). The app closes for a few seconds and reopens with your folder, and the scan starts by itself.
 
-With «Αργότερα» (Later) this screen closes; you can find it again from «Αρχεία» (Library) for as long as your collection is empty. You add more folders in Settings › «Συλλογή» (Collection) › «Φάκελοι μουσικής» (Music folders) › «Προσθήκη φακέλου» (Add folder). If you move or rename a folder, the same card says «Δεν βρέθηκε» (Not found) and with «Βρες τον φάκελο…» (Find the folder) you show where it is now.
+With «Αργότερα» (Later) this screen closes; you can find it again from «Αρχεία» (Files) for as long as your collection is empty. You add more folders in Settings › «Συλλογή» (Collection) › «Φάκελοι μουσικής» (Music folders) › «Προσθήκη φακέλου» (Add folder). If you move or rename a folder, the same card says «Δεν βρέθηκε» (Not found) and with «Βρες τον φάκελο…» (Find the folder) you show where it is now.
 
 ## 2. Scan and analysis
 
@@ -32,30 +32,34 @@ You don't have to wait: tracks appear in «Αρχεία» as the scan goes on, a
 
 Later on:
 
-- **New music:** in «Αρχεία», the last round button at the bottom right is «Σάρωση για νέα μουσική» (Scan for new music). It finds new, changed and moved files and analyses the new ones. «Έλεγχος αλλαγών» (Check for changes) in Settings › «Συλλογή» › «Σάρωση» does the same.
+- **New music:** in «Αρχεία», the round button «Σάρωση για νέα μουσική» (Scan for new music) is at the bottom right, above the search. It finds new, changed and moved files and analyses the new ones. «Έλεγχος αλλαγών» (Check for changes) in Settings › «Συλλογή» › «Σάρωση» does the same.
 - **Analysis left half-way:** Settings › «Συλλογή» › «Ανάλυση · μόνο νέα» (Analysis · new only). It opens a window with what waits, split into parts with the time each needs. The parts the decks play without can wait.
-- **A subfolder you don't want in the collection** (e.g. downloads, samples): Settings › «Συλλογή», under the music folder, «Παράλειψη υποφακέλου…» (Skip subfolder…). The scan no longer goes in there. Whatever is already in the collection stays; it leaves through «Αφαίρεση από τη συλλογή» (Remove from collection).
+- **A subfolder you don't want in the collection** (e.g. downloads, samples): Settings › «Συλλογή» › «Φάκελοι μουσικής», in the folder's «Επιλογές» (Options), «Παράλειψη υποφακέλου…» (Skip subfolder…). The scan no longer goes in there. Whatever is already in the collection stays; it leaves through «Αφαίρεση από τη συλλογή» (Remove from collection).
 - **Wrong BPM:** right-click the track › «BPM» › «Μισό BPM (×½)» (Half BPM) or «Διπλό BPM (×2)» (Double BPM). For another value, press the pencil next to the BPM in the «Track» column (it shows when the pointer is over the BPM) and type the number. «Επαναφορά αυτόματου BPM» (Reset automatic BPM) turns it back.
 - **Key:** if the file has a key in its tags, that is what shows. Otherwise CrateMind shows its own, or the one that two of the analyses agree on: its own, KeyNet's (a small neural network that runs with the analysis), djay's and Traktor's, if you have imported theirs (Settings › «Συλλογή»). A «?» next to the key means it is not certain. If the key is wrong, press the pencil next to it in the «Track» column (it shows when the pointer is over the key) and pick it on the wheel: your own key counts above all the others, and «Επαναφορά key» (Reset key) removes it.
 
 ## 3. Files («Αρχεία»)
 
-«Αρχεία» (Library) opens at startup and shows your whole collection.
+«Αρχεία» (Files) opens at startup and shows your whole collection.
 
 - **One click** on a track shows its details in the «Track» column on the right. With Cmd + click (Ctrl + click on Windows) you select several, with Shift + click a range; a bar for bulk changes then appears. J and K go to the next and the previous track.
 - **Right-click** on a track opens its menu. Its first line is buttons: play, «→ A» and «→ B» to load the decks, and ⓘ for the track's information and profile. Below them are «Προσθήκη σε set» (Add to set), «BPM», «Εμφάνιση στον φάκελο» (Show in folder), «Αφαίρεση από τη συλλογή…» and more. Sets, crates, decks and pads have right-click menus too.
-- **Search:** the round button with the magnifying glass at the bottom right. Type words from the title or the artist, or filters: `bpm:140-150`, `key:8A`, `energy:7+`, `status:approved`, `-retired`, `not_recent:30`. The full syntax is in [`docs/SEARCH_SYNTAX.md`](SEARCH_SYNTAX.md). Next to it are «Έτοιμα φίλτρα» (Ready filters), «Ετικέτες» (Tags) and a separate button to save the search as a crate; the save button is disabled without a search. While a deck holds a track, a button in the deck's colour shows the tracks that match it in tempo and key.
-- **The left panel** has four tabs. «Φίλτρα» (Filters) has status, energy, darkness, melody, role and key on a Camelot wheel. «Λίστες» (Lists) has the Likes and playlists you brought from SoundCloud, Spotify or YouTube, by year; a click shows their tracks in the table's place, beside the set. The other two are «Καλλιτέχνες» (Artists) and «Ιστορικό» (History). Click «Πλήρης σελίδα» (Full page) in either of these two to open it in the set column, below the header. Pick an artist there to see their tracks from the top of the table. If you save a session as a set, it appears in the set picker. For your saved searches, open the «Sets» column from the vertical bar and click «Crates» beside the set name. Click a crate to run its search.
+- **Search:** the round button with the magnifying glass at the bottom right. Type words from the title or the artist, or filters: `bpm:140-150`, `key:8A`, `energy:7+`, `status:approved`, `-retired`, `not_recent:30`. The full syntax is in [`docs/SEARCH_SYNTAX.md`](SEARCH_SYNTAX.md). Next to it are «Έτοιμα φίλτρα» (Ready filters) and, while there is a search, a button that saves it as a crate. While a deck holds a track, a button in the deck's colour shows the tracks that match it in tempo and key.
+- **The left panel** has four tabs. «Φίλτρα» (Filters) has status, energy, darkness, melody, role, key on a Camelot wheel and «Ετικέτες» (Tags). «Λίστες» (Lists) has the Likes and playlists you brought from SoundCloud, Spotify or YouTube, by year; a click shows their tracks in the table's place, beside the set. The other two are «Καλλιτέχνες» (Artists) and «Ιστορικό» (History). Click «Πλήρης σελίδα» (Full page) in either of these two to open it in the set column, below the header. Pick an artist there to see their tracks from the top of the table. If you save a session as a set, it appears in the set picker. For your saved searches, open the «Sets» column from the vertical bar and click «Crates» beside the set name. Click a crate to run its search.
 - **To import a playlist**, choose «Εισαγωγή M3U8» (Import M3U8) in the set column’s «Crates» drawer and select an M3U8 or UTF-8 M3U file. Check the match count. Choose «Νέο set» (New set) to keep the order and repeats or «Νέο crate» (New crate) for unique tracks. To analyse only those tracks, tick «Ανάλυση μετά την εισαγωγή» (Analyse after import) before creating the list, then confirm the count and BPM range.
 - **Views:** the vertical bar left of the table is aligned from the bottom upward and switches from «Tracks» to:
-  - «Ενέργεια» (Energy; «Χάρτες ενέργειας», Energy maps): how many tracks you have in each band of energy and darkness,
+  - «Λίστες και Likes» (Lists and Likes): the playlists and Likes you brought from SoundCloud, Spotify or YouTube,
+  - «Χάρτες ενέργειας» (Energy maps): how many tracks you have in each band of energy and darkness,
   - «Αρμονία» (Harmony): how many tracks you have in each key and which keys go together,
-  - «Κενά» (Gaps; «Κενά συλλογής», Collection gaps): where the tracks you can play are few and where many, by key and tempo and by energy and sub-genre, with «Ξεχασμένα διαμάντια» (Forgotten gems) you have not played for a while and «Πολυπαιγμένα» (Most played),
-  - «Δομή» (Structure; «Δομή και φράσεις», Structure and phrases): the map of each track (intro, drops, breaks, outro) and the mix points, with loading into a deck exactly there,
-  - «Ονόματα» (Names): answers and corrections for the clean artist and title names, which change only what you see in the app (their switch is in Settings › «Metadata» › «Καθαρά ονόματα» (Clean names), off at the start),
-  - «Διπλότυπα» (Duplicates): groups with the same track twice, with a suggestion of which one to keep. Nothing is deleted by itself.
+  - «Κενά συλλογής» (Collection gaps): where the tracks you can play are few and where many, by key and tempo and by energy and sub-genre, with «Ξεχασμένα διαμάντια» (Forgotten gems) you have not played for a while and «Πολυπαιγμένα» (Most played),
+  - «Δομή και φράσεις» (Structure and phrases): the map of each track (intro, drops, breaks, outro) and the mix points, with loading into a deck exactly there,
+  - «Οικογένειες ήχου» (Sound families): groups of tracks that sound alike, once the analysis has measured their sound,
+  - «Στατιστικά DJ» (DJ statistics): hours, sessions and the most played tracks, from your history,
+  - «Καθαρισμός ονομάτων» (Name cleaning): answers and corrections for the clean artist and title names, which change only what you see in the app (their switch is in Settings › «Metadata» › «Καθαρά ονόματα» (Clean names), off at the start),
+  - «Διπλότυπα» (Duplicates): groups with the same track twice, with a suggestion of which one to keep; nothing is deleted by itself,
+  - «Λίστα αντικατάστασης» (Replace list): the files the quality check calls suspect.
 
-  The «Ενέργεια», «Αρμονία», «Κενά» and «Δομή» views count what the search shows; a click on a band, a key or a cell returns to the list with those tracks. The views scroll separately while the buttons underneath stay in place.
+  The «Χάρτες ενέργειας», «Αρμονία», «Κενά συλλογής» and «Δομή και φράσεις» views count what the search shows; a click on a band, a key or a cell returns to the list with those tracks. The views scroll separately while the buttons underneath stay in place.
 
 - **Under the views in the same bar:** «Κατάσταση» (Status) shows collection counts and what needs attention. Click a count to see the matching tracks. «Συνέχεια» (Continue) shows recent deck loads and tracks marked played in the last 30 days. Use «A» or «B» to load a track to that deck. The clipboard icon with a check mark opens «Αξιολόγηση» (Rating) beside the list. «Sets» opens the active set in the same space. Opening either replaces the other. The title bar button or `⌘\` (`Ctrl+\` on Windows) opens and closes whichever column you last used.
 
@@ -65,7 +69,7 @@ Ratings are your own opinion of each track, and sets and suggestions draw on the
 
 In the «Track» column on the right, the «Αξιολόγηση track» (Track rating) card stays open:
 
-- **Status:** «άγνωστο» (unknown), «δοκιμή» (testing), «εγκεκριμένο» (approved), «banger», «αποσυρμένο» (retired), «απόφυγε» (avoid).
+- **Status:** «δοκιμή» (testing), «εγκεκριμένο» (approved), «banger», «απόφυγε» (avoid). Press the lit one again and the track goes back to «άγνωστο» (unknown).
 - **Set role** («Ρόλος στο set»): «άνοιγμα» (opener), «γέφυρα» (bridge), «ανάσα» (breather), «κλείσιμο» (closer).
 - **Sub-genre** («Υποείδος»): Goa Trance, Full-On, Darkpsy, Forest, Hi-Tech and others.
 - **Energy** («Ενέργεια») in five bands: ηρεμία (calm), ζέσταμα (warm-up), ροή (flow), ώθηση (push), αιχμή (peak). It is judged within the track's own genre: a «ροή» in full-on is the steady drive of full-on, not of house.
@@ -95,7 +99,7 @@ A key always writes its band and never clears a rating. While a deck holds a tra
 In «Αρχεία», click «Sets» in the vertical bar to open the set column beside the table. To open the «Χτίσιμο set» (Set building) page, choose «Sets» in the navigation bar.
 
 1. **Create a set.** In the set column in «Αρχεία», click the active set’s name or «Χωρίς sets» (No sets), then «Νέο set» (New set). Enter a title and press Enter or «Αποθήκευση» (Save). If you already have a set open, it stays open. Use the same picker to open, rename, duplicate or delete a set, or select several to delete. In «Χτίσιμο set», the «…» menu beside the set selector offers «Νέο set» and «Διαχείριση sets…» (Manage sets…).
-2. **Add tracks.** In «Αρχεία», drag tracks into the set column, or right-click a track and choose «Προσθήκη σε set» (Add to set). In «Χτίσιμο set», you can also add from «Επόμενα προτεινόμενα» (Next suggestions). Drag the tracks to reorder them. In «Αρχεία», the set’s tools are icons beside its name; hover one for its name. The compact stats are at the lower right, over the list. First among the icons, «Ανάλυση» (Analysis) opens the active set’s cards and «Crates» opens your saved searches. «Αναπαραγωγή ως μίξη» (Play as mix) is at the lower right.
+2. **Add tracks.** In «Αρχεία», drag tracks into the set column, or right-click a track and choose «Προσθήκη στο…» (Add to…) with the active set’s name; «Προσθήκη σε set» (Add to set) holds your other sets. In «Χτίσιμο set», you can also add from «Επόμενα προτεινόμενα» (Next suggestions). Drag the tracks to reorder them. In «Αρχεία», the set’s tools are icons beside its name; hover one for its name. The compact stats are at the lower right, over the list. First among the icons are «Crates», which opens your saved searches, and «Ανάλυση» (Analysis), which opens the active set’s cards. «Αναπαραγωγή ως μίξη» (Play as mix) is at the lower right.
 3. **Ask for suggestions.** In «Χτίσιμο set», click «Πρότεινε επόμενο track» (Suggest next track) in the right panel. Each suggestion shows its positive and negative reasons (tempo, key on the Camelot wheel, genre, your notes on the pair). The switch «Ελεύθερα · Κράτα · Ανέβα · Κατέβα» (Free · Hold · Up · Down) says where the energy should go. Between two tracks of the set, «γέφυρα» (bridge) looks for a track that leads from the first to the second.
 4. **Look at the set:** the energy and darkness curves and «Στατιστικά set» (Set statistics) show how it flows, with warnings for sudden BPM jumps, the same artist twice in a row, or risky tracks.
 5. **Listen to the transitions:** between every two tracks there is a transition. ▶ plays it, and a click on it opens the window where you change its type, its length and where it falls.
@@ -108,7 +112,7 @@ In «Αρχεία», click «Sets» in the vertical bar to open the set column b
 
 In «Ρυθμίσεις» (Settings) › Decks turn on «Προτάσεις επόμενου track στα decks» (Next-track suggestions on the decks). With one deck playing and enough space in the window, you can load a suggestion on the other deck. For example, «Cue 1:12» replaces any paused track there and leaves the new one paused at 1:12. To follow the countdown, enable Sync on the incoming deck and press Play yourself.
 
-- **At the top**, the two waveforms scroll with their beatgrid. Under them, a row shows for each deck the time, tempo, key, how many bars are left until the next part, a small overview you click to move through the track, «LOOP» with «÷2» and «×2», and in the middle «Q» (quantize).
+- **At the top**, the two waveforms scroll with their beatgrid. Under them, a row shows for each deck the time, tempo, key, the bar of the phrase with the part it is in («14/16 · Drop»), a small overview you click to move through the track, «LOOP» with «÷2» and «×2», and in the middle «Q» (quantize).
 - **At the bottom**, each deck has the effects row (effect, FX, BEATS, WET), the 8 pads, the cover with play and Sync, and the pitch fader with «KEY» (key lock) above it. Between the decks is the mixer: TRIM, HIGH, MID, LOW, FILTER, the faders and the crossfader.
 - **Pads:** a click on an empty pad sets a cue where the track is playing; a click on a full one goes to the cue. The column of four icons at the pads' outer edge changes what the pads do: cues, rating, status or jumps («Άλματα», Jumps).
 - **Sync** brings the deck to the other deck's tempo and keeps the beats together for as long as it stays lit.
