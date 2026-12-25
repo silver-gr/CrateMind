@@ -20,6 +20,7 @@ import { axisLabel, editorStatus, errorStatus, fieldLabel, statusLabel, statusVa
 import { hasPlaybackKeyOwner, usePlayer, useTwoDeck, type DeckId } from "../lib/player";
 import { holdBrowseFocus, useBrowseList } from "../lib/browseTarget";
 import { setTaggingShown, taggingShown } from "../lib/taggingMode";
+import { playedDay } from "../lib/libraryExtras";
 import { isTaggingScreen } from "../lib/playHistory";
 import { bandAction, digitFromEvent, isCueJumpKey, letterFromEvent, optionDigitAction, roleAction, tagKeyAction } from "../lib/tagKeys";
 import { GROUP_LABEL, OLD_ROLE_MEANING, ROLE_LABEL, ROLE_MEANING, oldRoleText, roleParts, type BandScale, type RoleValue } from "../lib/tasteProfile";
@@ -200,12 +201,6 @@ function fmtDur(s?: number | null): string {
   return `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, "0")}`;
 }
 
-function fmtDate(s?: string | null): string {
-  if (!s) return "—";
-  const d = new Date(s);
-  return Number.isNaN(d.getTime()) ? s : d.toLocaleDateString();
-}
-
 /** Real, non-fabricated facts about the current track (Track + fetched Profile). */
 type FactRow = { key?: string; label: string; value: string; tone: ChipTone; color?: string; hint?: string; busy?: boolean };
 function trackFacts(t: Track, p: Profile | null, keyFormat: KeyFormat, therapy = false, extra: FactRow[] = []): FactRow[] {
@@ -221,7 +216,7 @@ function trackFacts(t: Track, p: Profile | null, keyFormat: KeyFormat, therapy =
   rows.push({ label: "Μορφή", value: t.extension.replace(/^\./, "").toUpperCase(), tone: "muted" });
   if (t.bitrate != null) rows.push({ label: "Bitrate", value: `${Math.round(t.bitrate / 1000)} kbps`, tone: "muted" });
   rows.push({ label: "Παίχτηκε", value: `${t.play_count}×`, tone: t.play_count > 0 ? "amber" : "muted" });
-  if (t.last_played_at) rows.push({ label: "Τελευταίο play", value: fmtDate(t.last_played_at), tone: "amber" });
+  if (t.last_played_at) rows.push({ label: "Τελευταίο play", value: playedDay(t.last_played_at) ?? "—", tone: "amber" });
   const st = p?.personal_status ?? t.personal_status;
   if (st) rows.push({ label: "Κατάσταση", value: statusLabel(st), tone: "chartreuse" });
   const role = p?.set_role ?? t.set_role;

@@ -1,5 +1,6 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   LIBRARY_SIDE_BY_SIDE_MIN, deckMatchTerms, hasSortToken, librarySideBySide, playedAt, playedDay, playedWhen, sessionPlayedIds, termsActive, toggleTerms,
   totalDurationLabel,
@@ -186,4 +187,16 @@ describe("the «Παίχτηκε» column's date", () => {
     const sort = readFileSync(new URL("../src/lib/trackSort.ts", import.meta.url), "utf8");
     expect(sort).toContain('case "plays":\n      return t.play_count || null;');
   });
+});
+
+// A stored time is UTC without an offset: cut at ten characters, or read through toISOString, it gives the UTC day,
+// so what was added or played after midnight in Greece showed the day before.
+test("the table and the tagging screen show the local day of a stored time", () => {
+  expect(playedDay("2026-12-24T23:30:00", "Europe/Athens")).toBe("2026-12-25");
+  const table = readFileSync(fileURLToPath(new URL("../src/components/TrackTable.tsx", import.meta.url)), "utf8");
+  expect(table).toContain('id === "added" ? playedDay(t.imported_at) ?? "—"');
+  expect(table).not.toContain("toISOString().slice(0, 10)");
+  const tagging = readFileSync(fileURLToPath(new URL("../src/pages/TaggingQueue.tsx", import.meta.url)), "utf8");
+  expect(tagging).toContain('value: playedDay(t.last_played_at) ?? "—"');
+  expect(tagging).not.toContain("toLocaleDateString()");
 });

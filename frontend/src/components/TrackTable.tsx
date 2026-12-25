@@ -105,7 +105,7 @@ interface Props {
 function fmtEpoch(s?: number | null) {
   if (!s) return "—";
   const d = new Date(s * 1000);
-  return Number.isNaN(d.getTime()) ? "—" : d.toISOString().slice(0, 10);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("sv-SE");
 }
 
 function fmtCount(value?: number | null) {
@@ -816,7 +816,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                           : id === "soundcloud-likes" ? fmtCount(soundCloudTrack.soundcloud_likes_count)
                           : id === "last" ? playedDay(t.last_played_at) ?? "ποτέ"
                           : id === "plays" ? (t.play_count ? String(t.play_count) : "—")
-                          : id === "added" ? t.imported_at?.slice(0, 10) || "—"
+                          : id === "added" ? playedDay(t.imported_at) ?? "—"
                           : fmtEpoch(t.created_time);
                         return (
                           <div key={id} role="cell" title={id === "last" ? playedWhen(t.last_played_at) : undefined} className={cn(
