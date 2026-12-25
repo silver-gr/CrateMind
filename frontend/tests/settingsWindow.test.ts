@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { Glob } from "bun";
 import { matchSettingsSections, resolveSettingsTarget, SETTINGS_SECTIONS } from "../src/lib/settingsSections";
@@ -166,7 +167,7 @@ describe("one window, mounted once", () => {
 
   test("no in-app entry point follows a link into Settings any more", () => {
     // Every source file: a new <Link> or navigate() into /settings anywhere would leave the page behind.
-    const root = new URL("../src/", import.meta.url).pathname;
+    const root = fileURLToPath(new URL("../src/", import.meta.url));
     const files = [...new Glob("**/*.{ts,tsx}").scanSync(root)];
     expect(files.length).toBeGreaterThan(100);
     for (const path of files) {

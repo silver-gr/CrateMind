@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { DelayBlock, Reverb } from "../src/lib/fxRack/blocks";
 import { NodeClock } from "../src/lib/fxRack/clock";
 import { FxRackEngine, setupDelay, softClip, type BlockContext } from "../src/lib/fxRack/core";
@@ -1084,7 +1085,7 @@ describe("engine", () => {
 
 describe("worklet wrapper", () => {
   test("registers the processor, renders through the engine, and on a throw copies dry, resets and posts fault", async () => {
-    const built = await Bun.build({ entrypoints: [new URL("../src/lib/fxRack/fx-rack.worklet.js", import.meta.url).pathname], format: "esm" });
+    const built = await Bun.build({ entrypoints: [fileURLToPath(new URL("../src/lib/fxRack/fx-rack.worklet.js", import.meta.url))], format: "esm" });
     expect(built.success).toBe(true);
     const code = await built.outputs[0].text();
     expect(code).not.toMatch(/^\s*(import|export)\s/m);

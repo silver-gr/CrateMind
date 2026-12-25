@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
@@ -18,7 +19,7 @@ import type {
   RecordingEnvelope, RecordingFile, RecordingTracklist, RecordingVideoStatus, SetVideoArtItem, SetVideoArtList,
 } from "../src/lib/types";
 
-const repo = new URL("../../", import.meta.url).pathname;
+const repo = fileURLToPath(new URL("../../", import.meta.url));
 const read = (path: string) => readFileSync(repo + path, "utf8");
 
 // The vectors the backend's own test feeds services/set_video.py (stamp, chapters, chapter_text).

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { existsSync, readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
@@ -17,7 +18,7 @@ import { REPOSITORY } from "../src/lib/appInfo";
 import { GLOSSARY_ALL } from "../src/lib/glossary";
 import { guideLink, headingId, parseBlocks, parseInline, plainText, type Block, type Inline } from "../src/lib/guideMarkdown";
 
-const repo = new URL("../../", import.meta.url).pathname;
+const repo = fileURLToPath(new URL("../../", import.meta.url));
 const read = (path: string) => readFileSync(repo + path, "utf8");
 
 /** Every inline of the guide, depth first, with the blocks they sit in. */

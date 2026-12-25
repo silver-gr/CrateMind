@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -31,7 +32,7 @@ test("only the Library's split host passes `limit`", () => {
       else if (/\.tsx?$/.test(name)) files.push(path);
     }
   };
-  walk(new URL("../src", import.meta.url).pathname);
+  walk(fileURLToPath(new URL("../src", import.meta.url)));
   const callers = files.filter(file => readFileSync(file, "utf8").includes("useResizable({"));
   expect(callers.length).toBeGreaterThan(5);
   const limited = callers.filter(file => /useResizable\(\{[^}]*\blimit:/.test(readFileSync(file, "utf8")));

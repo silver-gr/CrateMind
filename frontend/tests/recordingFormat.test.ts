@@ -1,5 +1,6 @@
 // Set recording's format (lib/recordingCore.ts): «AAC 128 kbps» is gone, AAC is written live (no conversion at stop).
 import { describe, expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -7,7 +8,7 @@ import {
   savedDescription,
 } from "../src/lib/recordingCore";
 
-const SRC = new URL("../src/", import.meta.url).pathname;
+const SRC = fileURLToPath(new URL("../src/", import.meta.url));
 const read = (path: string) => readFileSync(join(SRC, path), "utf8");
 
 function sources(dir = SRC): string[] {

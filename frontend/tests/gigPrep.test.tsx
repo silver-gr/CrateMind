@@ -1,6 +1,7 @@
 // «Προετοιμασία gig»: the checklist's rules on hand-built rows, its words, the size twin and the dialog's views.
 // The data route and the copy are tested in backend/tests/test_gig_prep.py. No track of anyone's library is used.
 import { describe, expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { GigChecklist, GigCopyPanel } from "../src/components/GigPrepView";
@@ -14,7 +15,7 @@ import { setMenuEntries } from "../src/lib/menus/setMenu";
 import type { StructureSection, TrackStructure } from "../src/lib/trackStructure";
 import type { BeatGridDto, Track } from "../src/lib/types";
 
-const repo = new URL("../../", import.meta.url).pathname;
+const repo = fileURLToPath(new URL("../../", import.meta.url));
 const read = (path: string) => readFileSync(repo + path, "utf8");
 
 const sec = (start_s: number, beats: number, bass: boolean): StructureSection => ({ start_s, beats, bass, level: bass ? 1 : 0.2 });

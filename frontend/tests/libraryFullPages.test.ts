@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { HistoryIcon, UserRound } from "../src/lib/icons";
 import { paneDrawerMode, SET_PANE_DRAWERS } from "../src/lib/librarySplit";
@@ -50,7 +51,7 @@ test("closing a pane restores focus through its toggle", () => {
 });
 
 test("the deck panel contains the sole MixView render site when the strip is present", () => {
-  const src = new URL("../src/", import.meta.url).pathname;
+  const src = fileURLToPath(new URL("../src/", import.meta.url));
   const mounts = [...new Bun.Glob("**/*.{ts,tsx}").scanSync({ cwd: src })].flatMap(file =>
     (read(file).match(/<MixView\b/g) ?? []).map(() => file));
   // Stage 2b runs without the strip in its own worktree. The strip model activates the one-site pin on merge.

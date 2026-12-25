@@ -1,6 +1,7 @@
 // Settings › «Σύστημα» › «Διαδρομές»: choosing the export folder (desktop app). The backend's checks are tested in
 // backend/tests/test_export_folder.py; here the row's words, its states and what the page sends.
 import { describe, expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { ExportFolderView } from "../src/components/ExportFolderView";
@@ -18,7 +19,7 @@ import {
 } from "../src/lib/exportFolder";
 import { matchSettingsSections, SETTINGS_SECTIONS } from "../src/lib/settingsSections";
 
-const repo = new URL("../../", import.meta.url).pathname;
+const repo = fileURLToPath(new URL("../../", import.meta.url));
 const read = (path: string) => readFileSync(repo + path, "utf8");
 
 const OWN: ExportFolder = {

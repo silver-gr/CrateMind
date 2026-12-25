@@ -1,4 +1,5 @@
 import { describe, expect, mock, spyOn, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { act, createElement, Fragment } from "react";
 import { createRoot } from "react-dom/client";
@@ -721,7 +722,7 @@ test("the sampler keeps its visibility and cleanup pins, and the sole override s
     'new CustomEvent("cratemind:set-transition-row", { detail: row })',
   ]) expect(source).toContain(pin);
   // One sender in the whole app, so a view can never dispatch an override from values it rendered with.
-  const src = new URL("../src/", import.meta.url).pathname;
+  const src = fileURLToPath(new URL("../src/", import.meta.url));
   const senders = [...new Bun.Glob("**/*.{ts,tsx}").scanSync({ cwd: src })].flatMap(file =>
     (readFileSync(`${src}${file}`, "utf8").match(/\{\s*type:\s*"override",/g) ?? []).map(() => file));
   expect(senders).toEqual(["lib/mix/liveBrackets.ts"]);

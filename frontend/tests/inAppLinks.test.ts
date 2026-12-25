@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { Glob } from "bun";
 
-const root = new URL("../src/", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../src/", import.meta.url));
 
 // A plain <a href="/…"> inside the app is a document load: the frontend starts again, the playing decks
 // stop and the Library list cache is lost. In-app links are react-router's <Link>; an <a> is only for a

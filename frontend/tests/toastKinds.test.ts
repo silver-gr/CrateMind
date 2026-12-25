@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { Glob } from "bun";
 
-const root = new URL("../src/", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../src/", import.meta.url));
 
 // Every toast carries a kind, so it shows that kind's icon: a notice is toast.info (the cyan info icon), never a
 // bare toast() or toast.message(), which show none (the owner, 2026-12-13). The deck-rescue question is the one

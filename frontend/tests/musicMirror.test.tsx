@@ -2,6 +2,7 @@
 // backend/tests/test_music_mirror.py; here the card's words and states, and the codes the backend writes into a
 // record against the Greek this side has for them.
 import { describe, expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { MusicMirrorView } from "../src/components/MusicMirrorView";
@@ -29,7 +30,7 @@ import {
 } from "../src/lib/musicMirror";
 import { matchSettingsSections, SETTINGS_ANCHORS, SETTINGS_SECTIONS } from "../src/lib/settingsSections";
 
-const repo = new URL("../../", import.meta.url).pathname;
+const repo = fileURLToPath(new URL("../../", import.meta.url));
 const read = (path: string) => readFileSync(repo + path, "utf8");
 const python = read("backend/app/services/music_mirror.py");
 

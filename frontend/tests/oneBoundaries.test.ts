@@ -1,10 +1,11 @@
 // The border between today's design and «Μία οθόνη» (src/one/), read from the sources. Today's design must not change because the
 // new one is there, and taking the new one out must stay a matter of deleting files: each refusal says what to do instead.
 import { describe, expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { Glob } from "bun";
 
-const root = new URL("../src/", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../src/", import.meta.url));
 const files = [...new Glob("**/*.{ts,tsx,css}").scanSync(root)].sort();
 
 /** Without its comments, which may name what the code may not use; the line numbers stay. */

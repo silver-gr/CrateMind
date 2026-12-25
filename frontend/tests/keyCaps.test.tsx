@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Keys, shortcutKeys } from "../src/components/ui/KeyboardHint";
@@ -35,7 +36,7 @@ test("the ⌘ cap is set in the system's font, a letter's in the mono", () => {
 test("no source file puts a modifier glyph and a key into one cap", () => {
   const glob = new Bun.Glob("**/*.tsx");
   const joined: string[] = [];
-  for (const file of glob.scanSync(new URL("../src", import.meta.url).pathname)) {
+  for (const file of glob.scanSync(fileURLToPath(new URL("../src", import.meta.url)))) {
     const text = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
     if (/<Kbd[^>]*>\s*[⌘⌥⇧⌃][^<\s]/.test(text) || /<Kbd[^>]*>\{[a-zA-Z.]*[sS]hortcut[a-zA-Z.]*\}<\/Kbd>/.test(text)) joined.push(file);
   }

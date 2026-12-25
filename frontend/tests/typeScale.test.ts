@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { Glob } from "bun";
 import { cn } from "../src/lib/cn";
 
-const root = new URL("../src/", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../src/", import.meta.url));
 const css = readFileSync(root + "index.css", "utf8");
 
 // Deck hardware keeps its own small legends (pads, knobs, meters, the pixel-fitted top bar): boxes a few px tall, some

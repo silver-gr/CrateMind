@@ -1,10 +1,11 @@
 // «Μία οθόνη» comes and goes over today's design, so none of its rules may reach outside it: every selector of every sheet under
 // src/one/ starts with one of its own marks.
 import { expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { Glob } from "bun";
 
-const root = new URL("../src/one/", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../src/one/", import.meta.url));
 
 /** Every selector of a sheet, one by one, those inside @media, @supports and @layer too; the steps of an animation are none. */
 function selectors(css: string): string[] {
