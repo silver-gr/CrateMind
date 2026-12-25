@@ -576,3 +576,31 @@ def test_source_fields_filename_recovery_with_the_cached_suffix():
     assert fields("Sun Records", "Artist - Dawn - Sun Records.mp3") == ("Artist", "Dawn", "filename_parser_recovery")
     assert fields("Mix)", "Artist - Song (Club - Mix).mp3") == ("Artist", "Song (Club - Mix)", "filename_parser_recovery")
     assert fields("Dawn", "Artist - Dawn.mp3") == ("Artist", "Dawn", None)
+
+
+def test_a_title_pattern_is_compiled_only_where_it_can_recover_a_title():
+    """One pattern per title was compiled on every cold list build; only a label tail or a broken bracket can use it."""
+    display._title_suffix.cache_clear()
+    for title in ("Dawn", "Song (Club Mix)", "Track [Remix]"):
+        display.source_fields({'id': 'local:1', 'service': 'local', 'artist': 'Artist', 'title': title,
+                               'metadata_json': json.dumps({'file_name': f"Artist - {title}.mp3"})})
+    assert display._title_suffix.cache_info().currsize == 0
+    for title in ("Sun Records", "Mix)"):
+        display.source_fields({'id': 'local:1', 'service': 'local', 'artist': 'Artist', 'title': title,
+                               'metadata_json': json.dumps({'file_name': f"Artist - Dawn (A - {title}.mp3"})})
+    assert display._title_suffix.cache_info().currsize == 2
+
+
+@pytest.mark.parametrize("entity,metadata,normalized", [
+    ({'id': 'local:1', 'service': 'local', 'artist': 'Artist', 'title': 'Mix)'}, {'file_name': 'Artist - Song (Club - Mix).mp3'}, {}),
+    ({'id': 'local:2', 'service': 'local', 'artist': 'Artist', 'title': 'Dawn unmastered 24bit'}, {'file_name': None}, {'file_name': 'Artist - Dawn.wav'}),
+    ({'id': 'soundcloud:tracks:1', 'service': 'soundcloud', 'artist': 'Uploader', 'title': 'Artist - Dawn'}, {'uploader': 'Uploader'}, {'artist': ''}),
+])
+def test_an_observation_parsed_by_its_caller_reads_like_its_json(entity, metadata, normalized):
+    import copy
+    texts = {**entity, 'metadata_json': json.dumps(metadata), 'normalized_json': json.dumps(normalized)}
+    parsed = {**entity, 'metadata': metadata, 'normalized': normalized}
+    before = copy.deepcopy(parsed)
+    assert display.source_fields(parsed) == display.source_fields(texts)
+    assert display.source_comments(parsed) == display.source_comments(texts)
+    assert parsed == before  # read only: the caller goes on with the same values

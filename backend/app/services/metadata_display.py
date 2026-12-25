@@ -63,9 +63,16 @@ def _split_credit(title, artist, allow_unknown=False):
     return artist, title
 
 
+def _observed(entity):
+    """(normalized, metadata) of an observation: already parsed by the caller (`_load`, `apply_local_fields`), else parsed
+    here. Only read, never changed: one list build asks up to four times per track."""
+    if 'normalized' in entity:
+        return entity['normalized'], entity['metadata']
+    return json.loads(entity.get('normalized_json') or '{}'), json.loads(entity.get('metadata_json') or '{}')
+
+
 def source_comments(entity):
-    raw = json.loads(entity.get('metadata_json') or '{}')
-    normalized = json.loads(entity.get('normalized_json') or '{}')
+    normalized, raw = _observed(entity)
     titles = [entity.get('title')]
     filename = raw.get('file_name') or normalized.get('file_name')
     if filename:
@@ -95,8 +102,7 @@ def source_fields(entity):
     or a split inside balanced version parentheses. A different filename alone
     is never grounds to replace a meaningful title.
     """
-    n = json.loads(entity.get('normalized_json') or '{}')
-    raw = json.loads(entity.get('metadata_json') or '{}')
+    n, raw = _observed(entity)
     source_artist = (n.get('artist') if entity.get('service') == 'soundcloud' else entity.get('artist')) or ''
     artist = tidied_artist = display_artist_hints(source_artist)
     original = entity.get('title') or ''
@@ -108,7 +114,8 @@ def source_fields(entity):
         stem = Path(filename).stem
         label_tail = bool(re.fullmatch(r"(?:.*\s)?(?:records?|recs?\.?)", original.strip(), re.I))
         broken_version = original.count(')') > original.count('(') or original.count(']') > original.count('[')
-        suffix = _title_suffix(original).search(stem)
+        # Looked for only where it can decide something, so that a cold list build does not compile a pattern per title.
+        suffix = _title_suffix(original).search(stem) if label_tail or broken_version else None
         balanced_version = bool(suffix and broken_version
                                 and stem.count('(') == stem.count(')')
                                 and stem.count('[') == stem.count(']')
@@ -144,7 +151,7 @@ def apply_local_fields(row):
     value = source_fields({'id': f"local:{row.get('id', row.get('track_id'))}", 'service': 'local',
                            'artist': row.get('original_artist', row.get('artist')),
                            'title': row.get('original_title', row.get('title')),
-                           'metadata_json': json.dumps({'file_name': row.get('file_name')}), 'normalized_json': '{}'})
+                           'metadata': {'file_name': row.get('file_name')}, 'normalized': {}})
     row.setdefault('original_title', row.get('title'))
     row.setdefault('original_artist', row.get('artist'))
     row.update(value)
