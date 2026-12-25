@@ -279,6 +279,8 @@ REFUSED = [   # what is refused, the answer; how the pull ends and for how long 
     ("entries", declined(403), "done", None, FINE, 1),
     ("entries", declined(404), "done", None, FINE, 1),
     ("entries", declined(429, "QUOTA_EXCEEDED", **{"Retry-After": "90000"}), "quota", 90000, FINE, 1),
+    ("entries", declined(429, "QUOTA_EXCEEDED", **{"Retry-After": "999999999"}), "quota", 48 * 3600, FINE, 1),   # 31 years
+    ("entries", declined(429, **{"Retry-After": "999999999"}), "slow_down", 48 * 3600, FINE, 1),
     ("entries", declined(429, "QUOTA_EXCEEDED", **{"Retry-After": "5"}), "quota", 5, FINE, 1),   # a quota is never waited for
     ("entries", declined(429, "QUOTA_EXCEEDED"), "quota", 3600, FINE, 1),                        # nor guessed: an hour
     ("entries", declined(429, **{"Retry-After": "61"}), "slow_down", 61, FINE, 1),

@@ -17,14 +17,14 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TypedDict
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .. import llm_config
-from .live_shapes import CONNECTION_STATES, DECISIONS, ENTRY_STATES, Item, Link
+from .live_shapes import CONNECTION_STATES, DECISIONS, ENTRY_STATES, SERVICES, Item, Link
 
 logger = logging.getLogger(__name__)
 
@@ -121,6 +121,14 @@ _READ_ITEM = f"""INSERT INTO items(key, {', '.join(_FIELDS)}, read_at, details_a
   read_at = max(read_at, excluded.read_at), details_at = max(coalesce(details_at, 0), excluded.details_at)"""
 
 
+# What a corrupt file hands to the one made in its place: the connections, without anything of their pulls, and his
+# answers, which no pull brings back. They wait there for their items, as after an expiry.
+_KEPT = {
+    "connections": "service, conn, state, reason, client_id, remote_user, account_name, account_seen_at, consent_at, "
+                   "sign_in_ends_at, want_likes, want_lists",
+    "answers": "service, remote_key, entity_id, decision, decided_at, file_hash, path_hash, duration_s"}
+
+
 class Refused(Exception):
     """Nothing was written. `code` is one of live_shapes.REFUSALS: `newer_file` (a later CrateMind made this file),
     `not_connected` (the connection is no longer the one the writer began with), `list_gone`, `item_gone`."""
@@ -215,6 +223,31 @@ def _confirmed_corrupt(path: Path) -> bool:
         return _is_corrupt(error)
 
 
+def _still_readable(path: Path) -> dict[str, list[tuple]]:
+    """The rows of `_KEPT` that a corrupt file still gives, each table up to its first damaged page."""
+    kept: dict[str, list[tuple]] = {table: [] for table in _KEPT}
+    with suppress(sqlite3.Error):
+        db = sqlite3.connect(path, timeout=0)
+        try:
+            if db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION:
+                for table, columns in _KEPT.items():
+                    with suppress(sqlite3.Error):
+                        for row in db.execute(f"SELECT {columns} FROM {table}"):
+                            kept[table].append(row)
+        finally:
+            db.close()
+    return kept
+
+
+def _put_back(db: sqlite3.Connection, kept: Mapping[str, list[tuple]]) -> None:
+    """Into the new file, inside its first transaction. A row that no longer makes sense is left out."""
+    for table, columns in _KEPT.items():
+        db.executemany(f"INSERT OR IGNORE INTO {table}({columns}) VALUES({', '.join('?' * (columns.count(',') + 1))})",
+                       kept[table])
+    db.execute(f"DELETE FROM connections WHERE state NOT IN {CONNECTION_STATES} OR service NOT IN {tuple(SERVICES)}")
+    db.execute("DELETE FROM answers WHERE service NOT IN (SELECT service FROM connections)")
+
+
 @contextmanager
 def _transaction(db: sqlite3.Connection) -> Iterator[None]:
     db.execute("BEGIN IMMEDIATE")
@@ -239,8 +272,8 @@ class LiveStore:
 
     Raises Refused("newer_file") for a file of a later CrateMind, and sqlite3.Error or OSError when the file cannot be
     used now (busy, no permission, a read error, a full disk): in each case the file stays as it is. Only a file that
-    SQLite calls corrupt, and that `quick_check` confirms, is removed and made again, now or during any later call;
-    `entries_orphaned` then says so.
+    SQLite calls corrupt, and that `quick_check` confirms, is removed and made again, now or during any later call,
+    with the connections and answers that could still be read; `entries_orphaned` then says so.
 
     `clock` gives UTC seconds; `timer(seconds, run)` starts a timer and returns something with `cancel()`."""
 
@@ -256,11 +289,11 @@ class LiveStore:
             try:
                 self._start()
             except sqlite3.DatabaseError as error:
-                if not self._remove_if_corrupt(error):
+                if (kept := self._remove_if_corrupt(error)) is None:
                     raise
-                self._start(orphaned=True)
+                self._start(kept)
 
-    def _start(self, orphaned: bool = False) -> None:
+    def _start(self, kept: Mapping[str, list[tuple]] | None = None) -> None:
         self.path.parent.mkdir(mode=0o700, exist_ok=True)
         os.close(os.open(self.path, os.O_RDWR | os.O_CREAT, 0o600))   # user-only from its first byte; -wal and -shm copy it
         db = sqlite3.connect(self.path, timeout=BUSY_MS / 1000, isolation_level=None, check_same_thread=False)
@@ -280,7 +313,9 @@ class LiveStore:
                     for statement in filter(str.strip, _SCHEMA.split(";")):
                         db.execute(statement)
                     db.executemany("INSERT INTO meta VALUES(?, ?)", [
-                        ("revision", 1), ("compared", 0), ("stamp", None), ("wal_pending", 0), ("orphaned", int(orphaned))])
+                        ("revision", 1), ("compared", 0), ("stamp", None), ("wal_pending", 0), ("orphaned", int(kept is not None))])
+                    if kept is not None:
+                        _put_back(db, kept)
                     db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
             for statement in filter(str.strip, _VIEWS.split(";")):
                 db.execute(statement)
@@ -292,16 +327,18 @@ class LiveStore:
             db.close()
             raise
 
-    def _remove_if_corrupt(self, error: sqlite3.Error) -> bool:
+    def _remove_if_corrupt(self, error: sqlite3.Error) -> dict[str, list[tuple]] | None:
+        """What could still be read of the file that was removed; None when it stays."""
         if not _is_corrupt(error) or not _confirmed_corrupt(self.path):
-            return False
+            return None
         logger.error("the live cache was corrupt and is made again")
         if self._db is not None:
             self._db.close()
             self._db = None
+        kept = _still_readable(self.path)
         for suffix in ("-wal", "-shm", ""):   # the file last: stopped half-way, the next start finds it corrupt again
             Path(f"{self.path}{suffix}").unlink(missing_ok=True)
-        return True
+        return kept
 
     def close(self) -> None:
         """At shutdown: the timer goes, the file is closed. Twice is fine."""
@@ -324,8 +361,8 @@ class LiveStore:
             try:
                 yield self._db
             except sqlite3.DatabaseError as error:
-                if self._remove_if_corrupt(error):
-                    self._start(orphaned=True)
+                if (kept := self._remove_if_corrupt(error)) is not None:
+                    self._start(kept)
                 raise
 
     @contextmanager
@@ -515,7 +552,7 @@ class LiveStore:
 
     def entries_orphaned(self) -> bool:
         """True after a corrupt file was made again: entries of the password store may be left with no connection to
-        remove them by. The caller removes them, then calls `entries_removed`."""
+        remove them by, where its row could not be read. The caller removes them, then calls `entries_removed`."""
         with self._session() as db:
             return bool(db.execute("SELECT value FROM meta WHERE key = 'orphaned'").fetchone()[0])
 

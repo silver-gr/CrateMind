@@ -403,10 +403,10 @@ def test_only_verified_corruption_removes_the_file_and_its_sidecars(rig):
             rig.path.with_name(rig.path.name + name).write_bytes(b'left behind')
 
     page = len(sound) // 4096 // 2 * 4096
-    for content in (b'this is no database' * 500, sound[:4096 * 2] + b'\xff' * page + sound[4096 * 2 + page:]):
+    for content, kept in ((b'this is no database' * 500, set()), (sound[:4096 * 2] + b'\xff' * page + sound[4096 * 2 + page:], {'youtube'})):
         damaged(content)
         store = rig.store = rig.open()
-        assert store.entries_orphaned() and store.connections() == {} and rig.count('lists') == 0
+        assert store.entries_orphaned() and store.connections().keys() == kept and rig.count('lists') == 0
         assert not any(b'left behind' in part or b'no database' in part for part in rig.bytes().values())
         store.entries_removed()
         store.close()
@@ -414,6 +414,54 @@ def test_only_verified_corruption_removes_the_file_and_its_sidecars(rig):
         assert not store.entries_orphaned()
         store.close()
     assert beside.read_bytes() == b'not ours'
+
+
+def spoil_items(path):
+    """Damages the pages that hold the rows of `items` (nothing else names an uploader); how many they were."""
+    content = path.read_bytes()
+    pages = [at for at in range(4096, len(content), 4096) if b'Nightlabel' in content[at:at + 4096]]
+    with path.open('r+b') as file:
+        for at in pages:
+            file.seek(at)
+            file.write(b'\xff' * 4096)
+    return len(pages)
+
+
+def test_a_damaged_file_made_again_keeps_the_connections_and_his_answers(rig):
+    night, = rig.lists('One')
+    rig.fill(night, *(ok(n) for n in range(400)))
+    items = dict(rig.rows('SELECT key, id FROM items'))
+    first, second = (items[video(n)['key']] for n in (1, 2))
+    rig.store.save_answer('youtube', rig.conn, KEY, first, A, 'same', FILE)
+    rig.store.save_answer('youtube', rig.conn, KEY, second, B, 'different', FILE)
+    rig.store.change('youtube', rig.conn, {'want_lists': 1, 'last_result': 'done', 'last_pull_at': START})
+    before = rig.rows('SELECT service, remote_key, entity_id, decision, decided_at, file_hash, path_hash, duration_s FROM answers')
+    rig.store.close()
+    assert spoil_items(rig.path) > 3
+    store = rig.store = rig.open()
+    row = store.connections()['youtube']
+    assert (row['conn'], row['state'], row['account_name'], row['want_lists']) == (rig.conn, 'connected', 'Aster Channel', 1)
+    assert (row['last_result'], row['last_pull_at']) == ('', None) and rig.count('lists') == rig.count('items') == 0
+    assert rig.rows('SELECT service, remote_key, entity_id, decision, decided_at, file_hash, path_hash, duration_s FROM answers') == before
+    assert store.entries_orphaned()   # of a service whose row could not be read
+    rig.fill(*rig.lists('One'), ok(1), ok(2))
+    assert store.tie_answers('youtube', rig.conn, KEY) == 2
+    items = dict(rig.rows('SELECT key, id FROM items'))
+    assert store.answers({A: FILE, B: FILE}) == {(items[video(1)['key']], A): 'same', (items[video(2)['key']], B): 'different'}
+
+
+def test_an_answer_without_its_connection_is_not_kept(rig):
+    night, = rig.lists('One')
+    rig.fill(night, *(ok(n) for n in range(400)))
+    rig.store.save_answer('youtube', rig.conn, KEY, rig.rows('SELECT min(id) FROM items')[0][0], A, 'same', FILE)
+    rig.store.close()
+    db = sqlite3.connect(rig.path)
+    db.execute("UPDATE connections SET state = 'garbage'")
+    db.commit()
+    db.close()
+    spoil_items(rig.path)
+    rig.store = rig.open()
+    assert rig.store.connections() == {} and rig.count('answers') == 0
 
 
 def test_corruption_met_while_the_app_runs_ends_the_same_way(rig):
@@ -428,8 +476,7 @@ def test_corruption_met_while_the_app_runs_ends_the_same_way(rig):
         rig.store._db.execute('PRAGMA shrink_memory')   # so the pages are read from the file again
     with pytest.raises(sqlite3.DatabaseError):
         rig.fill(playlist, ok(1))
-    assert rig.store.entries_orphaned() and rig.store.connections() == {}
-    rig.conn = rig.connect()
+    assert rig.store.entries_orphaned() and rig.store.connections()['youtube']['conn'] == rig.conn and rig.count('lists') == 0
     rig.fill(*rig.lists('One'), ok(1))
     assert rig.count('visible_entries') == 1
 

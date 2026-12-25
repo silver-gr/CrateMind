@@ -537,8 +537,8 @@ class SignIns:
                 row = self._rows.connection(service)
                 if row is None or row.state != "disconnecting":
                     return
+                self._rows.purge(service)   # before the request, which may take long: he may quit meanwhile
                 self._revoke(service, self._held.pop(service, None))
-                self._rows.purge(service)
                 kept = False
                 for delete in (keychain.delete_sign_in, keychain.delete_answers_key):
                     try:

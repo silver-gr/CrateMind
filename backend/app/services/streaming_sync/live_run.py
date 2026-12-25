@@ -101,7 +101,7 @@ class _Rows:
     def connect(self, service: str, conn: str, new: oauth.NewRow) -> bool:
         return self._change(service, conn, {
             "conn": new.conn, "state": "connected", "reason": "", "client_id": new.client_id, "account_name": new.account_name,
-            "consent_at": new.signed_in_at, "sign_in_ends_at": new.sign_in_ends_at}, ("pending", *VISIBLE))
+            "consent_at": new.signed_in_at, "sign_in_ends_at": new.sign_in_ends_at, "paused_until": None}, ("pending", *VISIBLE))
 
     def attention(self, service: str, conn: str, state: str | None, reason: str) -> bool:
         return self._change(service, conn, {"reason": reason, **({"state": state} if state else {})}, VISIBLE)
@@ -178,7 +178,7 @@ class Live:
             return self._store
 
     def after_database_error(self) -> None:
-        """A corrupt cache has been made again without its rows: what the password store keeps for them goes too."""
+        """A corrupt cache has been made again: what the password store keeps for a connection that was lost goes too."""
         store = self._store
         try:
             if store is None or not store.entries_orphaned():

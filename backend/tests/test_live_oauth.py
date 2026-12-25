@@ -684,6 +684,15 @@ def test_after_a_restart_the_entry_is_compared_before_any_request(world):
 
 # --- Disconnect -------------------------------------------------------------------------------------------------------
 
+def test_a_disconnect_removes_his_lists_before_it_asks_the_service(world, monkeypatch):
+    """The request may take long, and he may quit meanwhile."""
+    world.connected()
+    seen = []
+    monkeypatch.setattr(live_http, "post_form", lambda *_: seen.append([e for e in world.events if e[0] == "purge"]))
+    world.signins.disconnect("youtube")
+    assert world.idle(oauth.CLEAN_UP_THREAD) and seen == [[("purge", "youtube")]]
+
+
 def test_a_disconnect_revokes_and_removes_everything_whatever_the_service_says(world):
     for answer in ((200, {}), (400, {"error": "invalid_token"}), OFFLINE):
         for restarted in (False, True):

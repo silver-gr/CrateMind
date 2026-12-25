@@ -630,6 +630,29 @@ def test_a_corrupt_file_takes_its_password_entries_along(app):
     assert app.row()["state"] == "not_connected"
 
 
+def test_a_damaged_page_costs_the_lists_but_not_the_sign_in_or_his_answers(app):
+    s = night(app)
+    s.playlist("Long", *(s.clip(n, f"Filler - Number {n}") for n in range(100, 400)))
+    app.launch().sign_in().pull()
+    def horizon():
+        return app.get("/items", service="youtube", q="horizon")["items"][0]
+    row = horizon()
+    app.post("/answers", {"item": row["item"], "entity_id": row["file"]["entity_id"], "decision": "same"}, 200)
+    kept = dict(app.vault.kept)
+    app.quit()
+    content = app.cache.read_bytes()
+    with app.cache.open("r+b") as file:
+        for at in range(4096, len(content), 4096):
+            if b"Filler - Number" in content[at:at + 4096]:
+                file.seek(at)
+                file.write(b"\xff" * 4096)
+    app.launch()
+    app.settle(oauth.CLEAN_UP_THREAD)
+    assert app.vault.kept == kept and (app.row()["state"], app.row()["reason"]) == ("ready", "never")
+    app.pull()
+    assert (horizon()["group"], horizon()["why"], horizon()["answered"]) == ("have", "confirmed", True)
+
+
 # --- What a refused request says --------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("body", [

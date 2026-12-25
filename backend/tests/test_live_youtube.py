@@ -241,9 +241,41 @@ def test_each_outcome_ends_as_the_table_says(rig, row):
     assert len(rig.entries("Refused")) == 1   # what was read of it stays
     changed = {name: read != kept for name, read, kept in rig.rows(
         "SELECT l.name, read_mark, seen_mark FROM lists l")}
-    assert changed == {"Before": False, "Refused": True, "After": row.name != "one_list"}
+    assert changed == {"Before": False, "Refused": True, "After": row.name not in ("one_list", "unknown")}
     assert s.cost("videos") == (0 if row.name in ("sign_in", "setup", "slow_down", "down", "quota") else 1)
     assert (rig.used() == 10_000) is (row.name == "quota")
+
+
+def test_an_odd_list_does_not_block_those_behind_it(rig):
+    s = rig.service
+    s.playlist("Odd", s.clip(1)), s.playlist("After", s.clip(2))
+    s.instead["playlistItems", "PLOdd"] = [(200, {"items": "none"})] * 9
+    for _ in range(2):   # the next pull asks for the odd one alone
+        assert ended(rig.pull("playlist")) == ("unknown", None)
+        assert rig.entries("After") == [("ok", "Aster - Signal 2", 433000)] and rig.entries("Odd") == []
+    assert len(s.instead["playlistItems", "PLOdd"]) == 9 - 2 * 2
+    s.instead.clear()
+    assert ended(rig.pull("playlist")) == ("done", None) and len(rig.entries("Odd")) == 1
+
+
+def test_three_odd_lists_end_the_pull(rig):
+    s = rig.service
+    for n in range(5):
+        s.playlist(f"Odd{n}", s.clip(n))
+        s.instead["playlistItems", f"PLOdd{n}"] = [(200, {"items": "none"})] * 2
+    assert ended(rig.pull("playlist")) == ("unknown", None)
+    assert [len(s.instead["playlistItems", f"PLOdd{n}"]) for n in range(5)] == [0, 0, 0, 2, 2]
+
+
+def test_what_sqlite_cannot_hold_is_replaced_or_unknown(rig):
+    s = rig.service
+    s.playlist("Night", s.clip(1, "Half \ud83d of it"), s.clip(2))
+    page = s._playlists({"mine": "true", "maxResults": "50"})
+    page["items"][0]["snippet"]["title"] = "Night \ud83d"
+    s.instead["playlists"] = [(200, page)]
+    assert ended(rig.pull("playlist")) == ("done", None)
+    assert [title for _, title, _ in rig.entries("Night \ufffd")] == ["Half \ufffd of it", "Aster - Signal 2"]
+    assert youtube.length_ms("PT" + "9" * 30 + "S") is None and youtube.length_ms("P1W") == 604_800_000
 
 
 def test_a_refused_list_among_questions_about_videos_is_not_understood(rig):

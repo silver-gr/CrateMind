@@ -9,6 +9,7 @@ No line here logs or raises anything of a request or an answer.
 """
 from __future__ import annotations
 
+import re
 import threading
 import time
 from collections.abc import Callable, Collection, Iterator, Mapping
@@ -25,6 +26,8 @@ SLOW_WAITS = (10, 30, 60)         # the same after "slow down" without a Retry-A
 LONGEST_WAIT = 60                 # a longer one is a pause: the run ends and says until when
 SLOW_PAUSE = 600                  # after the third "slow down"
 QUOTA_PAUSE = 3600                # a service without a day of units that names no time
+LONGEST_PAUSE = 48 * 3600         # whatever a service names: only a disconnect, and so his answers, would end a longer one
+ODD_LISTS = 3                     # so many answers in one run that stay odd say that the service has changed
 SMALL_LIST = 10                   # a list of more entries than these comes back empty only when it says so twice
 
 
@@ -45,17 +48,26 @@ class Odd(Exception):
     """An answer nobody understands: another shape, a page cursor that comes twice, a refusal we do not know."""
 
 
+class Unclear(Exception):
+    """Odd also when it was asked for once more."""
+
+
 class Unreadable(Exception):
     """The service refuses this one list."""
 
 
 # What the readers take an answer apart with.
 
+_HALF = re.compile("[\ud800-\udfff]")   # half of an emoji, which no file can hold
+
+
 def field(value, *path):
-    """`value["a"]["b"]…`, or None where a step is missing or no object."""
+    """`value["a"]["b"]…`, or None where a step is missing or no object. A text or a number is one that SQLite takes."""
     for name in path:
         value = value.get(name) if isinstance(value, dict) else None
-    return value
+    if type(value) is int and abs(value) >= 2 ** 63:
+        return None
+    return _HALF.sub("\ufffd", value) if isinstance(value, str) else value
 
 
 def need(kind: type, value, *path):
@@ -107,7 +119,7 @@ class Pull:
         self._stop, self._closing, self._progress = stop, closing, progress
         self._began = store.now()          # of every list this run reads (LiveStore.save_list)
         self._clock, self._next = clock, clock()   # when the next request may go out
-        self._slowed = 0
+        self._slowed = self._odd = 0
         self._asked: set[str] = set()      # items whose details this run has, or waits to ask for
         self._waiting: list[str] = []
         self.units = self.lists = 0        # for the log
@@ -120,21 +132,32 @@ class Pull:
             todo = self._store.lists_to_read(self._service, self._kinds)
             for done, row in enumerate(todo, total - len(todo)):
                 self._progress(done, total)
-                self._list(row)
+                self._or_next(self._list, row)
             self._progress(total, total)
             for keys in self._without_details():
-                self._details(keys)
-        except Ended as ended:
+                self._or_next(self._details, keys)
+        except (Ended, Unclear) as why:
+            ended = why if isinstance(why, Ended) else Ended("unknown")
             stopped = self._stop.is_set() and not self._closing.is_set()
             if stopped or ended.reason == "unknown":   # it can still ask: the lists it completed get their lengths
                 self._stop = self._closing
                 try:
                     for keys in self._without_details()[:1]:
                         self._details(keys)
-                except Ended:
+                except (Ended, Unclear):
                     pass   # why it stopped before is what he is told
             return ended
-        return Ended("done")
+        return Ended("unknown" if self._odd else "done")
+
+    def _or_next(self, step, what) -> None:
+        """An answer that stays odd costs its own list or batch, never those behind it: the next run would meet it at the
+        same place, for ever. That list keeps its old rows and is asked for again next time."""
+        try:
+            step(what)
+        except Unclear:
+            self._odd += 1
+            if self._odd == ODD_LISTS:
+                raise
 
     # --- One request --------------------------------------------------------------------------------------------------
 
@@ -165,6 +188,8 @@ class Pull:
                 if name == "sign_in" and answer.status == 401 and not renewed:
                     stale, renewed = token, True
                     continue
+            if retry_after is not None:
+                retry_after = min(retry_after, LONGEST_PAUSE)
             if name in ("sign_in", "setup"):
                 self._attention("signed_out" if name == "sign_in" else "setup", reason)
             if name == "one_list" and on_list:
@@ -225,7 +250,7 @@ class Pull:
         try:
             return step(*values)
         except Odd:
-            raise Ended("unknown") from None
+            raise Unclear from None
 
     # --- The steps ----------------------------------------------------------------------------------------------------
 

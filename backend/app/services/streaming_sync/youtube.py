@@ -17,7 +17,7 @@ API = "https://www.googleapis.com/youtube/v3/"
 PAGE = 50                        # the most that a page, or one question about videos, may hold
 MUSIC = "10"                     # videoCategories: Music
 _TOPIC = " - Topic"              # the channels YouTube makes for a performer
-_LENGTH = re.compile(r"P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?")
+_LENGTH = re.compile(r"P(?:(\d{1,9})W)?(?:(\d{1,9})D)?(?:T(?:(\d{1,9})H)?(?:(\d{1,9})M)?(?:(\d{1,9})S)?)?")
 _HIDDEN = {"Private video": "private", "Deleted video": "deleted"}   # the title of an entry he may not see
 
 

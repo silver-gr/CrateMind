@@ -64,9 +64,9 @@ class Reader:
         found = []
         for rows in self._pages("me/playlists", {"limit": PAGE}):
             for row in rows:
-                remote_id = need(str, row, "id")
+                remote_id, count = need(str, row, "id"), field(row, "items", "total")
                 found.append({"key": key_of("spotify", "playlist", remote_id), "name": need(str, row, "name"),
-                              "url": f"{WEB}playlist/{remote_id}", "seen_count": field(row, "items", "total"),
+                              "url": f"{WEB}playlist/{remote_id}", "seen_count": count if type(count) is int else None,
                               "seen_mark": need(str, row, "snapshot_id")})
         return found
 
