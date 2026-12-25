@@ -11,14 +11,14 @@ import threading
 import time
 from pathlib import Path
 
-from .protocol import ParentProtocol, load_desktop_init, read_record
+from .protocol import ParentProtocol, load_desktop_init, read_record, speak_utf8
 
 
 def run_helper(init: dict, args, protocol) -> int:
     from ..library_exchange.operations import apply_import, load_import_preview
     root = Path(init["paths"]["app_data"]).resolve()
     preview = load_import_preview(root, args.preview_id)
-    metadata = json.loads((root / "exchange/previews" / args.preview_id / "desktop.json").read_text())
+    metadata = json.loads((root / "exchange/previews" / args.preview_id / "desktop.json").read_text(encoding="utf-8"))
     if metadata["expires_at_unix"] <= time.time() or metadata["decision"] != args.decision:
         raise ValueError("Η προεπισκόπηση έληξε ή άλλαξε.")
     if args.decision == "replace" and args.local_digest != metadata["local_digest"]:
@@ -169,6 +169,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(arguments)
     if args.self_test:
         return self_test()
+    speak_utf8(sys.stdin, sys.stdout, sys.stderr)  # before the first line is read; the shell copies stderr into the log
     protocol = ParentProtocol(sys.stdout)
     try:
         init = load_desktop_init(sys.stdin)

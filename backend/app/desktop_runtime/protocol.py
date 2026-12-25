@@ -1,6 +1,7 @@
 """Bounded line-delimited parent protocol. Secrets never go to stdout logs."""
 from __future__ import annotations
 
+import io
 import json
 import re
 import threading
@@ -8,6 +9,14 @@ import uuid
 from pathlib import Path
 
 MAX_RECORD_BYTES = 128 * 1024
+
+
+def speak_utf8(*streams) -> None:
+    """The shell writes and reads raw UTF-8 on these pipes. On Windows Python opens them in the PC's code page (1253, 1252),
+    where one Greek letter makes a line unreadable, and an unreadable line counts as «the parent has gone»."""
+    for stream in streams:
+        if isinstance(stream, io.TextIOWrapper):  # a test's StringIO already holds text
+            stream.reconfigure(encoding="utf-8", errors=stream.errors)
 
 
 def read_record(stream):
