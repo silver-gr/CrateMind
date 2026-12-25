@@ -36,6 +36,8 @@ function Numbers({ list }: { list: string }) {
 const show = (list: string) => at.render(<PlayerProvider><Numbers list={list} /></PlayerProvider>);
 const load = (deck: DeckId, id: number) => act(async () => { player.load(deck, track(id), { play: false }); });
 const plays = (deck: DeckId, on = true) => act(async () => noteDeckPlaying(deck, on));
+/** With fake timers. */
+const wait = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
 const rated = (trackId: number, patch: object = { energy: 4 }) => at.tell(PROFILE_UPDATED, { trackId, patch });
 
 beforeEach(() => {
@@ -48,9 +50,10 @@ beforeEach(() => {
     });
   }))];
 });
-afterEach(() => { spies.forEach(made => made.mockRestore()); resetPrefs(); resetLastPlayingDeck(); resetReferenceForTests(); resetStepsForTests(); clearBlankList(); });
+afterEach(() => { jest.useRealTimers(); spies.forEach(made => made.mockRestore()); resetPrefs(); resetLastPlayingDeck(); resetReferenceForTests(); resetStepsForTests(); clearBlankList(); });
 
-test("the track that counts: the playing one, of two the one that started last, through a pause; else a loaded one", async () => {
+test("the track that counts: the playing one, of two the one that started last once it has played for 2 s, through a pause; else a loaded one", async () => {
+  jest.useFakeTimers();
   await show("");
   expect(seen.ref).toBeNull();
   await load("B", 2);
@@ -60,7 +63,9 @@ test("the track that counts: the playing one, of two the one that started last, 
   await plays("B");
   const { ref } = seen;
   expect(ref).toEqual({ id: 2, deck: "B" });
-  await plays("A");
+  await plays("A"); await wait(1999);
+  expect(seen.ref).toBe(ref);
+  await wait(1);
   expect(seen.ref).toEqual({ id: 1, deck: "A" });
   await plays("A", false);
   expect(seen.ref).toEqual({ id: 2, deck: "B" });
@@ -74,6 +79,28 @@ test("the track that counts: the playing one, of two the one that started last, 
   expect(seen.ref).toEqual({ id: 1, deck: "A" });
   await act(async () => player.clear());
   expect(seen.ref).toBeNull();
+});
+
+test("taps on CUE beside a deck that plays ask for nothing and change no number; the mix itself does, 2 s in", async () => {
+  jest.useFakeTimers();
+  await show("1 2 3");
+  await load("A", 1); await plays("A"); await load("B", 2);
+  await asked[0].answer([score(2), score(3)]);
+  const { ref, fit } = seen;
+  for (let tap = 0; tap < 4; tap++) { await plays("B"); await wait(700); await plays("B", false); await wait(200); }
+  await wait(5000);
+  expect([asked.length, seen.ref === ref, seen.fit === fit]).toEqual([1, true, true]);
+  await plays("B"); await wait(1999);
+  expect([asked.length, seen.ref === ref]).toEqual([1, true]);
+  await wait(1);
+  expect([seen.ref, asked.length, asked[1].after]).toEqual([{ id: 2, deck: "B" }, 2, 2]);
+  // The deck that counted stops first: the other one counts at once.
+  await plays("B", false); await plays("B");
+  expect(seen.ref).toEqual({ id: 1, deck: "A" });
+  await plays("A", false);
+  expect(seen.ref).toEqual({ id: 2, deck: "B" });
+  await wait(5000);
+  expect(seen.ref).toEqual({ id: 2, deck: "B" });
 });
 
 test("the whole list is asked once for each reference; the next reference ends it; what has its number is not asked again", async () => {
@@ -195,7 +222,6 @@ test("a pair: 300 ms after it last changed, with its reasons in Greek, and again
   jest.useFakeTimers();
   let pair: ReturnType<typeof usePairFit> = null;
   function Pair({ a, b }: { a: number | null; b: number | null }) { pair = usePairFit(a ? { id: a } : null, b ? { id: b } : null); return null; }
-  const wait = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
   await at.render(<Pair a={1} b={null} />); await wait(500);
   await at.render(<Pair a={1} b={1} />); await wait(500);
   await at.render(<Pair a={1} b={2} />); await wait(299);
