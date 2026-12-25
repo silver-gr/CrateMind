@@ -14,6 +14,7 @@ from app.services.streaming_sync import loopback
 
 STATE, CODE = "made-up-state-never-shown", "made-up-code-never-shown"
 CLOSE = "Μπορείς να κλείσεις αυτή την καρτέλα."
+SOON = 30   # seconds: far more than anything here needs, so that a busy computer fails no test
 
 
 def live_threads():
@@ -31,7 +32,7 @@ def listen():
     yield make
     for listener in made:
         listener.close()
-    ends = time.monotonic() + 5
+    ends = time.monotonic() + SOON
     while live_threads() and time.monotonic() < ends:
         time.sleep(0.01)
     assert live_threads() == []
@@ -39,7 +40,7 @@ def listen():
 
 def ask(listener, path=None, method="GET", host=None, headers=(), **query):
     """One request as a browser sends it: (status, page, headers)."""
-    connection = http.client.HTTPConnection("127.0.0.1", int(listener.host.split(":")[1]), timeout=5)
+    connection = http.client.HTTPConnection("127.0.0.1", int(listener.host.split(":")[1]), timeout=SOON)
     try:
         connection.putrequest(method, path or f"{loopback.PATH}?{urlencode(query)}", skip_host=True, skip_accept_encoding=True)
         for value in [listener.host] if host is None else host:
@@ -54,7 +55,7 @@ def ask(listener, path=None, method="GET", host=None, headers=(), **query):
 
 
 def raw(listener, data=b""):
-    connection = socket.create_connection(("127.0.0.1", int(listener.host.split(":")[1])), timeout=5)
+    connection = socket.create_connection(("127.0.0.1", int(listener.host.split(":")[1])), timeout=SOON)
     if data:
         connection.sendall(data)
     return connection
@@ -149,20 +150,32 @@ def test_a_request_over_8_kb_is_dropped(listen):
 
 
 def test_slow_silent_and_cut_connections_do_not_hold_the_good_one(listen, monkeypatch):
-    monkeypatch.setattr(loopback, "READ_SECONDS", 0.3)
+    monkeypatch.setattr(loopback, "READ_SECONDS", 10 * SOON)   # so none of them ends by itself meanwhile
     listener = listen()
     silent, slow = raw(listener), raw(listener, b"GET /callback")
     raw(listener, b"GET /call").close()
-    started = time.monotonic()
-    assert ask(listener, state=STATE, code=CODE)[0] == 200 and time.monotonic() - started < 0.3
-    for _ in range(100):   # a byte now and then does not buy more time
+    assert ask(listener, state=STATE, code=CODE)[0] == 200
+    for held in (silent, slow):   # they came first, and both are still open
+        held.setblocking(False)
+        with pytest.raises(BlockingIOError):
+            held.recv(1)
+        held.close()
+
+
+def test_a_byte_now_and_then_does_not_buy_a_request_more_time(listen, monkeypatch):
+    monkeypatch.setattr(loopback, "READ_SECONDS", 0.3)
+    listener = listen()
+    silent, slow = raw(listener), raw(listener, b"GET /callback")
+    ends = time.monotonic() + SOON
+    while time.monotonic() < ends:   # each byte comes well inside the 0.3 s: if it bought more, nobody would hang up
         try:
             slow.sendall(b"x")
         except OSError:
             break
         time.sleep(0.02)
+    else:
+        pytest.fail("the listener went on reading")
     assert ended(silent) == b"" and ended(slow) == b""
-    assert time.monotonic() - started < 1.5
 
 
 def test_two_valid_callbacks_claim_once(listen):

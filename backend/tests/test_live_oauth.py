@@ -22,6 +22,22 @@ from tests.test_live_keychain import Vault
 CLIENT, SECRET = "made-up-client-id", "made-up-secret-NEVER"
 GOOGLE = "https://www.googleapis.com/auth/youtube.readonly"
 OFFLINE = error.URLError(OSError(errno.ENETUNREACH, "NEVER"))
+SOON = 30   # seconds: far more than anything here needs, so that a busy computer fails no test
+
+
+class Told:
+    """A service's lock that says when a thread comes to it while another one holds it."""
+
+    def __init__(self):
+        self._lock, self.came = threading.Lock(), threading.Event()
+
+    def __enter__(self):
+        if not self._lock.acquire(blocking=False):
+            self.came.set()
+            self._lock.acquire()
+
+    def __exit__(self, *_error):
+        self._lock.release()
 
 
 class Rows:
@@ -116,7 +132,7 @@ class World:
             connection.close()
 
     def until(self, *states):
-        ends = time.monotonic() + 5
+        ends = time.monotonic() + SOON
         while (view := self.signins.attempt(self.id))["state"] not in states:
             assert view["state"] in ATTEMPT_STATES and time.monotonic() < ends, view
             time.sleep(0.005)
@@ -144,6 +160,11 @@ class World:
         self.signins = SignIns(self.rows, self.who)
         self.events.clear()
 
+    def someone_waits(self, service="youtube"):
+        """An event that is set when a thread finds the service's lock taken, so with everything done that it does before."""
+        lock = self.signins._locks[service] = Told()
+        return lock.came
+
     def expire(self, service="youtube"):
         self.signins._held[service].fresh_until = 0
 
@@ -151,7 +172,7 @@ class World:
         return {s: dict(row) for s, row in self.rows.rows.items()}, dict(self.rows.lists), dict(self.vault.kept)
 
     def idle(self, *names):
-        ends = time.monotonic() + 5
+        ends = time.monotonic() + SOON
         for thread in threading.enumerate():
             if thread.name in names:
                 thread.join(max(0, ends - time.monotonic()))
@@ -463,10 +484,11 @@ def test_a_late_exchange_writes_nothing(world):
 def test_a_sign_in_that_waited_for_another_ones_save_does_not_mix_with_it(world, monkeypatch):
     world.connected()
     saving, go_on, plain = threading.Event(), threading.Event(), world.vault.set_password
+    second_waits = world.someone_waits()
 
     def slowly(*entry):   # the system asks him something, and he starts again meanwhile
         saving.set()
-        assert go_on.wait(5)
+        assert go_on.wait(SOON)
         plain(*entry)
 
     monkeypatch.setattr(world.vault, "set_password", slowly)
@@ -474,11 +496,8 @@ def test_a_sign_in_that_waited_for_another_ones_save_does_not_mix_with_it(world,
     for _ in range(2):
         world.begin()
         world.browser()
-        assert saving.wait(5)
-    ends = time.monotonic() + 5
-    while world.asked_with != "access-3-NEVER" and time.monotonic() < ends:
-        time.sleep(0.005)
-    time.sleep(0.05)   # the second one is at the lock now, with the row as it was
+        assert saving.wait(SOON)
+    assert second_waits.wait(SOON) and world.asked_with == "access-3-NEVER"   # at the lock, with the row as it was
     go_on.set()
     assert world.until("cancelled")["state"] == "cancelled" and world.idle(oauth.SIGN_IN_THREAD)
     entry, row = keychain.read_sign_in("youtube"), world.rows.rows["youtube"]
@@ -504,21 +523,21 @@ def test_a_token_is_refreshed_before_its_end_and_after_a_401(world, monkeypatch)
 
 def test_two_threads_refresh_once(world):
     conn = world.connected()
-    asked = threading.Event()
+    asked, second_waits = threading.Event(), world.someone_waits()
 
     def slowly(_request):
         asked.set()
-        time.sleep(0.05)   # the second thread comes to the lock meanwhile
+        assert second_waits.wait(SOON)   # no answer before the second thread is at the lock
         return world.grant(access="access-2-NEVER")
 
     world.wire.answers = [slowly]
     got = []
     threads = [threading.Thread(target=lambda: got.append(world.signins.token("youtube", conn, stale="access-1-NEVER"))) for _ in range(2)]
     threads[0].start()
-    assert asked.wait(5)
+    assert asked.wait(SOON)
     threads[1].start()
     for thread in threads:
-        thread.join(5)
+        thread.join(SOON)
     assert got == ["access-2-NEVER"] * 2 and len(world.wire.asked) == 1
 
 
@@ -739,10 +758,9 @@ def test_a_sign_in_that_a_crash_cut_goes_at_the_next_launch(world):
 
 
 def test_closing_the_app_ends_a_waiting_attempt(world):
-    world.begin()
-    started = time.monotonic()
+    assert world.begin()["expires_in"] > 5 * SOON   # by itself it would outlast every wait of this test
     world.signins.close()
-    assert world.until("cancelled") and world.idle(oauth.SIGN_IN_THREAD) and time.monotonic() - started < 1
+    assert world.until("cancelled") and world.idle(oauth.SIGN_IN_THREAD)
 
 
 # --- What is never written --------------------------------------------------------------------------------------------
