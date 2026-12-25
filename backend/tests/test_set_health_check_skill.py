@@ -121,6 +121,13 @@ def test_three_bands_that_fade_together_are_a_designed_pause_up_to_what_they_exp
     assert kind == check.UNEXPLAINED and re.search(r"7\.\d s έξω από τη θέση της", why)  # 17 s, but both tracks were turned down
 
 
+def test_the_volume_under_the_three_bands_counts():
+    """The same EQ over a crossfade is 3 dB deeper in the middle; over lines drawn by hand it is what they say."""
+    for more in ({"volume_curve": "smooth"}, {"curve_points": {"volume": {"out": [[0, 1], [0.5, 0.7], [1, 0]], "in": [[0, 0], [0.5, 0.7], [1, 1]]}}}):
+        assert judged(saved("custom", 8, **more), 104, 112, 12)[0] == check.DESIGNED
+    assert judged(saved("custom", 8), 104, 112, 12)[0] == check.UNEXPLAINED
+
+
 def test_a_journey_is_as_quiet_as_the_next_track_alone_and_for_its_breath_only():
     journey = saved("journey", 24)  # 8 bars, the change at 116 s, 16 bars of outro; 2 s a bar
     window = {"begin": 100, "end": 148}

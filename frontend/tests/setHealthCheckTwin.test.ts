@@ -5,13 +5,13 @@ import { eqDb, filterParams } from "../src/lib/mixer";
 import { PRESET_LABELS } from "../src/lib/transitions/copy";
 import { eqAt, filterAt, ringLeadBars, volumeAt } from "../src/lib/transitions/curves";
 import { HAND_PRESETS, HAND_RECIPES, PRESETS } from "../src/lib/transitions/presets";
-import { BARS_MAX } from "../src/lib/transitions/types";
+import { BARS_MAX, type VolumeCurve } from "../src/lib/transitions/types";
 
 // What the `set-health-check` skill believes each type takes away on purpose, worked out again from the curves the decks play.
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 type Line = [number, number][];
 type Pause = { when: Record<string, string>; unit: "db" | "amplitude"; bass?: boolean; out: Line; in: Line; span?: { beats?: number; window?: [number, number]; bars?: number; tails?: Line } };
-const { names, pauses } = JSON.parse(read("../../.claude/skills/set-health-check/scripts/designed_pauses.json")) as { names: Record<string, string>; pauses: Pause[] };
+const { names, pauses, volumes } = JSON.parse(read("../../.claude/skills/set-health-check/scripts/designed_pauses.json")) as { names: Record<string, string>; pauses: Pause[]; volumes: Record<string, { out: Line; in: Line }> };
 const TYPES = Object.entries({ ...PRESETS, ...HAND_PRESETS, ...HAND_RECIPES }).filter(([, spec]) => spec.bars > 0);
 const pausesOf = (spec: object) => pauses.filter(p => Object.entries(p.when).every(([k, v]) => (spec as Record<string, unknown>)[k] === v));
 const pause = (when: Record<string, string>) => pauses.find(p => JSON.stringify(p.when) === JSON.stringify(when))!;
@@ -23,8 +23,8 @@ const at = (line: Line, u: number) => {
 const N = 4000;
 const steps = Array.from({ length: N }, (_, i) => (i + 0.5) / N);
 const SIDES = ["out", "in"] as const, BANDS = ["lo", "mid", "hi"] as const;
-/** What a 12 dB/octave high-pass leaves of a 60 Hz bass note, as power. */
-const highPass = (knob: number) => { const { hpHz } = filterParams(knob, 44100), r = (60 / hpHz) ** 4; return hpHz > 0 ? r / (1 + r) : 1; };
+/** What a 12 dB/octave high-pass leaves of F1, about the lowest bass there is, as power. */
+const highPass = (knob: number) => { const { hpHz } = filterParams(knob, 44100), r = (43.65 / hpHz) ** 4; return hpHz > 0 ? r / (1 + r) : 1; };
 const DOWN = 10 ** -0.6; // 6 dB, the check's DIP_DB
 
 /** Where in the window the whole sound (every band) and where the bass is 6 dB or more down, for two equally loud tracks. */
@@ -73,6 +73,12 @@ describe("the pauses the set health check calls designed", () => {
   test("«three_band»: the two lines are the EQ's, in every band", () => {
     const p = pause({ eq_curve: "three_band" });
     for (const u of steps) for (const side of SIDES) for (const band of BANDS) expect(Math.abs(at(p[side], u) - eqDb(eqAt("three_band", u, 1 / 32)[side][band]))).toBeLessThan(1e-9);
+  });
+
+  test("the volumes under an EQ pause are the app's", () => {
+    for (const [curve, lines] of Object.entries(volumes)) for (const u of steps) for (const side of SIDES) {
+      expect(Math.abs(at(lines[side], u) - volumeAt(curve as VolumeCurve, u)[side])).toBeLessThan(0.006);
+    }
   });
 
   test("«lull_drop»: the two lines are the volume's", () => {

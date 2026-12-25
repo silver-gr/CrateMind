@@ -1,5 +1,5 @@
 {
-  "about": "What a transition takes away on purpose, by the curves a saved row holds; a type with no line here leaves one track open all the way. 'out' and 'in' are what is left of each track across the window, 0 to 1: 'db' or 'amplitude'. 'span' is where the pause sits when the lines alone do not say it: the last beats, a share of the window, or bars after the change ('tails': from this many bars on, this many come after the change). 'bass': only the bass goes, on both, so the depth is what it carried and -26 dB, the LOW knob's end, is its limit. frontend/tests/setHealthCheckTwin.test.ts works every number out again from the curves themselves: change both together.",
+  "about": "What a transition takes away on purpose, by the curves a saved row holds; a type with no line here leaves one track open all the way. 'out' and 'in' are what is left of each track across the window, 0 to 1: 'db' or 'amplitude'. 'span' is where the pause sits when the lines alone do not say it: the last beats, a share of the window, or bars after the change ('tails': from this many bars on, this many come after the change). 'bass': only the bass goes, on both, so the depth is what it carried and -26 dB, the LOW knob's end, is its limit; its place is where a bass as low as F1 (43.65 Hz) is gone. 'volumes': the volume curves that go with any EQ in a «Προσαρμογή», in amplitude (curves.ts volumeAt). frontend/tests/setHealthCheckTwin.test.ts works every number out again from the curves themselves: change both together.",
   "names": {
     "auto": "Αυτόματο", "custom": "Προσαρμογή", "fade": "Ξεθώριασμα", "rise": "Άνοδος", "blend": "Ανάμειξη", "wave": "Κύμα",
     "melt": "Λιώσιμο", "slam": "Κόψιμο", "dissolve": "Διάλυση", "surge": "Έκρηξη", "afterglow": "Απόηχος",
@@ -7,6 +7,15 @@
     "band_by_band": "Μία ζώνη τη φορά", "bass_swap": "Αλλαγή μπάσου", "journey": "Ταξίδι", "borrowed_drop": "Ξένο drop",
     "top_first": "Πρίμα πρώτα", "cut_on_one": "Κοφτό στο «1»", "echo_tail": "Έξοδος με echo", "short_lull": "Ηρεμία και drop",
     "none": "Χωρίς μετάβαση"
+  },
+  "volumes": {
+    "smooth": {"out": [[0.0, 1.0], [0.125, 0.9808], [0.25, 0.9239], [0.375, 0.8315], [0.5, 0.7071], [0.625, 0.5556], [0.75, 0.3827], [0.875, 0.1951], [1.0, 0.0]], "in": [[0.0, 0.0], [0.125, 0.1951], [0.25, 0.3827], [0.375, 0.5556], [0.5, 0.7071], [0.625, 0.8315], [0.75, 0.9239], [0.875, 0.9808], [1.0, 1.0]]},
+    "overlap": {"out": [[0, 1], [1, 1]], "in": [[0, 1], [1, 1]]},
+    "fade_fade": {"out": [[0, 1], [1, 0]], "in": [[0, 0], [0.5, 1], [1, 1]]},
+    "cut_fade": {"out": [[0, 1], [1, 0]], "in": [[0, 1], [1, 1]]},
+    "fade_cut": {"out": [[0, 1], [1, 1]], "in": [[0, 0], [0.5, 1], [1, 1]]},
+    "linear": {"out": [[0, 1], [1, 0]], "in": [[0, 0], [1, 1]]},
+    "fade_fast": {"out": [[0, 1], [0.75, 1], [1, 0]], "in": [[0, 0], [1, 1]]}
   },
   "pauses": [
     {
@@ -32,32 +41,32 @@
     },
     {
       "when": {"eq_curve": "bass_swap_end", "filter_curve": "lpf_in_hpf_out"}, "says": "το φίλτρο παίρνει το μπάσο πριν έρθει το επόμενο",
-      "bass": true, "unit": "db", "out": [[0, -26], [1, -26]], "in": [[0, -26], [1, -26]], "span": {"window": [0.253, 0.977]},
+      "bass": true, "unit": "db", "out": [[0, -26], [1, -26]], "in": [[0, -26], [1, -26]], "span": {"window": [0.201, 0.977]},
       "source": "curves.ts eqAt «bass_swap_end» με filterAt «lpf_in_hpf_out» («Άνοδος»)"
     },
     {
       "when": {"eq_curve": "bass_swap_center", "filter_curve": "hpf_in_hpf_out"}, "says": "τα φίλτρα κρατούν το μπάσο έξω και από τα δύο",
-      "bass": true, "unit": "db", "out": [[0, -26], [1, -26]], "in": [[0, -26], [1, -26]], "span": {"window": [0.222, 0.748]},
+      "bass": true, "unit": "db", "out": [[0, -26], [1, -26]], "in": [[0, -26], [1, -26]], "span": {"window": [0.178, 0.799]},
       "source": "curves.ts eqAt «bass_swap_center» με filterAt «hpf_in_hpf_out» («Λιώσιμο»)"
     },
     {
       "when": {"eq_curve": "bass_swap_end", "filter_curve": "hpf_half_out"}, "says": "το φίλτρο παίρνει το μπάσο πριν έρθει το επόμενο",
-      "bass": true, "unit": "db", "out": [[0, -26], [1, -26]], "in": [[0, -26], [1, -26]], "span": {"window": [0.505, 0.977]},
+      "bass": true, "unit": "db", "out": [[0, -26], [1, -26]], "in": [[0, -26], [1, -26]], "span": {"window": [0.402, 0.977]},
       "source": "curves.ts eqAt «bass_swap_end» με filterAt «hpf_half_out» («Διάλυση»)"
     },
     {
       "when": {"eq_curve": "bass_swap_start", "filter_curve": "hpf_in"}, "says": "το μπάσο φεύγει στην αρχή και το φίλτρο κρατά το επόμενο λεπτό",
-      "bass": true, "unit": "db", "out": [[0, -26], [1, -26]], "in": [[0, -26], [1, -26]], "span": {"window": [0.023, 0.747]},
+      "bass": true, "unit": "db", "out": [[0, -26], [1, -26]], "in": [[0, -26], [1, -26]], "span": {"window": [0.023, 0.799]},
       "source": "curves.ts eqAt «bass_swap_start» με filterAt «hpf_in» («Έκρηξη»)"
     },
     {
       "when": {"volume_curve": "lull_drop", "filter_curve": "hpf_out"}, "says": "το φίλτρο αδυνατίζει αυτό που φεύγει ως την ηρεμία",
-      "bass": true, "unit": "db", "out": [[0, -26], [1, -26]], "in": [[0, -26], [1, -26]], "span": {"window": [0.252, 1]},
+      "bass": true, "unit": "db", "out": [[0, -26], [1, -26]], "in": [[0, -26], [1, -26]], "span": {"window": [0.201, 1]},
       "source": "curves.ts filterAt «hpf_out» («Ηρεμία και drop (παλιά)»)"
     },
     {
       "when": {"volume_curve": "enter_end", "filter_curve": "hpf_half_out"}, "says": "το φίλτρο αδυνατίζει αυτό που φεύγει ως το «1»",
-      "bass": true, "unit": "db", "out": [[0, -26], [1, -26]], "in": [[0, -26], [1, -26]], "span": {"window": [0.504, 1]},
+      "bass": true, "unit": "db", "out": [[0, -26], [1, -26]], "in": [[0, -26], [1, -26]], "span": {"window": [0.401, 1]},
       "source": "curves.ts filterAt «hpf_half_out» («Ηρεμία και drop»)"
     }
   ]

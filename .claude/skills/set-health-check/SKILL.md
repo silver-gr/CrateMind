@@ -49,8 +49,8 @@ type does on purpose (`scripts/designed_pauses.json`). Keep its class and its wo
 
 - **«Σχεδιασμένη παύση»**: the type does this by design, such as the silent beat of «Κοφτό στο «1»» or the breath without
   bass of «Ταξίδι». Not a fault. Name the type in one line, or leave it out when there are many.
-- **«Θέμα γούστου»**: a long quiet breath with the music never stopping, whatever the type. Say how long and how deep, and
-  stop there: no question, no advice, no fix. The owner likes such breaths.
+- **«Θέμα γούστου»**: a long quiet breath, with a track left open and the sound never stopping. Say how long and how deep,
+  and stop there: no question, no advice, no fix. The owner likes such breaths.
 - **«Ανεξήγητο, αξίζει να το ακούσεις»**: no type explains it, or it is longer or deeper than its type does (the line says
   by how much). Give the time and what the decks were doing. It is a place to listen to, not a verdict.
 

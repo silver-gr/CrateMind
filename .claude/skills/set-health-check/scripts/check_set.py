@@ -312,6 +312,9 @@ def designed(b: dict, a: dict, files: list) -> list[dict]:
             left = 10 ** (left / 10) if p["unit"] == "db" else left ** 2
             compared &= own is not None or not left.any()
             open_ |= bool(left.min() == 1)
+            if "volume_curve" not in p["when"]:  # an EQ pause under whatever volume the row has, or he drew
+                lines = DESIGN["volumes"].get(row["volume_curve"], {}) | (row["curve_points"] or {}).get("volume", {})
+                left = left * np.interp(u, *np.array(lines[side], dtype=float).T) ** 2 if side in lines else left
             power += 10 ** ((own or 0) / 10) * left
         span = p.get("span", {})
         if "beats" in span:
