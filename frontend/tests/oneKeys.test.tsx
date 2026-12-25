@@ -178,6 +178,29 @@ test("⌘K takes the field, a second one passes; ⌘[ and ⌘] walk the lists an
   expect(currentStep()).toBe("/library?q=forest");
 });
 
+test("only ⌘K itself is the search's: in a field the Mac's Ctrl+K and ⌘⇧K stay with the field, elsewhere they go on to the palette", async () => {
+  let palette = 0;
+  // As the palette listens: it asks neither which of the two is held nor whether somebody has taken the key.
+  const hear = (event: Event) => { if ((event as KeyboardEvent).code === "KeyK") palette++; };
+  at.window.addEventListener("keydown", hear);
+  const ctrl = { ctrlKey: true }, others = [ctrl, { metaKey: true, shiftKey: true }, { metaKey: true, altKey: true }];
+  for (const field of ["textarea", "input"]) {
+    at.get(field).focus();
+    for (const held of others) expect(await press("KeyK", "k", held), `${field} ${JSON.stringify(held)}`).toEqual([]);
+  }
+  expect(palette).toBe(0);
+  at.get("textarea").focus();
+  expect(await press("KeyK", "k", cmd)).toEqual([["find"], "taken"]);
+  at.get("#list").focus();
+  for (const held of others) expect(await press("KeyK", "k", held), JSON.stringify(held)).toEqual([]);
+  expect(palette).toBe(3);
+  mac = false;
+  expect(await press("KeyK", "k", ctrl)).toEqual([["find"], "taken"]);
+  expect(await press("KeyK", "k", cmd)).toEqual([]);
+  expect(palette).toBe(4);
+  at.window.removeEventListener("keydown", hear);
+});
+
 test("a button with the focus has ↵ and Space for itself", async () => {
   at.get("#b").focus();
   expect(await press("Enter", "Enter")).toEqual([]);

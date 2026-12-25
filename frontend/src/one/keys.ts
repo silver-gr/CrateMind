@@ -86,6 +86,9 @@ const PITCH = '[data-one-decks] [role="slider"]';
 /** Of all sliders here only the pitch has the focus without having been asked for it, so only there are these keys taken away. */
 const PITCH_ITSELF = `${PITCH}[aria-label^="Pitch Deck"]`;
 
+/** ⌘ alone on a Mac, Ctrl alone elsewhere. */
+const isCommand = (e: KeyboardEvent) => (isMacPlatform() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.altKey && !e.shiftKey;
+
 function targetsOf(pane: PaneKeys): readonly Track[] {
   const track = pane.current();
   return pane.targets?.() ?? (track ? [track] : []);
@@ -108,9 +111,8 @@ function onKey(e: KeyboardEvent, slots: DeckSlots): void {
   if (!pane) return;
   const { code, repeat } = e;
   const bare = !e.metaKey && !e.ctrlKey && !e.shiftKey;
-  const command = (isMacPlatform() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.altKey && !e.shiftKey;
 
-  const deck = command ? ({ Digit1: "A", Digit2: "B" } as const)[code] : undefined;
+  const deck = isCommand(e) ? ({ Digit1: "A", Digit2: "B" } as const)[code] : undefined;
   if (deck || (bare && e.altKey && code === "KeyS")) {
     if (within(e, FIELD) && !within(e, ONE_FIELD)) return;
     e.preventDefault();
@@ -153,12 +155,15 @@ function onKeyFirst(e: KeyboardEvent): void {
   if (by) {
     if (!e.defaultPrevented && !e.repeat && !covered()) goStep(by);
     e.preventDefault();
-  } else if ((e.metaKey || e.ctrlKey) && letterFromEvent(e) === "k" && !covered() && !within(e, ONE_FIELD)) {
-    const find = panes.get(LIST)?.find;
-    if (!find) return;
-    e.preventDefault();
-    // The palette's own listener does not look whether somebody has taken the key.
+  } else if ((e.metaKey || e.ctrlKey) && letterFromEvent(e) === "k" && !covered()) {
+    const find = panes.get(LIST)?.find, command = isCommand(e);
+    // What goes on to the palette: a second ⌘K, and with no field under it any other combination, as in today's design.
+    if (!find || (command ? within(e, ONE_FIELD) : !within(e, FIELD))) return;
+    // The palette's own listener looks neither at which key is held nor at whether somebody has taken the letter.
     e.stopImmediatePropagation();
+    // In a field the Mac's Ctrl+K deletes to the end of the line.
+    if (!command) return;
+    e.preventDefault();
     find();
   } else if (/^(Home|End|PageUp|PageDown)$/.test(e.key) && within(e, PITCH_ITSELF)) {
     // Radix would throw the tempo of a playing deck to the end of its range, or ten steps on, whatever is held with them.
