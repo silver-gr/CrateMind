@@ -297,8 +297,11 @@ def name_types(saved: dict | None, plays: list[dict], start: datetime) -> tuple[
 def designed(b: dict, a: dict, files: list) -> list[dict]:
     """The pauses the type of this hand-over makes: where on the recording, and how far under the line (dB, positive).
     `files`: the outgoing and the incoming file's own level against that line."""
-    row, begin, end = b["row"], b["seg"]["st"] + b["seg"]["ahead"], a["seg"]["en"]
-    if not row or not row["bars"] or end is None or end <= begin:
+    row = b["row"]
+    if not row or not row["bars"]:
+        return []  # no known type; a play with no stretch in the deck log never has one (`name_types`)
+    begin, end = b["seg"]["st"] + b["seg"]["ahead"], a["seg"]["en"]
+    if end is None or end <= begin:
         return []
     bar, u = (end - begin) / row["bars"], np.linspace(0, 1, 1001)
     out = []

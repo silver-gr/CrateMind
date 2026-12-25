@@ -163,6 +163,18 @@ def test_a_long_quiet_breath_is_a_matter_of_taste():
     assert kind == check.TASTE and "άγνωστος τύπος (η αλλαγή έγινε με το χέρι)" in why
 
 
+@pytest.mark.parametrize("missing", [0, 1])
+def test_a_dip_beside_a_play_without_deck_lines_is_judged(missing):
+    """The owner's Automix night of 2026-12-25, the first real recording after the three classes: the set began before
+    REC, so its first play had no stretch in the deck log, and a dip beside it stopped the whole check."""
+    why = "η εφαρμογή δεν έχει γραμμές των decks για εκείνη την ώρα"
+    pair = hand_over(None, end=148, why=why)
+    pair[missing]["seg"] = None
+    kind, said = check.judge({"a": pair[0], "b": pair[1], "s": 104, "e": 139, "drop": 9, "files": [None, None]}, [], False)
+    assert kind == check.TASTE and f"άγνωστος τύπος ({why})" in said
+    assert check.judge({"a": pair[0], "b": pair[1], "s": 104, "e": 110, "drop": 9, "files": [None, None]}, [], False)[0] == check.UNEXPLAINED
+
+
 @pytest.mark.parametrize("changed", [{"e": 110}, {"drop": 15}, {"held": True}, {"silences": [(120.0, 120.4)]}])
 def test_what_is_no_breath_stays_unexplained(changed):
     kind, why = judged(**{"row": saved("bass_swap", 24), "s": 104, "e": 139, "drop": 9, "end": 148} | changed)
