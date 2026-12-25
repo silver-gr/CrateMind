@@ -115,9 +115,11 @@ function Meter({ scale, value, slot, h, look, onBand }: {
   const count = bandCount(scale), lit = bandOf(scale, value) ?? 0, text = bandMeterText(scale, value, scaleName(scale), true);
   const pill = Math.floor((slot.w - 16 - (count - 1) * 4) / count), w = count * pill + (count - 1) * 4;
   const press = (e: MouseEvent<HTMLElement>) => {
+    const from = look.digits ? 24 : 0, x = e.clientX - e.currentTarget.getBoundingClientRect().left - from;
+    // On the number, which stands before the bar, a press is the row's.
+    if (x < 0) return;
     e.stopPropagation();
-    const from = look.digits ? 24 : 0;
-    const band = segmentedValueAt(e.clientX - e.currentTarget.getBoundingClientRect().left - from, w - from, count);
+    const band = segmentedValueAt(x, w - from, count);
     if (band !== null) onBand(scale, bandPress(scale, value, band));
   };
   return (
