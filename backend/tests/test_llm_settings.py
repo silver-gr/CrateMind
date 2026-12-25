@@ -8,7 +8,6 @@ import os
 import socket
 import stat
 import threading
-import time
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -34,11 +33,12 @@ def _no_key(text: str, *keys: str) -> None:
 # ---------------------------------------------------------------------------------------- fake provider
 
 class _Provider:
-    """A loopback OpenAI-compatible endpoint: `GET /v1/models` answers `self.reply` after `self.delay`."""
+    """A loopback OpenAI-compatible endpoint: `GET /v1/models` answers `self.reply`, once `self.answers` is set."""
 
     def __init__(self):
         self.reply: tuple[int, dict] = (200, {"object": "list", "data": [{"id": "test-model"}]})
-        self.delay = 0.0
+        self.answers = threading.Event()
+        self.answers.set()
         self.location: str | None = None
         self.seen: list[tuple[str, str, str | None]] = []
         provider = self
@@ -49,7 +49,7 @@ class _Provider:
                 if length:
                     self.rfile.read(length)
                 provider.seen.append((self.command, self.path, self.headers.get("Authorization")))
-                time.sleep(provider.delay)
+                provider.answers.wait(30)
                 status, body = provider.reply
                 data = json.dumps(body).encode()
                 try:
@@ -74,6 +74,7 @@ class _Provider:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def close(self):
+        self.answers.set()
         self.server.shutdown()
         self.server.server_close()
 
@@ -230,10 +231,8 @@ def test_connection_401_reports_the_code_but_never_the_key_or_message(provider):
 
 
 def test_connection_timeout_is_short_and_greek(provider):
-    provider.delay = 1.0
-    started = time.monotonic()
+    provider.answers.clear()  # there is no answer before the test ends: a check that waited for it would come back "ok"
     answer = llm_client.check_connection(provider.url, "test-model", KEY, timeout=0.2)
-    assert time.monotonic() - started < 0.9
     assert answer == {"ok": False, "model_listed": None,
                       "message": "Ο πάροχος δεν απάντησε μέσα σε 0,2 δευτερόλεπτα."}
 
@@ -284,7 +283,7 @@ def test_no_key_in_logs_or_streams_during_provider_errors(provider, caplog, capf
                         lambda: llm_config.LLMConfig(provider.url, "m", "high", KEY))
     with pytest.raises(llm_client.LLMClientError) as raised:
         llm_client.research_json("s", "u", {})
-    provider.delay = 1.0
+    provider.answers.clear()
     llm_client.check_connection(provider.url, "m", KEY, timeout=0.2)
     out, err = capfd.readouterr()
     for text in (caplog.text, out, err, str(raised.value), repr(raised.value)):

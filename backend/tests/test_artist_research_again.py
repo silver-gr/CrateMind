@@ -294,7 +294,7 @@ def test_three_calls_at_a_time_finish_out_of_order_with_truthful_progress(db, mo
     ids = [row.id for row in rows]  # plain ids: provider threads never touch the test's ORM objects
     job = new_job(db)
     job_id = job.id  # read before the job thread starts: from then on only that thread may use `db`
-    gates = {i: threading.Event() for i in ids}
+    gates, returned = ({i: threading.Event() for i in ids} for _ in range(2))
     lock = threading.Lock()
     running, peak, order = [0], [0], []
 
@@ -302,10 +302,11 @@ def test_three_calls_at_a_time_finish_out_of_order_with_truthful_progress(db, mo
         with lock:
             running[0] += 1
             peak[0] = max(peak[0], running[0])
-        gates[a["id"]].wait(5)
+        gates[a["id"]].wait(30)
         with lock:
             running[0] -= 1
             order.append(a["id"])
+        returned[a["id"]].set()
         return candidate(genre="Hi-Tech" if a["id"] == ids[2] else "Forest")
 
     monkeypatch.setattr(artist_genre_research, "research_artist", provider)
@@ -318,7 +319,7 @@ def test_three_calls_at_a_time_finish_out_of_order_with_truthful_progress(db, mo
     from sqlmodel import Session
     # The worker writes the message just after it hands out the third call, so poll until it lands: every gate is
     # still closed, so nothing can finish meanwhile (CI caught the read landing between the two on 2026-12-13).
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + 20  # less than the gates wait, so none opens by itself first
     message = None
     while time.monotonic() < deadline:
         if running[0] >= 3:
@@ -328,14 +329,15 @@ def test_three_calls_at_a_time_finish_out_of_order_with_truthful_progress(db, mo
                 break
         time.sleep(0.01)
     assert message == expected
-    # The third call answers first, then the rest in reverse.
-    for i in [2, 1, 0, 4, 3]:
-        time.sleep(0.15)
-        gates[ids[i]].set()
-    worker_thread.join(10)
+    # The third call answers first, then the rest in reverse, each only after the one before it.
+    answers = [ids[i] for i in (2, 1, 0, 4, 3)]
+    for artist_id in answers:
+        gates[artist_id].set()
+        assert returned[artist_id].wait(30)
+    worker_thread.join(30)
     assert not worker_thread.is_alive()
     assert peak[0] == 3
-    assert order[0] == ids[2]
+    assert order == answers
     assert out["processed"] == out["updated"] == 5 and out["failed"] == 0
     assert job.processed == job.total == 5
     from sqlmodel import Session

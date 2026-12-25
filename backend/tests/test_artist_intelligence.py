@@ -212,9 +212,15 @@ def test_call_deadline_abandons_a_stalled_call_and_moves_on(db, monkeypatch):
     release = threading.Event()
     def provider(artist):
         if artist["id"] == stalled_id:
-            release.wait(5)
+            release.wait(30)
         return candidate()
+    start = artist_intelligence._start_research
+    def start_research(payload):
+        # The first call, the stalled one, has its end by now; the next one gets time enough on any computer.
+        monkeypatch.setattr(artist_intelligence, "ARTIST_CALL_DEADLINE_S", 30)
+        return start(payload)
     monkeypatch.setattr(artist_intelligence, "ARTIST_CALL_DEADLINE_S", 0.05)
+    monkeypatch.setattr(artist_intelligence, "_start_research", start_research)
     monkeypatch.setattr(artist_genre_research, "research_artist", provider)
     try:
         result = artist_intelligence.enrich_artist_profiles(db)

@@ -224,12 +224,23 @@ def test_child_diagnostics_dumps_stacks_only_after_a_stall(tmp_path):
         import sys, time
         from app.desktop_runtime import child_diagnostics
         child_diagnostics.HANG_DUMP_SECONDS = 0.5
-        child_diagnostics.install(sys.argv[1])
-        for _ in range(8):  # steady progress: no dump
-            child_diagnostics.progress()
+        log = child_diagnostics.install(sys.argv[1])
+        armed, in_time = time.monotonic(), 0
+        child_diagnostics.progress()
+        while in_time < 8:  # steady progress, together longer than the limit: no dump
             time.sleep(0.15)
-        print("progress-done")
-        time.sleep(0.8)  # a stall: one dump
+            print("progress-made")
+            now = time.monotonic()
+            child_diagnostics.progress()
+            if time.monotonic() - armed < 0.5:
+                in_time += 1
+            else:  # a busy computer held this step past the limit, where a dump is right: count again
+                in_time = 0
+                print("computer-stalled")
+            armed = now
+        ends = time.monotonic() + 30
+        while "Timeout (" not in log.read_text(encoding="utf-8").rsplit("progress-made", 1)[1] and time.monotonic() < ends:
+            time.sleep(0.05)  # a stall: one dump
         print("stall-done")
     """)
     env = {k: v for k, v in os.environ.items() if not k.startswith("CRATEMIND_")}
@@ -239,8 +250,9 @@ def test_child_diagnostics_dumps_stacks_only_after_a_stall(tmp_path):
     assert result.returncode == 0, result.stderr
     (log,) = tmp_path.glob("analysis-child-*.log")
     text = log.read_text(encoding="utf-8")
-    before, after = text.split("progress-done")
-    assert "Timeout (" not in before
+    before, after = text.rsplit("progress-made", 1)
+    steady = before.rsplit("computer-stalled", 1)[-1]
+    assert steady.count("progress-made") == 7 and "Timeout (" not in steady
     assert after.count("Timeout (") == 1 and "stall-done" in after
 
 

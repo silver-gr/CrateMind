@@ -130,17 +130,23 @@ def test_a_stalled_encoder_hands_over_at_once_through_the_route(client, tmp_path
     fakes(monkeypatch, STALL, COPY)
     started = client.post("/api/recordings/start", json={"sample_rate": RATE, "format": "aac"}).json()
     stalled = recorder._session.part
+    assert until(lambda: stalled.path.stat().st_size, 30)  # it runs and has written: from here on it only stalls
     sent, seq, status = [], 0, started
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + 30
     while status["format"] == "aac" and len(status["files"]) == 1 and time.monotonic() < deadline:
         data = tone(CHUNK, seq * CHUNK)
         mark = time.monotonic()
         answer = client.post(f"/api/recordings/{started['id']}/chunk?seq={seq}", content=data.tobytes())
-        assert answer.status_code == 200 and time.monotonic() - mark < 0.5
+        assert answer.status_code == 200 and time.monotonic() - mark < 30  # who waits for this encoder waits for 60 s
         status, seq = answer.json(), seq + 1
         sent.append(data)
+        if seq == 1:  # the pipe has room for one chunk: once it is in, the next one is the one that gets stuck
+            assert until(lambda: stalled.tail, 30)
         time.sleep(0.1)
-    assert len(status["files"]) == 2 and stalled.process.poll() is not None
+    assert len(status["files"]) == 2 and until(lambda: stalled.process.poll() is not None, 30)
+    # The second encoder does not stall: however slowly this computer starts it, it is waited for.
+    monkeypatch.setattr(recorder, "ENCODER_STALL_S", 30)
+    monkeypatch.setattr(recorder, "ENCODER_CLOSE_S", 30)
     for more in range(3):
         data = tone(CHUNK, (seq + more) * CHUNK)
         assert client.post(f"/api/recordings/{started['id']}/chunk?seq={seq + more}", content=data.tobytes()).status_code == 200
