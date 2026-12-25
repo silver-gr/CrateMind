@@ -276,8 +276,8 @@ describe('snapping the window', () => {
   });
 
   test('windowDescription names the bars the window covers', () => {
-    expect(windowDescription(outGrid, 100.5, 8)).toBe('μπάρες 51–58 · 8 bars');
-    expect(windowDescription(outGrid, 100.5, 1)).toBe('μπάρα 51 · 1 bar');
+    expect(windowDescription(outGrid, 100.5, 8)).toBe('bars 51–58 · 8 bars');
+    expect(windowDescription(outGrid, 100.5, 1)).toBe('bar 51 · 1 bar');
   });
 });
 

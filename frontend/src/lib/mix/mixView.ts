@@ -17,7 +17,7 @@ export const MIX_VIEW_COPY = {
   title: "Προβολή μίξης",
   now: "τώρα",
   mixNow: "Μίξη τώρα",
-  mixNowTip: "Μετάβαση στο επόμενο track από την επόμενη μπάρα",
+  mixNowTip: "Μετάβαση στο επόμενο track από το επόμενο bar",
   mixing: "Μίξη σε εξέλιξη",
   cutWhy: "Cut στο τέλος του track: η μίξη δεν ξεκινά νωρίτερα.",
   loading: "Φόρτωση μίξης…",

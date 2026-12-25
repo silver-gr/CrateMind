@@ -185,7 +185,7 @@ describe("«Χρονισμός από τη δομή»: the per-pair hint", () =>
   test("a placed intro names its actual incoming bars, while a skipped intro keeps the truthful entry line", () => {
     expect(reasonLabel("structure_intro")).toBe("με εισαγωγή πριν το μπάσο");
     expect(reasonLabel("intro_skipped")).toBe("χωρίς εισαγωγή");
-    expect(structureHint(["structure_out", "structure_in", "structure_intro"], false, 10)).toBe("Έξοδος: σε γραμμή φράσης · Είσοδος: το πρώτο μπάσο στην εναλλαγή αλλά με 10 μπάρες εισαγωγή πριν το μπάσο");
+    expect(structureHint(["structure_out", "structure_in", "structure_intro"], false, 10)).toBe("Έξοδος: σε γραμμή φράσης · Είσοδος: το πρώτο μπάσο στην εναλλαγή αλλά με 10 bars εισαγωγή πριν το μπάσο");
     expect(structureHint(["intro_skipped"], false)).toBe("Έξοδος: όπως πριν · Είσοδος: όπως πριν · χωρίς εισαγωγή");
     expect(structureHint(["structure_intro"], false, 16)).toBe("Έξοδος: όπως πριν · Είσοδος: όπως πριν");
     expect(structureHint(["structure_in", "intro_skipped"], false)).toBe("Έξοδος: όπως πριν · Είσοδος: το πρώτο μπάσο στην εναλλαγή · χωρίς εισαγωγή");

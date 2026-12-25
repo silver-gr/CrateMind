@@ -182,7 +182,7 @@ describe("mix view model", () => {
   test("failing canSkip keeps Mix Now disabled with the usual tip", () => {
     const m = liveModel({ outPlaying: false });
     expect(m.canMixNow).toBe(false);
-    expect(m.mixNowTip).toBe("Μετάβαση στο επόμενο track από την επόμενη μπάρα");
+    expect(m.mixNowTip).toBe("Μετάβαση στο επόμενο track από το επόμενο bar");
     expect(liveModel({ s: session({ skipped: true }) }).canMixNow).toBe(false);
     expect(liveModel({ s: session({ ready: { A: false, B: true } }) }).canMixNow).toBe(false);
   });
@@ -253,7 +253,7 @@ describe("mix view render", () => {
     }
     const disabled = renderToStaticMarkup(<MixViewBody model={liveModel({ outPlaying: false })} onMixNow={noop} />);
     expect(disabled).toContain('aria-disabled="true"');
-    expect(disabled).toContain('data-tip="Μετάβαση στο επόμενο track από την επόμενη μπάρα"');
+    expect(disabled).toContain('data-tip="Μετάβαση στο επόμενο track από το επόμενο bar"');
     const mixing = liveModel({ s: session({ status: "armed" }), now: 24 });
     const html = renderToStaticMarkup(<MixViewBody model={mixing} onMixNow={noop} />);
     expect(html).toContain('aria-label="Μίξη σε εξέλιξη" aria-valuenow="25"');

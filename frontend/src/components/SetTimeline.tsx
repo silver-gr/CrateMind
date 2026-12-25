@@ -296,7 +296,7 @@ export default function SetTimeline({
     return (
       <div className="flex h-full min-h-[18rem] items-center justify-center p-6">
         <EmptyState icon={ListMusic} title="Άδειο set" className="w-full max-w-md">
-          {emptyHint ?? "Πρόσθεσε κομμάτια από τα «Αρχεία» (δεξί κλικ › «Προσθήκη σε set») ή από τις προτάσεις."}
+          {emptyHint ?? "Πρόσθεσε κομμάτια από τα «Αρχεία» (δεξί κλικ › «Προσθήκη στο…» με το όνομα του set) ή από τις προτάσεις."}
         </EmptyState>
       </div>
     );

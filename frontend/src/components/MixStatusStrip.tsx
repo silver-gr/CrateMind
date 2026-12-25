@@ -131,7 +131,7 @@ export default function MixStatusStrip() {
             <SkipForward />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Μετάβαση στο επόμενο track από την επόμενη μπάρα</TooltipContent>
+        <TooltipContent>Μετάβαση στο επόμενο track από το επόμενο bar</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger asChild>

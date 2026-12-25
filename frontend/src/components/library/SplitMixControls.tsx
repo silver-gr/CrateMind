@@ -109,7 +109,7 @@ export function SplitMixControls({ shown, editor, activeSetId, onActiveSetChange
           </button>
         </Tip>
       )}
-      <Tip side={layout === "row" ? "top" : "left"} text="Μετάβαση στο επόμενο track από την επόμενη μπάρα">
+      <Tip side={layout === "row" ? "top" : "left"} text="Μετάβαση στο επόμενο track από το επόμενο bar">
         {/* aria-disabled, not disabled: a disabled button gets no hover or focus, so its tooltip would be unreachable. */}
         <button type="button" data-mix-skip aria-label={MIX_COPY.skip} aria-disabled={!skippable}
           {...(skippable ? skipGlyph.hover : undefined)}

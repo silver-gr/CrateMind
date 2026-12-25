@@ -290,11 +290,11 @@ export function stepBars(bars: number, dir: 1 | -1): number {
 
 export const barsLabel = (bars: number) => (bars === 1 ? "1 bar" : `${bars} bars`);
 
-/** «μπάρες 51–58 · 8 bars»: the outgoing track's bars under the window (for screen readers). */
+/** «bars 51–58 · 8 bars»: the outgoing track's bars under the window (for screen readers). */
 export function windowDescription(outGrid: BeatGrid, outStartS: number, bars: number): string {
   const a = Math.max(1, barIndexAt(outGrid, outStartS));
   const b = Math.max(a, barIndexAt(outGrid, timeAfterBars(outGrid, outStartS, bars) - barSeconds(outGrid, outStartS) / 16));
-  return a === b ? `μπάρα ${a} · ${barsLabel(bars)}` : `μπάρες ${a}–${b} · ${barsLabel(bars)}`;
+  return a === b ? `bar ${a} · ${barsLabel(bars)}` : `bars ${a}–${b} · ${barsLabel(bars)}`;
 }
 
 /** Per-column [rms, peak, r, g, b] of a lane's source range [t0, t1] split into `width` columns. */

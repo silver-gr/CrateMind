@@ -46,7 +46,7 @@ describe("a resize handle's press: a click folds the panel, a drag resizes it", 
     const handle = read("../src/components/ui/ResizeHandle.tsx");
     // The app's own tooltip, never a second system; a plain handle keeps its native title.
     expect(handle).toContain('import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";');
-    expect(handle).toContain('title={collapse ? undefined : "Σύρετε για αλλαγή μεγέθους · διπλό ή δεξί κλικ για επαναφορά"}');
+    expect(handle).toContain('title={collapse ? undefined : "Σύρε για αλλαγή μεγέθους · διπλό ή δεξί κλικ για επαναφορά"}');
     expect(handle).toContain("<Tooltip open={isDragging ? false : undefined}>");
     // Cmd+B is the Library's left panel's since 2026-12-14, and its handle says so.
     expect(read("../src/components/library/LibrarySidePanel.tsx")).toContain('collapse={{ side: "right", shortcut: LEFT_PANEL_KEY }}');

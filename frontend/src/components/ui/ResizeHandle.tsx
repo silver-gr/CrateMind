@@ -43,7 +43,7 @@ export function ResizeHandle({
       tabIndex={0}
       aria-orientation={orientation}
       aria-label={ariaLabel}
-      title={collapse ? undefined : "Σύρετε για αλλαγή μεγέθους · διπλό ή δεξί κλικ για επαναφορά"}
+      title={collapse ? undefined : "Σύρε για αλλαγή μεγέθους · διπλό ή δεξί κλικ για επαναφορά"}
       className={cn(
         "group flex touch-none select-none items-center justify-center transition-colors focus-visible:outline-none",
         isVertical ? "w-3 cursor-col-resize" : "h-3 cursor-row-resize",
