@@ -281,8 +281,8 @@ ages          Ηλικιακή ομάδα
 tradition     Μουσική παράδοση
 ```
 
-For a vocabulary you created yourself, click one of its values in the tag
-cloud: the Library opens with that value's token in the search box, and the
+For a vocabulary you created yourself, click one of its values in the «Φίλτρα» tab
+of the left panel: that value's token goes into the search box, and the
 search chips show the vocabulary's Greek label. A value the vocabulary does
 not have matches nothing. A key that is not a vocabulary
 falls back to free text, so `-purpose:*` without a `purpose` vocabulary

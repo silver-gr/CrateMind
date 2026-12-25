@@ -114,7 +114,7 @@ In «Ρυθμίσεις» (Settings) › Decks turn on «Προτάσεις επ
 
 - **At the top**, the two waveforms scroll with their beatgrid. Under them, a row shows for each deck the time, tempo, key, the bar of the phrase with the part it is in («14/16 · Drop»), a small overview you click to move through the track, «LOOP» with «÷2» and «×2», and in the middle «Q» (quantize).
 - **At the bottom**, each deck has the effects row (effect, FX, BEATS, WET), the 8 pads, the cover with play and Sync, and the pitch fader with «KEY» (key lock) above it. Between the decks is the mixer: TRIM, HIGH, MID, LOW, FILTER, the faders and the crossfader.
-- **Pads:** a click on an empty pad sets a cue where the track is playing; a click on a full one goes to the cue. The column of four icons at the pads' outer edge changes what the pads do: cues, rating, status or jumps («Άλματα», Jumps).
+- **Pads:** a click on an empty pad sets a cue where the track is playing, or, if the pad shows a suggested cue, goes to it; a click on a full one goes to the cue. The column of four icons at the pads' outer edge changes what the pads do: cues, rating, status or jumps («Άλματα», Jumps).
 - **Sync** brings the deck to the other deck's tempo and keeps the beats together for as long as it stays lit.
 - **Keyboard:** Space for play / pause, ← → to move, 1 to 8 for the cues, I, O, C for a new cue at the playing position.
 - «CUE GAIN» and «CUE MIX» **do not change the sound yet**: there is no headphone output. What you hear is the master.
