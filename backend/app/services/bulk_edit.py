@@ -28,6 +28,7 @@ from .sql_ids import ids_in
 
 ROW = "batch_update"            # one per changed track, with its before/after diff
 HEADER = "bulk_edit"            # one per batch that changed something
+IMPORT = "metadata_import"      # the header of a JSON import (legacy_import), whose track rows have this shape
 UNDO = "bulk_edit_undo"         # the undo's header (entity_id = the batch) and its per-track rows
 ENTITY = "bulk_edit"
 # Rows that say a track record left the library; its id may since belong to another track.
@@ -110,7 +111,7 @@ PROFILE_KEYS = frozenset(ProfileUpdate.model_fields)
 
 def _open_batch(session: Session, batch_id: int) -> tuple[AuditLog, int]:
     header = session.get(AuditLog, batch_id)
-    if header is None or header.action != HEADER or header.entity_type != ENTITY or not header.after_json:
+    if header is None or header.action not in (HEADER, IMPORT) or header.entity_type != ENTITY or not header.after_json:
         raise FacetError("not_found", "Η μαζική αλλαγή δεν βρέθηκε.")
     undone = session.exec(
         select(AuditLog.id).where(AuditLog.action == UNDO, AuditLog.entity_type == ENTITY, AuditLog.entity_id == batch_id)

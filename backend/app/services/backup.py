@@ -325,7 +325,7 @@ def create_backup(
     paths must exist; an absent default sibling is the supported legacy mode.
     The root lock is held from staging through publish and prune. `timings`, if
     given, receives copy/verify/prune seconds. `origin` (what asked for the copy:
-    "launch", "upgrade", "conversion", "removal", "pre_restore", "activation", "file_import") is written into a
+    "launch", "upgrade", "conversion", "removal", "pre_restore", "activation", "file_import", "metadata_import") is written into a
     new bundle's manifest for Settings' list; a reused bundle keeps its own.
     """
     root = Path(backup_dir).expanduser().resolve()
@@ -548,3 +548,37 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+class BackupRefused(RuntimeError):
+    """No verified copy was made, so the write that asked for it must not start. The message is Greek."""
+
+
+def backup_before_write(session: Session, origin: str) -> Path:
+    """A deep-verified bundle of the open library, for a write that replaces or deletes the user's work.
+
+    Call it before the first change: it ends the session's transaction, so that the request holds no
+    connection while the copy runs, and raises BackupRefused when there is no copy to go back to.
+    """
+    from .. import db as dbmod
+    from ..config import get_settings
+    from .canonical_library import catalog_session_matches
+
+    settings = get_settings()
+    if not catalog_session_matches(session):
+        raise BackupRefused("Η αλλαγή γράφεται μόνο στη συλλογή που είναι ανοιχτή. Δεν άλλαξε τίποτα.")
+    session.rollback()
+    try:
+        bundle = create_backup(settings.db_file, settings.backup_path, keep=settings.backup_keep, reuse=True,
+                               migration_revision=dbmod.STARTUP_MIGRATION_REVISION, origin=origin)
+        verify_backup(bundle)
+    except (OSError, ValueError, sqlite3.Error) as error:
+        if isinstance(error, OSError) and str(error).startswith("Insufficient free space"):
+            message = "Δεν υπάρχει αρκετός ελεύθερος χώρος για αντίγραφο ασφαλείας. Δεν άλλαξε τίποτα."
+        elif isinstance(error, sqlite3.OperationalError) and "locked" in str(error):
+            message = ("Η συλλογή είναι απασχολημένη και το αντίγραφο ασφαλείας δεν έγινε. "
+                       "Δεν άλλαξε τίποτα· δοκίμασε ξανά σε λίγο.")
+        else:
+            message = "Το αντίγραφο ασφαλείας δεν έγινε ή δεν επαληθεύτηκε. Δεν άλλαξε τίποτα."
+        raise BackupRefused(message) from error
+    return bundle
