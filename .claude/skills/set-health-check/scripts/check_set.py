@@ -11,7 +11,9 @@ Reads only: the recording, the tracks' own audio files, the app's catalog, its l
 writes, and only with --trim, is a new `<recording>-cut.<ext>` and a tracklist beside the recording. It never replaces
 a file, and it deletes the cut file it just made if one kept sample differs from the recording.
 
-What it cannot measure it prints as UNKNOWN with the reason, never as passed.
+What it cannot measure it prints as UNKNOWN with the reason, never as passed. A dip at a hand-over is a designed pause of
+its saved type (designed_pauses.json, beside this file), a matter of taste, or unexplained; a type it cannot know it never
+guesses.
 """
 from __future__ import annotations
 
@@ -41,6 +43,7 @@ CHANNEL = ("ref", "playing", "engine", "pos", "beat", "period", "phase_ok", "rat
            "latency", "gain", "volume", "trim", "pitch", "eq", "filter", "auto", "pure")  # mix_log.py
 KINDS = {"εκκίνηση": "play", "παύση": "pause", "τέλος κομματιού": "ended"}  # deckEventLog.ts
 OWNED = "το deck το κρατά μετάβαση"
+AHEAD = re.compile(r"ακούγεται σε ([\d,]+) s")  # deckEventLog.ts: a start the mix scheduled sounds this much later
 FILTER_DEAD_ZONE = 0.03  # mixer.ts
 
 MIN_SET_S = 600  # a shorter recording is a test, not a set
@@ -51,6 +54,16 @@ DEAD_AIR_S = 10
 DIP_DB, DIP_MIN_S, MUSIC_DB = 6.0, 5, 3.0  # a dip counts where the files themselves were within MUSIC_DB of the line
 AFTER_S = 40  # a hand-made blend is often finished after the outgoing track has stopped
 GAIN_NOTE_DB = 0.3
+
+# What each type takes away on purpose. Its numbers are worked out again from the app's curves by a test.
+DESIGN = json.loads(Path(__file__).with_name("designed_pauses.json").read_text(encoding="utf-8"))
+DESIGNED, TASTE, UNEXPLAINED = "Σχεδιασμένη παύση", "Θέμα γούστου", "Ανεξήγητο, αξίζει να το ακούσεις"
+SLACK_S, SLACK_DB = 1, 2.0  # dips are read once a second, and a level from the files' own average
+BEAT_SLACK_S = 0.1  # the first sound after a silent beat has its own attack
+BREATH_S, BREATH_DB = 10, 12.0  # a long quiet breath: the owner called 9 dB for 35 s "a good deep breath", not a hole
+HELD_DB, HELD_FILTER = 3, 0.2  # a deck this far down is held, not playing a quiet part
+ARMED_S = 8  # mixSession.ts ARM_BEFORE_END_S: a mix takes the saved transition at most this long before its window
+ROW = ("preset", "bars", "volume_curve", "eq_curve", "filter_curve", "out_anchor_s", "in_anchor_s", "curve_points")
 
 EVENT = re.compile(r"(\d\d:\d\d:[\d.]+) Deck ([AB]) · ([^·]+?) · θέση (\d+):([\d.]+) · εγγραφή (\d+):([\d.]+)(.*)")
 HEADER = re.compile(r"(\S+Z) backend CrateMind decks: \d+ deck events during (.+)")
@@ -148,7 +161,9 @@ def deck_log(log: Path, path: Path, start: datetime, seconds: float) -> list[dic
         deck, kind = m[2], KINDS.get(m[3])
         pos, at = int(m[4]) * 60 + float(m[5]), int(m[6]) * 60 + float(m[7]) - shift
         if kind == "play" and deck not in open_:
-            open_[deck] = {"deck": deck, "st": at, "sp": pos, "en": None, "ep": None, "auto": OWNED in m[8]}
+            ahead = AHEAD.search(m[8])
+            open_[deck] = {"deck": deck, "st": at, "sp": pos, "en": None, "ep": None, "auto": OWNED in m[8],
+                           "ahead": float(ahead[1].replace(",", ".")) if ahead else 0.0}
             segments.append(open_[deck])
         elif kind in ("pause", "ended") and deck in open_:
             open_.pop(deck).update(en=at, ep=pos, auto=OWNED in m[8])
@@ -186,6 +201,194 @@ def pair(plays: list[dict], segments: list[dict]) -> None:
             return min(p["t1"], s["en"] if s["en"] is not None else math.inf) - max(p["t0"], s["st"])
         best = max((s for s in segments if s["deck"] == p["deck"]), key=overlap, default=None)
         p["seg"] = best if best is not None and overlap(best) > 0 else None
+
+
+# --- the saved transitions --------------------------------------------------------------------------------------------
+
+
+def load_transitions(catalog: Path) -> dict | None:
+    """Every set's saved transitions with what they were before each change, and which tracks are neighbours in it."""
+    con = sqlite3.connect(f"{catalog.resolve().as_uri()}?mode=ro", uri=True, timeout=10)
+    con.row_factory = sqlite3.Row
+    when = lambda text: datetime.fromisoformat(text).replace(tzinfo=UTC)  # noqa: E731
+    try:
+        rows = {(r["set_id"], r["from_track_id"], r["to_track_id"]): (when(r["updated_at"]), saved_row(dict(r)))
+                for r in con.execute("SELECT * FROM set_transitions")}
+        changes: dict[tuple, list] = {}
+        for r in con.execute("SELECT before_json, after_json, created_at FROM audit_log WHERE entity_type = 'set_transition' ORDER BY id"):
+            before, after = (json.loads(r[k]) if r[k] else None for k in ("before_json", "after_json"))
+            key = tuple((after or before)[k] for k in ("set_id", "from_track_id", "to_track_id"))
+            changes.setdefault(key, []).append((when(r["created_at"]), saved_row(before)))
+        order: dict[int, list] = {}
+        for r in con.execute("SELECT set_id, track_id FROM set_tracks ORDER BY set_id, position"):
+            order.setdefault(r["set_id"], []).append(r["track_id"])
+        titles = {r["id"]: r["title"] for r in con.execute("SELECT id, title FROM sets")}
+    except (sqlite3.OperationalError, KeyError, TypeError, ValueError):
+        return None  # an older collection without them
+    finally:
+        con.close()
+    pairs = {(s, *pair) for s, tracks in order.items() for pair in zip(tracks, tracks[1:])}
+    return {"rows": rows, "changes": changes, "pairs": pairs | rows.keys() | changes.keys(), "titles": titles}
+
+
+def saved_row(r: dict | None) -> dict | None:
+    if r is None:
+        return None
+    points = r.get("curve_points")
+    return {k: r.get(k) for k in ROW} | {"curve_points": json.loads(points) if isinstance(points, str) else points}
+
+
+def saved_at(saved: dict, key: tuple, moment: datetime) -> dict | None | bool:
+    """The row as it stood then; None when there was none, False when it changed since and nothing says from what."""
+    for changed, before in saved["changes"].get(key, ()):
+        if changed > moment:
+            return before
+    updated, row = saved["rows"].get(key, (moment, None))
+    return row if updated <= moment else False
+
+
+def name_types(saved: dict | None, plays: list[dict], start: datetime) -> tuple[int, int, str | None]:
+    """Give each hand-over the transition its set had saved when it played (`row`), or the reason it is not known
+    (`why`). A type is never guessed. Returns (hand-overs of the mix, those with a known type, the set's title)."""
+    hands = list(zip(plays, plays[1:]))
+    mixed = {(a["track_id"], b["track_id"]) for a, b in hands if a.get("seg") and a["seg"]["auto"]}
+    score: dict[int, int] = {}
+    for s, *pair in saved["pairs"] if saved else ():
+        score[s] = score.get(s, 0) + (tuple(pair) in mixed)
+    used, known = [], 0
+    for a, b in hands:
+        b["row"], b["why"] = None, ""
+        pair, seg = (a["track_id"], b["track_id"]), b.get("seg")
+        if not a.get("seg") or not seg:
+            b["why"] = "η εφαρμογή δεν έχει γραμμές των decks για εκείνη την ώρα"
+        elif not a["seg"]["auto"]:
+            b["why"] = "η αλλαγή έγινε με το χέρι"
+        elif saved is None:
+            b["why"] = "η συλλογή δεν έχει αποθηκευμένες μεταβάσεις"
+        else:
+            # The set that was mixing is the one that holds the most of these pairs. Two alike have to agree.
+            sets = [s for s in score if (s, *pair) in saved["pairs"]]
+            sets = [s for s in sets if score[s] == max(score[x] for x in sets)]
+            sounds = start + timedelta(seconds=seg["st"] + seg["ahead"])
+            states = [saved_at(saved, (s, *pair), sounds - timedelta(seconds=back)) for s in sets for back in (ARMED_S, 0)]
+            row = states[0] if states else None
+            if any(x != row for x in states):
+                b["why"] = "δεν είναι σίγουρο ποια αποθηκευμένη μετάβαση έπαιξε"
+            elif row is False:
+                b["why"] = "η αποθηκευμένη μετάβαση άλλαξε από τότε"
+            elif row is None:
+                b["why"] = "το ζευγάρι δεν είχε αποθηκευμένη μετάβαση"
+            elif row["preset"] == "auto" and row["out_anchor_s"] is None and row["in_anchor_s"] is None:
+                b["why"] = "το «Αυτόματο» διάλεξε τον τύπο εκείνη την ώρα"
+            elif row["preset"] not in DESIGN["names"]:
+                b["why"] = f"ο τύπος «{row['preset']}» είναι νεότερος από αυτόν τον έλεγχο"
+            elif row["in_anchor_s"] is not None and seg["sp"] > 1 and abs(seg["sp"] - row["in_anchor_s"]) > 2:
+                b["why"] = "το επόμενο κομμάτι δεν μπήκε στο αποθηκευμένο σημείο"
+            elif row["out_anchor_s"] is not None and a["seg"]["en"] is not None and a.get("bpm") and row["bars"] \
+                    and not 0.85 < (a["seg"]["en"] - seg["st"] - seg["ahead"]) / (row["bars"] * 240 / a["bpm"]) < 1.15:
+                b["why"] = "η μετάβαση που έπαιξε δεν είχε το αποθηκευμένο μήκος"
+            else:
+                b["row"], known = row, known + 1
+                used += sets
+    return len([1 for a, _ in hands if a.get("seg") and a["seg"]["auto"]]), known, \
+        saved["titles"].get(max(set(used), key=used.count)) if used else None
+
+
+def designed(b: dict, a: dict, files: list) -> list[dict]:
+    """The pauses the type of this hand-over makes: where on the recording, and how far under the line (dB, positive).
+    `files`: the outgoing and the incoming file's own level against that line."""
+    row, begin, end = b["row"], b["seg"]["st"] + b["seg"]["ahead"], a["seg"]["en"]
+    if not row or not row["bars"] or end is None or end <= begin:
+        return []
+    bar, u = (end - begin) / row["bars"], np.linspace(0, 1, 1001)
+    out = []
+    for p in DESIGN["pauses"]:
+        if any(row[k] != v for k, v in p["when"].items()) or \
+                ("volume_curve" in p["when"] and "volume" in (row["curve_points"] or {})):
+            continue  # another curve, or a volume drawn by hand in its place
+        power, compared, open_ = np.zeros(len(u)), True, False
+        for side, own in zip(("out", "in"), files):
+            left = np.interp(u, *np.array(p[side], dtype=float).T)
+            left = 10 ** (left / 10) if p["unit"] == "db" else left ** 2
+            compared &= own is not None or not left.any()
+            open_ |= bool(left.min() == 1)
+            power += 10 ** ((own or 0) / 10) * left
+        span = p.get("span", {})
+        if "beats" in span:
+            s, e = end - span["beats"] * bar / 4, end
+        elif "bars" in span:
+            tail = next((t for bars, t in span["tails"] if row["bars"] >= bars), row["bars"] // 2)
+            s, e = end - tail * bar, end + (span["bars"] - tail) * bar
+        else:
+            low = u[power <= 10 ** (-DIP_DB / 10)]
+            lo, hi = span.get("window") or ((low[0], low[-1]) if low.size else (0, 0))
+            s, e = begin + lo * (end - begin), begin + hi * (end - begin)
+        if e > s:
+            out.append({"says": p["says"], "s": float(s), "e": float(e), "silent": "beats" in span, "power": power, "at": begin + u * (end - begin),
+                        "open": open_, "depth": "bass" if p.get("bass") else "level" if compared else None})
+    return out
+
+
+def judge(d: dict, silences: list[tuple[float, float]], held: bool) -> tuple[str, str]:
+    """(class, why, in Greek) of one hand-over that sank. `held`: the mix log shows every playing deck turned down."""
+    a, b, s, e = d["a"], d["b"], d["s"], d["e"]
+    row = b["row"]
+    kind = f"τύπος «{DESIGN['names'][row['preset']]}»" if row else f"άγνωστος τύπος ({b['why']})"
+    tries = []
+    for p in designed(b, a, d["files"]):
+        if p["silent"]:
+            continue  # one beat, no dip of seconds: `silent_beat` reads it
+        inside = (p["at"] >= s) & (p["at"] <= e)
+        deep = -10 * math.log10(max(float((p["power"][inside] if inside.any() else p["power"][-1:]).mean()), 1e-12))
+        longer = max(0.0, p["s"] - s - SLACK_S) + max(0.0, e - p["e"] - SLACK_S)
+        deeper = max(0.0, d["drop"] - deep - SLACK_DB) if p["depth"] else 0.0
+        tries.append((longer + deeper, longer, deeper, deep, p))
+    if tries:
+        over, longer, deeper, deep, p = min(tries, key=lambda t: t[0])
+        if not over:
+            depth = {"bass": "το βάθος είναι όσο μπάσο είχαν τα κομμάτια", "level": f"περίπου {deep:.0f} dB",
+                     None: "το βάθος είναι UNKNOWN: το αρχείο δεν συγκρίθηκε"}[p["depth"]]
+            return DESIGNED, f"{kind}: {p['says']} (ως {p['e'] - p['s']:.0f} s, {depth})"
+        more = [f"{longer:.1f} s έξω από τη θέση της"] * (longer > 0) + [f"{deeper:.1f} dB πιο βαθιά απ' όσο εξηγεί"] * (deeper > 0)
+        kind += f": {p['says']} (ως {p['e'] - p['s']:.0f} s), αλλά εδώ το βύθισμα είναι {' και '.join(more)}"
+    elif row:
+        kind += (" με καμπύλες σχεδιασμένες με το χέρι, που ο έλεγχος δεν διαβάζει" if row["curve_points"] else
+                 ", που δεν κάνει παύση από τη φύση του")
+    # A type that turns both tracks down cannot leave a breath of the music's own, and neither can one that sank too deep.
+    music = not tries or (p["open"] and not deeper)
+    if music and e - s >= BREATH_S and d["drop"] <= BREATH_DB and not held and not any(min(e, y) > max(s, x) for x, y in silences):
+        return TASTE, f"μια μακριά ήσυχη ανάσα, {e - s} s και {d['drop']:.0f} dB, χωρίς να σταματήσει ο ήχος ({kind})"
+    return UNEXPLAINED, kind
+
+
+def turned_down(mix: dict | None, t: float) -> bool:
+    """Whether every deck that was playing then was held down, by a hand or by the mix: then the quiet is not the music's."""
+    if mix is None:
+        return False
+
+    def held(c: dict) -> bool:
+        auto = c["auto"] or (1, 0, 0, 0, 0)
+        return min(db(c["gain"] * auto[0]), *c["eq"], *auto[1:4]) <= -HELD_DB or abs(c["filter"] + auto[4]) >= HELD_FILTER
+    on = [c for c in mix["frames"][min(int(np.searchsorted(mix["t"], t)), len(mix["frames"]) - 1)][2:] if c and c["playing"]]
+    return bool(on) and all(map(held, on))
+
+
+def silent_beat(plays: list[dict], x: float, y: float) -> str | None:
+    """What a silence of the recording owes to the hand-over it sits in, in Greek; None outside the mix's hand-overs."""
+    for a, b in zip(plays, plays[1:]):
+        if not (a.get("seg") and a["seg"]["auto"] and b.get("seg")) or a["seg"]["en"] is None \
+                or y < b["seg"]["st"] or x > a["seg"]["en"] + 1:
+            continue
+        if not b["row"]:
+            return f"Άγνωστος τύπος μετάβασης ({b['why']})"
+        kind = f"τύπος «{DESIGN['names'][b['row']['preset']]}»"
+        for p in designed(b, a, [0, 0]):
+            if p["silent"] and abs(y - p["e"]) <= 1:
+                over = y - x - (p["e"] - p["s"]) - BEAT_SLACK_S
+                return (f"{DESIGNED}: {kind}, {p['says']} (ως {p['e'] - p['s']:.2f} s)" if over <= 0 else
+                        f"{UNEXPLAINED}: {kind}, {p['says']} κρατά {p['e'] - p['s']:.2f} s, εδώ {over + BEAT_SLACK_S:.2f} s παραπάνω")
+        return f"{UNEXPLAINED}: {kind}, δεν έχει σιωπή εδώ από τη φύση του"
+    return None
 
 
 def load_mix_log(root: Path, generation: Path, start: datetime, seconds: float) -> dict | None:
@@ -519,6 +722,7 @@ def main() -> None:
     segments = deck_log(root / "logs" / "cratemind.log", path, start, seconds)
     plays = load_plays(generation / active.get("catalog", "catalog.sqlite"), start, seconds)
     pair(plays, segments)
+    mixed, typed, set_title = name_types(load_transitions(generation / active.get("catalog", "catalog.sqlite")), plays, start)
     target, gain_on, gain_known = gain_settings(root)
 
     with ThreadPoolExecutor(6) as pool:
@@ -568,6 +772,8 @@ def main() -> None:
     for p in plays:
         if not Path(p["path"]).is_file():
             print(f"- UNKNOWN source of «{p['name']}»: its file is not reachable")
+    if mixed:
+        print(f"- Τύποι μεταβάσεων γνωστοί: {typed} από {mixed} (αυτόματες αλλαγές)" + (f", από το set «{set_title}»" if set_title else ""))
 
     peak = 20 * np.log10(np.maximum(rec["peak"], 1e-9))
     print(f"\n## Levels\n\n- Integrated {r128['i']:.1f} LUFS, range {r128['lra']:.1f} LU, true peak {r128['true_peak']:+.1f} dBTP, "
@@ -583,6 +789,7 @@ def main() -> None:
     minutes = [gated(r128["m"][i:i + 600]) for i in range(0, len(r128["m"]), 600)]
     print("- LUFS of each minute of the recording: " + " ".join("-" if v is None else f"{v:.1f}" for v in minutes))
 
+
     print(f"\n## Silence\n\n- Before the first sound {rec['first'] / rate:.1f} s, after the last {(rec['n'] - 1 - rec['last']) / rate:.1f} s")
     for a, b in inner:
         a, b = a / rate, b / rate
@@ -594,7 +801,8 @@ def main() -> None:
                else "no deck was playing: dead air" if segments and not on
                else "NOT in the source file: listen to it" if on and all(p.get("match") for p in on)
                else "UNKNOWN whether the source has it")
-        print(f"- {at(a)}, {b - a:.2f} s: {why}")
+        owed = None if same else silent_beat(plays, a, b)
+        print(f"- {at(a)}, {b - a:.2f} s: {owed if owed and owed.startswith(DESIGNED) else why + (f'. {owed}' if owed else '')}")
         for p in on if not same else ():
             if hands := controls(mix, a, b, p["deck"]):
                 print(f"  - Deck {p['deck']} meanwhile: {', '.join(hands)}")
@@ -635,21 +843,26 @@ def main() -> None:
             print(f"\n- **Deck {deck} played {usual[deck]:+.1f} dB against its files all along.** Controls then: "
                   f"{', '.join(controls(mix, *p['solo'], deck)) or 'UNKNOWN'}")
 
-    print(f"\n## Hand-overs that sank ({DIP_DB:.0f} dB or more under the quieter neighbour for {DIP_MIN_S} s or more)\n")
+    print(f"\n## Βυθίσματα στις αλλαγές ({DIP_DB:.0f} dB ή παραπάνω κάτω από το πιο ήσυχο διπλανό κομμάτι, για {DIP_MIN_S} s ή παραπάνω)\n")
     found = dips(rec, plays, seconds)
     for d in found:
-        a, b = d["a"], d["b"]
-        owned = bool(a["seg"] and a["seg"]["auto"])
-        print(f"- {at(d['s'])}, {d['e'] - d['s']} s, {d['drop']:.0f} dB down, «{a['name']}» → «{b['name']}», "
-              f"{'automatic' if owned else 'by hand'}. The files alone, full up: "
-              + ", ".join(f"{who} " + ("UNKNOWN" if v is None else "ended" if v < -60 else f"{v:+.0f} dB")
-                          for who, v in zip(("outgoing", "incoming"), d["files"])))
-        middle = (d["s"] + d["e"]) / 2
-        for p in (a, b):
-            if why := controls(mix, middle - 1, middle + 1, p["deck"]):
-                print(f"  - Deck {p['deck']} half-way: {', '.join(why)}")
+        a, b, middle = d["a"], d["b"], (d["s"] + d["e"]) / 2
+        hands = {p["deck"]: controls(mix, middle - 1, middle + 1, p["deck"]) for p in (a, b)}
+        sort, why = judge(d, [(x / rate, y / rate) for x, y in inner], turned_down(mix, middle))
+        print(f"- **{sort}** · {at(d['s'])}, {d['e'] - d['s']} s, {d['drop']:.0f} dB κάτω, «{a['name']}» → «{b['name']}». "
+              f"{why[0].upper()}{why[1:]}.")
+        if sort != UNEXPLAINED:
+            continue
+        print("  - Τα αρχεία μόνα τους, σε όλη την ένταση: "
+              + ", ".join(f"{who} " + ("UNKNOWN" if v is None else "είχε τελειώσει" if v < -60 else f"{v:+.0f} dB")
+                          for who, v in zip(("αυτό που φεύγει", "αυτό που μπαίνει"), d["files"])))
+        for deck, what in hands.items():
+            if what:
+                print(f"  - Deck {deck} στη μέση: {', '.join(what)}")
+        if not mix:
+            print("  - Η αιτία είναι UNKNOWN: η «Καταγραφή μίξης» ήταν κλειστή ή το αρχείο της λείπει")
     if not found:
-        print("- None" if plays else "- UNKNOWN: no plays to look between")
+        print("- Κανένα" if plays else "- UNKNOWN: δεν υπάρχουν κομμάτια στο «Ιστορικό» για να συγκριθούν")
 
     if not args.trim:
         return
