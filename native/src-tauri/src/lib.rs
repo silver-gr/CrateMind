@@ -223,8 +223,9 @@ fn mac_alert(question: &str, yes: &str, icon: Option<PathBuf>) -> bool {
     // The low two bits name the button.
     failed == 0 && response & 0x3 == kCFUserNotificationDefaultResponse
 }
-// No reload and no developer tools from the keyboard, in every window that shows the app's page.
-const KEY_SCRIPT: &str = "document.addEventListener('keydown',e=>{if(e.key==='F5'||e.key==='F12'||((e.ctrlKey||e.metaKey)&&((e.key.toLowerCase()==='r')||(e.shiftKey&&['i','j','c'].includes(e.key.toLowerCase()))))){e.preventDefault();e.stopImmediatePropagation()}},true)";
+// No reload and no developer tools from the keyboard, in every window that shows the app's page. By the letter or by the key
+// itself: with the keyboard on Greek the letter is «ρ», and WebView2 still reloads (frontend/tests/shellKeys.test.ts runs this).
+const KEY_SCRIPT: &str = "document.addEventListener('keydown',e=>{const is=c=>e.code==='Key'+c||e.key.toUpperCase()===c;if(e.key==='F5'||e.key==='F12'||((e.ctrlKey||e.metaKey)&&(is('R')||(e.shiftKey&&['I','J','C'].some(is))))){e.preventDefault();e.stopImmediatePropagation()}},true)";
 
 // «Οπτικά» in a window of its own (the owner, 2026-12-11: "to put it on my 2nd screen"): the same backend page, opened on
 // `?visuals-window=1`, where the frontend mounts the visuals alone (frontend main.tsx, visualsWindow/). The page asks through
