@@ -298,8 +298,10 @@ def _backup(session: Session):
     if not catalog_session_matches(session):
         raise RemovalError(409, "Η αφαίρεση γράφει μόνο στη συλλογή που είναι ανοιχτή.")
     try:
+        # Never reuse an unchanged bundle: a reused launch copy stays a launch copy and leaves with the next ones,
+        # while a copy of origin "removal" is kept as a copy before a write (`backup.WRITE_ORIGINS`).
         bundle = create_backup(
-            settings.db_file, settings.backup_path, keep=settings.backup_keep, reuse=True,
+            settings.db_file, settings.backup_path, keep=settings.backup_keep, reuse=False,
             migration_revision=dbmod.STARTUP_MIGRATION_REVISION, origin="removal",
         )
         verify_backup(bundle)

@@ -365,6 +365,44 @@ def test_prune_keep_symlink_and_protected_budget(tmp_path):
     connection.close()
 
 
+def test_copies_before_a_write_are_a_group_of_their_own(tmp_path):
+    from datetime import UTC, datetime, timedelta
+
+    catalog = tmp_path / 'catalog.sqlite'
+    connection = source(catalog)
+    root = tmp_path / 'b'
+
+    def copy(origin):
+        connection.execute('INSERT INTO decisions VALUES (?)', (origin,))
+        connection.commit()
+        return backup.create_backup(catalog, root, keep=None, reuse=False, origin=origin)
+
+    made = {name: copy(origin) for name, origin in (
+        ('launch 1', 'launch'), ('removal 1', 'removal'), ('launch 2', 'launch'), ('vocabulary', 'vocabulary'),
+        ('import', 'metadata_import'), ('launch 3', 'launch'), ('removal 2', 'removal'))}
+    # Two of each kind stay: no copy before a write takes a launch copy's place, and none leaves for one.
+    backup._prune(root, 2, protected=made['removal 2'])
+    assert _bundles(root) == [made[name] for name in ('launch 2', 'import', 'launch 3', 'removal 2')]
+    # The copy just made is one before a write, so it uses up none of the launch copies' room.
+    backup._prune(root, 1, protected=made['removal 2'])
+    assert _bundles(root) == [made['launch 3'], made['removal 2']]
+    # After WRITE_DAYS it is an ordinary copy again, and the newest one is the one that stays.
+    backup._prune(root, 1, now=datetime.now(UTC) + timedelta(days=backup.WRITE_DAYS + 1))
+    assert _bundles(root) == [made['removal 2']]
+    connection.close()
+
+
+def test_a_copy_before_a_write_is_never_a_reused_launch_copy():
+    """A reused bundle keeps its own origin, so these two must always make their own."""
+    import inspect
+
+    from app.services import library_removal
+
+    for function in (backup.backup_before_write, library_removal._backup):
+        assert 'reuse=False' in inspect.getsource(function) and 'reuse=True' not in inspect.getsource(function)
+    assert {'removal', 'file_import', 'metadata_import', 'vocabulary'} == set(backup.WRITE_ORIGINS)
+
+
 def test_prune_oserror_is_reported_not_raised(tmp_path, monkeypatch, capsys):
     catalog = tmp_path / 'catalog.sqlite'
     connection = source(catalog)

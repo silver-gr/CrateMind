@@ -150,7 +150,7 @@ If you have configured a provider, you can enable «Γραπτός απολογ�
 
 ## 8. Backups
 
-- **Automatic:** every day you open the app, it keeps a copy of its collection (ratings, cues, sets, history), and always one before a database upgrade. It keeps the last three; you change that, from 1 to 7, in Settings › «Σύστημα» › «Αντίγραφα ασφαλείας» (Backups) › «Αντίγραφα ασφαλείας που κρατιούνται» (Backups kept). The change takes effect the next time you open the app.
+- **Automatic:** every day you open the app, it keeps a copy of its collection (ratings, cues, sets, history), and always one before a database upgrade. It keeps the last three; you change that, from 1 to 7, in Settings › «Σύστημα» › «Αντίγραφα ασφαλείας» (Backups) › «Αντίγραφα ασφαλείας που κρατιούνται» (Backups kept). The change takes effect the next time you open the app. The copies made before a removal, a file or metadata import and the delete of a vocabulary are kept apart: as many again, for 30 days, without taking the place of the daily ones.
 - **Restore:** Settings › «Σύστημα» › «Αντίγραφα ασφαλείας» lists the copies with their date and number of tracks. «Επαναφορά…» (Restore…) brings the collection back to how it was then. It first keeps a copy of the present one, then the app closes and reopens. It cannot be done while a scan, an analysis or a recording is running.
 - **On another computer:** «Μεταφορά πλήρους συλλογής» (Transfer full collection; Settings › «Συλλογή», under «Ειδικά εργαλεία» (Special tools)) makes a file that opens in another CrateMind installation. The audio files are moved separately.
 - Local backups include mix logs. Restore can bring back missing logs, including deleted ones, and keeps current versions. Collection transfers and metadata exports exclude logs.

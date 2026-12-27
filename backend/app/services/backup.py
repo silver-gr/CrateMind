@@ -280,24 +280,49 @@ def pinned_bundle(root: Path) -> str | None:
     return names[0] if names else None
 
 
-def _prune(root: Path, keep: int, protected: Path | None = None) -> None:
+# The copies taken before a write that replaces or deletes the user's work. They are a group of their own: the newest
+# `keep` of them, each for WRITE_DAYS, neither count among the launch copies nor are deleted with them, so a removal's
+# copy outlives the next days' launches and no such copy pushes a launch copy out. A younger one beyond `keep` is
+# deleted (kept, it would take a launch copy's place); an older one is an ordinary copy again.
+WRITE_ORIGINS = frozenset({"removal", "file_import", "metadata_import", "vocabulary"})
+WRITE_DAYS = 30
+
+
+def _before_a_write(manifest: dict, now: datetime) -> bool:
+    """Whether the bundle is a copy taken before such a write and still young. A date that cannot be read counts as
+    young: the group is bounded by `keep` anyway."""
+    if manifest.get("origin") not in WRITE_ORIGINS:
+        return False
+    try:
+        made = datetime.fromisoformat(manifest["created_at"])
+        return (now - made).total_seconds() <= WRITE_DAYS * 86400
+    except (KeyError, TypeError, ValueError):
+        return True
+
+
+def _prune(root: Path, keep: int, protected: Path | None = None, *, now: datetime | None = None) -> None:
     """Keep the newest `keep` complete local bundles (shallow check). `protected`
     is never deleted and counts within the `keep` budget; a pinned or held bundle is never
-    deleted and stays outside it. Caller holds the root lock."""
+    deleted and stays outside it, and so do the newest `keep` copies taken before a write
+    (`WRITE_ORIGINS`). Caller holds the root lock."""
     protected = Path(protected).resolve() if protected is not None else None
     pinned = set(pinned_bundles(root))
-    complete = []
+    complete, writes = [], []
     # Never displace the last good companion during retention.
     if protected and verify_backup(protected, deep=False).get("mix_incomplete"):
         return
+    now = now or datetime.now(UTC)
     for bundle in sorted(root.glob("cratemind-*")):
         if not bundle.is_dir() or bundle.is_symlink() or bundle.name in pinned:
             continue
         try:
-            verify_backup(bundle, deep=False)
+            manifest = verify_backup(bundle, deep=False)
         except (OSError, ValueError, sqlite3.Error):
             continue
-        complete.append(bundle)
+        (writes if _before_a_write(manifest, now) else complete).append(bundle)
+    for bundle in writes[:max(0, len(writes) - max(1, keep))]:
+        if bundle.resolve() != protected:
+            shutil.rmtree(bundle)
     others = [bundle for bundle in complete if bundle.resolve() != protected]
     slots = max(0, max(1, keep) - (len(complete) - len(others)))
     for bundle in others[:max(0, len(others) - slots)]:
@@ -569,7 +594,9 @@ def backup_before_write(session: Session, origin: str) -> Path:
         raise BackupRefused("Η αλλαγή γράφεται μόνο στη συλλογή που είναι ανοιχτή. Δεν άλλαξε τίποτα.")
     session.rollback()
     try:
-        bundle = create_backup(settings.db_file, settings.backup_path, keep=settings.backup_keep, reuse=True,
+        # Never reuse an unchanged bundle: a reused one keeps its own origin, and only a copy that carries this one is
+        # kept as a copy before a write (`WRITE_ORIGINS`).
+        bundle = create_backup(settings.db_file, settings.backup_path, keep=settings.backup_keep, reuse=False,
                                migration_revision=dbmod.STARTUP_MIGRATION_REVISION, origin=origin)
         verify_backup(bundle)
     except (OSError, ValueError, sqlite3.Error) as error:
