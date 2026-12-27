@@ -444,7 +444,7 @@ def moments(measured: dict, spans: list[Span], moves: list[dict], lossy: bool = 
     for s, e, peak in measured.get("clips", [])[:MOMENTS_MAX]:
         out.append({"kind": "codec_peak" if lossy else "clip", "start": s, "end": e, "value": peak,
                     "tracks": around(s)})
-    for s, e, *held in measured.get("pinned", []):  # a measurement kept before 1.3.1 has no time at the ceiling
+    for s, e, *held in measured.get("pinned", []):  # a measurement kept before 1.4.0 has no time at the ceiling
         out.append({"kind": "pinned", "start": s, "end": e, "value": round(e - s, 1), "tracks": around(s),
                     "at_ceiling": held[0] if held else None})
     for s, e, zero in measured.get("silences", []):

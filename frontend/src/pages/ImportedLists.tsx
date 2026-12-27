@@ -227,7 +227,7 @@ function Landing({ onList, onShowLists }: { onList(id: string, when?: string | n
   const { data, state, reload } = useImportedLists(true);
   return (
     <>
-      <ViewHead className="[&_h1]:flex-1" title="Λίστες και Likes" subtitle="Όσα έφερες από SoundCloud, Spotify και YouTube. Διάλεξε μήνα εδώ, ή λίστα από την καρτέλα «Λίστες» αριστερά."
+      <ViewHead className="[&_h1]:flex-1" title="Λίστες και Likes" subtitle="Όσα έφερες από SoundCloud και Spotify. Διάλεξε μήνα εδώ, ή λίστα από την καρτέλα «Λίστες» αριστερά."
         actions={onShowLists && <ShowLists onClick={onShowLists} />} />
       <div className="cm-no-scrollbar min-h-0 flex-1 space-y-6 overflow-y-auto px-6 pb-6">
         {data === null ? state === "failed" ? <ReadFailure message="Οι λίστες δεν φορτώθηκαν." onRetry={() => void reload()} /> : <LoadingLine label="Φόρτωση λιστών…" />
