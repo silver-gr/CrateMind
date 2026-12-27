@@ -8,6 +8,8 @@ import { COUNT_NUMBER } from "./ui/CountText";
 
 const fmt = (value: number) => value.toLocaleString("el-GR");
 const NUMBER = "text-right font-mono tabular-nums whitespace-nowrap";
+/** How many folders without their files get a line of their own, as in the job's message (`worker._away_note`). */
+const AWAY_SHOWN = 3;
 
 /** After: what each part did, and what waits now (`waiting`, null until it is read). */
 export function AnalysisOutcome({ result, waiting }: { result: AnalysisResult | ScanResult; waiting: readonly PartWaiting[] | null }) {
@@ -15,7 +17,9 @@ export function AnalysisOutcome({ result, waiting }: { result: AnalysisResult | 
   const failed = rows.some(row => row.failed > 0);
   const left = rows.some(row => (row.waiting ?? 0) > 0);
   const head = "px-3 py-2 text-right font-medium";
-  const away = Object.entries(result.unreachable);
+  // The three folders with the most tracks, then the rest in one line: a run after files were moved can name dozens.
+  const away = Object.entries(result.unreachable).sort((a, b) => b[1] - a[1]);
+  const more = away.slice(AWAY_SHOWN), moreTracks = more.reduce((sum, [, tracks]) => sum + tracks, 0);
   return (
     <div className="grid gap-3">
       <div className="overflow-clip rounded-lg border border-cm-border">
@@ -46,12 +50,13 @@ export function AnalysisOutcome({ result, waiting }: { result: AnalysisResult | 
         </table>
       </div>
       {failed && <p className="text-xs text-cm-muted">Όσα απέτυχαν δεν διαβάστηκαν ως το τέλος: το αρχείο λείπει, είναι χαλασμένο ή ο δίσκος αποσυνδέθηκε.</p>}
-      {away.map(([folder, tracks]) => (
+      {away.slice(0, AWAY_SHOWN).map(([folder, tracks]) => (
         <p key={folder} className="flex items-start gap-2 text-xs text-cm-amber">
           <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-          <span className="min-w-0 break-words">Ο φάκελος {folder} δεν ήταν συνδεδεμένος: {tracks === 1 ? "1 κομμάτι έμεινε όπως ήταν" : `${fmt(tracks)} κομμάτια έμειναν όπως ήταν`}.</span>
+          <span className="min-w-0 break-words">Στον φάκελο {folder} δεν βρέθηκαν αρχεία: {tracks === 1 ? "1 κομμάτι έμεινε όπως ήταν" : `${fmt(tracks)} κομμάτια έμειναν όπως ήταν`}.</span>
         </p>
       ))}
+      {more.length > 0 && <p className="text-xs text-cm-amber">{more.length === 1 ? "Και σε 1 ακόμη φάκελο" : `Και σε ${fmt(more.length)} ακόμη φακέλους`} δεν βρέθηκαν αρχεία: {moreTracks === 1 ? "1 κομμάτι έμεινε όπως ήταν" : `${fmt(moreTracks)} κομμάτια έμειναν όπως ήταν`}.</p>}
       {result.unresolved > 0 && <p className="text-xs text-cm-amber">{result.unresolved === 1 ? "1 κομμάτι δεν βρέθηκε στη διαδρομή του και έμεινε όπως ήταν." : `${fmt(result.unresolved)} κομμάτια δεν βρέθηκαν στη διαδρομή τους και έμειναν όπως ήταν.`}</p>}
     </div>
   );
