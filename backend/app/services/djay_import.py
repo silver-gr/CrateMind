@@ -326,8 +326,10 @@ def _beat_list(analysis: Analysis, factor: float | None, first_downbeat: float |
 
 def fit_grid(analysis: Analysis, manual_bpm: float | None, first_downbeat: float | None,
              other_edits: bool) -> GridFit:
-    """Fit at the native tempo first; apply x2/x1/2 afterwards. `manual_bpm` is the tempo djay has now
-    (`DjayItem.tempo`): any other factor means the file's beats no longer fit it (`edited`, no positions)."""
+    """Fit at the native tempo first; apply x2/x1/2 afterwards. `manual_bpm` is the tempo the positions are moved to
+    (`DjayItem.tempo`, or None for the file's own): any other factor means the file's beats do not fit it (`edited`,
+    no positions). `_song_row` keeps that answer for a tempo set by hand and takes the file's own grid for one djay
+    measured itself."""
     beats = analysis.beats
     if other_edits:
         return GridFit(False, None, None, analysis.first_down, None, None, edited=True)
@@ -551,8 +553,8 @@ def _delete_row(session: Session, track_id: int) -> bool:
 
 
 def _without_grid(item: DjayItem) -> dict | None:
-    """The row of a song whose beat positions cannot be read, or no longer fit the tempo djay has for it: its key
-    and tempo alone. No deck uses it as a grid (served_grid.choose). None when djay has neither."""
+    """The row of a song whose beat positions cannot be read: its key and tempo alone. No deck uses it as a grid
+    (served_grid.choose). None when djay has neither."""
     if item.key_index is None and item.tempo is None:
         return None
     return {**dict.fromkeys(_CONTENT_FIELDS), "source_uuid": item.uuid, "bpm": item.tempo, "straight": False,
@@ -618,8 +620,10 @@ def _song_row(item: DjayItem, files: dict[str, Path], kept: TrackBeatgrid | None
     except UnsupportedAnalysis as error:
         return _without_grid(item), "unknown_version", error.reason
     fit = fit_grid(analysis, item.tempo, item.first_downbeat, item.other_edits)
-    if fit.edited and not (item.manual_bpm or item.other_edits):  # djay itself has measured another tempo since
-        return _without_grid(item), "key_only", "tempo"
+    if fit.edited and not (item.manual_bpm or item.other_edits):
+        # djay itself has measured another tempo since, one the file's beats cannot be moved to. The file's own grid
+        # stays as it is: such a track is mostly a mix or a promo with several tempos, which its beat list follows.
+        fit = fit_grid(analysis, None, item.first_downbeat, False)
     content = {
         "source_uuid": item.uuid, "bpm": fit.bpm, "straight": fit.straight, "anchor_s": fit.anchor_s,
         "first_downbeat_index": fit.first_downbeat_index,

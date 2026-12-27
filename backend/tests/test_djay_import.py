@@ -635,16 +635,26 @@ def _import(db, tmp_path, items, plists):
     return report, {row.source_uuid: row for row in db.exec(select(TrackBeatgrid)).all()}
 
 
-def test_the_tempo_djay_has_now_corrects_or_drops_the_older_grid(db, tmp_path):
+def test_the_tempo_djay_has_now_corrects_the_older_grid_and_never_drops_it(db, tmp_path):
     old = make_plist(straight_beats(75.0, 0.3), 0, straight_bpm=75.0)
-    report, rows = _import(db, tmp_path, {"same": {"bpm": 75.0}, "double": {"bpm": 150.0}, "other": {"bpm": 100.0}},
-                           {name: old for name in ("same", "double", "other")})
+    lists = make_plist(straight_beats(150.0, 0.3), 0, straight=False, bpm=150.0)
+    report, rows = _import(db, tmp_path, {"same": {"bpm": 75.0}, "double": {"bpm": 150.0}, "other": {"bpm": 100.0},
+                                          "half list": {"bpm": 75.0}, "by hand": {"bpm": 75.0, "manual": 100.0}},
+                           {**{name: old for name in ("same", "double", "other", "by hand")}, "half list": lists})
     assert [(rows[n].bpm, rows[n].straight) for n in ("same", "double")] == [(75.0, True), (150.0, True)]
     assert rows["double"].anchor_s == pytest.approx(0.3, abs=0.002)
-    other = rows["other"]  # the old beats do not fit the new tempo: its key and tempo alone
-    assert (other.bpm, other.anchor_s, other.beats, other.edited, other.key_index) == (100.0, None, None, False, 3)
-    assert report["key_only"] == 1 and report["edited"] == 0
-    assert report["samples"]["key_only"] == [{"uuid": "other", "file_name": "other.mp3", "reason": "tempo"}]
+    # djay measured another tempo since: the file's own grid stays, as a mix with several tempos needs it.
+    other = rows["other"]
+    assert (other.bpm, other.straight, other.edited, other.key_index) == (75.0, True, False, 3)
+    assert other.anchor_s == pytest.approx(rows["same"].anchor_s, abs=1e-9)
+    # A beat list cannot be halved (it could start on either beat), so it stays whole too.
+    halved = rows["half list"]
+    assert (halved.bpm, halved.straight, halved.edited) == (150.0, False, False)
+    assert halved.anchor_s == pytest.approx(0.3, abs=0.002) and len(halved.beats) == 200 * 4
+    # A tempo he set by hand in djay that the beats cannot follow still gives no positions.
+    by_hand = rows["by hand"]
+    assert (by_hand.anchor_s, by_hand.beats, by_hand.edited) == (None, None, True)
+    assert report["key_only"] == 0 and report["edited"] == 1
 
 
 def test_a_library_of_djay_6_alone_brings_keys_and_tempos_without_the_folder_of_djay_5(db, tmp_path):
