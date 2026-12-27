@@ -17,6 +17,7 @@ import { setOne } from "../src/lib/onePrefs";
 import { getPref, resetPrefs, setPref } from "../src/lib/prefs";
 import * as removed from "../src/lib/removedTracks";
 import { SET_CHANGED } from "../src/lib/setChanges";
+import * as platform from "../src/lib/settingsWindow";
 import type { DJSet, SetSummary, Track } from "../src/lib/types";
 import * as addition from "../src/lib/useSetTrackAddition";
 import { LIST, registerPane, useCurrentRow, type PaneKeys } from "../src/one/keys";
@@ -81,6 +82,7 @@ beforeEach(() => {
   spyOn(drawer, "default").mockImplementation((({ id, children }: { id: string; children: unknown }) => <section id={`library-pane-${id}-drawer`} data-set-pane-drawer={id} tabIndex={-1}>{children as never}</section>) as never);
   spyOn(crates, "default").mockImplementation((() => <p>crates</p>) as never);
   spyOn(panel, "default").mockImplementation((() => <p>ανάλυση</p>) as never);
+  spyOn(platform, "isMacPlatform").mockReturnValue(true);   // the keys here are the Mac's (⌘\); CI runs this file on Linux
   spyOn(trackMenu, "useTrackMenu").mockReturnValue({ menu: {}, trackRows: {}, dialogs: null } as never);
   spyOn(addition, "useSetTrackAddition").mockImplementation(() => ({
     addToSet: async (set: number, id: number) => { if (adding) await new Promise<void>(done => { adding = done; }); added.push([set, [id]]); return true; },

@@ -8,6 +8,7 @@ import { resetBrowseForTests } from "../src/lib/browseTarget";
 import { CLOSED_AT_FIRST, normalizeOne } from "../src/lib/onePrefs";
 import { PlayerProvider } from "../src/lib/player";
 import { getPref, resetPrefs } from "../src/lib/prefs";
+import * as platform from "../src/lib/settingsWindow";
 import type { Track } from "../src/lib/types";
 import { readListAddress } from "../src/one/address";
 import { closePop, isPopOpen, type PopSpec } from "../src/one/blocks/pop";
@@ -58,7 +59,10 @@ beforeEach(() => {
     typed: text => { typed.push(text); }, waiting: () => (arrives === null ? null : new Promise(done => { arrives = done; })), ref: null, fit: { scores: new Map(), ready: false },
   };
   pane = registerPane("one-list", { step() {}, current: () => null, element: () => at.get("#rows") as unknown as HTMLElement });
-  spies = [spyOn(api, "artistNames").mockResolvedValue([{ name: "Kova", track_count: 12 }, { name: "Kovara", track_count: 3 }] as never)];
+  spies = [
+    spyOn(api, "artistNames").mockResolvedValue([{ name: "Kova", track_count: 12 }, { name: "Kovara", track_count: 3 }] as never),
+    spyOn(platform, "isMacPlatform").mockReturnValue(true),   // the head's words are the Mac's (⌘K); CI runs this file on Linux
+  ];
 });
 afterEach(async () => { await at.unmount(); pane(); await act(async () => closePop()); spies.forEach(one => one.mockRestore()); resetPrefs(); resetStepsForTests(); resetBrowseForTests(); });
 
