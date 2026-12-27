@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<a href="https://github.com/silver-gr/CrateMind/releases/latest"><img src="docs/images/release-1.3-genesis-aria.webp" alt="CrateMind 1.3 «Genesis Aria»: το πανό της έκδοσης, με το εικονίδιο του CrateMind" width="860"></a>
+<a href="https://github.com/silver-gr/CrateMind/releases/latest"><img src="docs/images/release-1.4-lovely-dreams.jpg" alt="CrateMind 1.4 «Lovely Dreams»: το πανό της έκδοσης, με το εικονίδιο του CrateMind" width="860"></a>
 
 # CrateMind
 
