@@ -142,3 +142,6 @@ reconciliation/**/*.png
 /install.log
 /runs/
 /media-assets/YT-BGs-Logos/
+
+# The owner's own music files, kept here for listening checks. Never versioned.
+/QA/
