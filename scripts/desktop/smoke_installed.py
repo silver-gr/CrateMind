@@ -33,6 +33,10 @@ CLIP_SECONDS = 270
 CLIP_EXPRESSION = ("0.15*(sin(2*PI*261.63*t)+sin(2*PI*329.63*t)+sin(2*PI*392*t))"
                    "+0.5*(2*random(0)-1)*exp(-mod(t,60/140)/0.005)")
 JOB_TIMEOUT_SECONDS = 300
+# What the shell answers on every Windows PC when «Ρυθμίσεις» › «Ήχος» opens (lib.rs), and a data folder as a Greek user has it.
+# «ρ» is the bytes CF 81, and 81 is no letter in code page 1252, 1253 or 1250.
+GREEK_REFUSAL = "Το plugin master υπάρχει μόνο στο macOS."
+GREEK_FOLDER = "Γιώργος Björk"
 
 
 def backend_environment(source: dict) -> dict:
@@ -56,14 +60,14 @@ class Backend:
         self.init = {"protocol_version":1,"launch_id":uuid.uuid4().hex,"session_secret":uuid.uuid4().hex+uuid.uuid4().hex,"paths":{"app_data":str(data),"resources":str(resources)},"tools":{name:str(path) for name,path in tools.items()},"runtime_profile":"desktop-core"}
         self.diagnostics = diagnostics
         self.events: queue.Queue = queue.Queue()
-        self.process = subprocess.Popen([str(executable)], cwd=cwd, env=environment, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=os.name != "nt")
+        self.process = subprocess.Popen([str(executable)], cwd=cwd, env=environment, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=os.name != "nt")
         threading.Thread(target=self._stdout,daemon=True).start()
         threading.Thread(target=self._stderr,daemon=True).start()
 
     def start(self) -> None:
         self.send(self.init)
         bound=self.events.get(timeout=90)
-        if bound.get("type")!="BOUND" or bound.get("launch_id")!=self.init["launch_id"]: raise RuntimeError("Invalid BOUND record")
+        if bound.get("type")!="BOUND" or bound.get("launch_id")!=self.init["launch_id"]: raise RuntimeError(f"Invalid BOUND record: {bound}")
         self.port=bound["port"]
         self.cookie={"Cookie":f"cratemind_{self.init['launch_id']}={self.init['session_secret']}"}
         deadline=time.monotonic()+90
@@ -76,17 +80,19 @@ class Backend:
             time.sleep(.1)
 
     def _stdout(self):
-        for line in self.process.stdout:
-            try: self.events.put(json.loads(line))
+        for line in self.process.stdout:  # bytes, read strictly as UTF-8 like the shell's parse_event
+            try: self.events.put(json.loads(line.decode("utf-8")))
             except ValueError: self.events.put({"invalid":line[:300]})
 
     def _stderr(self):
-        for line in self.process.stderr:
+        for raw in self.process.stderr:
+            line=raw.decode("utf-8","replace")
             self.diagnostics.append(line.replace(self.init["session_secret"],"[redacted]"))
             if len(self.diagnostics)>60: del self.diagnostics[0]
 
     def send(self, record: dict) -> None:
-        self.process.stdin.write(json.dumps(record)+"\n");self.process.stdin.flush()
+        # Raw UTF-8, as serde_json writes it: escaped ASCII would hide what the backend does with a Greek letter.
+        self.process.stdin.write(json.dumps(record,ensure_ascii=False).encode("utf-8")+b"\n");self.process.stdin.flush()
 
     def wait_event(self, matches, timeout: float) -> dict:
         deadline=time.monotonic()+timeout
@@ -144,6 +150,46 @@ class Backend:
         else:
             subprocess.run(["taskkill","/T","/F","/PID",str(self.process.pid)],capture_output=True)
         if self.process.poll() is None:self.process.wait(timeout=5)
+
+
+def ansi_code_page() -> int | None:
+    """The code page in which this PC opens a pipe that was given no encoding; None off Windows."""
+    if os.name != "nt": return None
+    import ctypes
+    return ctypes.windll.kernel32.GetACP()
+
+
+def non_ascii_result(code_page: int | None) -> str:
+    """The round trip proves something only where the system's own encoding is not UTF-8; elsewhere it cannot fail."""
+    if code_page is None: return "UNKNOWN: not Windows, where a pipe is UTF-8 anyway"
+    if code_page == 65001: return "UNKNOWN: this PC's own code page is UTF-8"
+    return f"passed on code page {code_page}"
+
+
+def non_ascii_round_trip(backend: Backend, data: Path) -> None:
+    """Greek both ways through the pipes of a backend that has started on a Greek data folder (its first line)."""
+    def ask(action: str, arguments: dict, answer: dict) -> tuple[dict, int, dict]:
+        """The page asks; returns what reached the shell, and the status and body the page got for the shell's answer."""
+        replies: queue.Queue = queue.Queue()
+        headers = {**backend.cookie, "Origin": f"http://127.0.0.1:{backend.port}", "Content-Type": "application/json"}
+        def page():
+            try: replies.put(backend.request("/api/desktop/native-actions", headers, "POST", json.dumps({"action": action, "arguments": arguments}), 30))
+            except (OSError, http.client.HTTPException) as exc: replies.put((0, {}, json.dumps({"detail": repr(exc)}).encode()))
+        threading.Thread(target=page, daemon=True).start()
+        event = backend.wait_event(lambda e: e.get("type") == "NATIVE_REQUEST" and e.get("action") == action, 15)
+        backend.send({"type": "NATIVE_RESULT", "protocol_version": 1, "id": event["id"], "canceled": False, **answer})
+        status, _, body = replies.get(timeout=35)
+        return event, status, json.loads(body)
+    # Backend to shell: «Εμφάνιση στον φάκελο» on a path with Greek letters.
+    event, status, reply = ask("reveal_path", {"logs": True}, {"value": None})
+    if status != 200 or not Path(event["arguments"]["path"]).is_relative_to(data):
+        raise RuntimeError(f"A Greek path did not reach the shell whole: {event['arguments']} {status} {reply}")
+    # Shell to backend: a Greek refusal. Read wrongly, it counts as «the parent has gone» and the backend closes.
+    _, status, reply = ask("master_host_scan", {}, {"error": GREEK_REFUSAL})
+    if status != 503 or reply.get("detail") != GREEK_REFUSAL:
+        raise RuntimeError(f"A Greek answer of the shell did not reach the page whole: {status} {reply}")
+    if backend.request("/api/desktop/health", {"X-CrateMind-Desktop-Secret": backend.init["session_secret"]})[0] != 200:
+        raise RuntimeError("The backend closed after a Greek answer of the shell")
 
 
 def process_tree_gone(backend: Backend) -> bool:
@@ -231,7 +277,7 @@ def main() -> int:
         (data / ".cratemind-qa-fixture").write_text("fixture only\n")
         diagnostics: list[str] = []
         backends: list[Backend] = []
-        def launch() -> Backend:
+        def launch(data: Path = data) -> Backend:
             backend = Backend(executable, data, resources, tools, environment, temporary, diagnostics)
             backends.append(backend)
             backend.start()
@@ -282,7 +328,16 @@ def main() -> int:
             backend=launch()
             start=time.monotonic();backend.process.stdin.close();backend.process.wait(timeout=8)
             if backend.process.returncode!=0:raise RuntimeError(f"Backend exit failed: {backend.process.returncode}")
-            print(json.dumps({"ok":True,"tools":versions,"authenticated_http":"passed","unauthenticated_api":403,"packaged_frontend":"passed","capabilities":{"analysis":True,"provider_workflows":False},"restart_for_config":"passed","scan_analysis":scan,"manual_analysis":manual,"shutdown_during_analysis":interrupted,"stdin_eof_exit_seconds":round(time.monotonic()-start,3),"fixture_only":True,"native_webview":"not exercised"},indent=2))
+            eof_exit=round(time.monotonic()-start,3)
+            # Greek in the data folder, in a request and in an answer: English alone looks the same in every code page.
+            greek=root/GREEK_FOLDER
+            greek.mkdir();(greek/".cratemind-qa-fixture").write_text("fixture only\n")
+            backend=launch(greek)
+            non_ascii_round_trip(backend,greek)
+            backend.shutdown()
+            backend.wait_event(lambda e:e.get("type")=="SHUTDOWN_COMPLETE",15)
+            backend.process.wait(timeout=10)
+            print(json.dumps({"ok":True,"tools":versions,"authenticated_http":"passed","unauthenticated_api":403,"packaged_frontend":"passed","capabilities":{"analysis":True,"provider_workflows":False},"restart_for_config":"passed","scan_analysis":scan,"manual_analysis":manual,"shutdown_during_analysis":interrupted,"stdin_eof_exit_seconds":eof_exit,"non_ascii_protocol":non_ascii_result(ansi_code_page()),"fixture_only":True,"native_webview":"not exercised"},indent=2))
         except Exception as exc:
             dump_failure_diagnostics(backends, data)  # before the tree is killed
             raise RuntimeError(str(exc)+"\n"+"".join(diagnostics)) from exc

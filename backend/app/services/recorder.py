@@ -354,7 +354,7 @@ def _hybrid(ffmpeg: str) -> bool:
     if ffmpeg in _hybrid_known:
         return _hybrid_known[ffmpeg]
     try:
-        out = subprocess.run([ffmpeg, "-hide_banner", "-h", "muxer=mp4"], capture_output=True, text=True,
+        out = subprocess.run([ffmpeg, "-hide_banner", "-h", "muxer=mp4"], capture_output=True, encoding="utf-8", errors="replace",
                              timeout=PROBE_TIMEOUT_S, stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW).stdout
     except (OSError, subprocess.SubprocessError, ValueError):
         return False
@@ -366,7 +366,7 @@ def _hybrid(ffmpeg: str) -> bool:
 def _aac_encoder(ffmpeg: str) -> str:
     """AudioToolbox's AAC on macOS when this ffmpeg has it, else ffmpeg's own (every ffmpeg has it)."""
     try:
-        listed = subprocess.run([ffmpeg, "-hide_banner", "-encoders"], capture_output=True, text=True,
+        listed = subprocess.run([ffmpeg, "-hide_banner", "-encoders"], capture_output=True, encoding="utf-8", errors="replace",
                                 timeout=PROBE_TIMEOUT_S, stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW).stdout
     except (OSError, subprocess.SubprocessError, ValueError):
         return "aac"
@@ -378,7 +378,7 @@ def _probe_seconds(ffprobe: str | None, path: Path) -> float | None:
         return None
     try:
         out = subprocess.run([ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
-                             capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL,
+                             capture_output=True, encoding="utf-8", errors="replace", timeout=60, stdin=subprocess.DEVNULL,
                              creationflags=_NO_WINDOW).stdout.strip()
         return float(out)
     except (OSError, subprocess.SubprocessError, ValueError):

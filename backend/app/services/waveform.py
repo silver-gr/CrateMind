@@ -100,7 +100,7 @@ def get_or_compute_waveform(track_id: int, absolute_path: str) -> dict:
             cache = _cache_dir() / f'{track_id}-v{VERSION}.json'
             if cache.is_file():
                 try:
-                    data = json.loads(cache.read_text())
+                    data = json.loads(cache.read_text(encoding='utf-8'))
                     p, r = data.get('peaks', []), data.get('rms', [])
                     if (data.get('source') == signature and data.get('version') == VERSION
                             and 0 < len(p) == len(r) <= MAX_POINTS
@@ -117,7 +117,7 @@ def get_or_compute_waveform(track_id: int, absolute_path: str) -> dict:
                 return empty
             temp = None
             try:
-                with tempfile.NamedTemporaryFile(mode='w', dir=cache.parent, delete=False) as f:
+                with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=cache.parent, delete=False) as f:
                     temp = f.name
                     json.dump({**result, 'source': signature}, f, separators=(',', ':'))
                 os.replace(temp, cache)

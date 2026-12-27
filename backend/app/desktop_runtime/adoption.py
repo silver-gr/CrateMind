@@ -207,7 +207,7 @@ def adopt_deno_source(source: Path | str, new_dataset: Path | str, *,
         exchange.recover_exchange_intent(root)
         receipt = root / "deno-adoption.json"
         if receipt.exists():
-            record = json.loads(receipt.read_text())
+            record = json.loads(receipt.read_text(encoding="utf-8"))
             if record.get("source") != str(source) or record.get("source_signatures") != signatures:
                 raise FileExistsError("Ο φάκελος περιέχει άλλη μεταφορά Deno.")
             generation = record["generation"]

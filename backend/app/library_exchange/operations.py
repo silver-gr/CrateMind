@@ -333,7 +333,7 @@ def export_exchange(
     for config in (root / "desktop-config.json", root / "web-path-mappings.json"):
         if config.is_file():
             from ..services.library_paths import parse_mappings
-            for mapping in parse_mappings(json.loads(config.read_text())):
+            for mapping in parse_mappings(json.loads(config.read_text(encoding="utf-8"))):
                 if mapping.local_prefix and destination.is_relative_to(Path(mapping.local_prefix).resolve()):
                     raise ValueError("Το export πρέπει να βρίσκεται εκτός της μουσικής συλλογής.")
     if destination.suffix != ".cmexchange":
@@ -377,12 +377,12 @@ def recover_exchange_intent(dataset_root: Path | str) -> RecoveryReport:
     root = Path(dataset_root).resolve()
     enrollment = root / "enrollment-intent.json"
     if enrollment.exists():
-        _finish_enrollment(root, json.loads(enrollment.read_text()))
+        _finish_enrollment(root, json.loads(enrollment.read_text(encoding="utf-8")))
         return RecoveryReport(True, "enrollment_committed")
     path = root / "exchange-intent.json"
     if not path.exists():
         return RecoveryReport(False, "none")
-    intent = json.loads(path.read_text())
+    intent = json.loads(path.read_text(encoding="utf-8"))
     if intent.get("version") != 1:
         raise ValueError("Μη έγκυρη εκκρεμής ανταλλαγή.")
     if intent["kind"] == "export":
@@ -406,7 +406,7 @@ def recover_exchange_intent(dataset_root: Path | str) -> RecoveryReport:
         _sync_directory(root)
         return RecoveryReport(True, "export_committed" if published else "export_abandoned")
     if intent["kind"] == "import":
-        pointer = json.loads((root / "active.json").read_text()) if (root / "active.json").exists() else None
+        pointer = json.loads((root / "active.json").read_text(encoding="utf-8")) if (root / "active.json").exists() else None
         if pointer and pointer.get("generation") == intent["new_generation"]:
             resolve_active_dataset(root)
             action = "import_committed"
@@ -548,7 +548,7 @@ def load_import_preview(dataset_root: Path | str, preview_id: str) -> ImportPrev
         raise ValueError("Μη έγκυρη προεπισκόπηση ανταλλαγής.")
     root = Path(dataset_root).resolve()
     staging = root / "exchange/previews" / preview_id
-    value = json.loads((staging / "preview.json").read_text())
+    value = json.loads((staging / "preview.json").read_text(encoding="utf-8"))
     if value["dataset_root"] != str(root) or value["archive_path"] != str(staging / "incoming.cmexchange"):
         raise ValueError("Η προεπισκόπηση δεν ανήκει στην ενεργή συλλογή.")
     if time.time() > value["expires_at"]:
@@ -672,7 +672,7 @@ def enroll(
         recover_exchange_intent(root)
         if (root / "active.json").exists():
             markers_match = all(retired_source_marker(path).is_file() and
-                                json.loads(retired_source_marker(path).read_text()).get("dataset_root") == str(root)
+                                json.loads(retired_source_marker(path).read_text(encoding="utf-8")).get("dataset_root") == str(root)
                                 for path in originals.values())
             if markers_match:
                 dataset = resolve_active_dataset(root)

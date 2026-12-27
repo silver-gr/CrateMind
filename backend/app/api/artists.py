@@ -198,7 +198,7 @@ def compare_artists(session: Session = Depends(get_session)):
             raise HTTPException(error.status, error.detail) from error
         folder.mkdir(exist_ok=True)
         snapshot = folder / f"profiles-{stamp}.json"
-        snapshot.write_text(json.dumps([_artist_payload(p) for p in profiles], ensure_ascii=False, indent=2))
+        snapshot.write_text(json.dumps([_artist_payload(p) for p in profiles], ensure_ascii=False, indent=2), encoding="utf-8")
         for profile in profiles:
             review = session.get(ArtistReview, profile.id)
             if review is not None:

@@ -1,6 +1,7 @@
 """Pure helpers of the desktop packaging scripts for bundled local analysis."""
 from __future__ import annotations
 
+import os
 import sys
 import tomllib
 from pathlib import Path
@@ -68,6 +69,36 @@ def test_smoke_backend_environment_drops_overrides(scripts):
     source = {"HOME": "/fixture", "PATH": "/bin", "NUMBA_CACHE_DIR": "/x", "librosa_cache_dir": "/y",
               "CRATEMIND_DB_PATH": "/z", "PYTHONPATH": "/w", "DYLD_LIBRARY_PATH": "/v"}
     assert smoke_installed.backend_environment(source) == {"HOME": "/fixture", "PATH": ""}
+
+
+@pytest.mark.parametrize("code_page", ["cp1253", "cp1252"])
+def test_greek_crosses_the_pipes_whatever_the_code_page_of_the_pc(scripts, tmp_path, code_page):
+    """The Windows proof's own Greek round trip, on the real backend with its pipes opened as Windows opens them.
+
+    PYTHONIOENCODING stands in for the PC's code page; surrogateescape is Python's error handler there."""
+    _, smoke_installed = scripts
+    resources, data = tmp_path / "resources", tmp_path / smoke_installed.GREEK_FOLDER
+    (resources / "frontend").mkdir(parents=True)
+    (resources / "frontend/index.html").write_text("<html></html>", encoding="utf-8")
+    data.mkdir()
+    launcher = tmp_path / "cratemind-backend"
+    launcher.write_text(f'#!/bin/sh\ncd "{ROOT / "backend"}" && PYTHONIOENCODING={code_page}:surrogateescape '
+                        f'exec "{sys.executable}" -m app.desktop_runtime.bootstrap\n', encoding="utf-8")
+    launcher.chmod(0o755)
+    backend = smoke_installed.Backend(launcher, data, resources, dict.fromkeys(("ffmpeg", "ffprobe", "fpcalc"), sys.executable),
+                                      smoke_installed.backend_environment(os.environ), str(tmp_path), [])
+    try:
+        backend.start()
+        smoke_installed.non_ascii_round_trip(backend, data)
+    finally:
+        if backend.process.poll() is None:
+            backend.kill_tree()
+
+
+@pytest.mark.parametrize("code_page, result", [(1253, "passed"), (1252, "passed"), (65001, "UNKNOWN"), (None, "UNKNOWN")])
+def test_the_greek_round_trip_is_a_pass_only_where_it_could_have_failed(scripts, code_page, result):
+    _, smoke_installed = scripts
+    assert smoke_installed.non_ascii_result(code_page).startswith(result)
 
 
 def test_desktop_group_bundles_local_dsp_without_essentia():

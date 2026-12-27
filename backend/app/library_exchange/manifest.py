@@ -124,7 +124,7 @@ def inspect_archive(archive: Path, destination: Path) -> ExchangeManifestV1:
                         writer.write(chunk)
                 if remaining:
                     raise ValueError("Το αρχείο ανταλλαγής είναι ελλιπές.")
-        manifest = ExchangeManifestV1.from_dict(json.loads((destination / "exchange.json").read_text()))
+        manifest = ExchangeManifestV1.from_dict(json.loads((destination / "exchange.json").read_text(encoding="utf-8")))
         backup = verify_backup(destination / "backup")
         if backup["databases"] != manifest.files:
             raise ValueError("Τα αρχεία δεν συμφωνούν με το manifest ανταλλαγής.")

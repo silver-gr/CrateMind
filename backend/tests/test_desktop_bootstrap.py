@@ -114,7 +114,7 @@ def test_real_desktop_handoff_helper_and_restart_preserve_all_state(tmp_path):
     import sqlite3
     resources = tmp_path / "resources"
     (resources / "frontend").mkdir(parents=True)
-    (resources / "frontend/index.html").write_text('<html lang="el"><body>Δοκιμή</body></html>')
+    (resources / "frontend/index.html").write_text('<html lang="el"><body>Δοκιμή</body></html>', encoding="utf-8")
     a, b = tmp_path / "web", tmp_path / "desktop"
     original = exchange.initialize_empty(a)
     with sqlite3.connect(original.catalog_path) as db:
@@ -249,7 +249,7 @@ def test_preference_limits_refuse_only_the_reported_key_without_writing(tmp_path
 def test_oversize_preferences_do_not_block_the_desktop_page(tmp_path, with_good_copy, preferences_client):
     from app.desktop_runtime import preferences
 
-    (tmp_path / "index.html").write_text('<html lang="el"><body>Δοκιμή</body></html>')
+    (tmp_path / "index.html").write_text('<html lang="el"><body>Δοκιμή</body></html>', encoding="utf-8")
     copies = tmp_path / "backups/preferences"
     copies.mkdir(parents=True)
     oversized = json.dumps({f"cm:cue-pads:v1:{i}": "0" * 32768 for i in range(16)}).encode()
