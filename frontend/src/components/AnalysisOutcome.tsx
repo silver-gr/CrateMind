@@ -53,10 +53,10 @@ export function AnalysisOutcome({ result, waiting }: { result: AnalysisResult | 
       {away.slice(0, AWAY_SHOWN).map(([folder, tracks]) => (
         <p key={folder} className="flex items-start gap-2 text-xs text-cm-amber">
           <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-          <span className="min-w-0 break-words">Στον φάκελο {folder} δεν βρέθηκαν αρχεία: {tracks === 1 ? "1 κομμάτι έμεινε όπως ήταν" : `${fmt(tracks)} κομμάτια έμειναν όπως ήταν`}.</span>
+          <span className="min-w-0 break-words">Λείπουν αρχεία από τον φάκελο {folder}: {tracks === 1 ? "1 κομμάτι έμεινε όπως ήταν" : `${fmt(tracks)} κομμάτια έμειναν όπως ήταν`}.</span>
         </p>
       ))}
-      {more.length > 0 && <p className="text-xs text-cm-amber">{more.length === 1 ? "Και σε 1 ακόμη φάκελο" : `Και σε ${fmt(more.length)} ακόμη φακέλους`} δεν βρέθηκαν αρχεία: {moreTracks === 1 ? "1 κομμάτι έμεινε όπως ήταν" : `${fmt(moreTracks)} κομμάτια έμειναν όπως ήταν`}.</p>}
+      {more.length > 0 && <p className="text-xs text-cm-amber">Λείπουν αρχεία και από {more.length === 1 ? "1 ακόμη φάκελο" : `${fmt(more.length)} ακόμη φακέλους`}: {moreTracks === 1 ? "1 κομμάτι έμεινε όπως ήταν" : `${fmt(moreTracks)} κομμάτια έμειναν όπως ήταν`}.</p>}
       {result.unresolved > 0 && <p className="text-xs text-cm-amber">{result.unresolved === 1 ? "1 κομμάτι δεν βρέθηκε στη διαδρομή του και έμεινε όπως ήταν." : `${fmt(result.unresolved)} κομμάτια δεν βρέθηκαν στη διαδρομή τους και έμειναν όπως ήταν.`}</p>}
     </div>
   );

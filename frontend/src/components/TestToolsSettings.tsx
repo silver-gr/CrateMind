@@ -9,7 +9,7 @@ import { CueProbeSection } from "./CueProbeSection";
 import { SettingsCard, SettingToggle } from "./settings/SettingRow";
 
 export const TEST_TOOLS_LABEL = "Εμφάνιση εργαλείων δοκιμών";
-export const TEST_TOOLS_HELP = "Δείχνει από κάτω δοκιμές για το hardware, όπως τον έλεγχο εξόδου ακουστικών με το Mixtrack. Χρειάζονται μόνο για δοκιμές της εφαρμογής. Με τον διακόπτη ανοιχτό φαίνεται και η επιλογή «Σχεδιασμός» στην «Εμφάνιση», που είναι ακόμη δοκιμή.";
+export const TEST_TOOLS_HELP = "Δείχνει από κάτω δοκιμές για το hardware, όπως τον έλεγχο εξόδου ακουστικών με το Mixtrack. Χρειάζονται μόνο για δοκιμές της εφαρμογής. Με τον διακόπτη ανοιχτό φαίνεται και, στο προφίλ DJ, η επιλογή «Σχεδιασμός» στην «Εμφάνιση», που είναι ακόμη δοκιμή.";
 
 export function TestToolsSettings() {
   const [on, setOn] = usePref("testTools");

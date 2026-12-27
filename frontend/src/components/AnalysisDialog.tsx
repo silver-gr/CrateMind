@@ -191,9 +191,8 @@ export default function AnalysisDialog() {
   const face = shown.current;
   return (
     <Dialog open={open} onOpenChange={next => { if (!next) closeAnalysis(); }}>
-      {/* It can open by itself: the focus goes to the window, so a key meant for the page presses no button. In a window
-          too short for a long result it scrolls, so the buttons stay in reach (the limit is whole pixels: 100dvh less 32). */}
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl" onOpenAutoFocus={event => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}
+      {/* It can open by itself: the focus goes to the window, so a key meant for the page presses no button. */}
+      <DialogContent className="sm:max-w-2xl" onOpenAutoFocus={event => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}
         onInteractOutside={event => { if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]")) event.preventDefault(); }}>
         {face?.kind === "result"
           ? isScan(face.job.result) ? <ScanFace result={face.job.result} /> : <ResultFace key={face.job.id} result={face.job.result} />

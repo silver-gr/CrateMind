@@ -93,16 +93,16 @@ describe("the result", () => {
     expect(clean).not.toContain("Περιμένουν");
     const mixed = renderToStaticMarkup(<AnalysisOutcome waiting={rows({ quality: 3 })}
       result={result({ loudness: [10, 8, 2, 6], sound: [0, 0, 0, 3] }, { families: 12, unreachable: { "/music/usb": 40 }, unresolved: 1 })} />);
-    for (const text of ["Απέτυχαν", "Περιμένουν", "12 οικογένειες ήχου", "Στον φάκελο /music/usb δεν βρέθηκαν αρχεία: 40 κομμάτια έμειναν όπως ήταν.",
+    for (const text of ["Απέτυχαν", "Περιμένουν", "12 οικογένειες ήχου", "Λείπουν αρχεία από τον φάκελο /music/usb: 40 κομμάτια έμειναν όπως ήταν.",
       "1 κομμάτι δεν βρέθηκε στη διαδρομή του"]) expect(mixed).toContain(text);
   });
   test("at most three folders without their files get a line, the largest first, and the rest are counted", () => {
     const folders = { "/m/a": 1, "/m/b": 7, "/m/c": 2, "/m/d": 30, "/m/e": 4 };
     const many = renderToStaticMarkup(<AnalysisOutcome waiting={rows({})} result={result({ loudness: [44, 0, 0, 6] }, { unreachable: folders })} />);
-    expect([...many.matchAll(/Στον φάκελο (\S+) δεν βρέθηκαν αρχεία/g)].map(found => found[1])).toEqual(["/m/d", "/m/b", "/m/e"]);
-    expect(many).toContain("Και σε 2 ακόμη φακέλους δεν βρέθηκαν αρχεία: 3 κομμάτια έμειναν όπως ήταν.");
+    expect([...many.matchAll(/Λείπουν αρχεία από τον φάκελο (\S+?):/g)].map(found => found[1])).toEqual(["/m/d", "/m/b", "/m/e"]);
+    expect(many).toContain("Λείπουν αρχεία και από 2 ακόμη φακέλους: 3 κομμάτια έμειναν όπως ήταν.");
     const four = renderToStaticMarkup(<AnalysisOutcome waiting={rows({})} result={result({ loudness: [4, 0, 0, 6] }, { unreachable: { "/m/a": 1, "/m/b": 1, "/m/c": 1, "/m/d": 1 } })} />);
-    expect(four).toContain("Και σε 1 ακόμη φάκελο δεν βρέθηκαν αρχεία: 1 κομμάτι έμεινε όπως ήταν.");
+    expect(four).toContain("Λείπουν αρχεία και από 1 ακόμη φάκελο: 1 κομμάτι έμεινε όπως ήταν.");
     expect(renderToStaticMarkup(<AnalysisOutcome waiting={rows({})} result={result({ loudness: [4, 0, 0, 6] }, { unreachable: { "/m/a": 1 } })} />)).not.toContain("ακόμη");
   });
   test("a run that only failed is not good news", () => {
