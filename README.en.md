@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<a href="https://github.com/silver-gr/CrateMind/releases/latest"><img src="docs/images/release-1.4-lovely-dreams.jpg" alt="CrateMind 1.4 «Lovely Dreams»: the release banner, with the CrateMind icon" width="860"></a>
+<a href="https://github.com/silver-gr/CrateMind/releases/latest"><img src="docs/images/release-1.4-lovely-dreams.webp" alt="CrateMind 1.4 «Lovely Dreams»: the release banner, with the CrateMind icon" width="860"></a>
 
 # CrateMind
 
