@@ -2,21 +2,39 @@
 
 This adapter never creates audio tracks or rewrites paths. Complete state handoff
 uses library_exchange; this retains the older metadata-only import contract.
+
+The file's ratings replace the library's, so nothing is written before a verified
+backup exists (backup.BackupRefused otherwise), and the import is a batch in
+``audit_log`` in the shape of a bulk edit: a header (``bulk_edit.IMPORT``; its id is
+the batch, its JSON holds the bundle's path and the counts) and one row per track and
+per artist whose values changed, with only those values before and after.
+``bulk_edit.undo_batch`` puts the tracks' ratings and tags back. The artists' profiles,
+filled BPM and key, and new sets, notes and plays are left to the backup.
 """
 from __future__ import annotations
 
+import json
 import math
 from collections import defaultdict
 from datetime import UTC, datetime
 
+from sqlalchemy import func, true
 from sqlmodel import Session, select
 
 from .. import models as m
 from ..db import reindex_track
 from ..schemas import SetTransitionIn
+from . import audit, bulk_edit
 from . import facets as facet_service
+from .backup import backup_before_write
 from .set_transitions import anchor_error, curve_points_error
+from .sql_ids import ids_in
 from .text_fold import fold_text
+
+ANALYSIS_FIELDS = ("bpm", "key_text", "bpm_analyzed", "bpm_analyzed_raw", "bpm_analyzed_confidence",
+                   "bpm_analyzed_method", "key_analyzed", "key_analyzed_confidence", "analyzed_at", "analysis_error")
+_TRACK_FIELDS = (*ANALYSIS_FIELDS, "bpm_consensus", "bpm_consensus_sources", "play_count", "last_played_at")
+_ROW_ONLY = {"id", "track_id", "created_at", "updated_at"}  # says nothing about the user's work
 
 
 def _model_values(model, row, **overrides):
@@ -32,6 +50,51 @@ def _model_values(model, row, **overrides):
     return result
 
 
+def _values(session: Session, track_ids: list[int]) -> dict[tuple[str, int], dict]:
+    """What the import may write over, as stored now: {("track" | "artist_profile", id): values}."""
+    session.flush()
+    out: dict[tuple[str, int], dict] = {}
+    columns = [getattr(m.Track, name) for name in _TRACK_FIELDS]
+    for track_id, *row in session.execute(select(m.Track.id, *columns).where(ids_in(m.Track.id, track_ids))).all():
+        out["track", track_id] = {**dict(zip(_TRACK_FIELDS, row)), "tags": set()}
+    for model, key, kind, scope in ((m.TrackDJProfile, "track_id", "track", ids_in(m.TrackDJProfile.track_id, track_ids)),
+                                    (m.ArtistProfile, "id", "artist_profile", true())):
+        names = [name for name in model.model_fields if name not in _ROW_ONLY]
+        for row_id, *row in session.execute(
+                select(getattr(model, key), *(getattr(model, name) for name in names)).where(scope)).all():
+            out.setdefault((kind, row_id), {}).update(zip(names, row))
+    for track_id, tag_id in session.execute(
+            select(m.TrackTag.track_id, m.TrackTag.tag_id).where(ids_in(m.TrackTag.track_id, track_ids))).all():
+        out["track", track_id]["tags"].add(tag_id)
+    return out
+
+
+def _log_batch(session: Session, old: dict, new: dict, bundle, counts: dict) -> int:
+    """The import's audit rows, in its own transaction. Returns the batch id."""
+    header = m.AuditLog(action=bulk_edit.IMPORT, entity_type=bulk_edit.ENTITY)
+    session.add(header)
+    session.flush()
+    for (kind, row_id), values in new.items():
+        was = old.get((kind, row_id), {})
+        # A row the import created has no value before it: only what it says now is written.
+        changed = [name for name in values if name != "tags" and values[name] != was.get(name)]
+        before, after = {name: was[name] for name in changed if name in was}, {name: values[name] for name in changed}
+        tags, had = values.get("tags", set()), was.get("tags", set())
+        if had - tags:
+            before["tags_removed"] = sorted(had - tags)
+        if tags - had:
+            after["tags_added"] = sorted(tags - had)
+        if before or after:
+            audit.log(session, bulk_edit.ROW, kind, row_id, before, after, commit=False)
+    session.flush()
+    # The write lock is held since the first change: every audit id up to here is this import's.
+    last = session.execute(select(func.max(m.AuditLog.id))).scalar_one()
+    header.after_json = json.dumps({"last": last, "count": last - header.id, "backup": str(bundle), "imported": counts},
+                                   ensure_ascii=False)
+    session.add(header)
+    return header.id
+
+
 def import_metadata(session: Session, payload: dict) -> dict:
     if not isinstance(payload, dict) or payload.get("version") not in {1, 2} or not isinstance(payload.get("tracks"), list):
         raise ValueError("Απαιτείται metadata backup έκδοσης 1 ή 2 με λίστα κομματιών.")
@@ -40,6 +103,7 @@ def import_metadata(session: Session, payload: dict) -> dict:
     for name in families:
         if not isinstance(payload.get(name, []), list) or any(not isinstance(r, dict) for r in payload.get(name, [])):
             raise ValueError(f"Μη έγκυρη λίστα {name}.")
+    bundle = backup_before_write(session, "metadata_import")
     current = session.exec(select(m.Track)).all()
     by_path = {track.absolute_path: track for track in current}
     hashes = {key: defaultdict(list) for key in ("full_hash", "quick_hash")}
@@ -68,14 +132,14 @@ def import_metadata(session: Session, payload: dict) -> dict:
                                  "skipped_set_transitions", "pair_notes", "play_events",
                                  "skipped_facets", "skipped_facet_links", "replaced_facet_values")}
     conflicts = []
-    analysis_fields = ("bpm", "key_text", "bpm_analyzed", "bpm_analyzed_raw", "bpm_analyzed_confidence",
-                       "bpm_analyzed_method", "key_analyzed", "key_analyzed_confidence", "analyzed_at", "analysis_error")
+    track_ids = [track.id for track in matched.values()]
+    old = _values(session, track_ids)
     for row in payload["tracks"]:
         track = matched.get(row["id"])
         if track is None:
             continue
         touched = False
-        for field in analysis_fields:
+        for field in ANALYSIS_FIELDS:
             if row.get(field) is not None and getattr(track, field) is None:
                 value = _model_values(m.Track, {"absolute_path": track.absolute_path, field: row[field]})
                 setattr(track, field, getattr(value, field))
@@ -229,8 +293,9 @@ def import_metadata(session: Session, payload: dict) -> dict:
             track.last_played_at = max((event.played_at for event in events), default=None)
             session.add(track)
         reindex_track(session, track.id, commit=False)
+    batch_id = _log_batch(session, old, _values(session, track_ids), bundle, counts)
     session.commit()
     from .identity_sync import sync_session
-    sync_session(session, [track.id for track in matched.values()])
-    return {**counts, "matched_tracks": len(matched), "skipped_tracks": len(unmatched) + len(ambiguous),
+    sync_session(session, track_ids)
+    return {**counts, "batch_id": batch_id, "matched_tracks": len(matched), "skipped_tracks": len(unmatched) + len(ambiguous),
             "unmatched_track_ids": unmatched, "ambiguous_track_ids": ambiguous, "conflicts": conflicts}

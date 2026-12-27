@@ -305,7 +305,36 @@ def update_facet(
     return _facet_dict(session, facet)
 
 
+def _back_up_tags(session: Session, tag_ids: list[int]) -> None:
+    """A verified backup before these tags leave their tracks, or a refusal with nothing deleted. It ends the
+    session's transaction, so the caller reads afterwards. Tags on no track need none: the audit row has them."""
+    from .backup import BackupRefused, backup_before_write
+
+    if not _track_ids(session, tag_ids):
+        return
+    try:
+        backup_before_write(session, "vocabulary")
+    except BackupRefused as error:
+        raise FacetError("no_backup", str(error)) from error
+
+
+def _log_delete(session: Session, action: str, facet: Facet, values: list[Tag]) -> None:
+    """One audit row with what a mistaken delete would need: the vocabulary, the values and the tracks that had them."""
+    links = session.execute(
+        select(TrackTag.tag_id, TrackTag.track_id, TrackTag.source, TrackTag.confidence)
+        .where(ids_in(TrackTag.tag_id, [tag.id for tag in values])).order_by(TrackTag.tag_id, TrackTag.track_id)
+    ).all()
+    audit.log(session, action, "facet", facet.id, before={
+        "facet": facet.model_dump(mode="json"), "values": [tag.model_dump(mode="json") for tag in values],
+        "track_tags": [dict(row._mapping) for row in links],
+    }, commit=False)
+
+
 def delete_facet(session: Session, facet_id: int, *, force: bool = False, commit: bool = True) -> dict:
+    """Delete a vocabulary with its values, after a verified backup when tracks have them. With ``commit=False``
+    the backup is the caller's too: it cannot be taken inside an open write."""
+    if force and commit:
+        _back_up_tags(session, [tag.id for tag in _values(session, _facet(session, facet_id))])
     facet = _facet(session, facet_id)
     values = _values(session, facet)
     ids = [tag.id for tag in values]
@@ -316,6 +345,7 @@ def delete_facet(session: Session, facet_id: int, *, force: bool = False, commit
             f"Το λεξιλόγιο «{facet.label}» έχει {count_text(len(values), 'τιμή', 'τιμές')} "
             f"σε {_tracks_text(len(tracks))}. Επιβεβαίωσε για διαγραφή.",
         )
+    _log_delete(session, "facet.delete", facet, values)
     if ids:
         session.execute(delete(TrackTag).where(ids_in(TrackTag.tag_id, ids)))
         session.execute(delete(Tag).where(ids_in(Tag.id, ids)))
@@ -391,7 +421,9 @@ def rename_value(session: Session, tag_id: int, value: str, *, commit: bool = Tr
 
 
 def delete_value(session: Session, tag_id: int, *, force: bool = False, commit: bool = True) -> dict:
-    """Delete a value. Saved searches that use it are reported, never edited."""
+    """Delete a value, backed up as in ``delete_facet``. Saved searches that use it are reported, never edited."""
+    if force and commit:
+        _back_up_tags(session, [_value_tag(session, tag_id)[0].id])
     tag, facet = _value_tag(session, tag_id)
     value = _value_part(facet.key, tag.name)
     tracks = _track_ids(session, [tag.id])
@@ -401,6 +433,7 @@ def delete_value(session: Session, tag_id: int, *, force: bool = False, commit: 
         if broken:
             message += " Θα επηρεαστούν οι αναζητήσεις: " + ", ".join(f"«{n}»" for n in broken) + "."
         raise FacetError("needs_force", message + " Επιβεβαίωσε για διαγραφή.")
+    _log_delete(session, "facet.value_delete", facet, [tag])
     session.execute(delete(TrackTag).where(TrackTag.tag_id == tag.id))
     session.delete(tag)
     session.flush()
