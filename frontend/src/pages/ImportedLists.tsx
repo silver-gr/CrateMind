@@ -1,5 +1,6 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { MissingMark } from "../components/MissingMark";
 import { Artwork } from "../components/ui/Artwork";
 import { Button } from "../components/ui/button";
 import { ChoiceSwitch } from "../components/ui/ChoiceSwitch";
@@ -109,7 +110,7 @@ const EntryRow = memo(function EntryRow({ entry, track, selected, keyFormat, act
           onKeyUp={event => { if (event.key === " ") event.preventDefault(); }}
           className={cn("flex h-full min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md text-left", FOCUS)}>
           {name}
-          {track?.missing && <span className="shrink-0 text-2xs text-cm-amber">λείπει</span>}
+          {track?.missing && <MissingMark />}
           {facts}
         </button>
       ) : <span title={`${artist} – ${title}`} className="flex h-full min-w-0 flex-1 items-center gap-3">{name}{facts}</span>}

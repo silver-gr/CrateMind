@@ -6,6 +6,7 @@ import { OverlayScrollbar } from "./ui/OverlayScrollbar";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
 import { WaveStripCell } from "./WaveStripCell";
+import { MissingMark } from "./MissingMark";
 import { useColorPalette } from "../lib/colorPalette";
 import { wavePaletteId } from "../lib/wavePalette";
 import { useTheme } from "../lib/theme";
@@ -601,7 +602,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
               const soundCloudTrack = t as SoundCloudListTrack;
               const selected = t.id === selectedId;
               const checked = selectedIds?.has(t.id) ?? false;
-              const missing = t.missing && <span className="shrink-0 text-2xs text-cm-text">(λείπει)</span>;
+              const missing = t.missing && <MissingMark />;
               const canSelectRange = Boolean(onSelectionChange && !compact);
               function selectRow(event: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) {
                 const mac = isMacPlatform();
@@ -684,12 +685,13 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                   ).map(id => {
                     switch (id) {
                       case "track": return compact ? (
-                        <div key={id} role="cell" className={cn(COMPACT_CELL_CLASS, "min-w-0")}>
+                        <div key={id} role="cell" className={cn(COMPACT_CELL_CLASS, "min-w-0 pb-px")}>
                           <div className="flex items-baseline gap-2 text-cm-text"><span className="truncate">{t.title || t.file_name}</span>{missing}</div>
                           <div className="truncate text-2xs text-cm-muted">{t.artist || "—"}</div>
                         </div>
                       ) : (
-                        <div key={id} role="cell" className={cn("flex min-w-0 items-center gap-2.5 px-3", GRID_BORDER_R)}>
+                        // The 1 px below: 36 px of text and cover centred in a row's 51 stood on half a pixel, soft at 1x.
+                        <div key={id} role="cell" className={cn("flex min-w-0 items-center gap-2.5 px-3 pb-px", GRID_BORDER_R)}>
                           {/* The play button lies over the cover of the row under the pointer, as in a music app's list
                               (the owner, 2026-12-04; it stood over the status column, beside a tick box). Always shown
                               where nothing can hover. */}
@@ -707,7 +709,7 @@ const TrackTable = forwardRef<TrackTableHandle, Props>(function TrackTable(
                             // title stays in the cell's native title.
                             const remix = t.title ? splitRemix(t.title, t.artist) : null;
                             return (
-                              <div className="min-w-0" title={remix ? `${t.title}${t.artist ? ` · ${t.artist}` : ""}` : undefined}>
+                              <div className="min-w-0 flex-1" title={remix ? `${t.title}${t.artist ? ` · ${t.artist}` : ""}` : undefined}>
                                 <div className="flex items-baseline gap-2 text-cm-text">
                                   <span className="truncate">
                                     {playedIds?.has(t.id) && (

@@ -227,7 +227,7 @@ export function deckMenuEntries(deck: DeckId, track: Track, ctx: TrackMenuContex
   return tidy([
     { type: "label", label: `Deck ${deck}` },
     { type: "item", icon: Eject, label: "Αφαίρεση από το Deck", onSelect: eject },
-    load && { type: "item", icon: Disc3, label: `Φόρτωση και στο Deck ${other}`, disabled: !!reason, reason, onSelect: () => load(other, track) },
+    load && { type: "item", icon: Disc3, label: `Φόρτωση και στο Deck ${other}`, disabled: !!reason, reason, warn: track.missing, onSelect: () => load(other, track) },
     SEPARATOR,
     ...(controls ? [...controlEntries(controls), SEPARATOR] : []),
     ...trackItems,

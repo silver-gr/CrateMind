@@ -46,9 +46,9 @@ function Mark({ end }: { end?: boolean }) {
 }
 
 const PARTS: MenuParts = {
-  Item: ({ inset, danger, ...props }) => (
+  Item: ({ inset, danger, className, ...props }) => (
     <DropdownMenuPrimitive.Item data-danger={danger || undefined}
-      className={cn(ITEM_CLASS, inset && "pl-8", danger && "text-cm-rose data-[highlighted]:text-cm-rose")} {...props} />
+      className={cn(ITEM_CLASS, inset && "pl-8", danger && "text-cm-rose data-[highlighted]:text-cm-rose", className)} {...props} />
   ),
   Button: DropdownMenuPrimitive.Item,
   CheckboxItem: ({ children, markEnd, ...props }) => (

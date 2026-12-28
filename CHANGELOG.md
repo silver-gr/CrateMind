@@ -14,6 +14,7 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ### Changed
 
+- **A track whose file is missing is easier to spot.** In the lists it now carries a yellow warning icon and «λείπει» at the end of its title, lined up down the column, instead of a white «(λείπει)» after the name. In the right-click and deck menus the reason «λείπει το αρχείο» is yellow with the same icon, at full strength beside the faded entry. The covers, titles and artists of the Library's table also moved half a pixel, onto whole ones, so they draw sharp.
 - **The set list says more about each set.** In the list that opens from the active set's name, every row's second line now gives the date, the number of tracks and the length. It used to give only the one the list was sorted by, so under «Ημερομηνία» the tracks and the length were missing. The one the list is sorted by is bold. The two sorts are now a calendar and a clock, with an arrow for the direction; their names are in the tooltips.
 - **«Αποθήκευση» in the transition editor also closes it.** If the save fails, or you change something while it runs, the editor stays open.
 - **The transition editor can be resized.** Drag its right edge, its bottom edge or the corner; extra height goes to the waveforms. The size is kept on this device, and a double or right click on an edge brings the default back.

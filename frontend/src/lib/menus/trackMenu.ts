@@ -95,9 +95,9 @@ export function trackLine(track: Pick<Track, "artist" | "title" | "file_name">):
   return track.artist ? `${track.artist} – ${title}` : title;
 }
 
-function disabledBy(...reasons: (string | false | null | undefined)[]): { disabled: boolean; reason?: string } {
+function disabledBy(...reasons: (string | false | null | undefined)[]): { disabled: boolean; reason?: string; warn?: boolean } {
   const reason = reasons.find((r): r is string => !!r);
-  return reason ? { disabled: true, reason } : { disabled: false };
+  return reason ? { disabled: true, reason, ...(reason === MENU_REASONS.missing && { warn: true }) } : { disabled: false };
 }
 
 const OWN_SET_TITLE_MAX = 28;

@@ -14,7 +14,8 @@ export interface MenuButton {
 /** One row of a context menu, as data: the builders stay pure and the same list can feed any menu surface. */
 export type MenuEntry =
   /** `symbol`: the Mac menu bar's own glyph, where the app's pack has none for it (lib/menuSymbols.ts). */
-  | { type: "item"; label: string; onSelect(): void; icon?: LucideIcon; symbol?: string; reason?: string; shortcut?: string; disabled?: boolean; danger?: boolean }
+  /** `warn`: the reason is a fault to put right (a missing file), drawn in amber with an icon. */
+  | { type: "item"; label: string; onSelect(): void; icon?: LucideIcon; symbol?: string; reason?: string; warn?: boolean; shortcut?: string; disabled?: boolean; danger?: boolean }
   /** `shortcut` here is shown by the Mac menu bar only (lib/nativeMenu.ts). */
   | { type: "check"; label: string; checked: boolean; onSelect(): void; icon?: LucideIcon; shortcut?: string; disabled?: boolean; reason?: string }
   | { type: "radio"; label: string; checked: boolean; onSelect(): void; icon?: LucideIcon; shortcut?: string; disabled?: boolean }

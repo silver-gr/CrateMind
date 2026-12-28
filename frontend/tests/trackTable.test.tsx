@@ -65,7 +65,7 @@ test.each([true, false])("the virtual table overscans six rows per side: compact
 test("a missing file leaves its reason, artist, and remix readable in a selected row", () => {
   const track = { ...fixture, title: "Κομμάτι (Δοκιμή Remix)", missing: true };
   const html = render({ compact: false, tracks: [track], selectedId: track.id, selectedIds: new Set([track.id]), loading: true });
-  expect(html).toContain("(λείπει)");
+  expect(html).toMatch(/<span data-missing-mark="true"[^>]*text-cm-amber[^>]*><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>λείπει<\/span>/);
   expect(html).toContain(track.artist!);
   expect(html).toMatch(/<span data-remix-tag="true"> (?:<!-- -->)?\(Δοκιμή Remix\)<\/span>/);
   expect(html).not.toContain("opacity-40");
@@ -322,7 +322,7 @@ test("«Κυματομορφή»: a row with a stored strip draws it in its own 
     expect(shown).toContain("Κυματομορφή");   // the head
     // The hairline after «Track» stands on the track's own head and cell; the status no longer carries one.
     expect(shown).toContain('class="px-3 micro-caption text-cm-faint relative h-full min-w-0 flex items-center justify-start text-left border-r border-cm-contrast/8"');
-    expect(shown).toContain('class="flex min-w-0 items-center gap-2.5 px-3 border-r border-cm-contrast/8"');
+    expect(shown).toContain('class="flex min-w-0 items-center gap-2.5 px-3 pb-px border-r border-cm-contrast/8"');
     expect(shown).toContain('<div role="cell" class="flex h-full min-w-0 items-center justify-center px-1.5"><');
     expect(shown).not.toContain('items-center justify-center px-1.5 border-l');
   } finally {

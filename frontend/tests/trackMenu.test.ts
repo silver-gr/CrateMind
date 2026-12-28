@@ -79,6 +79,11 @@ describe("track menu", () => {
     expect(state(find(entries, "Αντιγραφή")).disabled).toBe(false);
   });
 
+  test("only a missing file's reason is a warning", () => {
+    expect(find(trackMenuEntries(track({ missing: true }), context()), "Εμφάνιση στον φάκελο")).toMatchObject({ warn: true });
+    expect(find(trackMenuEntries(track({ artist: "" }), context()), "Tracks του καλλιτέχνη")).not.toHaveProperty("warn");
+  });
+
   test("a playing deck disables only its own load; a set mix disables play and both loads", () => {
     const playing = trackMenuEntries(track(), context({ deckPlaying: { A: true, B: false } }));
     expect(state(find(playing, "Φόρτωση στο Deck A"))).toEqual({ disabled: true, reason: "παίζει" });

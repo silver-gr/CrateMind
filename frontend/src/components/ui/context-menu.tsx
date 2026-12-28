@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Check as CheckIcon, ChevronRight as ChevronRightIcon } from "../../lib/icons"
+import { Check as CheckIcon, ChevronRight as ChevronRightIcon, TriangleAlert } from "../../lib/icons"
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/cn"
@@ -27,6 +27,8 @@ const MARKED_CLASS = "pl-8 data-[state=checked]:not-data-[highlighted]:bg-transp
 const MARKED_END_CLASS = "pr-8 data-[state=checked]:not-data-[highlighted]:bg-transparent!"
 const ITEM_CLASS =
   "relative flex cursor-default select-none items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-cm-muted outline-hidden menu-item data-[disabled]:pointer-events-none data-[disabled]:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:size-3.5"
+/* A disabled row whose reason is a warning fades part by part, so the amber reason itself stays at full strength. */
+const WARN_CLASS = "data-[disabled]:opacity-100 data-[disabled]:[&>*:not([data-warn])]:opacity-40"
 
 /* A button of a `row` entry, as the track card's: an outline at rest, its colour's fill with knocked-out ink while lit. */
 const BUTTON_CLASS =
@@ -163,9 +165,13 @@ function ContextMenuShortcut({ className, children, ...props }: React.ComponentP
   )
 }
 
-/** Why an item is disabled right now («παίζει»), in the shortcut's place. */
-function ContextMenuReason({ className, ...props }: React.ComponentProps<"span">) {
-  return <span data-slot="context-menu-reason" className={cn("ml-auto shrink-0 pl-4 text-2xs text-cm-muted", className)} {...props} />
+/** Why an item is disabled right now («παίζει»), in the shortcut's place; `warn` marks a fault to put right (a missing file). */
+function ContextMenuReason({ className, warn, children, ...props }: React.ComponentProps<"span"> & { warn?: boolean }) {
+  return (
+    <span ref={warn ? holdWholeWidth : undefined} data-slot="context-menu-reason" data-warn={warn || undefined} className={cn("ml-auto shrink-0 pl-4 text-2xs", warn ? "text-cm-amber" : "text-cm-muted", className)} {...props}>
+      {warn && <TriangleAlert aria-hidden="true" className="mr-1 inline size-3! align-[-2px]" />}{children}
+    </span>
+  )
 }
 
 const Label = ({ text }: { text: string }) => <span className="min-w-0 flex-1 truncate">{text}</span>
@@ -175,7 +181,7 @@ type OnSelect = { disabled?: boolean; onSelect?: (event: Event) => void }
 
 /** The styled parts a menu surface renders entries with: the right-click menu's below, the «…» button's in dropdown-menu.tsx. */
 export type MenuParts = {
-  Item: React.ComponentType<Children & OnSelect & { danger?: boolean; inset?: boolean }>
+  Item: React.ComponentType<Children & OnSelect & { danger?: boolean; inset?: boolean; className?: string }>
   /** An unstyled item: a `row` entry's button. */
   Button: React.ComponentType<Children & OnSelect & { className?: string; textValue?: string; "aria-label"?: string; onFocus?: React.FocusEventHandler }>
   CheckboxItem: React.ComponentType<Children & OnSelect & { checked?: boolean; markEnd?: boolean }>
@@ -243,10 +249,10 @@ function renderEntries(entries: MenuEntry[], P: MenuParts, opener?: () => HTMLEl
       case "item": {
         const Icon = entry.icon
         out.push(
-          <P.Item key={key} disabled={entry.disabled} danger={entry.danger} inset={inset && !Icon} onSelect={() => select(() => entry.onSelect())}>
+          <P.Item key={key} disabled={entry.disabled} danger={entry.danger} inset={inset && !Icon} className={entry.warn ? WARN_CLASS : undefined} onSelect={() => select(() => entry.onSelect())}>
             {Icon && <Icon aria-hidden="true" />}
             <Label text={entry.label} />
-            {entry.disabled && entry.reason ? <ContextMenuReason>{entry.reason}</ContextMenuReason>
+            {entry.disabled && entry.reason ? <ContextMenuReason warn={entry.warn}>{entry.reason}</ContextMenuReason>
               : entry.shortcut ? <ContextMenuShortcut>{entry.shortcut}</ContextMenuShortcut> : null}
           </P.Item>,
         )
