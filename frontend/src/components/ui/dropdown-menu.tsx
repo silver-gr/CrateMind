@@ -3,6 +3,7 @@ import { Check as CheckIcon, ChevronRight as ChevronRightIcon } from "../../lib/
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/cn"
+import { holdWholeWidth } from "@/lib/wholeWidth"
 import type { MenuEntry } from "@/lib/menus/entries"
 import { CONTENT_CLASS, ITEM_CLASS, MARKED_CLASS, MARKED_END_CLASS, renderEntries, type MenuParts } from "./context-menu"
 
@@ -25,6 +26,7 @@ function DropdownMenuContent({ className, sideOffset = 4, collisionPadding = 8, 
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
+        ref={holdWholeWidth}
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
@@ -66,7 +68,7 @@ const PARTS: MenuParts = {
   ),
   SubContent: ({ className, ...props }) => (
     <DropdownMenuPrimitive.Portal>
-      <DropdownMenuPrimitive.SubContent collisionPadding={8}
+      <DropdownMenuPrimitive.SubContent ref={holdWholeWidth} collisionPadding={8}
         className={cn(CONTENT_CLASS, "max-h-(--radix-dropdown-menu-content-available-height) origin-(--radix-dropdown-menu-content-transform-origin)", className)} {...props} />
     </DropdownMenuPrimitive.Portal>
   ),

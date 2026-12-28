@@ -65,8 +65,9 @@ describe("MenuEntries", () => {
     expect(tagOf(html, "εγκεκριμένο")).toContain('role="menuitemradio"');
     expect(tagOf(html, "εγκεκριμένο")).toContain('aria-checked="true"');
     expect(tagOf(html, "απόφυγε")).toContain('aria-checked="false"');
-    expect(html).toMatch(/<kbd[^>]*>A<\/kbd>/);
-    expect(html).toMatch(/<kbd[^>]*>X<\/kbd>/);
+    // A key is a small cap inside the row's <kbd>, as in the tooltips (the owner, 2026-12-28).
+    expect(html).toMatch(/<kbd[^>]*><span data-menu-keys="A"[^>]*><span data-menu-key=""[^>]*>A<\/span><\/span><\/kbd>/);
+    expect(html).toMatch(/<kbd[^>]*><span data-menu-keys="X"[^>]*><span data-menu-key=""[^>]*>X<\/span><\/span><\/kbd>/);
     expect(tagOf(html, ">BPM<")).toContain('role="menuitemcheckbox"');
   });
 

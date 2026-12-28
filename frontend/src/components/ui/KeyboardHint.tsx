@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import { holdWholeWidth } from "../../lib/wholeWidth";
 
 /** The Mac's modifier glyphs. Each is a key of its own, never joined to a letter in one cap. */
 const MODIFIER_GLYPHS = new Set(["⌘", "⌥", "⇧", "⌃"]);
@@ -42,23 +43,39 @@ export function Keys({ combo, className }: { combo: string; className?: string }
   );
 }
 
-/** The keys in a tooltip, one small cap per key as in the Mac's own menus (the owner, 2026-12-14: «⌘,» in one pill read as one
- *  key); alternatives («↑ / ↓») keep a plain slash between their caps. Each glyph still gets the system's font. */
-export function TipKeys({ combo }: { combo: string }) {
+/** Small caps, one per key as in the Mac's own menus; alternatives («↑ / ↓») keep a plain slash between their caps (8 px wide, so the caps beside it stay whole), and
+ *  each glyph still gets the system's font. A one-character key is an 18 px square; a word («Space») is as wide as its
+ *  text, held at the next whole pixel once it is laid out, so every cap is a whole number of pixels wide. */
+const SMALL_KEYS = {
+  tip: { row: "text-(--cm-tip-text)", cap: "bg-(--cm-tip-key)" },
+  menu: { row: "text-cm-muted", cap: "bg-cm-contrast/10" },
+} as const;
+
+function SmallKeys({ combo, on }: { combo: string; on: keyof typeof SMALL_KEYS }) {
   // null stands for the slash between alternatives.
   const keys = combo.split(/( \/ )/).flatMap<string | null>(part => part === " / " ? [null] : shortcutKeys(part));
   return (
-    <span data-tip-keys={combo} className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-2xs leading-4 text-(--cm-tip-text)">
+    <span {...{ [`data-${on}-keys`]: combo }} className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-2xs leading-4", SMALL_KEYS[on].row)}>
       {keys.map((key, index) => key === null
-        ? <span key={index} className="opacity-70">/</span>
+        ? <span key={index} className="inline-flex w-2 justify-center opacity-70">/</span>
         : (
-          <span key={index} data-tip-key=""
-            className={cn("inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-[4px] bg-(--cm-tip-key) px-1", MODIFIER_GLYPHS.has(key) && "cm-key-glyph")}>
+          <span key={index} {...{ [`data-${on}-key`]: "" }} ref={[...key].length > 1 ? holdWholeWidth : undefined}
+            className={cn("inline-flex h-4.5 items-center justify-center rounded-[4px]", [...key].length > 1 ? "min-w-4.5 px-1" : "w-4.5", SMALL_KEYS[on].cap, MODIFIER_GLYPHS.has(key) && "cm-key-glyph")}>
             {key}
           </span>
         ))}
     </span>
   );
+}
+
+/** The keys in a tooltip (the owner, 2026-12-14: «⌘,» in one pill read as one key). */
+export function TipKeys({ combo }: { combo: string }) {
+  return <SmallKeys combo={combo} on="tip" />;
+}
+
+/** The keys at the end of a menu row, in the tooltips' caps (the owner, 2026-12-28: plain «⌘,» beside them looked poor). */
+export function MenuKeys({ combo }: { combo: string }) {
+  return <SmallKeys combo={combo} on="menu" />;
 }
 
 export function TipWithKey({ children, shortcut }: { children: ReactNode; shortcut?: string }) {

@@ -3,10 +3,12 @@ import { Check as CheckIcon, ChevronRight as ChevronRightIcon } from "../../lib/
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/cn"
+import { holdWholeWidth } from "@/lib/wholeWidth"
 import { shownEntries, type MenuEntry, type MenuSource } from "@/lib/menus/entries"
 import { captureDialogOpener, withDialogOpener } from "@/lib/dialogFocus"
 import { leaveToNativeMenu } from "@/lib/nativeContextMenu"
 import { Tip } from "./tooltip"
+import { MenuKeys } from "./KeyboardHint"
 
 /* Same surface as Select, Popover and SetActions: surface-menu, rounded-xl, xs items, menu-item hover/focus states.
    A right-click menu only fades (no zoom), and not at all with reduced motion. */
@@ -56,6 +58,7 @@ function ContextMenuContent({ className, collisionPadding = 8, ...props }: React
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.Content
+        ref={holdWholeWidth}
         data-slot="context-menu-content"
         collisionPadding={collisionPadding}
         className={cn(CONTENT_CLASS, OPAQUE_CLASS, "max-h-(--radix-context-menu-content-available-height) origin-(--radix-context-menu-content-transform-origin)", className)}
@@ -125,6 +128,7 @@ function ContextMenuSubContent({ className, collisionPadding = 8, ...props }: Re
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.SubContent
+        ref={holdWholeWidth}
         data-slot="context-menu-sub-content"
         collisionPadding={collisionPadding}
         className={cn(CONTENT_CLASS, OPAQUE_CLASS, "max-h-(--radix-context-menu-content-available-height) origin-(--radix-context-menu-content-transform-origin)", className)}
@@ -149,8 +153,14 @@ function ContextMenuSeparator({ className, ...props }: React.ComponentProps<type
 }
 
 /** A key that works in this place, right-aligned and faint. */
-function ContextMenuShortcut({ className, ...props }: React.ComponentProps<"kbd">) {
-  return <kbd data-slot="context-menu-shortcut" className={cn("ml-auto shrink-0 pl-4 font-mono text-2xs text-cm-faint", className)} {...props} />
+/** A row's keys, one small cap per key as in the tooltips (`MenuKeys`); anything but a plain text is drawn as given.
+ *  The caps are 18 px in a 16 px line: the 1 px pulled in above and below keeps a row with keys as high as one without. */
+function ContextMenuShortcut({ className, children, ...props }: React.ComponentProps<"kbd">) {
+  return (
+    <kbd data-slot="context-menu-shortcut" className={cn("-my-px ml-auto inline-flex shrink-0 items-center pl-4 font-sans", className)} {...props}>
+      {typeof children === "string" ? <MenuKeys combo={children} /> : children}
+    </kbd>
+  )
 }
 
 /** Why an item is disabled right now («παίζει»), in the shortcut's place. */

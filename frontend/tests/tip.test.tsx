@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CUE_TIME_FIELD } from "../src/components/PlayerCues";
 import { BARS_FIELD } from "../src/components/transitions/TransitionLength";
-import { TipKeys, TipWithKey } from "../src/components/ui/KeyboardHint";
+import { MenuKeys, TipKeys, TipWithKey } from "../src/components/ui/KeyboardHint";
+import { holdWholeWidth } from "../src/lib/wholeWidth";
 import { keyStep } from "../src/components/ui/ScrubField";
 import { SmartChip } from "../src/components/ui/SmartChip";
 import { mayOpen, Tip, Tooltip, TooltipBubble, TooltipProvider } from "../src/components/ui/tooltip";
@@ -49,9 +50,46 @@ test("the tooltip's keys keep each word, glyph, and alternative distinct", () =>
   expect(caps("⌘,")).toEqual(["⌘", ","]);
   // Alternatives: a plain slash between the caps, in no cap of its own; a lone slash key is a cap.
   expect(caps("↑ / ↓")).toEqual(["↑", "↓"]);
-  expect(renderToStaticMarkup(<TipKeys combo="↑ / ↓" />)).toContain('<span class="opacity-70">/</span>');
+  expect(renderToStaticMarkup(<TipKeys combo="↑ / ↓" />)).toContain('<span class="inline-flex w-2 justify-center opacity-70">/</span>');
   expect(caps("/")).toEqual(["/"]);
   expect(renderToStaticMarkup(<TipWithKey>Βοήθεια</TipWithKey>)).toBe("Βοήθεια");
+});
+
+test("a menu row's keys are the tooltips' caps, one per key, in the menu's own colours", () => {
+  // The owner, 2026-12-28: «⌘,» as plain text at the end of a menu row looked poor beside the tooltips' caps.
+  const html = renderToStaticMarkup(<MenuKeys combo="⌘," />);
+  expect(html).toMatch(/^<span data-menu-keys="⌘," class="[^"]*text-cm-muted[^"]*"><span data-menu-key="" class="[^"]*h-4\.5[^"]*\bw-4\.5\b[^"]*bg-cm-contrast\/10[^"]*cm-key-glyph[^"]*">⌘<\/span><span data-menu-key="" class="[^"]*bg-cm-contrast\/10[^"]*">,<\/span><\/span>$/);
+  expect(html).not.toContain("--cm-tip");
+  const caps = (combo: string) => [...renderToStaticMarkup(<MenuKeys combo={combo} />).matchAll(/<span data-menu-key="" class="[^"]*">([^<]*)<\/span>/g)].map(m => m[1]);
+  expect(caps("Ctrl+,")).toEqual(["Ctrl", ","]);
+  expect(caps("?")).toEqual(["?"]);
+  expect(caps("← / →")).toEqual(["←", "→"]);
+  // Whole pixels: a one-character key is an 18 px square, and a word is held at the next whole pixel by its ref.
+  expect(html).toMatch(/<span data-menu-key="" class="[^"]*\bw-4\.5\b[^"]*">,<\/span>/);
+  expect(renderToStaticMarkup(<MenuKeys combo="Space" />)).toMatch(/class="[^"]*min-w-4\.5 px-1[^"]*">Space</);
+  expect(read("components/ui/KeyboardHint.tsx")).toContain("ref={[...key].length > 1 ? holdWholeWidth : undefined}");
+  const box = (width: string) => ({ style: {} as Record<string, string>, width });
+  const computed = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = ((el: { width: string }) => ({ width: el.width })) as never;
+  try {
+    const word = box("38.21875px"), whole = box("18px"), inline = box("auto");
+    for (const el of [word, whole, inline]) holdWholeWidth(el as never);
+    holdWholeWidth(null);
+    expect(word.style.minWidth).toBe("39px");
+    expect(whole.style.minWidth).toBeUndefined();
+    expect(inline.style.minWidth).toBeUndefined();
+  } finally {
+    globalThis.getComputedStyle = computed;
+  }
+  // The menu itself is as wide as its widest row: all four panels are held at a whole width, so the keys at the
+  // right edge of a row stand on whole pixels.
+  expect(read("components/ui/context-menu.tsx").match(/ref=\{holdWholeWidth\}/g)).toHaveLength(2);
+  expect(read("components/ui/dropdown-menu.tsx").match(/ref=\{holdWholeWidth\}/g)).toHaveLength(2);
+  // One shared menu component draws them, and a row with keys stays as high as one without (18 px caps, 16 px line).
+  const menu = read("components/ui/context-menu.tsx");
+  expect(menu).toContain('{typeof children === "string" ? <MenuKeys combo={children} /> : children}');
+  expect(menu).toContain('"-my-px ml-auto inline-flex shrink-0 items-center pl-4 font-sans"');
+  expect(menu).not.toContain("font-mono text-2xs text-cm-faint");
 });
 
 test("the top-bar and panel tips show the shortcuts accepted by their handlers", () => {
