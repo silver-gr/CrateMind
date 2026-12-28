@@ -30,7 +30,7 @@ import { announceExport } from "../lib/exportDone";
 import { ExportFolderSettings } from "../components/ExportFolderSettings";
 import { APP_VERSION, CHANGELOG_TITLE, openAbout, openReleaseHistory } from "../lib/appInfo";
 import { openGlossary } from "../lib/glossary";
-import { openFirstSteps } from "../lib/firstSteps";
+import { openFirstSteps, openTransitionsGuide } from "../lib/firstSteps";
 import { HINTS_HELP, HINTS_LABEL, updateTourState, useTourState } from "../lib/tour";
 import { api } from "../lib/api";
 import type { Job } from "../lib/types";
@@ -125,6 +125,7 @@ import {
   Folder,
   HistoryIcon,
   Info,
+  Repeat,
   Signpost,
   ChevronDown,
   X,
@@ -148,7 +149,7 @@ function HelpCell({ icon: Icon, title, text, onClick }: { icon: typeof Info; tit
       <span className="flex items-center gap-2 text-ui leading-5 font-medium text-cm-text">
         <Icon aria-hidden className="size-4 shrink-0 text-cm-cyan" />{title}
       </span>
-      <span className="text-xs leading-relaxed text-pretty text-cm-muted">{text}</span>
+      <span className="text-xs leading-5 text-pretty text-cm-muted">{text}</span>
     </button>
   );
 }
@@ -521,8 +522,9 @@ export default function Settings() {
           <>
             <SettingsCard title="Βοήθεια">
               {/* py-0!: the card pads any child that is not a row; these cells pad themselves, so their hover fills the cell. */}
-              <div className="grid grid-cols-1 divide-y divide-cm-border py-0! sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+              <div className="grid grid-cols-1 divide-y divide-cm-border py-0! sm:grid-cols-[repeat(2,round(down,calc(100%/3),1px))_minmax(0,1fr)] sm:divide-x sm:divide-y-0">
                 <HelpCell icon={Signpost} title="Πρώτα βήματα" text="Από τον πρώτο φάκελο ως το πρώτο set και την εγγραφή." onClick={openFirstSteps} />
+                <HelpCell icon={Repeat} title="Automix και μεταβάσεις" text="Τι κάνει το Automix, οι τύποι μετάβασης και πώς τους αλλάζεις με τα bars." onClick={openTransitionsGuide} />
                 <HelpCell icon={BookOpen} title="Λεξικό όρων" text="LUFS, limiter, Sync, Camelot και άλλοι όροι με απλά λόγια." onClick={() => openGlossary()} />
               </div>
               <SettingToggle

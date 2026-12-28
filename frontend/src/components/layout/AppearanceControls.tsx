@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import {
-  AppWindow, BookOpen, ChevronDown, ChevronLeft, ChevronRight, HelpCircle, Keyboard, Lightbulb, ListTree, Palette, Search, SettingsIcon, Signpost, Spiral, Volume2,
+  AppWindow, BookOpen, ChevronDown, ChevronLeft, ChevronRight, HelpCircle, Keyboard, Lightbulb, ListTree, Palette, Repeat, Search, SettingsIcon, Signpost, Spiral, Volume2,
 } from "../../lib/icons";
 import { APP_VERSION, runtimeLabel } from "../../lib/appInfo";
 import { isDesktopRuntime } from "../../lib/desktopRuntime";
-import { openFirstSteps } from "../../lib/firstSteps";
+import { openFirstSteps, openTransitionsGuide, TRANSITIONS_GUIDE_TITLE } from "../../lib/firstSteps";
 import { openGlossary } from "../../lib/glossary";
 import { SEPARATOR, type MenuEntry } from "../../lib/menus/entries";
 import { openShortcuts } from "../../lib/shortcutsWindow";
@@ -296,6 +296,7 @@ export function helpMenuEntries(tour: string, mac: boolean, about: string): Menu
     { type: "item", icon: Keyboard, label: "Συντομεύσεις πληκτρολογίου", shortcut: "?", onSelect: openShortcuts },
     { type: "item", icon: Lightbulb, label: whatsNewTitle(tour), onSelect: () => openWhatsNew(tour) },
     { type: "item", icon: Signpost, label: "Πρώτα βήματα", onSelect: openFirstSteps },
+    { type: "item", icon: Repeat, label: TRANSITIONS_GUIDE_TITLE, onSelect: openTransitionsGuide },
     { type: "item", icon: BookOpen, label: "Λεξικό όρων", onSelect: () => openGlossary() },
     SEPARATOR,
     { type: "label", label: about },

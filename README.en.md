@@ -124,6 +124,7 @@ All the limits, feature by feature: [Limitations](docs/FEATURES.en.md#limitation
 | Guide | Contents |
 |---|---|
 | [First steps](docs/FIRST_STEPS.en.md) | From installation to the first set and the first recording |
+| [Automix and transitions](docs/TRANSITIONS.en.md) | What Automix does, the types of transition and how to change them with the bars |
 | [All features](docs/FEATURES.en.md) | Every feature and its limits, with the app's names |
 | [Compatibility](docs/COMPATIBILITY.en.md) | What 1.x promises about your collection, transfer bundles and settings |
 | [Privacy](docs/PRIVACY.en.md) | What leaves your computer, and when |

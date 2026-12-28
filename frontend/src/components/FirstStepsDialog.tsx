@@ -3,17 +3,22 @@ import { Link, useLocation, useNavigationType } from "react-router-dom";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Dialog, DialogContent } from "./ui/dialog";
 import { guideLink, type Block, type Inline } from "../lib/guideMarkdown";
-import { FIRST_STEPS, GLOSSARY_SCHEME, onFirstStepsRequest, REPOSITORY_BLOB, type FirstStepsGuide } from "../lib/firstSteps";
+import { GLOSSARY_SCHEME, GUIDE_FILES, GUIDES, onFirstStepsRequest, openFirstSteps, openTransitionsGuide, REPOSITORY_BLOB, type FirstStepsGuide, type GuideId } from "../lib/firstSteps";
 import { glossaryHref } from "../lib/glossary";
 import { openGlossaryFromLink } from "./GlossaryLink";
 import { ReadingContents } from "./ReadingContents";
 import { useReadingContents } from "../lib/useReadingContents";
 import { noteWindowOpen } from "../lib/openWindows";
-import { ArrowUpRight, Signpost } from "../lib/icons";
+import { ArrowUpRight, Repeat, Signpost, type AppIcon } from "../lib/icons";
+
+const GUIDE_ICONS: Record<GuideId, AppIcon> = { "first-steps": Signpost, transitions: Repeat };
+const OPEN_GUIDE: Record<GuideId, () => void> = { "first-steps": openFirstSteps, transitions: openTransitionsGuide };
 
 const LINK = "rounded-sm text-cm-cyan underline decoration-cm-cyan/40 underline-offset-2 transition-colors duration-150 hover:decoration-cm-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cm-cyan";
 
-/** A link of the guide: «Λεξικό όρων» over the guide, a section of the guide in this
+const focusText = (box: HTMLElement | null) => { box?.querySelector<HTMLElement>("[data-guide-body]")?.focus({ preventScroll: true }); };
+
+/** A link of the guide: «Λεξικό όρων» over the guide, a section of the guide or the other guide in this
  *  window, anything else outside the app (the desktop shell opens it in the browser, main.tsx). */
 function GuideLinkView({ href, children, onSection }: { href: string; children: ReactNode; onSection: (id: string) => void }) {
   if (href.startsWith(GLOSSARY_SCHEME)) {
@@ -24,6 +29,8 @@ function GuideLinkView({ href, children, onSection }: { href: string; children: 
       </Link>
     );
   }
+  const other = GUIDE_FILES[href];
+  if (other) return <button type="button" className={LINK} onClick={OPEN_GUIDE[other]}>{children}</button>;
   const target = guideLink(href, REPOSITORY_BLOB);
   if (target.kind === "anchor") {
     return <button type="button" className={LINK} onClick={() => onSection(target.id)}>{children}</button>;
@@ -51,6 +58,8 @@ function Blocks({ blocks, onSection }: { blocks: readonly Block[]; onSection: (i
   return blocks.map((block, i) => {
     switch (block.kind) {
       case "heading":
+        // Only the sections of the contents list are marked: the list follows the marked ones.
+        if (block.level > 2) return <h4 key={i} className="pt-1.5 text-sm font-semibold text-cm-text">{block.text}</h4>;
         return (
           <h3 key={i} data-reading-section={block.id} className="pt-3 text-base font-semibold text-cm-text first:pt-0">
             {block.text}
@@ -90,14 +99,14 @@ function Blocks({ blocks, onSection }: { blocks: readonly Block[]; onSection: (i
 }
 
 /** The window's body: a fixed head, the sections on the left from `sm` up, and the guide's text, which scrolls. */
-export function FirstStepsBody({ guide }: { guide: FirstStepsGuide }) {
+export function FirstStepsBody({ guide, icon: Icon = Signpost }: { guide: FirstStepsGuide; icon?: AppIcon }) {
   const { scroller, current, showSection } = useReadingContents(guide.sections.map(section => section.id));
 
   return (
     <>
       <header className="flex shrink-0 items-center gap-3 border-b border-cm-border px-6 pt-5 pb-4 pr-14">
         <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg bg-cm-cyan/10 text-cm-cyan ring-1 ring-inset ring-cm-cyan/20">
-          <Signpost className="size-5" />
+          <Icon className="size-5" />
         </span>
         <DialogPrimitive.Title className="title-display min-w-0 pt-0.5 text-xl leading-7 text-balance text-cm-text">{guide.title}</DialogPrimitive.Title>
       </header>
@@ -109,7 +118,8 @@ export function FirstStepsBody({ guide }: { guide: FirstStepsGuide }) {
           tabIndex={0}
           role="region"
           aria-label={guide.title}
-          className="scroll-fade-y relative min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-6 py-5 text-sm leading-relaxed text-pretty text-cm-muted outline-none"
+          // Lines of 23 px: at 22.75 px (`leading-relaxed`) every paragraph, table row and heading under one stood on a fraction.
+          className="scroll-fade-y relative min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-6 py-5 text-sm leading-[23px] text-pretty text-cm-muted outline-none"
         >
           <Blocks blocks={guide.blocks} onSection={showSection} />
         </div>
@@ -119,16 +129,20 @@ export function FirstStepsBody({ guide }: { guide: FirstStepsGuide }) {
 }
 
 /**
- * «Πρώτα βήματα»: the guide of docs/FIRST_STEPS.md in a window over whatever page is showing. Mounted once in AppShell
- * beside the About window and opened only through `openFirstSteps` (the command palette, Settings › «Γενικά», the
- * first-run step and the macOS menu «Βοήθεια»), so opening and closing it navigates nowhere. The glossary opens over the guide.
+ * The guides of docs/ in a window over whatever page is showing: «Πρώτα βήματα» and «Automix και μεταβάσεις». Mounted once
+ * in AppShell beside the About window and opened only through `openFirstSteps` (the command palette, the help menu, Settings ›
+ * «Γενικά», the first-run step and the macOS menu «Βοήθεια») and `openTransitionsGuide` (the first three, and a link in
+ * «Πρώτα βήματα»), so opening and closing it navigates nowhere. The glossary opens over the guide.
  * Radix mounts the guide body while it is open.
  */
 export default function FirstStepsDialog() {
   const [open, setOpen] = useState(false);
+  const [guide, setGuide] = useState<GuideId>("first-steps");
   useEffect(() => { noteWindowOpen("guide", open); return () => noteWindowOpen("guide", false); }, [open]);
-  useEffect(() => onFirstStepsRequest(() => setOpen(true)), []);
+  useEffect(() => onFirstStepsRequest(asked => { setGuide(asked); setOpen(true); }), []);
   const contentRef = useRef<HTMLDivElement>(null);
+  // The link that changed the guide is gone with the old text, so the new text takes the focus, as on opening.
+  useEffect(() => focusText(contentRef.current), [guide]);
 
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -145,15 +159,16 @@ export default function FirstStepsDialog() {
         ref={contentRef}
         aria-describedby={undefined}
         // The text takes the focus, so the arrows and Page keys scroll it at once; no control shows a ring.
-        onOpenAutoFocus={event => { event.preventDefault(); contentRef.current?.querySelector<HTMLElement>("[data-guide-body]")?.focus({ preventScroll: true }); }}
+        onOpenAutoFocus={event => { event.preventDefault(); focusText(contentRef.current); }}
         onInteractOutside={event => {
           // A toast over the window is closed or acted on, never a click outside (as in the Settings window).
           const at = event.target;
           if (at instanceof Element && at.closest("[data-sonner-toaster]")) event.preventDefault();
         }}
-        className="flex h-[min(85dvh,820px)] flex-col gap-0 overflow-clip p-0 sm:max-w-3xl"
+        // A whole height: 85% of an odd window height is a fraction (765.85 px at 901).
+        className="flex h-[round(down,min(85dvh,820px),1px)] flex-col gap-0 overflow-clip p-0 sm:max-w-3xl"
       >
-        <FirstStepsBody guide={FIRST_STEPS} />
+        <FirstStepsBody key={guide} guide={GUIDES[guide]} icon={GUIDE_ICONS[guide]} />
       </DialogContent>
     </Dialog>
   );

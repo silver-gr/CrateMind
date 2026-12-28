@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="158" viewBox="0 0 720 158" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="12">
+<rect x="0.5" y="0.5" width="719" height="157" rx="10" fill="#141a1a" stroke="#2c3636"/>
+<rect x="151" y="10" width="444" height="122" fill="#ffffff" fill-opacity="0.05"/>
+<text x="20" y="44" text-anchor="middle" font-size="14" font-weight="700" fill="#62d47c">A</text><text x="20" y="106" text-anchor="middle" font-size="14" font-weight="700" fill="#ff9d42">B</text>
+<path fill="#62d47c" fill-opacity="0.4" d="M40 15L539 15L540 19L706 19L706 19L540 19L539 23L40 23Z"/>
+<path fill="#62d47c" fill-opacity="0.65" d="M40 26L539 26L540 33L706 33L706 33L540 33L539 40L40 40Z"/>
+<path fill="#62d47c" fill-opacity="1" d="M40 43L483 43L484 54L706 54L706 54L484 54L483 65L40 65Z"/>
+<path fill="#ff9d42" fill-opacity="0.4" d="M40 81L594 81L595 77L706 77L706 85L595 85L594 81L40 81Z"/>
+<path fill="#ff9d42" fill-opacity="0.65" d="M40 95L594 95L595 88L706 88L706 102L595 102L594 95L40 95Z"/>
+<path fill="#ff9d42" fill-opacity="1" d="M40 116L594 116L595 105L706 105L706 127L595 127L594 116L40 116Z"/>
+<path fill="none" stroke="#ffffff" stroke-width="2" d="M157 76h-6v52h6M589 14h6v52h-6"/>
+<path stroke="#f2c94c" stroke-width="2" d="M595 8V134"/>
+<path stroke="#8b9696" d="M151 132v6M373 132v3M595 132v3"/>
+<text x="373" y="150" text-anchor="middle" fill="#d9e0df">2 bars</text>
+</svg>

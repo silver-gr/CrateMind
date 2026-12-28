@@ -226,11 +226,11 @@ describe("Help and About", () => {
     const card = cardOf("Βοήθεια");
     const cells = [...card.matchAll(/<HelpCell [^\n]*title=("[^"]+")[^\n]*onClick=\{(.+?)\} \/>/g)];
     expect(cells.map(cell => [cell[1], cell[2]])).toEqual([
-      ['"Πρώτα βήματα"', "openFirstSteps"], ['"Λεξικό όρων"', "() => openGlossary()"],
+      ['"Πρώτα βήματα"', "openFirstSteps"], ['"Automix και μεταβάσεις"', "openTransitionsGuide"], ['"Λεξικό όρων"', "() => openGlossary()"],
     ]);
     expect(card.indexOf("label={HINTS_LABEL}")).toBeGreaterThan(card.indexOf("openGlossary()"));
     expect(settings).toMatch(/function HelpCell[\s\S]{0,300}<button type="button" data-setting-row onClick=\{onClick\}/);
-    for (const query of ["λεξικό", "πρώτα βήματα", "διαδραστικός οδηγός"]) {
+    for (const query of ["λεξικό", "πρώτα βήματα", "automix", "διαδραστικός οδηγός"]) {
       expect(matchSettingsSections(SETTINGS_SECTIONS, query).map(section => section.id)).toEqual(["general"]);
     }
   });

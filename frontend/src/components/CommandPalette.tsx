@@ -13,7 +13,7 @@ import { CHANGELOG_TITLE, openAbout, openReleaseHistory } from "../lib/appInfo";
 import { openGlossary } from "../lib/glossary";
 import { PREP_DEFAULT_QUERY, PREP_PATH } from "../lib/prepQueue";
 import { openPrep } from "../lib/prepWindow";
-import { openFirstSteps } from "../lib/firstSteps";
+import { openFirstSteps, openTransitionsGuide, TRANSITIONS_GUIDE_TITLE } from "../lib/firstSteps";
 import { openShortcuts } from "../lib/shortcutsWindow";
 import { openWhatsNew, TOUR_ID, WHATS_NEW_TITLE } from "../lib/tour";
 import { quickPresets } from "../lib/profileCopy";
@@ -245,6 +245,7 @@ const SET_VIDEO_KEYWORDS = ["youtube", "βίντεο", "εγγραφή", "κεφ
 const EXTRA_PAGE_NAMES = [
   ["Σχετικά με το CrateMind"],
   ["Πρώτα βήματα", "βοήθεια", "οδηγός"],
+  [TRANSITIONS_GUIDE_TITLE, "automix", "μεταβάσεις"],
   ["Συντομεύσεις πληκτρολογίου", "πλήκτρα", "shortcuts"],
   [WHATS_NEW_TITLE, "νέα", "ξενάγηση"],
   [CHANGELOG_TITLE, ...CHANGELOG_KEYWORDS],
@@ -670,6 +671,10 @@ export default function CommandPalette() {
               <CommandItem value="Πρώτα βήματα" keywords={["βοήθεια", "οδηγός", "ξεκίνημα", "πώς", "guide"]} onSelect={() => { setOpen(false); openFirstSteps(); }}>
                 <Signpost className="h-4 w-4" />
                 <span>Πρώτα βήματα</span>
+              </CommandItem>
+              <CommandItem value={TRANSITIONS_GUIDE_TITLE} keywords={["βοήθεια", "οδηγός", "αυτόματη μίξη", "μετάβαση", "τύποι", "bars", "transitions"]} onSelect={() => { setOpen(false); openTransitionsGuide(); }}>
+                <Repeat className="h-4 w-4" />
+                <span>{TRANSITIONS_GUIDE_TITLE}</span>
               </CommandItem>
               <CommandItem value={WHATS_NEW_TITLE} keywords={["νέα", "ενημέρωση", "ξενάγηση", "συμβουλές", "tour", "whats new"]} onSelect={() => { setOpen(false); openWhatsNew(TOUR_ID); }}>
                 <Lightbulb className="h-4 w-4" />

@@ -11,11 +11,25 @@ import {
   GLOSSARY_SCHEME,
   GUIDE_GLOSSARY_TERMS,
   linkGlossaryTerms,
+  GUIDE_FILES,
+  GUIDES,
+  PICTURES,
   readGuide,
   REPOSITORY_BLOB,
+  TRANSITIONS_GLOSSARY_TERMS,
+  TRANSITIONS_GUIDE,
+  TRANSITIONS_GUIDE_TITLE,
+  TRANSITIONS_SOURCE,
 } from "../src/lib/firstSteps";
 import { REPOSITORY } from "../src/lib/appInfo";
 import { GLOSSARY_ALL } from "../src/lib/glossary";
+import { diagram, diagramFile } from "../../scripts/transition_diagrams";
+import { GUIDED } from "../src/lib/transitions/presetGuide";
+import { leadBars } from "../src/lib/transitions/curves";
+import { PRESET_LABELS } from "../src/lib/transitions/copy";
+import { PRESET_GRID } from "../src/lib/transitions/presetGroups";
+import { applyPreset, swapBars } from "../src/lib/transitions/presets";
+import type { TransitionParams } from "../src/lib/transitions/types";
 import { guideLink, headingId, parseBlocks, parseInline, plainText, type Block, type Inline } from "../src/lib/guideMarkdown";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
@@ -107,6 +121,67 @@ describe("links to «Λεξικό όρων»", () => {
     expect(parts.filter(part => part.kind === "link").length).toBe(2);
     const text = (list: readonly Block[]) => list.map(block => (block.kind === "paragraph" ? plainText(block.inlines) : "")).join("|");
     expect(text(linked)).toBe(text(blocks));
+  });
+});
+
+describe("«Automix και μεταβάσεις»: the second guide", () => {
+  const english = read("docs/TRANSITIONS.en.md");
+  const none: TransitionParams = { preset: "custom", bars: 0, volume_curve: "smooth", eq_curve: "none", filter_curve: "none", loop_beats: null, out_anchor_s: null, in_anchor_s: null, tempo_match: true };
+  /** The rows of a guide's tables, each cell without its gloss: «Ταξίδι» (Journey) → «Ταξίδι». */
+  const rows = (markdown: string) => markdown.split("\n").filter(line => line.startsWith("| ")).map(line => line.slice(2, -2).split(" | "));
+
+  test("the window reads docs/TRANSITIONS.md itself, every form of it, and the dev server may serve it", () => {
+    expect(TRANSITIONS_SOURCE).toBe(read("docs/TRANSITIONS.md"));
+    expect(read("frontend/vite.config.ts")).toContain('path.resolve(frontendRoot, "../docs/TRANSITIONS.md")');
+    expect(TRANSITIONS_GUIDE.title).toBe(TRANSITIONS_GUIDE_TITLE);
+    expect(GUIDES).toEqual({ "first-steps": FIRST_STEPS, transitions: TRANSITIONS_GUIDE });
+    const texts = inlinesOf(TRANSITIONS_GUIDE.blocks).flatMap(part => (part.kind === "text" ? [part.text] : []));
+    expect(texts.filter(text => /\*|`|\]\(|!\[|^\s*(#|>|\||-\s|\d+\.\s)/.test(text))).toEqual([]);
+    expect(TRANSITIONS_SOURCE).toContain("[English](TRANSITIONS.en.md)");
+    expect(english).toContain("[Ελληνικά](TRANSITIONS.md)");
+  });
+
+  test("its links lead somewhere, its terms have entries, and «Πρώτα βήματα» leads to it", () => {
+    const links = (blocks: readonly Block[]) => inlinesOf(blocks).flatMap(part => (part.kind === "link" ? [part.href] : []));
+    for (const href of links(TRANSITIONS_GUIDE.blocks).filter(link => !link.startsWith(GLOSSARY_SCHEME))) {
+      const target = guideLink(href, REPOSITORY_BLOB);
+      expect(target.kind === "external" && existsSync(repo + target.href.slice(REPOSITORY_BLOB.length).split("#")[0])).toBe(true);
+    }
+    for (const { id } of TRANSITIONS_GLOSSARY_TERMS) {
+      expect(GLOSSARY_ALL.find(term => term.id === id)?.djOnly).toBeUndefined();
+      expect(links(TRANSITIONS_GUIDE.blocks).filter(href => href === `${GLOSSARY_SCHEME}${id}`)).toHaveLength(1);
+    }
+    expect(links(FIRST_STEPS.blocks).filter(href => GUIDE_FILES[href] === "transitions")).toHaveLength(1);
+  });
+
+  test("the types and their bars are the picker's, and the bars of «Αλλαγή μπάσου» are the planner's, in both languages", () => {
+    for (const markdown of [TRANSITIONS_SOURCE, english]) {
+      const table = rows(markdown);
+      for (const preset of PRESET_GRID.flat().filter(name => name !== "auto")) {
+        const row = table.find(cells => cells[0].startsWith(`«${PRESET_LABELS[preset]}»`) && /^\d/.test(cells[1]));
+        expect([preset, row?.[1].match(/\d+/g)?.map(Number)]).toEqual([preset, preset === "bass_swap" ? [16, 48] : [applyPreset(preset, none).bars]]);
+      }
+      const shares = table.filter(cells => /^\d+ bars$/.test(cells[0])).map(cells => [parseInt(cells[0]), Number(cells[1]), Number(cells[2])]);
+      expect(shares).toEqual([8, 16, 24, 32, 48, 64].map(bars => [bars, leadBars(bars), bars - leadBars(bars)]));
+    }
+    expect([124, 125, 142, 143, 172, 173].map(swapBars)).toEqual([16, 48, 48, 24, 24, 16]);
+    expect(TRANSITIONS_SOURCE).toContain("16 bars κάτω από 125, 48 από 125 ως 143, 24 από 143 ως 173, και 16 από εκεί και πάνω");
+  });
+
+  test("the English twin has the same headings, tables and pictures, line for line", () => {
+    const shape = (markdown: string) => markdown.split("\n").flatMap(line => /^#+ |^\|/.exec(line)?.[0] ?? /^!\[.+\]\((.+)\)$/.exec(line)?.[1] ?? []);
+    expect(shape(english)).toEqual(shape(TRANSITIONS_SOURCE));
+  });
+
+  test("its pictures exist and stay on GitHub; each type's drawing is what its curves give today", () => {
+    const pictures = [...TRANSITIONS_SOURCE.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)].map(match => match[1]);
+    for (const picture of pictures) expect([picture, existsSync(`${repo}docs/${picture}`)]).toEqual([picture, true]);
+    expect(TRANSITIONS_SOURCE.replace(PICTURES, "")).not.toMatch(/!\[|<!--/);
+    // After a change to a type: `bun scripts/transition_diagrams.ts`.
+    for (const preset of GUIDED) {
+      expect(pictures).toContain(`images/transitions/${diagramFile(preset)}`);
+      expect(read(`docs/images/transitions/${diagramFile(preset)}`)).toBe(diagram(preset));
+    }
   });
 });
 
@@ -214,6 +289,23 @@ describe("the window", () => {
   });
 });
 
+describe("the window on the second guide", () => {
+  const html = renderToString(
+    <MemoryRouter>
+      <DialogPrimitive.Root open>
+        <FirstStepsBody guide={TRANSITIONS_GUIDE} />
+      </DialogPrimitive.Root>
+    </MemoryRouter>,
+  );
+
+  test("sections are in the contents; a type's heading is smaller and unmarked, so the contents never lose their place", () => {
+    for (const section of TRANSITIONS_GUIDE.sections) expect(html).toContain(`data-reading-section="${section.id}"`);
+    expect(html.match(/data-reading-section=/g)).toHaveLength(TRANSITIONS_GUIDE.sections.length);
+    expect(html).toMatch(/<h4\b[^>]*>Ταξίδι<\/h4>/);
+    expect(html).not.toContain("TRANSITIONS.en.md");
+  });
+});
+
 describe("where it opens from", () => {
   const src = (path: string) => read(`frontend/src/${path}`);
 
@@ -228,6 +320,7 @@ describe("where it opens from", () => {
 
   test("the palette, Settings › «Σύστημα», the first-run step and the macOS menu «Βοήθεια»", () => {
     expect(src("components/CommandPalette.tsx")).toContain("openFirstSteps()");
+    expect(src("components/CommandPalette.tsx")).toContain("openTransitionsGuide()");
     expect(src("pages/Settings.tsx")).toMatch(/<HelpCell [^\n]*title="Πρώτα βήματα"[^\n]*onClick=\{openFirstSteps\}/);
     expect(src("components/FirstRun.tsx")).toContain("onClick={openFirstSteps}");
     expect(src("components/layout/NativeMenu.tsx")).toContain("firstSteps: openFirstSteps");

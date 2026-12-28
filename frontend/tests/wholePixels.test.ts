@@ -47,6 +47,21 @@ test("the rule is binding in the root guide and listed in the rules index", () =
   expect(read("../docs/AGENT_REFERENCE.md")).toContain("[whole-pixels](../.claude/rules/whole-pixels.md)");
 });
 
+test("Settings help texts, the guide window and the readers' contents list are set in whole-pixel lines", () => {
+  // Read in Chromium at 1x on 2026-12-28: with a third cell in «Βοήθεια» its texts took two lines of 19.5 px, the card was
+  // 160.5 px high and every section under it stood at y .5; a card's description of one such line made five more cards
+  // half a pixel high. After the fix, in a WKWebView at 1x: «Γενικά» and the guide window whole at 1440x900 to 2301x1301.
+  const row = read("src/components/settings/SettingRow.tsx");
+  expect(row).toContain('const HELP = "text-xs leading-5 text-pretty text-cm-muted";');
+  expect(row.match(/leading-relaxed/g)?.length).toBe(1); // its own comment
+  expect(read("src/pages/Settings.tsx")).toContain('<span className="text-xs leading-5 text-pretty text-cm-muted">{text}</span>');
+  // The guide window: 85% of an odd window height, text lines of 22.75 px and contents items of 17.875 px were fractions.
+  const guide = read("src/components/FirstStepsDialog.tsx");
+  expect(guide).toContain('className="flex h-[round(down,min(85dvh,820px),1px)] flex-col gap-0 overflow-clip p-0 sm:max-w-3xl"');
+  expect(guide).toContain("px-6 py-5 text-sm leading-[23px] text-pretty");
+  expect(read("src/components/ReadingContents.tsx")).toContain("text-left text-ui leading-[18px] ");
+});
+
 test("the coverage tiles of «Ενοποιημένη συλλογή» stand in three whole-pixel columns", () => {
   // Measured in a WKWebView at 1x on 2026-12-20: equal thirds of a 1441 px window were 426.33 px wide.
   const page = read("src/pages/UnifiedLibrary.tsx");

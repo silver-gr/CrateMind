@@ -212,16 +212,16 @@ describe("the bar over the title strip", () => {
     const { helpMenuEntries } = await import("../src/components/layout/AppearanceControls");
     const rows = helpMenuEntries("1.1", true, "CrateMind 1.1.0 · Desktop · macOS").map(entry => entry.type === "separator" ? "-"
       : entry.type === "item" ? [entry.label, entry.shortcut ?? ""].join(" ").trim() : "label" in entry ? entry.label : entry.type);
-    expect(rows).toEqual(["Ρυθμίσεις ⌘,", "-", "Συντομεύσεις πληκτρολογίου ?", "Τι νέο στην 1.1", "Πρώτα βήματα", "Λεξικό όρων", "-", "CrateMind 1.1.0 · Desktop · macOS"]);
+    expect(rows).toEqual(["Ρυθμίσεις ⌘,", "-", "Συντομεύσεις πληκτρολογίου ?", "Τι νέο στην 1.1", "Πρώτα βήματα", "Automix και μεταβάσεις", "Λεξικό όρων", "-", "CrateMind 1.1.0 · Desktop · macOS"]);
     const windows = helpMenuEntries("1.0", false, "").filter(entry => entry.type === "item");
-    expect(windows.map(entry => entry.shortcut)).toEqual(["Ctrl+,", "?", undefined, undefined, undefined]);
+    expect(windows.map(entry => entry.shortcut)).toEqual(["Ctrl+,", "?", undefined, undefined, undefined, undefined]);
     expect(windows[2].label).toBe("Τι νέο στην 1.0");
     // Each entry asks its own window to open.
     const asked: string[] = [];
     const original = (globalThis as { window?: unknown }).window;
     (globalThis as { window?: unknown }).window = { dispatchEvent: (event: Event) => { asked.push(event.type); return true; } };
     try { for (const entry of windows) entry.onSelect(); } finally { (globalThis as { window?: unknown }).window = original; }
-    expect(asked).toEqual(["cm:settings", "cm:shortcuts", "cm:whats-new", "cm:first-steps", "cm:glossary"]);
+    expect(asked).toEqual(["cm:settings", "cm:shortcuts", "cm:whats-new", "cm:first-steps", "cm:first-steps", "cm:glossary"]);
   });
   test("the right group shows what fits beside the centre, and gives way clock, search, background, help", () => {
     // The bar's own sizes: 28 px icon buttons, 7.5 px gaps (gap-1.5), the clock's 5 px margin on each side.

@@ -4,6 +4,11 @@ import { usePref } from "../../lib/prefs";
 import { ChoiceSwitch } from "../ui/ChoiceSwitch";
 import { Switch } from "../ui/switch";
 
+// A card's description and a row's help, in whole 20 px lines. At 19.5 px (`leading-relaxed`) a card or a row with an odd
+// number of such lines was half a pixel high, and every box under it stood on half a pixel (measured 2026-12-28: the
+// sections under «Βοήθεια» in «Γενικά» at y .5, five cards in «Εμφάνιση», «Συλλογή» and «Metadata» half a pixel high).
+const HELP = "text-xs leading-5 text-pretty text-cm-muted";
+
 /**
  * A group of settings in the Settings window: a small bold heading (with an optional action at its right and a line
  * under it), then its rows in a rounded, bordered box with a hairline between them. Anything else passed as a child
@@ -33,13 +38,11 @@ export function SettingsCard({
           {action}
         </div>
       )}
-      {description && <p className="px-1 pb-2 text-xs leading-relaxed text-pretty text-cm-muted">{description}</p>}
+      {description && <p className={cn("px-1 pb-2", HELP)}>{description}</p>}
       <div className="flex min-w-0 flex-col divide-y divide-cm-border overflow-hidden rounded-xl border border-cm-border bg-cm-contrast/[0.03] [&>*:not([data-setting-row])]:py-3">{children}</div>
     </section>
   );
 }
-
-const HELP = "text-xs leading-relaxed text-pretty text-cm-muted";
 
 function useRowPadding() {
   const [density] = usePref("density");
@@ -81,8 +84,8 @@ export function SettingRow({
           <span className="flex shrink-0 items-center">{mark}</span>
           <div className="min-w-0">
             <div id={group["aria-labelledby"]} className="text-ui leading-5 font-medium text-cm-text">{label}</div>
-            {/* Whole 20 px lines: the mark and the controls are centred on these two, and a 19 px one put them on half a pixel. */}
-            {help && <div id={group["aria-describedby"]} className={cn(HELP, "leading-5")}>{help}</div>}
+            {/* The mark and the controls are centred on these two lines of 20 px: a 19 px one put them on half a pixel. */}
+            {help && <div id={group["aria-describedby"]} className={HELP}>{help}</div>}
           </div>
         </div>
         {children && <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">{children}</div>}

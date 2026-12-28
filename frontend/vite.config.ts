@@ -62,8 +62,9 @@ export default defineConfig(({ mode }) => ({
       // Dependencies may live on another volume; only expose the font packages.
       allow: [
         searchForWorkspaceRoot(frontendRoot),
-        // The «Πρώτα βήματα» window reads the guide itself (src/lib/firstSteps.ts); the build has no such limit.
+        // The guide window reads its two guides themselves (src/lib/firstSteps.ts); the build has no such limit.
         path.resolve(frontendRoot, "../docs/FIRST_STEPS.md"),
+        path.resolve(frontendRoot, "../docs/TRANSITIONS.md"),
         ...["@fontsource-variable/ibm-plex-sans", "@fontsource-variable/literata", "@fontsource-variable/jetbrains-mono", "@fontsource-variable/geist"].map(
           (name) => realpathSync(path.resolve(frontendRoot, "node_modules", name)),
         ),

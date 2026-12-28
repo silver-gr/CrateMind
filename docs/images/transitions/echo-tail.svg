@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="158" viewBox="0 0 720 158" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="12">
+<rect x="0.5" y="0.5" width="719" height="157" rx="10" fill="#141a1a" stroke="#2c3636"/>
+<rect x="151" y="10" width="444" height="122" fill="#ffffff" fill-opacity="0.05"/>
+<text x="20" y="44" text-anchor="middle" font-size="14" font-weight="700" fill="#62d47c">A</text><text x="20" y="106" text-anchor="middle" font-size="14" font-weight="700" fill="#ff9d42">B</text>
+<path fill="#62d47c" fill-opacity="0.4" d="M40 15L372 15L373 19L706 19L706 19L373 19L372 23L40 23Z"/>
+<path fill="#62d47c" fill-opacity="0.65" d="M40 26L372 26L373 33L706 33L706 33L373 33L372 40L40 40Z"/>
+<path fill="#62d47c" fill-opacity="1" d="M40 43L372 43L373 54L706 54L706 54L373 54L372 65L40 65Z"/>
+<rect x="373" y="23.6" width="6.9" height="32.8" fill="#62d47c" fill-opacity="0.6"/><rect x="386.9" y="26.6" width="6.9" height="26.9" fill="#62d47c" fill-opacity="0.5"/><rect x="400.8" y="29" width="6.9" height="22.1" fill="#62d47c" fill-opacity="0.4"/><rect x="414.6" y="31" width="6.9" height="18.1" fill="#62d47c" fill-opacity="0.3"/><rect x="428.5" y="32.6" width="6.9" height="14.8" fill="#62d47c" fill-opacity="0.3"/><rect x="442.4" y="33.9" width="6.9" height="12.2" fill="#62d47c" fill-opacity="0.2"/><rect x="456.3" y="35" width="6.9" height="10" fill="#62d47c" fill-opacity="0.2"/><rect x="470.1" y="35.9" width="6.9" height="8.2" fill="#62d47c" fill-opacity="0.1"/><rect x="484" y="36.7" width="6.9" height="6.7" fill="#62d47c" fill-opacity="0.1"/><rect x="497.9" y="37.3" width="6.9" height="5.5" fill="#62d47c" fill-opacity="0.1"/><rect x="511.8" y="37.8" width="6.9" height="4.5" fill="#62d47c" fill-opacity="0.1"/><rect x="525.6" y="38.2" width="6.9" height="3.7" fill="#62d47c" fill-opacity="0.1"/><rect x="539.5" y="38.5" width="6.9" height="3" fill="#62d47c" fill-opacity="0.1"/><rect x="553.4" y="38.8" width="6.9" height="2.5" fill="#62d47c" fill-opacity="0"/><rect x="567.3" y="39" width="6.9" height="2" fill="#62d47c" fill-opacity="0"/><rect x="581.1" y="39.2" width="6.9" height="1.7" fill="#62d47c" fill-opacity="0"/>
+<path fill="#ff9d42" fill-opacity="0.4" d="M40 81L372 81L373 77L706 77L706 85L373 85L372 81L40 81Z"/>
+<path fill="#ff9d42" fill-opacity="0.65" d="M40 95L372 95L373 88L706 88L706 102L373 102L372 95L40 95Z"/>
+<path fill="#ff9d42" fill-opacity="1" d="M40 116L372 116L373 105L706 105L706 127L373 127L372 116L40 116Z"/>
+<path fill="none" stroke="#ffffff" stroke-width="2" d="M157 76h-6v52h6M589 14h6v52h-6"/>
+<path stroke="#f2c94c" stroke-width="2" d="M373 8V134"/>
+<path stroke="#8b9696" d="M151 132v6M206.5 132v3M262 132v3M317.5 132v3M373 132v3M428.5 132v3M484 132v3M539.5 132v3M595 132v6"/>
+<text x="262" y="150" text-anchor="middle" fill="#d9e0df">4 bars</text><text x="484" y="150" text-anchor="middle" fill="#d9e0df">4 bars</text>
+</svg>

@@ -140,7 +140,7 @@ test("Master opens the loudness as a pop-up, so the keys go on; the app's menu b
   expect(opened.mock.calls[0][0]).toMatchObject({ id: "master", label: "Ένταση ακρόασης", w: 780 });
   const labels = menu.flatMap(entry => ("label" in entry ? [entry.label] : []));
   expect([labels[0], menu[0]]).toEqual(["Μία οθόνη", expect.objectContaining({ type: "check", checked: true })]);
-  expect(labels.slice(1, -1)).toEqual(["Οπτικά σε όλο το παράθυρο", "Ρυθμίσεις", "Συντομεύσεις πληκτρολογίου", expect.stringMatching(/^Τι νέο/), "Πρώτα βήματα", "Λεξικό όρων", "Ιστορικό εκδόσεων", "Σχετικά με το CrateMind"]);
+  expect(labels.slice(1, -1)).toEqual(["Οπτικά σε όλο το παράθυρο", "Ρυθμίσεις", "Συντομεύσεις πληκτρολογίου", expect.stringMatching(/^Τι νέο/), "Πρώτα βήματα", "Automix και μεταβάσεις", "Λεξικό όρων", "Ιστορικό εκδόσεων", "Σχετικά με το CrateMind"]);
   expect(labels.at(-1)).toStartWith("CrateMind ");
   expect(designSwitchEntry({ shown: false, design: "one", toggle() {} }, true)).toBe(false);
 });

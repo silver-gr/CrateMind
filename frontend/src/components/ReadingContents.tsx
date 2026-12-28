@@ -37,7 +37,8 @@ export function ReadingContents({ label, items, current, onSelect, compactOnMobi
             <button type="button" ref={item.id === current ? selected : undefined} onClick={() => onSelect(item.id)}
               aria-current={item.id === current ? "location" : undefined}
               className={cn(
-                "w-full rounded-md px-2 py-1.5 text-left text-ui leading-snug transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cm-cyan",
+                // Lines of 18 px: `leading-snug` is 17.875 px at this size, and every item under the first stood on a fraction.
+                "w-full rounded-md px-2 py-1.5 text-left text-ui leading-[18px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cm-cyan",
                 item.id === current ? "row-current font-medium text-cm-text" : "text-cm-muted hover:bg-cm-contrast/6 hover:text-cm-text",
               )}>
               {item.label}
