@@ -8,6 +8,10 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ## [Unreleased]
 
+### Changed
+
+- **A security update to the web library under the app.** Starlette moves from 1.10.0 to 1.11.2, which closes four published advisories (GHSA-g2cf-gvmv-xqv6, rated high, GHSA-r9ph-x68w-rx5r, GHSA-c375-xmjr-3hg8 and GHSA-x93w-7jmp-whwp). The one rated high let a crafted upload keep the app's backend busy. It reached the uploads of «Μεταφορά πλήρους συλλογής» and of a list's «Εισαγωγή αρχείου…», and both answer only the app itself. Nothing you see in the app changes.
+
 ---
 
 ## [1.4.0] - 2026-12-28 — CrateMind 1.4 «Lovely Dreams»: transitions made for psytrance, your YouTube and Spotify lists against your files, and an analysis in parts
