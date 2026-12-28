@@ -19,7 +19,7 @@ import * as beatGrid from "../src/lib/beatGrid";
 import type { BeatGrid } from "../src/lib/beatGrid";
 import { ZOOM_MIN_BARS } from "../src/lib/deckScroll";
 import * as player from "../src/lib/player";
-import { resetPrefs, setPref } from "../src/lib/prefs";
+import { getPref, resetPrefs, setPref } from "../src/lib/prefs";
 import * as trackCues from "../src/lib/trackCues";
 import * as trackDownbeat from "../src/lib/trackDownbeat";
 import * as structures from "../src/lib/trackStructureStore";
@@ -29,7 +29,7 @@ import {
 } from "../src/lib/transitions/dualWaveform";
 import {
   BAND_GAP, BAND_HEIGHT, BAND_PAD_TOP, BODY_PAD_BOTTOM, BODY_PAD_TOP, BODY_PAD_X, COMPACT_BELOW, DIALOG_BORDER, EDITOR_MAX_WIDTH, EDITOR_TOP,
-  HEADER_HEIGHT, LANE_MAX, LANE_MIN, OPTIONS_HEIGHT, OPTIONS_WIDTH, OPTIONS_WIDTH_COMPACT, OVERVIEW_HEIGHT, OVERVIEW_GAP, PLAY_SIZE, TOAST_BAND, editorFit, editorHeight,
+  HEADER_HEIGHT, LANE_MAX, LANE_MIN, OPTIONS_HEIGHT, OPTIONS_WIDTH, OPTIONS_WIDTH_COMPACT, OVERVIEW_HEIGHT, OVERVIEW_GAP, PLAY_SIZE, TOAST_BAND, EDITOR_MIN_WIDTH, editorFit, editorHeight, editorLimits, editorWidth,
 } from "../src/lib/transitions/editorLayout";
 import { CLASH_BARS } from "../src/lib/transitions/presetGuide";
 import { HAND_PRESETS, HAND_RECIPES, PRESETS, swapBars } from "../src/lib/transitions/presets";
@@ -75,13 +75,41 @@ describe("the editor fits its lanes to the app window", () => {
     expect(editorFit(windowHeight, 40)).toEqual({ height, lane: laneHeight, scroll });
   });
 
+  test("a size set by hand: the lanes take the height, within the window, and nothing else moves", () => {
+    // 228 px more than the default in a tall window: 114 per lane. Without it, the default for that window.
+    expect(editorFit(1440, 40, 1301)).toEqual({ height: 1301, lane: 388, scroll: false });
+    expect(editorFit(1440, 40, null)).toEqual(editorFit(1440, 40));
+    // An odd height gives its last pixel up, as two lanes share it.
+    expect(editorFit(1300, 40, 1000)).toEqual({ height: 999, lane: 237, scroll: false });
+    // Never shorter than the shortest lanes, never past the window; a height kept from a larger window is cut to this one.
+    expect(editorFit(1300, 40, 100)).toEqual({ height: 693, lane: LANE_MIN, scroll: false });
+    expect(editorFit(900, 40, 1381)).toEqual(editorFit(900, 40));
+    expect(editorFit(700, 40, 1381)).toEqual({ height: 628, lane: LANE_MIN, scroll: true });
+  });
+
+  test("a width set by hand can pass the default 1,920 px, up to the window's edges, and goes no lower than 960", () => {
+    expect([editorWidth(2300), editorWidth(1440)]).toEqual([1920, 1408]);
+    expect([editorWidth(2300, 2200), editorWidth(2300, 5000), editorWidth(2300, 200)]).toEqual([2200, 2268, EDITOR_MIN_WIDTH]);
+    // A narrower window still squeezes it.
+    expect(editorWidth(900, 2200)).toBe(868);
+    expect(editorLimits({ width: 2300, height: 1300, titlebar: 40 })).toEqual({
+      halfWidth: 960, minHalfWidth: 480, maxHalfWidth: 1134, height: 981, minHeight: 693, maxHeight: 1228,
+    });
+    // In a small window the limits never cross.
+    expect(editorLimits({ width: 900, height: 700, titlebar: 40 })).toEqual({
+      halfWidth: 434, minHalfWidth: 434, maxHalfWidth: 434, height: 628, minHeight: 693, maxHeight: 693,
+    });
+  });
+
   test("the dialog centres the full-width stage above the picker and 420 px of options (304 px in a compact editor)", () => {
     expect(dialog).toContain("top: EDITOR_TOP");
-    expect(dialog).toContain("height: fit.height, maxWidth: EDITOR_MAX_WIDTH");
+    expect(dialog).toContain("height: fit.height, maxWidth: width");
     expect(EDITOR_MAX_WIDTH).toBe(1920);
     expect(dialog).toContain("cm-dense right-4 left-4 mx-auto");
+    // A drag of its edge is followed at once, not eased over the entrance's 240 ms.
+    expect(dialog).toContain("overflow-hidden p-0 transition-none");
     // On whole pixels at an odd window width too (measured 190.5 at 2,301 px before).
-    expect(dialog).toContain("marginLeft: `max(0px, round(down, calc((100% - 2rem - ${EDITOR_MAX_WIDTH}px) / 2), 1px))`");
+    expect(dialog).toContain("marginLeft: `max(0px, round(down, calc((100% - 2rem - ${width}px) / 2), 1px))`");
     expect(dialog).toContain('fit.scroll && "overflow-y-auto"');
     expect(dialog).toContain("style={{ padding: `${BODY_PAD_TOP}px ${BODY_PAD_X}px ${BODY_PAD_BOTTOM}px` }}");
     expect(dialog).not.toContain("min-h-40");
@@ -748,6 +776,57 @@ describe("the dialog on a made-up page: what the DJ does and the window it leave
     await change({ filter_curve: "hpf_half_out" });
     await act(async () => { at.all("button").find(b => b.textContent === MIX_COPY.save)!.click(); });
     expect(sent[0]).toMatchObject({ filter_curve: "hpf_half_out", out_anchor_s: null, in_anchor_s: null });
+  });
+
+  test("«Αποθήκευση» closes the editor once the row is saved; a failed save, or an edit made meanwhile, keeps it open", async () => {
+    let closed = 0;
+    const show = () => { const [from, to] = pair(); return at.render(<TransitionEditorDialog open setId={7} from={from} to={to} transition={autoRow(138)} onClose={() => { closed++; }} onSaved={noop} />); };
+    const save = () => act(async () => { at.all("button").find(b => b.textContent === MIX_COPY.save)!.click(); });
+    await show();
+    await change({ filter_curve: "hpf_half_out" });
+    await save();
+    expect([sent.length, closed]).toEqual([1, 1]);
+    await at.unmount();
+
+    const failed = spyOn(toast, "error").mockReturnValue("");
+    spyOn(api, "saveSetTransition").mockImplementation((async () => { throw new Error("offline"); }) as never);
+    await show();
+    await change({ filter_curve: "hpf_half_out" });
+    await save();
+    expect(failed).toHaveBeenCalledWith(EDITOR_COPY.saveFailed);
+    expect(closed).toBe(1);
+    await at.unmount();
+
+    let answer!: () => void;
+    spyOn(api, "saveSetTransition").mockImplementation(((set_id: number, body: TransitionParams) => new Promise(done => {
+      answer = () => done({ ...body, id: 9, set_id, persisted: true, resolved_preset: null, reasons: [], updated_at: "2026-12-28T15:00:00" });
+    })) as never);
+    await show();
+    await change({ filter_curve: "hpf_half_out" });
+    await save();
+    await change({ loop_beats: 4 });
+    await act(async () => { answer(); });
+    expect(closed).toBe(1);
+  });
+
+  test("the editor is resized by its right edge, its bottom edge and its corner; a drag is kept, a right click puts the default back", async () => {
+    await open(...pair());
+    const kept = () => [getPref("transitionEditorWidth"), getPref("transitionEditorHeight")];
+    const drag = async (selector: string, dx: number, dy: number) => {
+      await at.send(at.get(selector), "pointerdown", { button: 0, clientX: 500, clientY: 500 });
+      await at.send(at.window, "pointermove", { clientX: 500 + dx, clientY: 500 + dy });
+      await at.send(at.window, "pointerup", { clientX: 500 + dx, clientY: 500 + dy });
+    };
+    expect(kept()).toEqual([null, null]);
+    // From 1,920 × 981 in a 2,300 × 1,300 window. The editor is centred: 100 px of its edge are 200 px of width.
+    await drag("[data-editor-corner]", 100, 50);
+    expect(kept()).toEqual([2120, 1031]);
+    await drag('[aria-label="Πλάτος παραθύρου"]', -200, 80);
+    expect(kept()).toEqual([1720, 1031]);
+    await drag('[aria-label="Ύψος παραθύρου"]', 60, -5000);
+    expect(kept()).toEqual([1720, 693]);
+    await at.send(at.get("[data-editor-corner]"), "contextmenu", { button: 2 });
+    expect(kept()).toEqual([null, null]);
   });
 
   test("undo and redo of a type open on the window they bring back; of a nudge they leave the waveforms still", async () => {

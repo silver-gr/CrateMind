@@ -177,7 +177,9 @@ describe("TransitionPresets: the guidance", () => {
     expect(card).toContain("@max-[1400px]/editor:hidden");
     expect(card).toContain(GUIDE_COPY.title.suggested);
     expect(card.indexOf("Γιατί 1.")).toBeLessThan(card.indexOf("Στο 5:06."));
-    expect(card).toMatch(new RegExp(`<dt[^>]*>${GUIDE_COPY.listen}</dt><dd[^>]*>Ένα μπάσο.</dd>`));
+    // Each caption highlighted over its text; in an editor under 1,700 px at the head of the text's own line.
+    expect(card).toMatch(new RegExp(`<dt class="flex [^"]*editor:inline-flex"><span class="[^"]*font-semibold[^"]*">${GUIDE_COPY.listen}</span></dt><dd class="[^"]*editor:inline">Ένα μπάσο.</dd>`));
+    expect(card).not.toContain("grid-cols-");
     const button = html.slice(html.lastIndexOf("<button", html.indexOf("data-guide-button")), html.indexOf("</button>", html.indexOf("data-guide-button")));
     expect(button).toContain("@min-[1400px]/editor:hidden");
     expect(button).toContain(GUIDE_COPY.open);

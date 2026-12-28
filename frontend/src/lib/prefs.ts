@@ -106,6 +106,8 @@ export interface Prefs {
   hostPluginDeckA: string | null; // the same for the Deck A slot; null = «Κανένα»
   hostPluginDeckB: string | null; // the same for the Deck B slot; null = «Κανένα»
   transitionStructureTiming: boolean; // «Χρονισμός από τη δομή»: unsaved transition windows are timed from the tracks' structure
+  transitionEditorWidth: number | null; // «Επεξεργασία μετάβασης» dragged to a size on this device; null = the default for the window (lib/transitions/editorLayout.ts)
+  transitionEditorHeight: number | null;
   transitionIntroLeads: IntroLeadEntry[]; // Per incoming track, 16/32 bars before its bass; per device, newest first (introLead.ts)
   cueSuggestions: boolean; // «Προτεινόμενα cues από τη δομή»: empty pads 5–8 show cues suggested from the track's structure
   quantize: boolean; // two-deck «Q»: loops and hot cues land on the beats of a trusted grid (lib/quantize.ts)
@@ -236,6 +238,8 @@ export const DEFAULT_PREFS: Prefs = {
   hostPluginDeckA: null,
   hostPluginDeckB: null,
   transitionStructureTiming: false,
+  transitionEditorWidth: null,
+  transitionEditorHeight: null,
   transitionIntroLeads: [],
   cueSuggestions: true,
   quantize: false,

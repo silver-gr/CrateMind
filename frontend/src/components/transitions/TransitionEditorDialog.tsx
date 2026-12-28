@@ -30,8 +30,8 @@ import {
   type LaneSpec, type TransitionView, type WindowState,
 } from "../../lib/transitions/dualWaveform";
 import {
-  BAND_GAP, BAND_HEIGHT, BAND_PAD_TOP, BODY_PAD_BOTTOM, BODY_PAD_TOP, BODY_PAD_X, EDITOR_MAX_WIDTH, EDITOR_TOP, OPTIONS_WIDTH, OPTIONS_WIDTH_COMPACT,
-  OVERVIEW_GAP, OVERVIEW_HEIGHT, editorFit,
+  BAND_GAP, BAND_HEIGHT, BAND_PAD_TOP, BODY_PAD_BOTTOM, BODY_PAD_TOP, BODY_PAD_X, EDITOR_TOP, OPTIONS_WIDTH, OPTIONS_WIDTH_COMPACT,
+  OVERVIEW_GAP, OVERVIEW_HEIGHT, type EditorScreen,
 } from "../../lib/transitions/editorLayout";
 import { canRedo, canUndo, draftTransition, historyReducer, initHistory, isDirty, onRecipePlace, resizeWindow, savePayload, type HistoryAction } from "../../lib/transitions/editorState";
 import { transitionFlags } from "../../lib/transitions/flags";
@@ -57,6 +57,7 @@ import { isMacPlatform } from "../../lib/settingsWindow";
 import { DurationPicker, EntryNudges, IntroLead, TempoMatch, TransitionWarnings, WindowNudges, ZoomControls, formatRate, gridChip } from "./TransitionLength";
 import { LiveLockChip } from "./LiveLockChip";
 import { CARD_WIDTH, TransitionOverview, followWindow, overviewLayout } from "./TransitionOverview";
+import { EditorResizeHandles, useEditorSize } from "./EditorResize";
 import { TransitionParams, type CurveFamily } from "./TransitionParams";
 import { TransitionPresets } from "./TransitionPresets";
 import { TransitionStructureTiming } from "./TransitionStructureTiming";
@@ -81,9 +82,9 @@ const EDITABLE_CURVES: readonly CurveFamily[] = ["volume", "eq", "filter"];
 /** Space toggles the preview unless a control that owns Space (or typing) has focus. */
 const OWNS_SPACE = 'button, input, textarea, select, a[href], [role="combobox"], [role="switch"], [role="slider"], [role="option"], [role="menuitem"], [contenteditable="true"]';
 
-function readEditorFit() {
+function readScreen(): EditorScreen {
   const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--cm-titlebar-height"));
-  return editorFit(window.innerHeight, Number.isFinite(bar) ? bar : TOP_BAR_HEIGHT);
+  return { width: window.innerWidth, height: window.innerHeight, titlebar: Number.isFinite(bar) ? bar : TOP_BAR_HEIGHT };
 }
 
 /** The grid a deck would build for this track: imported grid, else BPM + entry cue, with the user's downbeat. */
@@ -156,10 +157,11 @@ function StagePlaceholder({ text, laneHeight, play, length, intro }: { text: str
  * the unsaved draft on the decks through a preview mix session.
  */
 export function TransitionEditorDialog({ open, setId, from, to, transition, onClose, onSaved }: TransitionEditorDialogProps) {
-  const [fit, setFit] = useState(readEditorFit);
+  const [screen, setScreen] = useState(readScreen);
+  const { fit, width, x, y } = useEditorSize(screen);
   useEffect(() => {
     if (!open) return;
-    const onResize = () => setFit(readEditorFit());
+    const onResize = () => setScreen(readScreen());
     onResize();
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
@@ -425,15 +427,19 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
     // A running mix of this set says whether the row came in time to be heard now.
     void savedInTime(livePair, row).then(inTime => { if (inTime) toast.success(message); else toast.info(LOCK_COPY.savedLate); });
   };
+  const draftRef = useRef(p);
+  draftRef.current = p;
+  /** True when the draft on screen is the saved one, so the editor can close: false after a failure, or an edit made while it saved. */
   const save = async (): Promise<boolean> => {
     if (saving || !dirty) return !dirty;
     setSaving(true);
     try {
       const body = savePayload(state, fitted);
       const row = await api.saveSetTransition(setId, body);
+      const untouched = draftRef.current === p;
       dispatch({ type: "saved", row, sent: p });
       announceSaved(row, MIX_COPY.saved);
-      return true;
+      return untouched;
     } catch {
       toast.error(EDITOR_COPY.saveFailed);
       return false;
@@ -595,9 +601,10 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
         // swipe to dismiss it, a misclick) would close a clean editor or raise the unsaved-changes card.
         onInteractOutside={e => { const at = e.target; if (at instanceof Element && at.closest("[data-sonner-toaster]")) e.preventDefault(); }}
         // The left margin is rounded: centred by half, an odd window width put the whole editor on half a pixel.
-        style={{ top: EDITOR_TOP, height: fit.height, maxWidth: EDITOR_MAX_WIDTH, marginLeft: `max(0px, round(down, calc((100% - 2rem - ${EDITOR_MAX_WIDTH}px) / 2), 1px))` }}
+        style={{ top: EDITOR_TOP, height: fit.height, maxWidth: width, marginLeft: `max(0px, round(down, calc((100% - 2rem - ${width}px) / 2), 1px))` }}
         className={cn(
-          "cm-dense right-4 left-4 mx-auto flex w-auto translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0",
+          // No transition: the dialog's entrance duration would ease every size a drag gives, 240 ms behind the pointer.
+          "cm-dense right-4 left-4 mx-auto flex w-auto translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden p-0 transition-none",
           // Reduced motion: the sheet only fades.
           "motion-reduce:data-[state=open]:zoom-in-100 motion-reduce:data-[state=closed]:zoom-out-100",
         )}
@@ -636,7 +643,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                   <RotateCcw aria-hidden="true" />{MIX_COPY.resetAuto}
                 </Button>
               )}
-              <Button size="sm" disabled={!dirty || saving} onClick={() => { void save(); }} className="min-w-28 active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-40 disabled:saturate-0">
+              <Button size="sm" disabled={!dirty || saving} onClick={async () => { if (await save()) onClose(); }} className="min-w-28 active:scale-[0.97] motion-reduce:active:scale-100 disabled:opacity-40 disabled:saturate-0">
                 {saving ? EDITOR_COPY.saving : MIX_COPY.save}
               </Button>
               <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-cm-border" />
@@ -749,6 +756,7 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
               </div>
             </div>
           </div>
+          <EditorResizeHandles x={x} y={y} />
         </div>
 
         {confirmClose && (

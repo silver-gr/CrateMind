@@ -41,11 +41,35 @@ export const EDITOR_TOP = "calc(var(--cm-titlebar-height) + 1rem)";
 export const editorHeight = (lane: number) =>
   HEADER_HEIGHT + BODY_PAD_TOP + BODY_PAD_BOTTOM + OVERVIEW_HEIGHT + OVERVIEW_GAP + stageHeight(lane) + BAND_GAP + BAND_HEIGHT + DIALOG_BORDER;
 
-/** Use tall lanes when the default dock fits below the editor. Otherwise fit the lanes down to their scroll floor. */
-export function editorFit(windowHeight: number, titlebar: number) {
-  const room = Math.max(0, windowHeight - titlebar - 2 * EDITOR_GUTTER);
-  const lane = windowHeight >= titlebar + EDITOR_GUTTER + editorHeight(LANE_TALL) + DECK_DEFAULT_HEIGHT
-    ? LANE_TALL
-    : Math.max(LANE_MIN, Math.min(LANE_MAX, Math.floor((room - editorHeight(0)) / 2)));
+/** The narrowest the editor is dragged to; a window narrower than that still squeezes it. */
+export const EDITOR_MIN_WIDTH = 960;
+/** The window's own edges: 16 px at each side, and under the title bar and at the foot. */
+const roomFor = (windowHeight: number, titlebar: number) => Math.max(0, windowHeight - titlebar - 2 * EDITOR_GUTTER);
+const lanesIn = (height: number) => Math.floor((height - editorHeight(0)) / 2);
+
+/** Use tall lanes when the default dock fits below the editor. Otherwise fit the lanes down to their scroll floor.
+ *  `wanted`: a height set by hand; the lanes take what it gives, within the window, and nothing else in the editor moves. */
+export function editorFit(windowHeight: number, titlebar: number, wanted: number | null = null) {
+  const room = roomFor(windowHeight, titlebar);
+  const lane = wanted != null ? Math.max(LANE_MIN, lanesIn(Math.min(room, wanted)))
+    : windowHeight >= titlebar + EDITOR_GUTTER + editorHeight(LANE_TALL) + DECK_DEFAULT_HEIGHT
+      ? LANE_TALL
+      : Math.max(LANE_MIN, Math.min(LANE_MAX, lanesIn(room)));
   return { height: Math.min(editorHeight(lane), room), lane, scroll: room < editorHeight(LANE_MIN) };
+}
+
+/** The editor's width in a window: as wide as the window lets it, up to the default 1,920 px or the width set by hand. */
+export const editorWidth = (windowWidth: number, wanted: number | null = null) =>
+  Math.max(0, Math.min(windowWidth - 2 * EDITOR_GUTTER, wanted == null ? EDITOR_MAX_WIDTH : Math.max(EDITOR_MIN_WIDTH, wanted)));
+
+/** The app window and its title bar. */
+export interface EditorScreen { width: number; height: number; titlebar: number }
+
+/** What a resize starts from and stays within. */
+export function editorLimits(screen: EditorScreen) {
+  const maxHalfWidth = Math.floor(editorWidth(screen.width, Infinity) / 2), minHeight = editorHeight(LANE_MIN);
+  return {
+    halfWidth: Math.floor(editorWidth(screen.width) / 2), minHalfWidth: Math.min(maxHalfWidth, EDITOR_MIN_WIDTH / 2), maxHalfWidth,
+    height: editorFit(screen.height, screen.titlebar).height, minHeight, maxHeight: Math.max(minHeight, roomFor(screen.height, screen.titlebar)),
+  };
 }

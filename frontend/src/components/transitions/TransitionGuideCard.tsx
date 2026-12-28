@@ -2,6 +2,7 @@ import { cn } from "../../lib/cn";
 import { Check, CircleDot, HelpCircle, ThumbsUp, TriangleAlert, type AppIcon } from "../../lib/icons";
 import { GUIDE_COPY } from "../../lib/transitions/copy";
 import type { GuideCard, Verdict } from "../../lib/transitions/presetGuide";
+import { holdWholeWidth } from "../../lib/wholeWidth";
 
 /** One shape per verdict, so it reads without its colour. */
 const MARKS: Record<Verdict | "suggested", { Icon: AppIcon; ink: string }> = {
@@ -32,11 +33,14 @@ export function TransitionGuideCard({ card, className }: { card: GuideCard; clas
         {card.verdict && <VerdictMark verdict={card.suggested ? "suggested" : card.verdict} title />}
         <p className="text-ui text-cm-text">{card.why}</p>
       </div>
-      <dl className="grid grid-cols-[52px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs @min-[1700px]/editor:gap-y-2 @min-[1700px]/editor:text-ui">
-        {card.rows.map(row => (
-          <div key={row.label} className="contents">
-            <dt className="whitespace-nowrap text-cm-faint">{row.label}</dt>
-            <dd className="min-w-0 text-cm-muted">{row.text}</dd>
+      {/* The caption over its text; in the narrow card (an editor under 1,700 px) it leads the text's own line, as 222 px do not hold three more. */}
+      <dl className="flex flex-col gap-2.5 text-xs">
+        {card.rows.map(({ label, text }) => (
+          <div key={label}>
+            <dt className="flex @max-[1700px]/editor:mr-1.5 @max-[1700px]/editor:inline-flex">
+              <span ref={holdWholeWidth} className={cn("rounded-[5px] px-1.5 font-semibold", label === GUIDE_COPY.notWhen ? "bg-cm-amber/14 text-cm-amber" : "bg-cm-cyan/14 text-cm-cyan")}>{label}</span>
+            </dt>
+            <dd className="mt-1 text-cm-muted @max-[1700px]/editor:mt-0 @max-[1700px]/editor:inline">{text}</dd>
           </div>
         ))}
       </dl>
