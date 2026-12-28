@@ -58,22 +58,20 @@ export function overviewSpans(out: LaneSpec, inn: LaneSpec, win: { outStartS: nu
   };
 }
 
-/** The share of the overview's width each track's card may take, at its end of the strip. */
-export const TAG_SHARE = 0.3;
-/** A track's card: at most this wide, and as a tile alone (its 40 px letter and the card's padding) this wide. */
-export const CARD_MAX_WIDTH = 440;
-export const CARD_TILE_WIDTH = 60;
-/** The room a card keeps from a bracket, each side. */
-const BRACKET_CLEAR = 6;
+/** A track's card, and as its cover alone (36 px and the card's padding). */
+export const CARD_WIDTH = 240;
+export const CARD_TILE_WIDTH = 48;
+/** The room a card keeps from a bracket and from the other track's row, each side. */
+const CLEAR = 6;
+/** A row's tray stands this far outside the row, on all four sides; the brackets are as tall as the tray. */
+const TRAY = 4;
 
-/** How a card shows: whole, its letter tile alone, or not at all. */
+/** How a card shows: whole, its cover alone, or not at all. */
 export type CardMode = "full" | "tile" | "hidden";
 
-/** A whole card's width on a strip `stripPx` wide. */
-export const cardWidth = (stripPx: number) => Math.max(CARD_TILE_WIDTH, Math.min(CARD_MAX_WIDTH, TAG_SHARE * stripPx));
-
-/** Each card gives way to the view rectangle, the window band and the brackets (± 6 px): a card that would meet one
- *  shows only its tile, and a tile that still meets one is hidden. */
+/** Each card stands beside the other track's row, in the corner it leaves free, and gives way to that row, the view
+ *  rectangle, the window band and the brackets (± 6 px): a card that would meet one shows only its cover, and a cover
+ *  that still meets one is hidden. */
 export function overviewCardModes(
   out: LaneSpec, inn: LaneSpec, win: { outStartS: number; bars: number }, view: { centerAudioS: number; bars: number },
   brackets: { out?: StripBracket; in?: StripBracket } | undefined, stripPx: number,
@@ -85,15 +83,27 @@ export function overviewCardModes(
   for (const [lane, bracket] of [[out, brackets?.out], [inn, brackets?.in]] as const) {
     if (!bracket) continue;
     const x = ((sourceToAudio(lane, bracket.atS) - layout.t0) / span) * stripPx;
-    keep.push([x - BRACKET_CLEAR, x + BRACKET_CLEAR]);
+    keep.push([x - CLEAR, x + CLEAR]);
   }
-  const meets = ([lo, hi]: [number, number]) => keep.some(([a, b]) => a < hi && b > lo);
-  const mode = (box: (width: number) => [number, number]): CardMode =>
-    !meets(box(cardWidth(stripPx))) ? "full" : !meets(box(CARD_TILE_WIDTH)) ? "tile" : "hidden";
-  return { out: mode(w => [0, w]), in: mode(w => [stripPx - w, stripPx]) };
+  const mode = (box: (width: number) => [number, number], other: Span): CardMode => {
+    const row: [number, number] = [other.left * stripPx - TRAY - CLEAR, (other.left + other.width) * stripPx + TRAY + CLEAR];
+    const meets = ([lo, hi]: [number, number]) => [...keep, row].some(([a, b]) => a < hi && b > lo);
+    return !meets(box(CARD_WIDTH)) ? "full" : !meets(box(CARD_TILE_WIDTH)) ? "tile" : "hidden";
+  };
+  return { out: mode(w => [-TRAY, w - TRAY], layout.in), in: mode(w => [stripPx + TRAY - w, stripPx + TRAY], layout.out) };
+}
+
+/** The dashed line from the end bracket down to the start bracket, its corners rounded, on the strip's own pixels: from the
+ *  upper tray's foot (36) to the lower one's head (56), its crossbar halfway. Half pixels, so the 1 px line is sharp. */
+export function linkPath(fromPx: number, toPx: number): string {
+  const x0 = Math.round(fromPx) - 0.5, x1 = Math.round(toPx) + 0.5, y = 46.5;
+  const r = Math.min(6, Math.abs(x1 - x0) / 2), d = Math.sign(x1 - x0);
+  return `M${x0} 36V${y - r}Q${x0} ${y} ${x0 + d * r} ${y}H${x1 - d * r}Q${x1} ${y} ${x1} ${y + r}V56`;
 }
 
 const pct = (f: number) => `${(f * 100).toFixed(3)}%`;
+/** A span's box, both ends on whole pixels whatever the strip's width. */
+const spanStyle = ({ left, width }: Span) => ({ left: `round(${pct(left)}, 1px)`, width: `calc(round(${pct(left + width)}, 1px) - round(${pct(left)}, 1px))` });
 const mmss = (s: number) => `${s < 0 ? "−" : ""}${Math.floor(Math.abs(s) / 60)}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, "0")}`;
 
 function OverviewRow({ side, lane, span, chips, bracket, onBracket }: {
@@ -107,14 +117,16 @@ function OverviewRow({ side, lane, span, chips, bracket, onBracket }: {
   const outgoing = side === "out";
   const brackets = useMemo(() => bracket ? [bracket] : undefined, [bracket]);
   return (
-    <div className={cn("absolute inset-x-0 h-7", outgoing ? "top-0" : "bottom-0")}>
+    <div className={cn("absolute inset-x-0 h-7", outgoing ? "top-1" : "bottom-1")}>
       {/* Only the bracket slider takes the pointer above the viewport. Chip presses still pan the view. */}
       <div className={cn("absolute inset-y-0", chips?.length && "pointer-events-none z-10 [&_[role=slider]]:pointer-events-auto")}
-        style={{ left: pct(span.left), width: pct(span.width) }}>
+        style={spanStyle(span)}>
+        {/* The tray: 3 px of room and a hairline round the 6 px corners of the blocks. */}
+        <div aria-hidden="true" data-overview-tray className="pointer-events-none absolute -inset-1 rounded-[10px] border border-cm-border bg-(--cm-field)" />
         {chips?.length
-          ? <PartStrip dense chips={chips} duration={lane.duration} edge={outgoing ? "bottom" : "top"}
+          ? <PartStrip soft chips={chips} duration={lane.duration}
               label={outgoing ? PAIR_COPY.outParts : PAIR_COPY.inParts} brackets={brackets} onBracket={onBracket} />
-          : <TrackWaveform trackId={lane.trackId} sourceRevision={lane.revision} spectral className="h-full w-full" />}
+          : <TrackWaveform trackId={lane.trackId} sourceRevision={lane.revision} spectral className="relative h-full w-full" />}
       </div>
     </div>
   );
@@ -142,7 +154,7 @@ function OverviewPlayheads({ out, in: inn, live }: { out: LaneSpec; in: LaneSpec
     const at = playingAt(decks, lane.trackId);
     return at === null ? null : (
       <span key={side} aria-hidden="true" data-overview-playhead={side}
-        className={cn("pointer-events-none absolute z-30 h-[34px] w-0.5 -translate-x-1/2 shadow-[0_0_0_1px_var(--cm-bg)] before:absolute before:left-1/2 before:h-1.5 before:w-2.5 before:-translate-x-1/2 before:bg-inherit",
+        className={cn("pointer-events-none absolute z-30 h-[42px] w-0.5 -translate-x-1/2 shadow-[0_0_0_1px_var(--cm-bg)] before:absolute before:left-1/2 before:h-1.5 before:w-2.5 before:-translate-x-1/2 before:bg-inherit",
           side === "out" && lock?.state === "locked" ? "bg-cm-rose" : "bg-cm-text",
           side === "out" ? "top-[-3px] before:top-0 before:[clip-path:polygon(0_0,100%_0,50%_100%)]" : "bottom-[-3px] before:bottom-0 before:[clip-path:polygon(0_100%,100%_100%,50%_0)]")}
         style={{ left: left(lane, at) }} />
@@ -150,7 +162,7 @@ function OverviewPlayheads({ out, in: inn, live }: { out: LaneSpec; in: LaneSpec
   });
   return <>
     {lock?.atS != null && (
-      <span aria-hidden="true" data-overview-lock className="pointer-events-none absolute top-[-3px] z-10 h-[34px] w-0.5 -translate-x-1/2 bg-cm-amber" style={{ left: left(out, lock.atS) }} />
+      <span aria-hidden="true" data-overview-lock className="pointer-events-none absolute top-[-3px] z-10 h-[42px] w-0.5 -translate-x-1/2 bg-cm-amber" style={{ left: left(out, lock.atS) }} />
     )}
     {lines}
   </>;
@@ -158,9 +170,9 @@ function OverviewPlayheads({ out, in: inn, live }: { out: LaneSpec; in: LaneSpec
 
 /**
  * Overview strip: the outgoing track (upper half) and the incoming one (lower half) in full, the transition window as a
- * cyan band and the zoomed view as a rectangle. A drag outside a bracket pans the view 1:1 (a press away from the
+ * cyan band behind the rows and the zoomed view as a rectangle. A drag outside a bracket pans the view 1:1 (a press away from the
  * rectangle first centres it there); the rectangle is a slider for the keyboard (←/→ one bar, Shift four). Each track's
- * card (`card`) stands over its end and gives way (`overviewCardModes`); while a press runs here both are hidden, so a
+ * card (`card`) stands in the corner the other row leaves free and gives way (`overviewCardModes`); while a press runs here both are hidden, so a
  * moving view rectangle or a bracket's drag is never covered.
  */
 export function TransitionOverview({ out, in: inn, window: win, view, onViewChange, outChips, inChips, brackets, onBracket, card, live = null, className }: {
@@ -173,7 +185,7 @@ export function TransitionOverview({ out, in: inn, window: win, view, onViewChan
   inChips?: readonly PartChip[];
   brackets?: { out?: StripBracket; in?: StripBracket };
   onBracket?: PartStripProps["onBracket"];
-  /** A track's card, whole or as its tile alone. It never takes the pointer. */
+  /** A track's card, whole or as its cover alone. It never takes the pointer. */
   card?(side: "out" | "in", tile: boolean): ReactNode;
   /** The set and pair the editor holds, for the cut-off of a running mix. */
   live?: LockPair | null;
@@ -183,9 +195,12 @@ export function TransitionOverview({ out, in: inn, window: win, view, onViewChan
   const span = Math.max(1e-6, layout.t1 - layout.t0);
   const barAudioS = barAudioOf(out);
   const { vp, win: winSpan } = overviewSpans(out, inn, win, view);
-  const vpLeft = vp.left;
   const drag = useRef<{ id: number; x: number; center: number } | null>(null);
-  const linkX = (lane: LaneSpec, bracket: StripBracket) => 100 * (sourceToAudio(lane, bracket.atS) - layout.t0) / span;
+  // As the row and its bracket are placed: the row's ends rounded, then the bracket inside it.
+  const linkX = (lane: LaneSpec, at: Span, bracket: StripBracket) => {
+    const left = Math.round(at.left * stripPx), right = Math.round((at.left + at.width) * stripPx);
+    return left + Math.round((bracket.atS / lane.duration) * (right - left));
+  };
 
   const root = useRef<HTMLDivElement>(null);
   const [stripPx, setStripPx] = useState(0);
@@ -216,6 +231,9 @@ export function TransitionOverview({ out, in: inn, window: win, view, onViewChan
   };
   const modes = pressing ? { out: "hidden", in: "hidden" } as const : overviewCardModes(out, inn, win, view, brackets, stripPx);
 
+  const link = outChips?.length && inChips?.length && brackets?.out && brackets.in
+    ? linkPath(linkX(out, layout.out, brackets.out), linkX(inn, layout.in, brackets.in)) : null;
+
   const setCenter = (c: number) => { const next = clampViewCenter(layout, c); if (Math.abs(next - view.centerAudioS) > 1e-9) onViewChange(next); };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -244,12 +262,12 @@ export function TransitionOverview({ out, in: inn, window: win, view, onViewChan
 
   return (
     <div ref={root} role="group" aria-label={CONTROL_COPY.overview}
-      className={cn("relative isolate h-15 cursor-pointer touch-none select-none overflow-x-clip overflow-y-visible", className)}
+      className={cn("relative isolate h-23 cursor-pointer touch-none select-none", className)}
       onPointerDownCapture={onPointerDownCapture} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>
+      {/* The window: between two bracketed rows only the gap, so that the blocks keep their colours; else behind both rows. */}
+      <div aria-hidden="true" data-overview-window className={cn("pointer-events-none absolute bg-cm-cyan/16", link ? "inset-y-9" : "inset-y-1 rounded-md")} style={spanStyle(winSpan)} />
       <OverviewRow side="out" lane={out} span={layout.out} chips={outChips} bracket={brackets?.out} onBracket={onBracket} />
       <OverviewRow side="in" lane={inn} span={layout.in} chips={inChips} bracket={brackets?.in} onBracket={onBracket} />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 rounded-[3px] bg-cm-cyan/18"
-        style={{ left: pct(winSpan.left), width: pct(winSpan.width) }} />
       <div
         data-overview-viewport
         role="slider"
@@ -261,21 +279,19 @@ export function TransitionOverview({ out, in: inn, window: win, view, onViewChan
         aria-valuenow={Math.round(view.centerAudioS)}
         aria-valuetext={mmss(view.centerAudioS)}
         onKeyDown={onKeyDown}
-        className="absolute top-[-3px] bottom-[-3px] cursor-grab rounded-[6px] border border-cm-line/55 outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-cm-cyan"
-        style={{ left: pct(vpLeft), width: pct(vp.width) }}
+        className="absolute top-[-3px] bottom-[-3px] cursor-grab rounded-xl border border-cm-text/30 bg-cm-text/4 outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-cm-cyan"
+        style={spanStyle(vp)}
       />
-      {outChips?.length && inChips?.length && brackets?.out && brackets.in ? (
-        <svg data-overview-link aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"
-          className="pointer-events-none absolute inset-0 size-full fill-none stroke-cm-cyan/60">
-          <polyline vectorEffect="non-scaling-stroke" strokeDasharray="3 3"
-            points={`${linkX(out, brackets.out)},25 ${linkX(out, brackets.out)},50 ${linkX(inn, brackets.in)},50 ${linkX(inn, brackets.in)},75`} />
+      {link ? (
+        <svg data-overview-link aria-hidden="true" className="pointer-events-none absolute inset-0 size-full fill-none stroke-cm-text/55">
+          <path strokeDasharray="3 3" d={link} />
         </svg>
       ) : null}
       {card && (["out", "in"] as const).map(side => modes[side] !== "hidden" && (
         // Collapsing and hiding are instant; only a return fades in (none under reduced motion).
         <div key={side} data-overview-card={side}
-          className={cn("pointer-events-none absolute inset-y-0 z-20 flex animate-in fade-in duration-150", side === "out" ? "left-0" : "right-0")}
-          style={{ width: modes[side] === "tile" ? CARD_TILE_WIDTH : cardWidth(stripPx) }}>
+          className={cn("pointer-events-none absolute z-20 flex h-12 animate-in fade-in duration-150", side === "out" ? "bottom-0 -left-1" : "top-0 -right-1")}
+          style={{ width: modes[side] === "tile" ? CARD_TILE_WIDTH : CARD_WIDTH }}>
           {card(side, modes[side] === "tile")}
         </div>
       ))}

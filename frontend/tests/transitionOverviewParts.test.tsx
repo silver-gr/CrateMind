@@ -52,8 +52,12 @@ describe("the overview's part rows", () => {
     expect(html).toContain("data-overview-viewport=");
     expect(html).toContain(`data-strip-bracket="end" aria-label="${PAIR_COPY.outEnd}"`);
     expect(html).toContain(`data-strip-bracket="start" aria-label="${PAIR_COPY.inStart}"`);
-    expect(html).toContain('left:18.750%;width:62.500%');
-    expect(html).toContain('points="60,25 60,50 50,50 50,75"');
+    // Both ends of a row are rounded, so its blocks stand on whole pixels.
+    expect(html).toContain('left:round(18.750%, 1px);width:calc(round(81.250%, 1px) - round(18.750%, 1px))');
+    expect(html.match(/data-overview-tray=/g)).toHaveLength(2);
+    expect(html).toContain("data-overview-link");
+    // The window fills only the gap between two bracketed rows.
+    expect(html).toMatch(/data-overview-window="true" class="[^"]*inset-y-9/);
     expect(html).toContain('stroke-dasharray="3 3"');
   });
 
@@ -65,6 +69,7 @@ describe("the overview's part rows", () => {
     expect(html.match(/role="slider"/g)).toHaveLength(2);
     expect(html).toContain(`aria-label="${side === "out" ? PAIR_COPY.outParts : PAIR_COPY.inParts}"`);
     expect(html).not.toContain("data-overview-link");
+    expect(html).toMatch(/data-overview-window="true" class="[^"]*inset-y-1 /);
   });
 
   test("keeps both waveforms and the viewport when neither track has parts", () => {

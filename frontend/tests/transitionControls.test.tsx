@@ -64,11 +64,11 @@ describe("TransitionPresets", () => {
 
   test("the columns are whole pixels wide at any width", () => {
     const html = renderToStaticMarkup(<TransitionPresets value="auto" onChange={noop} />);
-    expect(html).toContain("grid-cols-[repeat(5,round(down,calc((100%-48px)/5),1px))] gap-3");
+    expect(html).toContain("grid-cols-[repeat(5,round(down,calc((100%-64px)/5),1px))] gap-4");
     expect(html).toContain("editor:grid-cols-[repeat(5,round(down,calc((100%-24px)/5),1px))]");
   });
 
-  test("each column is headed by a dot in its group's token", () => {
+  test("each column is headed by a dot and a dividing line in its group's token", () => {
     expect(PRESET_GROUPS.map(({ token }) => token)).toEqual(["--cm-amber", "--cm-chartreuse", "--cm-violet", "--cm-blue"]);
     expect(PRESET_COLUMNS[0].token).toBe("--cm-faint");
     const html = renderToStaticMarkup(<TransitionPresets value="fade" onChange={noop} />);
@@ -78,6 +78,8 @@ describe("TransitionPresets", () => {
       const column = html.slice(at, html.indexOf("data-preset=", at));
       expect(column).toContain('class="size-1.5 shrink-0 rounded-full bg-(--group)"');
       expect(column).toContain(`<span class="truncate">${label}</span>`);
+      // 16 px of text + 3 + the 1 px line = the head's 20 px, so the text keeps a whole pixel.
+      expect(column).toContain("h-5 min-w-0 items-center gap-1.5 border-b border-(color:--group)/50 pb-[3px]");
     }
   });
 
@@ -98,20 +100,23 @@ describe("TransitionPresets", () => {
     expect(auto).toContain(`<polyline points="${PRESET_SKETCH.auto.out}" stroke-width="1.5" stroke-dasharray="2 2" class="stroke-cm-faint">`);
     expect(auto).toContain(`<polyline points="${PRESET_SKETCH.auto.in}" stroke-width="1.5" stroke-dasharray="2 2" class="stroke-(--group)">`);
     expect(presetButton(html, "fade")).not.toContain("stroke-dasharray");
+    // From 1,900 px: with the card at 560 px from 1,700, a sketch before that cut the names.
+    expect(auto).toContain("@max-[1900px]/editor:hidden");
+    expect(auto).toContain("@max-[1900px]/editor:px-1.5");
   });
 
-  test("the pressed type is selected with a cyan inset ring and set semibold; the others are muted until hovered", () => {
+  test("every type is a tile with its own edge; the pressed one has a cyan edge and is set semibold", () => {
     for (const value of ["bass_swap", "auto", "none"] as const) {
       const html = renderToStaticMarkup(<TransitionPresets value={value} onChange={noop} />);
       expect(html.match(/aria-pressed="true"/g)?.length).toBe(1);
       const pressed = presetButton(html, value);
       expect(pressed).toContain('aria-pressed="true"');
       expect(pressed).toContain("h-13");
-      expect(pressed).toContain("bg-(--cm-selected) font-semibold text-cm-text inset-ring inset-ring-cm-cyan");
+      expect(pressed).toMatch(/ inset-ring .*bg-\(--cm-selected\) font-semibold inset-ring-cm-cyan/);
       for (const key of PRESET_GRID.flat().filter(p => p !== value)) {
         const resting = presetButton(html, key);
-        expect(resting).toContain("text-cm-muted hover:bg-(--cm-hover) hover:text-cm-text");
-        expect(resting).not.toContain("inset-ring");
+        expect(resting).toMatch(/ inset-ring .*bg-\(--cm-field\) inset-ring-cm-border hover:/);
+        expect(resting).not.toContain("inset-ring-cm-cyan");
       }
     }
   });

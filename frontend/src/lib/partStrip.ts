@@ -49,10 +49,9 @@ export function partChips(structure: Structure | null | undefined, grid: BeatGri
   });
 }
 
-const labelPixels = (text: string) => text.length * BLOCK_CHAR_PX + BLOCK_PAD_PX;
-
 /** Fit a caption on its first chip or across the shortest run of chips in that part. */
-export function chipLabels(chips: readonly PartChip[], width: number, duration: number): { text: string; span: number }[] {
+export function chipLabels(chips: readonly PartChip[], width: number, duration: number, charPx = BLOCK_CHAR_PX, padPx = BLOCK_PAD_PX): { text: string; span: number }[] {
+  const labelPixels = (text: string) => text.length * charPx + padPx;
   const labels = chips.map(() => ({ text: "", span: 1 }));
   if (!(width > 0 && duration > 0)) return labels;
   const px = chips.map(chip => ((chip.end_s - chip.start_s) / duration) * width);

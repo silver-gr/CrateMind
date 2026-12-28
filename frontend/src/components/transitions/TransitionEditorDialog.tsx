@@ -2,8 +2,9 @@ import { useCallback, useEffect, useId, useMemo, useReducer, useRef, useState, u
 import { toast } from "sonner";
 import { api } from "../../lib/api";
 import { barSeconds, buildBeatGrid, timeAfterBars, useBeatGridDtoState, type BeatGrid } from "../../lib/beatGrid";
-import { shownKey, uncertainKey } from "../../lib/camelot";
+import { uncertainKey } from "../../lib/camelot";
 import { cn } from "../../lib/cn";
+import { holdWholeWidth } from "../../lib/wholeWidth";
 import { TOP_BAR_HEIGHT } from "../../lib/deckView";
 import { ArrowBackUp, ArrowForwardUp, Blend, Pause, Pencil, Play, RotateCcw, Save, Trash2, TriangleAlert, X } from "../../lib/icons";
 import { deckTransportOf } from "../../lib/mix/deckTransport";
@@ -46,15 +47,16 @@ import { FAMILY_KEY, isRecipe, pairKey, type CurveLine, type Preset, type SetTra
 import type { SetTrackRow, Track } from "../../lib/types";
 import { usePartChips } from "../../lib/usePartChips";
 import type { StripBracket } from "../structure/PartStrip";
+import { Artwork } from "../ui/Artwork";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/dialog";
-import { KeyBadge } from "../ui/KeyBadge";
+import { KeyPill } from "../ui/KeyBadge";
 import { Kbd, TipWithKey } from "../ui/KeyboardHint";
 import { Tip } from "../ui/tooltip";
 import { isMacPlatform } from "../../lib/settingsWindow";
 import { DurationPicker, EntryNudges, IntroLead, TempoMatch, TransitionWarnings, WindowNudges, ZoomControls, formatRate, gridChip } from "./TransitionLength";
 import { LiveLockChip } from "./LiveLockChip";
-import { CARD_MAX_WIDTH, TAG_SHARE, TransitionOverview, followWindow, overviewLayout } from "./TransitionOverview";
+import { CARD_WIDTH, TransitionOverview, followWindow, overviewLayout } from "./TransitionOverview";
 import { TransitionParams, type CurveFamily } from "./TransitionParams";
 import { TransitionPresets } from "./TransitionPresets";
 import { TransitionStructureTiming } from "./TransitionStructureTiming";
@@ -104,30 +106,26 @@ function useLaneData(track: Track, dropGapBars: Prefs["dropGapBars"]) {
   return { grid, cues, bpm, duration, structure, parts, chips, read };
 }
 
-/** A track's card over its end of the overview: its deck's letter, «Έξοδος» / «Είσοδος» over title · artist, then BPM
- *  and key. As a tile (when it gives way on the overview) only the letter shows. */
+/** A track's card on the overview: its cover, its title over the artist, and its BPM over its key. Alone (when it gives
+ *  way on the overview) only the cover shows. The column at the right has whole-pixel boxes: text there sets no edge. */
 function TrackCard({ side, track, bpm, tile }: { side: "out" | "in"; track: Track; bpm: number | null; tile: boolean }) {
-  const outgoing = side === "out";
+  const unsure = uncertainKey(track);
   return (
-    <div className={cn("@container/card flex h-full w-full min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-cm-border-hi bg-cm-bg-2",
-      tile ? "justify-center" : "pr-3.5 pl-2.5")}>
-      <span aria-hidden="true" className={cn("grid size-10 shrink-0 place-items-center rounded-[10px] font-mono text-base font-semibold",
-        outgoing ? "bg-cm-deck-a/14 text-cm-deck-a" : "bg-cm-deck-b/14 text-cm-deck-b")}>
-        {outgoing ? "A" : "B"}
-      </span>
+    <div role="group" aria-label={side === "out" ? EDITOR_COPY.outgoing : EDITOR_COPY.incoming}
+      className={cn("flex h-12 w-full min-w-0 items-center gap-2.5 overflow-hidden rounded-xl border border-cm-border-hi bg-cm-bg-2 pl-[5px]", !tile && "pr-2.5")}>
+      <Artwork seed={track.id} revision={track.modified_time} className="size-9" />
       {!tile && (
-        <div className="flex min-w-0 flex-1 animate-in items-center gap-3 fade-in duration-150">
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-2xs text-cm-faint">{outgoing ? EDITOR_COPY.outgoing : EDITOR_COPY.incoming}</span>
-            <span className="truncate text-sm font-semibold text-cm-text">
-              {trackName(track)}
-              {track.artist && <span className="font-normal text-cm-muted"> · {track.artist}</span>}
-            </span>
+        <div className="flex min-w-0 flex-1 animate-in items-center gap-2 fade-in duration-150">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-ui font-semibold text-cm-text">{trackName(track)}</span>
+            {track.artist && <span className="truncate text-xs text-cm-muted">{track.artist}</span>}
           </div>
-          <span className="shrink-0 font-mono text-ui whitespace-nowrap text-cm-text tabular-nums @max-[300px]/card:hidden">
-            {bpm != null ? bpm.toFixed(1) : "—"} <span className="text-cm-faint">BPM</span>
-          </span>
-          <KeyBadge keyText={shownKey(track)} uncertain={uncertainKey(track)} />
+          <div ref={holdWholeWidth} className="flex shrink-0 flex-col items-stretch gap-0.5 text-right">
+            <span className="font-mono text-xs whitespace-nowrap text-cm-text tabular-nums">
+              {bpm != null ? bpm.toFixed(1).replace(".0", "") : "—"}<span className="text-2xs text-cm-faint">BPM</span>
+            </span>
+            <KeyPill track={track} className={cn("self-end leading-[18px]", unsure ? "w-[50px] justify-center" : "w-9 text-center")} />
+          </div>
         </div>
       )}
     </div>
@@ -650,7 +648,8 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
 
           <div className={cn("flex min-h-0 flex-1 flex-col", fit.scroll && "overflow-y-auto")}
             style={{ padding: `${BODY_PAD_TOP}px ${BODY_PAD_X}px ${BODY_PAD_BOTTOM}px` }}>
-            <div className="relative shrink-0" style={{ height: OVERVIEW_HEIGHT }}>
+            {/* The rows' trays and the cards stand 4 px outside the strip at both ends, which is clipped only sideways. */}
+            <div className="relative shrink-0 overflow-x-clip overflow-y-visible px-1" style={{ height: OVERVIEW_HEIGHT }}>
               {lanes
                 ? <TransitionOverview out={lanes.out} in={lanes.in} window={{ outStartS, bars }} view={view}
                     outChips={out.chips} inChips={inn.chips} brackets={brackets} onBracket={onBracket} card={trackCard} live={livePair}
@@ -658,8 +657,8 @@ export function TransitionEditorDialog({ open, setId, from, to, transition, onCl
                 : <>
                     <div className="absolute inset-0 rounded-md bg-cm-line/5" />
                     {(["out", "in"] as const).map(side => (
-                      <div key={side} className={cn("pointer-events-none absolute inset-y-0 flex", side === "out" ? "left-0" : "right-0")}
-                        style={{ width: `min(${CARD_MAX_WIDTH}px, ${TAG_SHARE * 100}%)` }}>
+                      <div key={side} className={cn("pointer-events-none absolute flex", side === "out" ? "bottom-0 left-0" : "top-0 right-0")}
+                        style={{ width: CARD_WIDTH }}>
                         {trackCard(side, false)}
                       </div>
                     ))}

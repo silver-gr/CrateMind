@@ -42,7 +42,7 @@ describe("half-bar lines (D6)", () => {
 });
 
 describe("the curve bands sit 16 px inside each lane (D17; the redesign's D3: ▶ is on the rail)", () => {
-  test.each([290, 244, 100])("at %i px lanes", laneHeight => {
+  test.each([274, 228, 84])("at %i px lanes", laneHeight => {
     // As the stage calls it: the outgoing lane starts under its label row.
     const bands = curveBands(laneHeight, 11, LABEL_ROW);
     const outTop = LABEL_ROW, inTop = LABEL_ROW + laneHeight + LANE_GAP;

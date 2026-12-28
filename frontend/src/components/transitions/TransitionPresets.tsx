@@ -15,7 +15,7 @@ function PresetSketch({ preset }: { preset: CellPreset }) {
   const { out, in: inn, dashed } = PRESET_SKETCH[preset];
   const dash = dashed ? "2 2" : undefined;
   return (
-    <svg width="24" height="12" viewBox="0 0 24 12" aria-hidden="true" className="shrink-0 fill-none @max-[1700px]/editor:hidden">
+    <svg width="24" height="12" viewBox="0 0 24 12" aria-hidden="true" className="shrink-0 fill-none @max-[1900px]/editor:hidden">
       <polyline points={out} strokeWidth={1.5} strokeDasharray={dash} className="stroke-cm-faint" />
       <polyline points={inn} strokeWidth={1.5} strokeDasharray={dash} className="stroke-(--group)" />
     </svg>
@@ -34,10 +34,10 @@ function PresetCell({ preset, pressed, ariaDisabled, tip, line, onClick }: {
         aria-disabled={ariaDisabled || undefined}
         onClick={onClick}
         className={cn(
-          "flex h-13 min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-ui outline-none transition-[background-color,color,box-shadow,scale] duration-150 focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.97] @max-[1700px]/editor:px-1.5",
+          "flex h-13 min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-ui text-cm-text inset-ring outline-none transition-[background-color,color,box-shadow,scale] duration-150 focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.97] @max-[1900px]/editor:px-1.5",
           pressed
-            ? "bg-(--cm-selected) font-semibold text-cm-text inset-ring inset-ring-cm-cyan"
-            : "text-cm-muted hover:bg-(--cm-hover) hover:text-cm-text",
+            ? "bg-(--cm-selected) font-semibold inset-ring-cm-cyan"
+            : "bg-(--cm-field) inset-ring-cm-border hover:bg-(--cm-selected) hover:inset-ring-cm-border-hi",
           ariaDisabled && "cursor-not-allowed opacity-50",
         )}
       >
@@ -109,11 +109,12 @@ export function TransitionPresets({ value, onChange, autoLocked = false, resolve
             </Popover>
           )}
         </div>
-        <div className="grid min-h-0 grid-cols-[repeat(5,round(down,calc((100%-48px)/5),1px))] gap-3 @max-[1700px]/editor:grid-cols-[repeat(5,round(down,calc((100%-24px)/5),1px))] @max-[1700px]/editor:gap-1.5">
+        <div className="grid min-h-0 grid-cols-[repeat(5,round(down,calc((100%-64px)/5),1px))] gap-4 @max-[1700px]/editor:grid-cols-[repeat(5,round(down,calc((100%-24px)/5),1px))] @max-[1700px]/editor:gap-1.5">
           {PRESET_COLUMNS.map(column => (
             <div key={column.label} data-preset-column className="flex min-w-0 flex-col gap-1.5"
               style={{ "--group": `var(${column.token})` } as CSSProperties}>
-              <span className="flex h-5 min-w-0 items-center gap-1.5 px-2.5 text-2xs text-cm-faint @max-[1700px]/editor:px-1.5">
+              {/* The divider: 16 px of text, 3 px and a line in the group's colour, over the types of that group. */}
+              <span className="flex h-5 min-w-0 items-center gap-1.5 border-b border-(color:--group)/50 pb-[3px] text-2xs text-cm-muted">
                 <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-(--group)" />
                 <span className="truncate">{column.label}</span>
               </span>

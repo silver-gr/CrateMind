@@ -7,8 +7,9 @@ export const HEADER_HEIGHT = 56;
 export const BODY_PAD_TOP = 14;
 export const BODY_PAD_BOTTOM = 16;
 export const BODY_PAD_X = 20;
-/** Both tracks in full (two 28 px rows, 4 px apart), with each track's card over its end. */
-export const OVERVIEW_HEIGHT = 60;
+/** Both tracks in full: two 36 px trays, 20 px apart. A track's 48 px card stands in the corner the other track's row
+ *  leaves free: the outgoing one low at the left, the incoming one high at the right. */
+export const OVERVIEW_HEIGHT = 92;
 /** The round preview button, on the rail. */
 export const PLAY_SIZE = 32;
 export const OVERVIEW_GAP = 12;
@@ -26,9 +27,10 @@ export const OPTIONS_WIDTH = 420;
 export const COMPACT_BELOW = 1100;
 export const OPTIONS_WIDTH_COMPACT = 304;
 export const EDITOR_MAX_WIDTH = 1920;
-export const LANE_TALL = 290;
-export const LANE_MAX = 244;
-export const LANE_MIN = 100;
+/** 16 px less each since the overview grew by 32 (2026-12-28), so the editor is as tall as it was at every window. */
+export const LANE_TALL = 274;
+export const LANE_MAX = 228;
+export const LANE_MIN = 84;
 /** The dialog's 1 px border, top and bottom, inside its height. */
 export const DIALOG_BORDER = 2;
 const EDITOR_GUTTER = 16;

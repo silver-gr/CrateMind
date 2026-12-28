@@ -212,6 +212,22 @@ describe("PartStripView", () => {
     expect(html).toContain("w-[5px]");
   });
 
+  test("the soft look: separate rounded blocks with captions at the left, on whole pixels, and a run of chips as one block", () => {
+    const html = render({ soft: true, width: 200, brackets: [bracket] });
+    const labels = chipLabels(chips, 200, duration, 7, 14);
+    const drawn = labels.filter(label => label.span > 0).length;
+    expect(html.match(/data-part-chip/g)).toHaveLength(drawn);
+    expect(drawn).toBeLessThan(chips.length);
+    expect(html).not.toContain("data-strip-label");
+    expect(html).toMatch(/left:round\(0%, 1px\);width:max\(1px, calc\(round\([\d.]+%, 1px\) - round\(0%, 1px\) - 2px\)\)/);
+    // The last block has no neighbour to keep a gap from.
+    expect(html).toContain("- 0px))");
+    expect(html).toMatch(/data-part-chip[^>]*rounded-md[^>]*pl-1\.5/);
+    // Its brackets are in ink and as tall as the tray; the decks' and the mix view's strips keep the cyan ones.
+    expect(html).toContain("-inset-y-1 border-cm-text -translate-x-full");
+    expect(render({ width: 150, brackets: [bracket] })).toContain("inset-y-0 border-cm-cyan -translate-x-full");
+  });
+
   test("movable brackets are sliders and announce the chip on the correct side of the edge", () => {
     const html = render({ brackets: [bracket, { ...bracket, kind: "start", label: PAIR_COPY.inStart }] });
     expect(html.match(/role="slider"/g)).toHaveLength(2);
