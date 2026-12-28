@@ -19,7 +19,7 @@ export function OneTransport({ deck }: { deck: DeckId; track: Track }) {
   const error = useDeckFace(deck, face => face?.error ?? null), why = usePitchOff(deck);
   const over = { className: "one-hard one-bend size-full", title: why ?? undefined };
   return (
-    <div className="contents" onMouseDown={passFocus}>
+    <div className="contents" onPointerDownCapture={passFocus} onMouseDown={passFocus}>
       <PlayButton deck={deck} box={cells.play} why={error} />
       <Cue deck={deck} box={cells.cue} why={error} />
       <Sync deck={deck} box={cells.sync} why={why ?? error} />

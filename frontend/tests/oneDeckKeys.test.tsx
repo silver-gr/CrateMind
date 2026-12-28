@@ -21,7 +21,7 @@ import { OneHands } from "../src/one/decks/OneHands";
 import { OneMixer } from "../src/one/decks/OneMixer";
 import { OneTransport } from "../src/one/decks/OneTransport";
 import { NO_PITCH } from "../src/one/decks/playback";
-import { LIST, registerPane } from "../src/one/keys";
+import { LIST, registerPane, useOneKeys } from "../src/one/keys";
 import { geometry, type DecksMode } from "../src/one/layout";
 import { OneLayoutContext } from "../src/one/useLayout";
 import { onePage, type Box } from "./onePage";
@@ -112,6 +112,30 @@ test("CUE with Space or Enter: held as long as the key, once however often it re
   expect(heard).toEqual(["cue", "cue-release"]);
 });
 
+test("a held button that had the focus from Tab is held by the mouse too: the focus goes to the pane before the hold, not in the middle of it", async () => {
+  await show();
+  const holds = () => [heard.join(), getFxRack().decks.A.held, getMixer().fx.A.bend.dir];
+  for (const [name, on] of [["Cue, Deck A", ["cue", false, 0]], ["Εφέ, Deck A", ["", true, 0]], ["Bend + Deck A", ["", false, 1]]] as const) {
+    heard = [];
+    const button = named(name);
+    await act(async () => button.focus());
+    await at.send(button, "pointerdown", DOWN);
+    // What the browser sends next, in the same press.
+    expect((await at.send(button, "mousedown", DOWN)).defaultPrevented, name).toBe(true);
+    expect(holds(), name).toEqual([...on]);
+    expect(at.document.activeElement === pane, name).toBe(true);
+    await at.send(button, "pointerup", DOWN); await at.send(at.window, "blur");
+    if (name.startsWith("Cue")) expect(heard).toEqual(["cue", "cue-release"]);
+    await act(async () => resetFxRack());
+  }
+  // Held with a key, the mouse takes over: one hold ends, the next begins.
+  heard = [];
+  const cue = named("Cue, Deck A");
+  await act(async () => cue.focus());
+  await at.key("Space"); await at.send(cue, "pointerdown", DOWN); await at.send(cue, "mousedown", DOWN);
+  expect(heard).toEqual(["cue", "cue-release", "cue"]);
+});
+
 test("FX and bend held as the window loses the focus let go too", async () => {
   await show();
   await at.send(named("Εφέ, Deck A"), "pointerdown", DOWN); await at.send(named("Bend + Deck A"), "pointerdown", DOWN);
@@ -140,6 +164,30 @@ test("a knob or a fader the mouse let go gives the focus to the pane; the pitch 
     await at.send(cap, "pointerdown", DOWN); await at.send(cap, "pointerup", DOWN);
     expect(at.document.activeElement === (name.startsWith("Pitch") ? cap : pane), name).toBe(true);
   }
+});
+
+test("after the mouse on the pitch Home and End are still the list's and no key throws the tempo; the arrows step it as ever", async () => {
+  const slots = player.emptySlots(), edges: string[] = [];
+  slots.A = { track, token: 1, autoPlay: true };
+  spy(spyOn(player, "usePlayer").mockImplementation(() => ({ slots, getSlots: () => slots }) as unknown as ReturnType<typeof player.usePlayer>));
+  undo.push(registerPane(LIST, { step() {}, current: () => null, element: () => pane as unknown as HTMLElement, edge: to => { edges.push(to); } }));
+  function Keys() { useOneKeys(); return null; }
+  await at.render(<OneLayoutContext value={geometry(2300, 1300, { decks: "mouse", setOpen: true, fit: true, wide: false, gap: 0, playhead: 1 / 3, hide: [] })}>
+    <Keys /><div data-one-decks data-playback-shortcuts><OneTransport deck="A" track={track} /><OneMixer /></div></OneLayoutContext>);
+  const cap = named("Pitch Deck A");
+  await act(async () => { setDeckPitch("A", .1); cap.focus(); });
+  await at.send(cap, "pointerdown", DOWN); await at.send(cap, "pointerup", DOWN);
+  for (const [key, init] of [["Home", {}], ["End", {}], ["PageUp", {}], ["PageDown", {}], ["End", { shiftKey: true }], ["End", { repeat: true }]] as const) {
+    expect((await at.key(key, key, init)).defaultPrevented, key).toBe(true);
+    expect(getMixer().fx.A.pitch, key).toBe(.1);
+  }
+  expect(edges).toEqual(["first", "last"]);
+  await at.key("ArrowRight");
+  expect(getMixer().fx.A.pitch).toBe(.105);
+  // A fader he went to with Tab keeps the keys of a fader.
+  await act(async () => named("Ένταση Deck A").focus());
+  await at.key("Home");
+  expect([getMixer().volume.A, edges.length]).toEqual([0, 2]);
 });
 
 test("the effect list: after the mouse the focus goes to the pane, so I, O, C, J and the ratings go on; after a key it stays; a press elsewhere keeps it", async () => {

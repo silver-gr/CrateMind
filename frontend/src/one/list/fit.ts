@@ -11,16 +11,44 @@ import { usePlayer, type DeckId } from "../../lib/player";
 import { PROFILE_UPDATED } from "../../lib/profileUpdates";
 import type { FitScore } from "../../lib/types";
 
-/** The track that counts and its deck: the playing one, of two the one that started last; else a loaded one. */
+/** The track that counts and its deck: the playing one, of two the one that started last, once it stays; else a loaded one. */
 export type Reference = { id: number; deck: DeckId };
 /** `ready`: every track of the list has its answer for this reference. */
 export interface Fit { scores: ReadonlyMap<number, FitScore>; ready: boolean }
+
+/** A deck that starts beside one that plays counts only once it has played for so long: a tap on CUE is a start too, and every change of
+ *  the track that counts asks for the numbers of the whole list. */
+const STAYS_MS = 2000;
+/** The deck that started beside the other and does not count yet; one answer and one timer for everyone who asks. */
+let early: DeckId | null = null;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let leave: (() => void) | undefined;
+const readers = new Set<() => void>();
+const getEarly = () => early;
+function setEarly(deck: DeckId | null): void { early = deck; readers.forEach(read => read()); }
+function subscribeEarly(read: () => void): () => void {
+  if (readers.size === 0) leave = subscribeDeckPlayState(() => {
+    const { playing, lastStarted } = getDeckPlayState();
+    clearTimeout(timer);
+    setEarly(playing.A && playing.B ? lastStarted : null);
+    if (early) timer = setTimeout(() => setEarly(null), STAYS_MS);
+  });
+  readers.add(read);
+  return () => {
+    readers.delete(read);
+    if (readers.size > 0) return;
+    leave?.();
+    clearTimeout(timer);
+    early = null;
+  };
+}
 
 /** The deck that played last counts on through a pause, for everyone who asks and as long as its track stays on it. */
 let played: NextUpAnchor | null = null;
 let reference: Reference | null = null;
 function referenceOf(ids: Record<DeckId, number | null>): Reference | null {
-  played = resolveAnchor(liveAnchor(getDeckPlayState(), ids), played, ids);
+  const { playing, lastStarted } = getDeckPlayState();
+  played = resolveAnchor(liveAnchor({ playing, lastStarted: early === "A" ? "B" : early === "B" ? "A" : lastStarted }, ids), played, ids);
   const deck = played?.from ?? (ids.A !== null ? "A" : "B"), id = ids[deck];
   if (id === null) reference = null;
   else if (reference?.id !== id || reference.deck !== deck) reference = { id, deck };
@@ -31,9 +59,10 @@ function referenceOf(ids: Record<DeckId, number | null>): Reference | null {
 export function useReference(): Reference | null {
   const { slots } = usePlayer();
   useSyncExternalStore(subscribeDeckPlayState, getDeckPlayState, getDeckPlayState);
+  useSyncExternalStore(subscribeEarly, getEarly, getEarly);
   return referenceOf({ A: slots.A.track?.id ?? null, B: slots.B.track?.id ?? null });
 }
-export function resetReferenceForTests(): void { played = reference = null; }
+export function resetReferenceForTests(): void { clearTimeout(timer); played = reference = early = null; }
 
 const PAIR_NOTE = "cratemind:pair-note";
 /** What moves a number: the tracks written on, or null when the event names none and it may be any. The events of one moment come as one. */

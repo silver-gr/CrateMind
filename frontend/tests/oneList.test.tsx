@@ -10,7 +10,7 @@ import { api } from "../src/lib/api";
 import { resetBrowseForTests } from "../src/lib/browseTarget";
 import * as menus from "../src/lib/menus/useTrackMenu";
 import { resetMixer } from "../src/lib/mixer";
-import { normalizeOne } from "../src/lib/onePrefs";
+import { normalizeOne, setOne } from "../src/lib/onePrefs";
 import { PlayerProvider } from "../src/lib/player";
 import { getPref, resetPrefs } from "../src/lib/prefs";
 import type { FitScore, Track } from "../src/lib/types";
@@ -113,6 +113,14 @@ test("what the cells say", async () => {
   expect([row(1).getAttribute("draggable"), row(2).getAttribute("draggable"), row(2).querySelector("[data-opens]")!.textContent]).toEqual(["false", "true", "93απόψε"]);
 });
 
+test("«Παίχτηκε» says «απόψε» for what was played since the list was read, with no deck to count from too", async () => {
+  // The spy says that track 2 was played since the app started.
+  give([track(1, { last_played_at: null }), track(2, { last_played_at: null }), track(3, { last_played_at: "2020-03-05 10:00:00" })]);
+  await draw();
+  const played = (id: number) => row(id).querySelectorAll('[role="gridcell"]').map(box => box.textContent).filter(text => /ποτέ|απόψε|2020/.test(text));
+  expect([1, 2, 3].map(played)).toEqual([["ποτέ"], ["απόψε"], ["5 Μαρ 2020"]]);
+});
+
 test("the open row has its place under the current one and moves with it", async () => {
   await draw();
   await act(async () => scroller().focus());
@@ -141,6 +149,20 @@ test("each press does its own thing, makes its row current, and leaves the focus
   did = [];
   await at.key("Digit3", "3");
   expect(did).toEqual([["rate", [6], { energy: 6 }]]);
+});
+
+test("a rating shown as a number: a press on the bar writes the band under it, a press on the number is the row's and writes nothing", async () => {
+  await act(async () => setOne({ list: { marks: "digits" } }));
+  await draw();
+  const meter = row(4).querySelector('[aria-label^="Ενέργεια"]')!, number = meter.children[0], bar = meter.children[1];
+  expect([number.textContent, bar.textContent]).toEqual(["2", ""]);
+  meter.rect = { x: 500, y: 0, width: 96, height: 24 };
+  // The number stands in the first 24 px and the bar in the other 72.
+  for (const clientX of [500, 512, 523]) await at.press(number, { clientX });
+  expect([did, lit(), focused()]).toEqual([[], ["4"], true]);
+  await at.press(bar, { clientX: 524 });
+  await at.press(bar, { clientX: 595 });
+  expect(did).toEqual([["rate", [4], { energy: 2 }], ["rate", [4], { energy: 10 }]]);
 });
 
 test("a double press loads on a free deck, but not from what has a press of its own", async () => {

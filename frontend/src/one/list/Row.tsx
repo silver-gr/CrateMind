@@ -115,9 +115,11 @@ function Meter({ scale, value, slot, h, look, onBand }: {
   const count = bandCount(scale), lit = bandOf(scale, value) ?? 0, text = bandMeterText(scale, value, scaleName(scale), true);
   const pill = Math.floor((slot.w - 16 - (count - 1) * 4) / count), w = count * pill + (count - 1) * 4;
   const press = (e: MouseEvent<HTMLElement>) => {
+    const from = look.digits ? 24 : 0, x = e.clientX - e.currentTarget.getBoundingClientRect().left - from;
+    // On the number, which stands before the bar, a press is the row's.
+    if (x < 0) return;
     e.stopPropagation();
-    const from = look.digits ? 24 : 0;
-    const band = segmentedValueAt(e.clientX - e.currentTarget.getBoundingClientRect().left - from, w - from, count);
+    const band = segmentedValueAt(x, w - from, count);
     if (band !== null) onBand(scale, bandPress(scale, value, band));
   };
   return (
@@ -243,7 +245,8 @@ export const Row = memo(function Row({ track: t, h, slots: C, cur, sel, deck, li
         title={!t.psy_substyle && sub ? `${valueLabel(sub)} · από το επιβεβαιωμένο είδος του καλλιτέχνη` : undefined}>{valueLabel(sub) || "–"}</Words>}
       {C.mix && <MixWords track={t} slot={C.mix} h={h} guessed={look.guessed} />}
       {C.lufs && <Words slot={C.lufs} h={h} className="font-mono text-cm-muted">{t.loudness_lufs == null ? "–" : one.format(t.loudness_lufs).replace("-", "−")}</Words>}
-      {C.played && <Words slot={C.played} h={h} title={playedWhen(t.last_played_at)} className="text-cm-faint">{shortDay(playedDay(t.last_played_at)) ?? "ποτέ"}</Words>}
+      {/* The list may have been read before tonight's play: the day and the time it has are then those of the play before. */}
+      {C.played && <Words slot={C.played} h={h} title={tonight ? undefined : playedWhen(t.last_played_at)} className="text-cm-faint">{tonight ? "απόψε" : shortDay(playedDay(t.last_played_at)) ?? "ποτέ"}</Words>}
       {C.plays && <Words slot={C.plays} h={h} className="font-mono text-cm-faint">{t.play_count || "–"}</Words>}
       {C.added && <Words slot={C.added} h={h} className="text-cm-faint">{shortDay(t.imported_at) ?? "–"}</Words>}
       {C.quality && <Words slot={C.quality} h={h} title={qualityTitle(t)} className={suspectQuality(t) ? "text-cm-amber" : "text-cm-muted"}>{verdict ? QUALITY_LABEL[verdict] : "–"}</Words>}
