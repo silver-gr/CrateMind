@@ -19,7 +19,11 @@ test("the management dialog renders a closed search FAB, two unlit sorts and no 
   expect(html).toContain('data-tip="Αναζήτηση sets"');
   expect(html).not.toContain('data-tip="Νέο set"');
   expect(html.match(/data-slot="choice-switch"/g)).toHaveLength(1);
-  expect(html).toMatch(/aria-pressed="false"[^>]*>Ημερομηνία<.*aria-pressed="false"[^>]*>Διάρκεια/);
+  // The two sorts are icon keys (the owner, 2026-12-28); their words are the label and the tooltip.
+  expect(html).toMatch(/aria-pressed="false"[^>]*aria-label="Ημερομηνία"[^>]*>(?:(?!<\/button>)[\s\S])*tabler-icon-calendar[\s\S]*aria-pressed="false"[^>]*aria-label="Διάρκεια"[^>]*>(?:(?!<\/button>)[\s\S])*tabler-icon-clock/);
+  expect(html).toContain('data-tip="Ταξινόμηση κατά ημερομηνία"');
+  expect(html).toContain('data-tip="Ταξινόμηση κατά διάρκεια"');
+  expect(html).not.toMatch(/>Ημερομηνία<|>Διάρκεια<|tabler-icon-arrow-narrow/);
   expect(html).not.toMatch(/>Όνομα<|>Μέγεθος<|data-set-selection-bar|παράθυρο/);
   expect(html).toMatch(/relative flex min-h-0 flex-1 flex-col[\s\S]*data-set-fabs/);
   expect(html).toMatch(/overflow-y-auto[^>]*>[\s\S]*?tabler-icon-arrows-up-down[^>]*aria-hidden="true"[\s\S]*?aria-label="Ταξινόμηση"/);
@@ -37,7 +41,10 @@ test("Set Builder opens the management dialog with the sort switch first inside 
   expect(list).toMatch(/<Tip text="Αναζήτηση sets"[^>]*>[\s\S]*?<BarIcon ref=\{searchGlyph.icon\} icon=\{Search\}/);
   expect(list).toMatch(/<ArrowUpDown aria-hidden="true"[^>]*\/>\s*<ChoiceSwitch[\s\S]*ariaLabel="Ταξινόμηση"/);
   expect(list).toMatch(/overflow-y-auto[^>]*>\s*\{dialogLayout && <div[^>]*>\{sortSwitch\}<\/div>\}/);
-  expect(list).toContain('<span aria-hidden="true">{sort.desc ? " ↓" : " ↑"}</span>');
+  expect(list).toContain("const Direction = picked && (sort.desc ? ArrowDown : ArrowUp);");
+  // 24 px keys, 14 and 12 px glyphs, the caption glyph 14 px: whole pixels by their sizes (whole-pixels.md).
+  expect(list).toContain('<Glyph aria-hidden="true" className="size-3.5 shrink-0" />');
+  expect(list).toContain('<Direction aria-hidden="true" className="size-3 shrink-0" />');
   expect(list).toContain('role="grid" aria-label="Sets"');
 });
 
@@ -47,7 +54,9 @@ test("the popover renders fixed search, descending date and creation above the l
   );
   expect(html).toContain('data-manage-sets="popover"');
   expect(html).toMatch(/<input[^>]*type="search"[^>]*aria-label="Φίλτρο sets"[^>]*placeholder="Αναζήτηση set…"[\s\S]*data-slot="choice-switch"/);
-  expect(html).toMatch(/aria-pressed="true"[^>]*>Ημερομηνία<span aria-hidden="true"> ↓<\/span>[\s\S]*aria-pressed="false"[^>]*>Διάρκεια/);
+  expect(html).toMatch(/aria-pressed="true"[^>]*aria-label="Ημερομηνία, νεότερα πρώτα"[^>]*>(?:(?!<\/button>)[\s\S])*tabler-icon-calendar(?:(?!<\/button>)[\s\S])*tabler-icon-arrow-narrow-down[\s\S]*aria-pressed="false"[^>]*aria-label="Διάρκεια"/);
+  expect(html).toContain('data-tip="Ημερομηνία: νεότερα πρώτα. Πάτα ξανά για αντίστροφη σειρά"');
+  expect(html.match(/tabler-icon-arrow-narrow-(down|up)/g)).toHaveLength(1);
   expect(html).toMatch(/data-set-picker-new[\s\S]*Νέο set[\s\S]*overflow-y-auto[^>]*min-h-40[\s\S]*Φόρτωση sets…/);
   expect(html).not.toMatch(/data-set-fabs|data-set-selection-bar|data-list-top/);
 });
@@ -73,15 +82,17 @@ test("the unsorted row has a truncated title and one inline detail revealed by h
   expect(html).not.toMatch(/checkbox|ανοιχτό/);
 });
 
-test("date and duration sorts render only their own detail on a second line, including an empty set", () => {
-  expect(row("date")).toMatch(/<\/span><\/span><span[^>]*block[^>]*>11 Δεκ 2026<\/span>/);
-  expect(row("date")).not.toContain("κομμάτια");
-  expect(row("duration")).toMatch(/<\/span><\/span><span[^>]*block[^>]*>13 κομμάτια · 1ω 36&#x27;<\/span>/);
-  expect(row("duration")).not.toContain("Δεκ");
+test("a sorted row's second line always gives the date, the tracks and the length, with the sorted one bold", () => {
+  // The owner, 2026-12-28: under «Ημερομηνία» the tracks and the length were lost, under «Διάρκεια» the date.
+  const bold = (text: string) => `<span class="font-semibold text-cm-muted">${text}</span>`;
+  expect(row("date")).toMatch(new RegExp(`</span></span><span[^>]*block[^>]*>${bold("11 Δεκ 2026")} · 13 κομμάτια · 1ω 36&#x27;</span>`));
+  expect(row("duration")).toMatch(new RegExp(`</span></span><span[^>]*block[^>]*>11 Δεκ 2026 · 13 κομμάτια · ${bold("1ω 36&#x27;")}</span>`));
   const empty = { ...set, track_count: 0, duration_seconds: 0 };
-  expect(row("duration", empty)).toContain(">κενό</span>");
+  expect(row("date", empty)).toContain(`>${bold("11 Δεκ 2026")} · κενό</span>`);
+  expect(row("duration", empty)).toContain(`>11 Δεκ 2026 · ${bold("κενό")}</span>`);
+  // With no sort (Set Builder's dialog at rest) the one detail shows under the pointer, with nothing bold.
   expect(row(undefined, empty)).toContain(">κενό · 11 Δεκ 2026</span>");
-  expect(row("date", empty)).not.toContain("κενό");
+  expect(row()).not.toContain("font-semibold text-cm-muted");
 });
 
 test("the bottom bar shows applicable actions only and keeps selected controls together when it wraps", () => {

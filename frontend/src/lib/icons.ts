@@ -151,6 +151,9 @@ export {
   IconRuler2 as Ruler,
   IconLayoutNavbar as LayoutNavbar,
   IconArrowsUpDown as ArrowUpDown,
+  // The direction of a sort, beside the icon of what it sorts by (the set list's switch).
+  IconArrowNarrowDown as ArrowDown,
+  IconArrowNarrowUp as ArrowUp,
   IconScan as Scan,
   IconArrowsShuffle as Shuffle,
   IconShare2 as Share,

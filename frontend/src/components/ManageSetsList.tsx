@@ -12,7 +12,7 @@ import { duplicateSetById } from "../lib/setActions";
 import { SET_CATALOG_CHANGED, SET_CHANGED } from "../lib/setChanges";
 import { TRACKS_REMOVED } from "../lib/libraryRemoval";
 import { formatSetDuration } from "../lib/setDuration";
-import { ArrowUpDown, Copy, ListPlus, Pencil, Search, Trash2, X } from "../lib/icons";
+import { ArrowDown, ArrowUp, ArrowUpDown, Calendar, Clock, Copy, ListPlus, Pencil, Search, Trash2, X } from "../lib/icons";
 import { isMacPlatform } from "../lib/settingsWindow";
 import type { DJSet, SetSummary } from "../lib/types";
 import { FAB, FAB_PLAIN, FAB_SMALL } from "./library/LibraryActionFabs";
@@ -37,6 +37,13 @@ interface Props {
 
 const tracks = (n: number) => (n === 1 ? "1 κομμάτι" : `${n} κομμάτια`);
 const sortKeys = Object.keys(SET_SORT_LABELS) as SetSortKey[];
+/** The sort switch shows an icon for each sort (the owner, 2026-12-28); its words live in the tooltip and the label. */
+const SORT_FACE: Record<SetSortKey, { icon: typeof Calendar; by: string; desc: string; asc: string }> = {
+  date: { icon: Calendar, by: "Ταξινόμηση κατά ημερομηνία", desc: "νεότερα πρώτα", asc: "παλαιότερα πρώτα" },
+  duration: { icon: Clock, by: "Ταξινόμηση κατά διάρκεια", desc: "μεγαλύτερα πρώτα", asc: "μικρότερα πρώτα" },
+};
+/** The part of a row's second line that the list is sorted by. */
+const SORTED_PART = "font-semibold text-cm-muted";
 const RENAME_SHOWN = "group-hover/set-row:pointer-events-auto group-hover/set-row:opacity-100 group-has-[:focus-visible]/set-row:pointer-events-auto group-has-[:focus-visible]/set-row:opacity-100";
 const ROW_ACTION = cn("pointer-events-none size-7 opacity-0 motion-safe:transition-opacity motion-safe:duration-150", RENAME_SHOWN);
 const ROW_REVEAL = "group-hover/set-row:block group-has-[:focus-visible]/set-row:block";
@@ -128,6 +135,15 @@ export function ManageSetRow({ set, current, selected, sortKey, onRenamed, onSel
   }, [editing]);
   const date = shownDate(set);
   const length = set.track_count ? `${tracks(set.track_count)} · ${formatSetDuration(set.duration_seconds)}` : "κενό";
+  // A sorted list's second line always says the date, the tracks and the length, and the one the list is sorted by
+  // is bold (the owner, 2026-12-28: until then it said only the sorted one).
+  const part = (text: string, sorted: boolean) => (sorted ? <span className={SORTED_PART}>{text}</span> : text);
+  const sortedDetail = (
+    <>
+      {part(date, sortKey === "date")}{" · "}{set.track_count ? `${tracks(set.track_count)} · ` : ""}
+      {part(set.track_count ? formatSetDuration(set.duration_seconds) : "κενό", sortKey === "duration")}
+    </>
+  );
   const detailClass = "min-w-0 truncate text-xs text-cm-faint";
   return (
     <li role="row" aria-selected={selected} data-current={current || undefined} className={cn("group/set-row relative min-w-0 select-none",
@@ -141,7 +157,7 @@ export function ManageSetRow({ set, current, selected, sortKey, onRenamed, onSel
             restoreFocus.current = focusRow;
             setEditing(false);
           }} />
-          {sortKey && <span className={cn(detailClass, "block")}>{sortKey === "date" ? date : length}</span>}
+          {sortKey && <span className={cn(detailClass, "block")}>{sortedDetail}</span>}
         </div>
       ) : (
         <>
@@ -170,7 +186,7 @@ export function ManageSetRow({ set, current, selected, sortKey, onRenamed, onSel
                 <span id={titleId} title={set.title} className={cn("min-w-0 truncate", current && "font-semibold text-cm-cyan")}>{set.title}</span>
                 {!sortKey && <span id={`${titleId}-detail`} className={cn(detailClass, "hidden max-w-[calc(100%-1.25rem)] shrink-0 text-2xs", ROW_REVEAL)}>{length} · {date}</span>}
               </span>
-              {sortKey && <span id={`${titleId}-detail`} className={cn(detailClass, "block")}>{sortKey === "date" ? date : length}</span>}
+              {sortKey && <span id={`${titleId}-detail`} className={cn(detailClass, "block")}>{sortedDetail}</span>}
             </button>
           </div>
           <div role="gridcell" className="pointer-events-none absolute inset-y-0 right-1 flex items-center">
@@ -473,9 +489,10 @@ export function ManageSetsList({ dialog, mode = "dialog", openSetId, onPickSet, 
   }
 
   const sortSwitch = (
-    <div className="flex min-w-0 items-center gap-1">
-      <ArrowUpDown aria-hidden="true" className="size-3.5 shrink-0 text-cm-muted" />
-      <ChoiceSwitch size="xs" value={sort?.key ?? ""} onChange={key => {
+    // One field: the sort glyph as its caption, then an icon key for each sort, the picked one with its direction.
+    <div className="inline-flex min-w-0 shrink-0 items-center rounded-lg border surface-field p-0.5">
+      <ArrowUpDown aria-hidden="true" className="mx-1.5 size-3.5 shrink-0 text-cm-faint" />
+      <ChoiceSwitch bare size="xs" value={sort?.key ?? ""} onChange={key => {
         if (!key) return;
         if (picker) {
           resetListMotion();
@@ -485,16 +502,25 @@ export function ManageSetsList({ dialog, mode = "dialog", openSetId, onPickSet, 
           setSort(current => nextSetSort(current, key));
         }
       }}
-        ariaLabel="Ταξινόμηση" className="max-w-full flex-wrap"
+        ariaLabel="Ταξινόμηση"
         options={sortKeys.map(key => {
           const picked = sort?.key === key;
-          const label = <>{SET_SORT_LABELS[key]}{picked && <span aria-hidden="true">{sort.desc ? " ↓" : " ↑"}</span>}</>;
+          const face = SORT_FACE[key];
+          const Glyph = face.icon;
+          const Direction = picked && (sort.desc ? ArrowDown : ArrowUp);
+          const order = picked ? (sort.desc ? face.desc : face.asc) : "";
+          const again = !picker && picked && !sort.desc ? "Πάτα ξανά για κατάργηση ταξινόμησης" : "Πάτα ξανά για αντίστροφη σειρά";
           return {
             value: key,
-            label,
+            label: SET_SORT_LABELS[key],
             renderButton: props => (
-              <Tip text={!picker && picked && !sort.desc ? "Πάτα ξανά για κατάργηση ταξινόμησης" : "Πάτα ξανά για αντίστροφη σειρά"} off={!picked}>
-                <button {...props} className={cn(props.className, !dialogLayout && "px-1 whitespace-nowrap")}>{label}</button>
+              <Tip text={picked ? `${SET_SORT_LABELS[key]}: ${order}. ${again}` : face.by}>
+                {/* 24 px keys with 14 and 12 px glyphs: every box stands on whole pixels. */}
+                <button {...props} aria-label={picked ? `${SET_SORT_LABELS[key]}, ${order}` : SET_SORT_LABELS[key]}
+                  className={cn(props.className, "inline-flex items-center gap-0.5 px-2")}>
+                  <Glyph aria-hidden="true" className="size-3.5 shrink-0" />
+                  {Direction && <Direction aria-hidden="true" className="size-3 shrink-0" />}
+                </button>
               </Tip>
             ),
           };

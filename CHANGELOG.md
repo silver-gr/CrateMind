@@ -10,6 +10,7 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ### Changed
 
+- **The set list says more about each set.** In the list that opens from the active set's name, every row's second line now gives the date, the number of tracks and the length. It used to give only the one the list was sorted by, so under «Ημερομηνία» the tracks and the length were missing. The one the list is sorted by is bold. The two sorts are now a calendar and a clock, with an arrow for the direction; their names are in the tooltips.
 - **A security update to the web library under the app.** Starlette moves from 1.10.0 to 1.11.2, which closes four published advisories (GHSA-g2cf-gvmv-xqv6, rated high, GHSA-r9ph-x68w-rx5r, GHSA-c375-xmjr-3hg8 and GHSA-x93w-7jmp-whwp). The one rated high let a crafted upload keep the app's backend busy. It reached the uploads of «Μεταφορά πλήρους συλλογής» and of a list's «Εισαγωγή αρχείου…», and both answer only the app itself. Nothing you see in the app changes.
 
 ---
