@@ -9,7 +9,7 @@ import { RELEASE_HISTORY } from "../lib/releaseHistory";
 import { openWhatsNew, whatsNewTitle } from "../lib/tour";
 
 /** The releases with a tour of «Τι νέο», and which one. */
-const RELEASE_TOUR: Readonly<Record<string, string>> = { "1.0.0-rc.4": "1.0", "1.0.0-rc.5": "1.0", "1.0.0": "1.0", "1.1.0": "1.1", "1.2.0": "1.2" };
+const RELEASE_TOUR: Readonly<Record<string, string>> = { "1.0.0-rc.4": "1.0", "1.0.0-rc.5": "1.0", "1.0.0": "1.0", "1.1.0": "1.1", "1.2.0": "1.2", "1.3.0": "1.4", "1.4.0": "1.4" };
 import { useReadingContents } from "../lib/useReadingContents";
 
 const archiveDate = new Intl.DateTimeFormat("el-GR", { dateStyle: "short", timeZone: "UTC" });

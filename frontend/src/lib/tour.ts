@@ -1,5 +1,5 @@
 /**
- * «Τι νέο»: the tours' state, their pacing rules and their events. One tour per version that has one (TOUR_ORDER): an
+ * «Τι νέο»: the tours' state, their pacing rules and their events. One tour per version that has one (TOUR_ORDER; 1.4's also covers 1.3): an
  * install takes them in order, the next one offered at a launch once the card of the one before it was answered. Pure apart from the preference it reads and writes
  * and the two window events, so it loads under `bun test` (it imports nothing that imports the player).
  *
@@ -12,10 +12,13 @@ import type { LibraryViewId } from "./libraryViews";
 import type { PaneDrawerId } from "./librarySplit";
 
 /** The tours, oldest first; each has its tips in lib/tourTips.ts (TOUR_LISTS). */
-export const TOUR_ORDER = ["1.0", "1.1", "1.2"] as const;
+export const TOUR_ORDER = ["1.0", "1.1", "1.2", "1.4"] as const;
 /** The newest tour: a new install starts on it, with its tips off. */
 export const TOUR_ID: string = TOUR_ORDER[TOUR_ORDER.length - 1];
-export const whatsNewTitle = (tour: string): string => `Τι νέο στην ${tour}`;
+/** A tour whose name is not just its version: 1.3 had too little for a guide of its own, so the 1.4 tour holds both
+ *  (the owner, 2026-12-28: "if not enough for either then do combined"). */
+const TOUR_TITLES: Readonly<Record<string, string>> = { "1.4": "Τι νέο στις 1.3 και 1.4" };
+export const whatsNewTitle = (tour: string): string => TOUR_TITLES[tour] ?? `Τι νέο στην ${tour}`;
 export const WHATS_NEW_TITLE = whatsNewTitle(TOUR_ID);
 export const HINTS_LABEL = "Διαδραστικός οδηγός νέων χαρακτηριστικών";
 export const HINTS_HELP = "Μικρές συμβουλές για τα νέα κάθε έκδοσης, μία κάθε φορά, εκεί που σε αφορούν. Καθεμία εμφανίζεται μία μόνο φορά.";

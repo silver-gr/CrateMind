@@ -21,7 +21,7 @@ const inSource = (text: string) => SOURCES.some(source => source.includes(text))
 const TIPS = TOUR_TIPS_1_2;
 
 describe("the 1.2 list", () => {
-  test("six tips, ids unique across the three tours, in the window's group order, and 1.2 is the newest tour", () => {
+  test("six tips, ids unique across the first three tours, in the window's group order, with a list of its own", () => {
     expect(TIPS.map(tip => tip.id)).toEqual(["auto-gain-target", "history-arrows", "excerpts", "mix-from-row", "timed-cue", "youtube-covers"]);
     const all = [...TOUR_TIPS, ...TOUR_TIPS_1_1, ...TIPS].map(tip => tip.id);
     expect(new Set(all).size).toBe(all.length);
@@ -30,7 +30,7 @@ describe("the 1.2 list", () => {
     expect(at.every(i => i >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
     expect(Object.keys(TOUR_LISTS)).toEqual([...TOUR_ORDER]);
-    expect(TOUR_ID).toBe("1.2");
+    expect((TOUR_ORDER as readonly string[]).indexOf("1.2")).toBe(TOUR_ORDER.indexOf(TOUR_ID as never) - 1);
     expect(tipsOf("1.2")).toBe(TIPS);
     expect(tourOfTip("excerpts")).toBe("1.2");
   });

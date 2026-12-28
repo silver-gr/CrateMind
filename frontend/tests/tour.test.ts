@@ -48,10 +48,15 @@ describe("state", () => {
   });
 
   test("initialTourState: the tours come in order, the next one only once the last one's card was answered (2026-12-17)", () => {
-    expect(TOUR_ORDER).toEqual(["1.0", "1.1", "1.2"]);
-    expect(TOUR_ID).toBe("1.2");
+    // 1.3 has no tour of its own: the 1.4 tour holds both (the owner, 2026-12-28).
+    expect(TOUR_ORDER).toEqual(["1.0", "1.1", "1.2", "1.4"]);
+    expect(TOUR_ID).toBe("1.4");
     // On the newest tour: nothing to do.
-    expect(initialTourState(state({ tour: "1.2", seen: ["x"] }), true)).toBeNull();
+    expect(initialTourState(state({ tour: "1.4", seen: ["x"] }), true)).toBeNull();
+    expect(initialTourState(state({ tour: "1.4", card: "pending" }), true)).toBeNull();
+    // 1.2's card answered: the card of 1.3 and 1.4 is offered; still waiting: 1.2 goes on.
+    expect(initialTourState(state({ tour: "1.2", hints: true, card: "done", seen: ["z"] }), true))
+      .toEqual({ tour: "1.4", hints: true, card: "pending", seen: ["z"] });
     expect(initialTourState(state({ tour: "1.2", card: "pending" }), true)).toBeNull();
     // 1.1's card answered: 1.2's is offered (2026-12-20); still waiting: 1.1 goes on.
     expect(initialTourState(state({ tour: "1.1", hints: true, card: "done", seen: ["y"] }), true))
@@ -68,7 +73,7 @@ describe("state", () => {
     expect(initialTourState(null, true)).toEqual({ tour: "1.0", hints: true, card: "pending", seen: [] });
     expect(initialTourState(null, false)).toBeNull();
     expect(FRESH_TOUR_STATE).toEqual({ tour: TOUR_ID, hints: false, card: "done", seen: [] });
-    expect(WHATS_NEW_TITLE).toBe("Τι νέο στην 1.2");
+    expect(WHATS_NEW_TITLE).toBe("Τι νέο στις 1.3 και 1.4");
     expect(whatsNewTitle("1.0")).toBe("Τι νέο στην 1.0");
   });
 

@@ -8,6 +8,10 @@ CrateMind was at 0.x while the desktop app was a preview; from 1.0 on, `docs/COM
 
 ## [Unreleased]
 
+### Added
+
+- **«Τι νέο στις 1.3 και 1.4»: one guide for the last two releases.** 1.3 and 1.4 came without a guide, so the help menu still offered the one for 1.2. Ten steps now cover both: the analysis in parts, the new «Αυτόματο», the tidier Settings, the «Λίστες» tab, «Εισαγωγή αρχείου…», «Πού το έχω», «Ζωντανές λίστες», the seven transition types, the files that ask for a better copy, and the mix debrief. Three of them also appear by themselves where they apply. The card is offered at the first launch after you have answered the card of the guide before it, and both releases open the guide from «Ιστορικό εκδόσεων».
+
 ### Changed
 
 - **The set list says more about each set.** In the list that opens from the active set's name, every row's second line now gives the date, the number of tracks and the length. It used to give only the one the list was sorted by, so under «Ημερομηνία» the tracks and the length were missing. The one the list is sorted by is bold. The two sorts are now a calendar and a clock, with an arrow for the direction; their names are in the tooltips.

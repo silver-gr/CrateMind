@@ -54,7 +54,11 @@ test("the archive labels candidates and stable releases and keeps the tour and G
   // Each release opens its own tour's list (2026-12-17).
   expect(articleFor(html, "1.1.0")).toContain("Τι νέο στην 1.1");
   expect(articleFor(html, "1.1.0")).not.toContain("Τι νέο στην 1.2");
-  expect(articleFor(html, "1.2.0")).toContain(WHATS_NEW_TITLE);
-  expect(WHATS_NEW_TITLE).toBe("Τι νέο στην 1.2");
+  expect(articleFor(html, "1.2.0")).toContain("Τι νέο στην 1.2");
+  // 1.3 and 1.4 share one guide (the owner, 2026-12-28), so both releases open it.
+  expect(WHATS_NEW_TITLE).toBe("Τι νέο στις 1.3 και 1.4");
+  expect(articleFor(html, "1.3.0")).toContain(WHATS_NEW_TITLE);
+  expect(articleFor(html, "1.4.0")).toContain(WHATS_NEW_TITLE);
+  expect(articleFor(html, "1.2.0")).not.toContain(WHATS_NEW_TITLE);
   expect(articleFor(html, "0.10.0")).toContain('Έκδοση <span class="font-mono">0.10.0</span>');
 });

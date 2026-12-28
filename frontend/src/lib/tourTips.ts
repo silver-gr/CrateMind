@@ -1,5 +1,5 @@
 /**
- * The tips of «Τι νέο»: TOUR_TIPS for 1.0, TOUR_TIPS_1_1 and TOUR_TIPS_1_2, one list per tour (TOUR_LISTS, by lib/tour.ts TOUR_ORDER).
+ * The tips of «Τι νέο»: TOUR_TIPS for 1.0, TOUR_TIPS_1_1, TOUR_TIPS_1_2 and TOUR_TIPS_1_4 (1.3 and 1.4 together), one list per tour (TOUR_LISTS, by lib/tour.ts TOUR_ORDER).
  * Tip ids are unique across the lists, so a seen list and a walk can hold either tour's.
  *
  * «Τι νέο στην 1.0»: the 28 tips, in registry order (the ambient priority and the window's order). Pure data: the
@@ -421,8 +421,92 @@ export const TOUR_TIPS_1_2: readonly TourTip[] = [
   },
 ];
 
+/** «Τι νέο στις 1.3 και 1.4» (the owner, 2026-12-28: one guide for both, since 1.3 alone had too little): seven steps
+ *  for 1.4 and three for 1.3 (the file import, «Πού το έχω», the mix debrief), in the window's group order. */
+export const TOUR_TIPS_1_4: readonly TourTip[] = [
+  // ── «Μετά την ενημέρωση» ─────────────────────────────────────────────
+  {
+    id: "analysis-in-parts", group: "start",
+    title: "Η ανάλυση σε μέρη",
+    body: "Τρέξε μία φορά την «Ανάλυση · μόνο νέα»: ανοίγει παράθυρο με ό,τι περιμένει σε έξι μέρη, και διαλέγεις τι θα γίνει τώρα. Το αποτέλεσμα έρχεται σε παράθυρο και ανοίγει ξανά από τις Ρυθμίσεις, στην «Τελευταία εργασία».",
+    ambient: true, where: { path: "/library" },
+    anchor: { selector: '[data-tour="analysis-waiting"]', file: "components/layout/TopBar.tsx", text: 'data-tour="analysis-waiting"' },
+    show: { kind: "settings", target: "bpm-key" },
+  },
+  {
+    id: "auto-bass-swap", group: "start",
+    title: "Το «Αυτόματο» μιξάρει αλλιώς",
+    body: "Το «Αυτόματο» διαλέγει πλέον «Αλλαγή μπάσου» και κρατά περισσότερο, ως 48 bars όταν το κομμάτι που φεύγει είναι στα 125 με 142 BPM. Μια μετάβαση που τον τύπο της τον διάλεξες εσύ παίζει όπως πριν.",
+    ambient: false,
+  },
+  {
+    id: "settings-seven", group: "start",
+    title: "Ρυθμίσεις σε επτά ενότητες",
+    body: "Η «Ανάλυση αρχείων ήχου» είναι πλέον μέσα στη «Συλλογή», δίπλα στη «Σάρωση», και οι εισαγωγές από djay Pro και Traktor είναι κάρτες που ανοίγουν με ένα κλικ. Οι «Ενημερώσεις» και η «Τελευταία εργασία» πήγαν στα «Γενικά».",
+    ambient: false,
+    show: { kind: "settings", target: "library" },
+  },
+
+  // ── «Αρχεία» ─────────────────────────────────────────────────────────
+  {
+    id: "lists-beside-set", group: "library",
+    title: "Οι λίστες δίπλα στο set",
+    body: "Η καρτέλα «Λίστες» του αριστερού panel έχει τα Likes και τις λίστες που έχεις εισαγάγει, ανά χρονιά. Ένα κλικ δείχνει τα κομμάτια στη θέση του πίνακα, και όσα έχουν αρχείο σύρονται στο set.",
+    ambient: true, where: { path: "/library" },
+    anchor: { selector: '[aria-label="Καρτέλες πλαϊνής στήλης"]', file: "components/library/LibrarySidePanel.tsx", text: 'ariaLabel="Καρτέλες πλαϊνής στήλης"' },
+    show: { kind: "go", path: "/library", panel: "lists" },
+  },
+  {
+    id: "file-import", group: "library",
+    title: "Likes και λίστες από αρχείο",
+    body: "Στις «Πηγές», η «Εισαγωγή αρχείου…» φέρνει τα Likes και τις λίστες σου από το Spotify ή το SoundCloud, από ένα αρχείο που κατέβασες εσύ. Μετά βλέπεις ποια από αυτά τα κομμάτια έχεις ήδη ως αρχεία και ποια λείπουν.",
+    ambient: false,
+    show: { kind: "go", path: "/collections" },
+  },
+  {
+    id: "where-places", group: "library",
+    title: "Πού έχεις κάθε κομμάτι",
+    body: "Η σελίδα «Πού το έχω» έχει κάθε κομμάτι μία φορά, με ένα σημάδι για κάθε μέρος όπου το έχεις: ως αρχείο, στο Spotify ή στο SoundCloud. Το ✓ λέει ότι είναι εκεί, και το ερωτηματικό ότι μάλλον ταιριάζει και περιμένει το ναι σου.",
+    ambient: false,
+    show: { kind: "go", path: "/where" },
+  },
+  {
+    id: "live-lists", group: "library", desktop: true,
+    title: "Οι λίστες σου ζωντανά",
+    body: "Στις «Ζωντανές λίστες» συνδέεις το YouTube ή το Spotify με δική σου εφαρμογή developer, μόνο για ανάγνωση. Βλέπεις ποια κομμάτια κάθε λίστας έχεις ήδη ως αρχεία, και τίποτα από τη συλλογή σου δεν στέλνεται.",
+    ambient: false,
+    show: { kind: "go", path: "/live" },
+  },
+
+  // ── «Sets» ───────────────────────────────────────────────────────────
+  {
+    id: "psy-types", group: "sets",
+    title: "Επτά νέοι τύποι μετάβασης",
+    body: "Στην «Επεξεργασία μετάβασης» υπάρχουν επτά τύποι για psytrance και progressive, όπως η «Αλλαγή μπάσου» και το «Ταξίδι», που βρίσκουν μόνοι τους τη θέση τους στα δύο κομμάτια. Η κάρτα δίπλα τους λέει αν ο καθένας ταιριάζει στο ζευγάρι, και γιατί.",
+    ambient: true, where: { path: "/library" },
+    anchor: { selector: "[data-transition-pill]", file: "components/transitions/TransitionPill.tsx", text: "data-transition-pill" },
+    show: { kind: "go", path: "/library" },
+  },
+  {
+    id: "better-copy", group: "sets",
+    title: "Αρχεία που θέλουν καλύτερο αντίγραφο",
+    body: "Στο set, ένα μικρό εικονίδιο αρχείου σημειώνει κάθε κομμάτι που είναι πιθανό transcode, χαλασμένο, με ψαλίδισμα ή χαμηλής ποιότητας, με την αιτία όταν περνάς τον δείκτη. Η γραμμή στατιστικών του set δίνει το σύνολο.",
+    ambient: false,
+    show: { kind: "go", path: "/library" },
+  },
+
+  // ── «Μετά το set / stream» ───────────────────────────────────────────
+  {
+    id: "mix-debrief", group: "after",
+    title: "Απολογισμός της μίξης σου",
+    body: "Άνοιξε την «Καταγραφή μίξης» στις Ρυθμίσεις πριν παίξεις. Μετά, ο «Απολογισμός μίξης» στο «Ιστορικό» δείχνει κάθε μετάβαση με τους αριθμούς της, και ο «Γραπτός απολογισμός» σχολιάζει τη μίξη με το μοντέλο AI που έχεις ορίσει.",
+    ambient: false,
+    show: { kind: "settings", target: "recording", rows: ["Καταγραφή μίξης"] },
+  },
+];
+
 /** Each tour's tips, by its id (lib/tour.ts TOUR_ORDER). */
-export const TOUR_LISTS: Readonly<Record<string, readonly TourTip[]>> = { "1.0": TOUR_TIPS, "1.1": TOUR_TIPS_1_1, "1.2": TOUR_TIPS_1_2 };
+export const TOUR_LISTS: Readonly<Record<string, readonly TourTip[]>> = { "1.0": TOUR_TIPS, "1.1": TOUR_TIPS_1_1, "1.2": TOUR_TIPS_1_2, "1.4": TOUR_TIPS_1_4 };
 
 /** A tour's tips; an unknown tour is the newest. */
 export const tipsOf = (tour: string | null | undefined): readonly TourTip[] => TOUR_LISTS[tour ?? TOUR_ID] ?? TOUR_LISTS[TOUR_ID];
