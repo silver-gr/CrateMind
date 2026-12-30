@@ -3,10 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { QUALITY_LABEL, claimText, qualityNumbers } from "../src/lib/fileQuality";
 import {
   PRIORITY_LABEL, bestCopyNote, firstGroups, groupRows, listSummary, storeLinks, storeUrl, verdictText, visibleRows,
-  withIgnored,
-  type ReplaceRow, type ReplaceStore,
+  withIgnored, lengthText, previewCount, previewReason, previewReasonTitle,
+  type PreviewRow, type ReplaceRow, type ReplaceStore,
 } from "../src/lib/replaceList";
-import { ReplaceRowView } from "../src/pages/ReplaceList";
+import { PreviewRowView, ReplaceRowView } from "../src/pages/ReplaceList";
 
 const root = `${import.meta.dir}/../..`;
 const read = (path: string) => Bun.file(`${root}/${path}`).text();
@@ -154,4 +154,50 @@ test("the view is listed, opens outside the app only through anchors, and leaves
   const privacy = await read("docs/PRIVACY.md");
   const privacyEn = await read("docs/PRIVACY.en.md");
   for (const text of [privacy, privacyEn]) for (const host of ["bandcamp.com", "beatport.com", "junodownload.com", "traxsource.com", "soundcloud.com/search"]) expect(text).toContain(host);
+});
+
+// ---- «Πιθανά previews» ------------------------------------------------------------------------------------------
+
+function preview(id: number, over: Partial<PreviewRow> = {}): PreviewRow {
+  return {
+    id, artist: "Kelvaro", title: "Night Drift", folder: "Music/Kelvaro", duration: 150, kind: "source", other_seconds: 446,
+    service: "spotify", other_id: null, status: null, play_count: 0, last_played_at: null, priority: 3, reasons: [],
+    search: "Kelvaro Night Drift", ...over,
+  };
+}
+
+test("a preview's reason in a few words and as a sentence", () => {
+  expect([lengthText(446), lengthText(59.6), lengthText(0)]).toEqual(["7:26", "1:00", "0:00"]);
+  expect(previewReason(preview(1))).toBe("Spotify: 7:26");
+  expect(previewReason(preview(1, { service: "soundcloud" }))).toBe("SoundCloud: 7:26");
+  expect(previewReason(preview(1, { service: "deezer" }))).toBe("Σε πηγή: 7:26");
+  expect(previewReason(preview(1, { kind: "library", other_seconds: 460, other_id: 9 }))).toBe("Η πλήρης έκδοση είναι στη συλλογή · 7:40");
+  expect(previewReason(preview(1, { kind: "word", other_seconds: null, service: null }))).toBe("Λέει preview στο όνομα");
+  expect(previewReasonTitle(preview(1))).toBe("Στο Spotify το ίδιο κομμάτι διαρκεί 7:26· αυτό το αρχείο έχει 2:30.");
+  expect(previewReasonTitle(preview(1, { kind: "library", other_seconds: 460 }))).toContain("«Αντικατάσταση αρχείου…»");
+  expect([previewCount(1), previewCount(1234)]).toEqual(["1 πιθανό preview", "1.234 πιθανά previews"]);
+});
+
+test("a preview row: its length and reason, store searches, and the replacement only when the full version is here", () => {
+  const source = renderToStaticMarkup(<PreviewRowView row={preview(7, { priority: 1, reasons: ["banger"] })} stores={STORES} onOpen={() => {}} onReplace={() => {}} />);
+  expect(source).toContain('data-preview-row="7"');
+  expect(source).toContain("Kelvaro — Night Drift");
+  expect(source).toContain("2:30");
+  expect(source).toContain("Spotify: 7:26");
+  expect(source).toContain("Προτεραιότητα: υψηλή");
+  expect(source).toContain("https://bandcamp.com/search?q=Kelvaro%20Night%20Drift");
+  expect(source).not.toContain("Αντικατάσταση αρχείου…");
+
+  const here = renderToStaticMarkup(<PreviewRowView row={preview(8, { kind: "library", other_seconds: 460, service: null, other_id: 9 })}
+    stores={STORES} onOpen={() => {}} onReplace={() => {}} />);
+  expect(here).toContain("Αντικατάσταση αρχείου…");
+  expect(here).toContain("Η πλήρης έκδοση είναι στη συλλογή · 7:40");
+  expect(here).not.toContain("bandcamp.com");   // nothing to look for: the full version is already in the collection
+});
+
+test("the view is centred with the shared rounded column, never by auto margins", async () => {
+  const page = await read("frontend/src/pages/ReplaceList.tsx");
+  expect(page).not.toContain("mx-auto");
+  expect(page).toContain("className={VIEW_HEAD_COLUMN}");
+  expect(page).toContain("className={`${VIEW_COLUMN} space-y-4`}");
 });

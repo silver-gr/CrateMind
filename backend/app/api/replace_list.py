@@ -48,6 +48,15 @@ def get_replace_list(profile: Literal["dj", "therapy"] = "dj", session: Session 
     return Response(content=body, media_type="application/json")
 
 
+@router.get("/previews")
+def get_previews(profile: Literal["dj", "therapy"] = "dj", session: Session = Depends(get_session)):
+    """«Πιθανά previews»: the present files that look like a cut of a longer track (services/preview_finder.py).
+    Read-only; built on each call (tens of milliseconds on a few thousand tracks)."""
+    from ..services import preview_finder
+
+    return preview_finder.find(session, profile)
+
+
 class IgnoreRequest(BaseModel):
     track_ids: list[int] = Field(min_length=1, max_length=20_000)
     ignored: bool = True

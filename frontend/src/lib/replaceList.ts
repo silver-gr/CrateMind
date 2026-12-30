@@ -180,3 +180,70 @@ export function bestCopyNote(copies: readonly { track_id: number; quality?: stri
   const others = [...new Set(copies.filter(copy => !best.includes(copy.track_id)).map(copy => label(copy.quality)))];
   return `Καλύτερη ποιότητα: ${label(mine?.quality)}${others.length ? `, τα άλλα αντίγραφα ${others.join(", ")}` : ""}`;
 }
+
+// ---- «Πιθανά previews» (backend/app/services/preview_finder.py) ---------------------------------------------------
+
+export type ReplaceKind = "quality" | "previews";
+export const KIND_LABEL: Record<ReplaceKind, string> = { quality: "Ύποπτη ποιότητα", previews: "Πιθανά previews" };
+
+/** Why a file looks like a cut of a longer track: the full version is in the collection, a source lists the same
+ *  title longer, or its own name says so. */
+export type PreviewKind = "library" | "source" | "word";
+
+export interface PreviewRow {
+  id: number;
+  artist: string | null;
+  title: string | null;
+  folder: string;
+  /** The file's own length, in seconds. */
+  duration: number;
+  kind: PreviewKind;
+  /** The longer length, in seconds: the full version's (library) or the source's; null for `word`. */
+  other_seconds: number | null;
+  /** The source that lists it longer («spotify», «soundcloud», «youtube»); null otherwise. */
+  service: string | null;
+  /** The track that is the full version, when it is in the collection. */
+  other_id: number | null;
+  status: string | null;
+  play_count: number;
+  last_played_at: string | null;
+  priority: 1 | 2 | 3;
+  reasons: string[];
+  search: string;
+}
+
+export interface PreviewList { rows: PreviewRow[]; stores: ReplaceStore[] }
+
+const SERVICE_NAME: Record<string, string> = { spotify: "Spotify", soundcloud: "SoundCloud", youtube: "YouTube" };
+
+/** Seconds as «7:26». */
+export function lengthText(seconds: number): string {
+  const whole = Math.round(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+/** The reason in a few words, for the row's chip. */
+export function previewReason(row: Pick<PreviewRow, "kind" | "other_seconds" | "service">): string {
+  const longer = row.other_seconds == null ? "" : lengthText(row.other_seconds);
+  if (row.kind === "library") return `Η πλήρης έκδοση είναι στη συλλογή · ${longer}`;
+  if (row.kind === "source") return `${SERVICE_NAME[row.service ?? ""] ?? "Σε πηγή"}: ${longer}`;
+  return "Λέει preview στο όνομα";
+}
+
+/** The reason as a sentence, for the chip's tooltip. */
+export function previewReasonTitle(row: Pick<PreviewRow, "kind" | "other_seconds" | "service" | "duration">): string {
+  const own = lengthText(row.duration);
+  const longer = row.other_seconds == null ? "" : lengthText(row.other_seconds);
+  if (row.kind === "library") {
+    return `Το ίδιο κομμάτι υπάρχει στη συλλογή με διάρκεια ${longer}· αυτό το αρχείο έχει ${own}. Με «Αντικατάσταση αρχείου…» η δουλειά σου περνά στην πλήρη έκδοση.`;
+  }
+  if (row.kind === "source") {
+    return `Στο ${SERVICE_NAME[row.service ?? ""] ?? "μια πηγή"} το ίδιο κομμάτι διαρκεί ${longer}· αυτό το αρχείο έχει ${own}.`;
+  }
+  return "Ο τίτλος ή το όνομα του αρχείου λέει preview, teaser, snippet ή clip.";
+}
+
+/** «3 πιθανά previews», for the view's count. */
+export function previewCount(n: number): string {
+  return n === 1 ? "1 πιθανό preview" : `${n.toLocaleString("el-GR")} πιθανά previews`;
+}

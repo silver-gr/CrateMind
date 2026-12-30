@@ -646,6 +646,9 @@ FOLLOWUP_ROUTES = [{
     ("GET", "/api/quality/replace-list", "backend/tests/test_replace_list.py::test_route_lists_ignores_and_exports"),
     ("POST", "/api/quality/ignore", "backend/tests/test_replace_list.py::test_route_lists_ignores_and_exports"),
     ("POST", "/api/quality/replace-list/export", "backend/tests/test_replace_list.py::test_route_lists_ignores_and_exports"),
+    # «Πιθανά previews»: catalog and identity catalog reads only.
+    ("GET", "/api/quality/previews",
+     "backend/tests/test_preview_finder.py::test_the_route_lists_the_files_in_use_first_with_their_search_words"),
 )] + [{
     # Settings › «Αντίγραφα ασφαλείας»: the kept backup bundles and restoring one. The desktop app only:
     # the web runner registers the three routes and answers 501 on each. A request reads the library, writes

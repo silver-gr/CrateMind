@@ -18,7 +18,7 @@ import type { Places } from "./wherePlaces";
 import type { ExportFolder, ExportFolderChoice } from "./exportFolder";
 import type { SimilarSoundResult } from "./similarSound";
 import type { SimilarOrder } from "./soundSort";
-import type { ReplaceList } from "./replaceList";
+import type { PreviewList, ReplaceList } from "./replaceList";
 import type { SoundFamiliesResult } from "./soundFamilies";
 import type { EnergyDirection } from "./energyDirection";
 import type { RecordingReview, RecordingReviewFile, RecordingReviewJob } from "./recordingReview";
@@ -515,6 +515,7 @@ export const api = {
 
   // «Λίστα αντικατάστασης» (lib/replaceList.ts): the suspect files, «Αγνόησε» and its undo, the list's export.
   replaceList: () => req<ReplaceList>(`/quality/replace-list${isTherapy() ? "?profile=therapy" : ""}`),
+  previewList: () => req<PreviewList>(`/quality/previews${isTherapy() ? "?profile=therapy" : ""}`),
   ignoreQuality: (trackIds: number[], ignored: boolean) =>
     req<{ changed: number; track_ids: number[] }>("/quality/ignore", { method: "POST", body: JSON.stringify({ track_ids: trackIds, ignored }) }),
   exportReplaceList: (body: { format: "csv" | "markdown"; group: "artist" | "folder"; track_ids: number[] }) =>
