@@ -4,9 +4,13 @@ CrateMind is a local-first, single-user DJ library, set builder and two-deck pla
 
 ## Protect the library
 
-- CrateMind owns taste metadata only. Scans are read-only. Never delete, move or retag source audio. Flag duplicates for review. Export only to the configured output directory outside the source library. Treat implicit requests to mutate music as bugs. The isolated tag writer has no application caller without explicit owner approval.
-- Never write, move or lock DJ-app files or change external cues or beatgrids. Only an opt-in import may read them. For djay, copy the DB and WAL privately, never the SHM. Read per-track analysis files in place, read-only. See [media files](.claude/rules/media-files.md).
-- Tests and QA use synthetic fixtures only. Never touch the live dataset, personal files or real djay data. No runner or test may use retired `backend/data/*.sqlite` databases. Keep credentials, `.env`, media paths, databases, backups, personal album names, account IDs and user names out of code, tests, docs and commits.
+Care is matched to what can be lost, never applied as a blanket (the owner, 2026-12-30: the non-destructive rule had become "way, WAY overstated", "constrictive, and also wasteful in time and resources"; "as long as backups exist … there is no need to be so extremely cautious").
+
+- **The catalog and settings are backed up, so writing them is ordinary work.** A bulk or one-way write that replaces or deletes the user's work (a removal, a merge, an import over existing values) takes one verified backup first (`backup.backup_before_write`) and leaves an audit row. That is the whole requirement, and everyday edits need neither. A backed-up write is no reason for a rehearsal on a copy, a dry run with a confirmed count, a second confirmation or a review round, and a new feature does not copy the removal's heavier pattern unless the owner asks.
+- **The real catalog may be read.** A count, a measurement or a diagnosis may read the live catalog or a backup copy, read-only, and lightly while a set plays. Automated tests stay hermetic on synthetic fixtures, and no runner or test may use retired `backend/data/*.sqlite` databases.
+- **Audio files: the app changes none by itself.** Scans, analysis and imports only read, duplicates are flagged for review, and exports go to the configured output directory. A change the user starts explicitly (a tag write with its undo, a rename, moving a replaced copy aside) is a legitimate feature. Only deleting audio or overwriting its contents needs the owner's explicit word each time: CrateMind backs up its catalog, never the music.
+- **Other apps' files stay read-only.** Never write, move or lock DJ-app files or change external cues or beatgrids. Only an opt-in import may read them. For djay, copy the DB and WAL privately, never the SHM, and read per-track analysis files in place. See [media files](.claude/rules/media-files.md).
+- **Privacy is a separate rule and unchanged.** Keep credentials, `.env`, media paths, databases, backups, personal album names, account IDs and user names out of code, tests, docs and commits.
 
 ## Find the relevant rules
 

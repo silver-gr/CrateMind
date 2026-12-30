@@ -7,8 +7,8 @@
 //
 // Every selector's getBoundingClientRect() is printed, with FRACTIONAL beside one that is not on whole pixels. Run it
 // at an even and at an odd width and height. The window is borderless, ordered behind the others and never takes
-// focus; the capture is of this program's own window, so it needs no screen-recording permission. Pass only pages
-// built from synthetic fixtures: never the live dataset.
+// focus; the capture is of this program's own window, so it needs no screen-recording permission. Pass pages built
+// from a synthetic library by default; a capture of the real one stays out of the repo.
 //
 // Exit codes: 0 measured, 1 no capture, 2 usage, 3 UNKNOWN: the page could not be seen (screen locked or asleep, page
 // drawing no frames as a hidden one does, capture of one flat colour). Then one line says why, and no rects and no
