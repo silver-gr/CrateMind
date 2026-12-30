@@ -16,6 +16,10 @@
 // not measured.
 // WEBKIT_SHOT_TEST_UNSEEN=locked | hidden | blank is a test switch for that path: it fakes the lock reading, takes the
 // window off the screen or empties the page. Never set it for a measurement.
+// WEBKIT_SHOT_CLICK=<css selector> clicks that element once the page stands and measures after what it opened has
+// settled: for a surface that only a click shows (a dialog, a menu). No such element: the page is measured as it is.
+// WEBKIT_SHOT_STORAGE={"key": value, …} puts those entries into the page's localStorage before its own scripts run (a
+// chosen profile, a preference); a value that is not a string is stored as its JSON.
 //
 // Audio: a page that starts its audio engine opens the Mac's default output, and a script this tool runs counts as a
 // user gesture, so nothing holds the engine back. A web process killed while its output runs can leave that output
@@ -36,6 +40,14 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let window = NSWindow(contentRect: NSRect(x: 60, y: 60, width: width, height: height), styleMask: [.borderless], backing: .buffered, defer: false)
 let configuration = WKWebViewConfiguration()
+if let storage = ProcessInfo.processInfo.environment["WEBKIT_SHOT_STORAGE"] {
+    configuration.userContentController.addUserScript(WKUserScript(source: """
+    try {
+      const entries = \(storage);
+      for (const key in entries) localStorage.setItem(key, typeof entries[key] === "string" ? entries[key] : JSON.stringify(entries[key]));
+    } catch {}
+    """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+}
 configuration.userContentController.addUserScript(WKUserScript(source: """
 (() => {
   const made = window.__shotAudio = [];
@@ -109,7 +121,9 @@ const late = new Promise(done => setTimeout(() => done("the page draws no frames
 return await Promise.race([frame().then(frame), late]);
 """
 // Long enough for entrance animations to end.
-DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {
+let settle = 3.5
+let click = ProcessInfo.processInfo.environment["WEBKIT_SHOT_CLICK"]
+func measure() {
     if testUnseen == "hidden" { window.orderOut(nil) }
     if testUnseen == "blank" { web.evaluateJavaScript("document.documentElement.replaceChildren()", completionHandler: nil) }
     // In a world of its own, so that a page with timers or frames of its own making cannot answer for WebKit.
@@ -133,6 +147,12 @@ DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {
             print("saved \(out) \(image.width) x \(image.height)")
             finish(0)
         }
+    }
+}
+DispatchQueue.main.asyncAfter(deadline: .now() + settle) {
+    guard let click, let quoted = String(data: try! JSONEncoder().encode(click), encoding: .utf8) else { return measure() }
+    web.evaluateJavaScript("document.querySelector(\(quoted))?.click()") { _, _ in
+        DispatchQueue.main.asyncAfter(deadline: .now() + settle) { measure() }
     }
 }
 app.run()

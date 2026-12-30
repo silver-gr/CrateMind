@@ -60,6 +60,8 @@ import type {
   SetSummary,
   DuplicateGroup,
   MovedTracks,
+  ReplacePreview,
+  ReplaceResult,
   BatchEditRequest,
   BatchEditResult,
   BatchUndoResult,
@@ -525,6 +527,10 @@ export const api = {
   listMovedTracks: (signal?: AbortSignal) => req<MovedTracks>("/duplicates/moved", { signal }),
   mergeMovedTracks: (pairs: { old_id: number; new_id: number }[]) =>
     req<{ merged: number; skipped: number }>("/duplicates/moved/merge", { method: "POST", body: JSON.stringify({ pairs }) }),
+  replacePreview: (oldId: number, newId: number, signal?: AbortSignal) =>
+    req<ReplacePreview>(`/duplicates/replace?old_id=${oldId}&new_id=${newId}`, { signal }),
+  replaceFile: (body: { old_id: number; new_id: number; deck_track_ids: number[] }) =>
+    req<ReplaceResult>("/duplicates/replace", { method: "POST", body: JSON.stringify(body) }),
   resolveDuplicate: (
     groupId: number,
     body: { status: string; master_track_id?: number; roles?: Record<number, string> },

@@ -572,7 +572,8 @@ def _run_scan(job_id: int, roots: Optional[list[str]], mode: str = "full", tempo
             msg += f" (artist rebuild failed: {exc})"
             broken.append("artists")
 
-        added_ids = stats.get("added_track_ids", [])
+        # The scan's new tracks, and the known ones whose audio was replaced in place (scanner._forget_analysis).
+        added_ids = stats.get("added_track_ids", []) + stats.get("reanalyse_track_ids", [])
         stopped = ""
         if stats.get("stopped") or (added_ids and _scan_stop.is_set()):
             # Nothing was marked missing by a walk that did not finish; the new tracks wait for «μόνο νέα».

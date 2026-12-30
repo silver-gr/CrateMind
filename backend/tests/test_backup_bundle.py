@@ -400,7 +400,7 @@ def test_a_copy_before_a_write_is_never_a_reused_launch_copy():
 
     for function in (backup.backup_before_write, library_removal._backup):
         assert 'reuse=False' in inspect.getsource(function) and 'reuse=True' not in inspect.getsource(function)
-    assert {'removal', 'file_import', 'metadata_import', 'vocabulary'} == set(backup.WRITE_ORIGINS)
+    assert {'removal', 'file_import', 'metadata_import', 'vocabulary', 'replace_file'} == set(backup.WRITE_ORIGINS)
     # Every origin Settings can name has its mix logs in the bundle, and the copies before a write are among them.
     from app.services import mix_backup, restore
     assert set(restore.ORIGINS) == mix_backup.LOCAL and backup.WRITE_ORIGINS <= mix_backup.LOCAL

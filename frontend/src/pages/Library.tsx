@@ -96,6 +96,8 @@ import { METADATA_IMPORTED } from "../lib/metadataImport";
 import { countLabel, cutNotice, isCut, loadCapped } from "../lib/libraryLimit";
 import { TRACKS_REMOVED, type TracksRemovedDetail } from "../lib/libraryRemoval";
 import { useLibraryRemoval } from "../lib/useLibraryRemoval";
+import { useReplaceFile } from "../lib/useReplaceFile";
+import { replaceDirection } from "../lib/replaceFile";
 import { PROFILE_UPDATED, patchTrackProfile, type ProfileUpdatedDetail } from "../lib/fastRating";
 import { TRACK_TAGS_CHANGED, type TrackTagsChangedDetail } from "../lib/profileUpdates";
 import { GROUP_KEYS, flattenGroups, foldedOf, groupTracks, initialFolding, stepVisible, toggleFolding, type GroupFolding, type GroupKey } from "../lib/libraryGrouping";
@@ -1100,6 +1102,8 @@ export default function Library() {
   };
   // «Αφαίρεση από τη συλλογή…» for the menu's track or the checked selection; the page follows TRACKS_REMOVED.
   const removal = useLibraryRemoval();
+  // «Αντικατάσταση αρχείου…» for two checked tracks: one's work to the other's file; the page follows TRACKS_REMOVED.
+  const replacing = useReplaceFile();
   const { menu: trackMenu, dialogs: trackMenuDialogs } = useTrackMenu({
     ownTable: true,
     play: playFromTable,
@@ -1135,6 +1139,10 @@ export default function Library() {
     remove: list => void removal.request({
       scope: "tracks", track_ids: list.map(track => track.id), name: list.length === 1 ? trackLine(list[0]) : undefined,
     }),
+    replaceFile: list => {
+      const [old, kept] = replaceDirection(list[0], list[1]);
+      replacing.request(old.id, kept.id);
+    },
   });
   // A checked row while two or more are checked acts on the whole selection, in table order; any other row on itself.
   const tableOrder = grouped ? grouped.order : sorted;
@@ -1507,6 +1515,7 @@ export default function Library() {
       {duplicateDialog}
       {trackMenuDialogs}
       {removal.dialog}
+      {replacing.dialog}
       <div ref={pageRef} className="@container relative h-full min-w-0 overflow-hidden">
       <div className={cn("flex h-full", wide ? "flex-row overflow-hidden" : "flex-col overflow-y-auto")}>
       <div ref={partRef} data-library-part className={cn("flex min-w-0 shrink-0 flex-col", wide && "min-h-0 flex-1", splitShown && "@container/library")}>

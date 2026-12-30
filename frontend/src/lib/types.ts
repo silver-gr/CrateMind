@@ -888,6 +888,8 @@ export interface DuplicateGroup {
     absolute_path: string;
     /** The last scan did not find the file. */
     missing?: boolean;
+    /** The user's work (profile, tags, cues, sets, plays) is on this copy. */
+    has_taste?: boolean;
     /** The file-quality verdict and its numbers (lib/fileQuality.ts); null before the analysis measured it. */
     quality?: string | null;
     quality_cutoff_hz?: number | null;
@@ -920,6 +922,36 @@ export interface MovedTracks {
   missing_with_data: number;
   not_checked: number;
   ambiguous: number;
+}
+
+export type ReplaceMove = "profile" | "tags" | "cues" | "downbeat" | "drops" | "sets" | "lists" | "transitions" | "pair_notes" | "plays";
+
+/** `GET /duplicates/replace`: what «Αντικατάσταση αρχείου» would move from the old track to the new one. */
+export interface ReplacePreview {
+  old: MovedTrack & { missing: boolean };
+  new: MovedTrack & { missing: boolean };
+  moves: Record<ReplaceMove, number>;
+  bpm_by_hand: boolean;
+  key_by_hand: boolean;
+  /** One-per-track records the new file already has: its own stay. */
+  kept_own: ("profile" | "downbeat")[];
+  /** Seconds to add to a time in the old file to reach the same moment in the new one; null when not measured. */
+  offset_s: number | null;
+  /** The old track's timed work (cues, a hand downbeat, drop answers, saved transition points), and how much of it
+   *  falls outside the new file. */
+  timed: number;
+  left_out: number;
+}
+
+export interface ReplaceResult {
+  old_id: number;
+  new_id: number;
+  offset_s: number | null;
+  moved_timed: number;
+  left_out: number;
+  set_ids: number[];
+  backup: string;
+  warning: string | null;
 }
 
 export interface SavedSearch {

@@ -10,7 +10,8 @@ from . import mix_log, mix_notes
 
 MEMBER = "mix-debrief"
 MARKER = "mix-recovery.json"
-LOCAL = {"launch", "upgrade", "pre_restore", "removal", "conversion", "activation", "file_import", "metadata_import", "vocabulary"}
+LOCAL = {"launch", "upgrade", "pre_restore", "removal", "conversion", "activation", "file_import", "metadata_import", "vocabulary",
+         "replace_file"}
 WARNING = "Δεν αντιγράφηκαν οι καταγραφές μίξης. Το προηγούμενο αντίγραφό τους διατηρήθηκε."
 
 

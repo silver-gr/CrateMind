@@ -26,7 +26,8 @@ from sqlmodel import Session, select
 
 from ..db import reindex_track
 from ..models import Job, NameDecision, Track, TrackSound
-from . import audit, ffprobe_reader, hashing, metadata_reader, playback_loudness, scan_skips, waveform_strip
+from . import (audit, beatgrid_detect, ffprobe_reader, hashing, metadata_reader, playback_loudness, scan_skips,
+               waveform_strip)
 from .artist_normalizer import normalize_primary_artist_name
 from .identity_matching import CandidateIndex, normalized_item, score_candidate
 from .library_paths import (PathResolutionError, logical_root_for_path, logical_source_path,
@@ -45,6 +46,18 @@ _NUMBERED_VERSION = re.compile(
 QUALITY_COLUMNS = frozenset({"quality", "quality_cutoff_hz", "quality_kbps", "quality_clips", "quality_errors",
                              "quality_method", "quality_measured_at", "quality_ignored_at", "quality_before_change",
                              "quality_audio"})
+
+
+def _forget_analysis(session: Session, track: Track) -> None:
+    """Another file was saved in this track's place (the full version of a preview, a better copy): its tempo, own
+    beat grid, structure and fingerprint were measured on the old audio. The track waits for the analysis as a new
+    one does. The user's work (cues, a hand downbeat, a BPM or key by hand) stays, and so does an imported grid."""
+    track.analyzed_at = None
+    track.analysis_error = None
+    track.bpm_grid = None
+    for table, extra in (("fingerprints", ""), ("track_structures", ""), ("track_beatgrids", " AND source = :source")):
+        session.execute(text(f'DELETE FROM "{table}" WHERE track_id = :id{extra}'),
+                        {"id": track.id, **({"source": beatgrid_detect.SOURCE} if extra else {})})
 
 
 def _forget_quality(track: Track, keep_ignore: bool = False) -> None:
@@ -394,6 +407,7 @@ def _refresh_track(
             existing.key_keynet = existing.key_keynet_method = None
             for sound in session.exec(select(TrackSound).where(TrackSound.track_id == existing.id)).all():
                 session.delete(sound)
+            _forget_analysis(session, existing)
         # File quality and the list waveform are made from the audio: a file whose audio is known to be the same
         # (a retag) keeps both. Any other change (a better copy put in the same place, a format without a hash)
         # measures it again with the next analysis, and the old verdict is not shown meanwhile. «Αγνόησε» outlives a
@@ -571,7 +585,7 @@ def scan(
     `skips` are folders never walked (None: the ones Settings keeps, read now, services/scan_skips.py); a
     known track inside one is left as it is: never re-read, never marked missing."""
     stats = {"scanned": 0, "added": 0, "updated": 0, "unchanged": 0, "missing": 0,
-             "skipped_duplicates": 0, "merged_moved": 0, "added_track_ids": []}
+             "skipped_duplicates": 0, "merged_moved": 0, "added_track_ids": [], "reanalyse_track_ids": []}
     if mode not in {"full", "delta"}:
         raise ValueError("Unknown scan mode")
     complete: list[Path] = []
@@ -638,7 +652,10 @@ def scan(
                 if job is not None and stats["scanned"] % 100 == 0:
                     _record_progress(session, job, stats["scanned"])
                 continue
+            analysed = existing.analyzed_at is not None
             stats[_refresh_track(session, existing, st, path, root, ffprobe, now, unchanged)] += 1
+            if analysed and existing.analyzed_at is None:   # new audio in its place: measured with the new tracks
+                stats["reanalyse_track_ids"].append(existing.id)
             if duplicate_index is not None:
                 duplicate_index.add(_scan_identity(existing))
 

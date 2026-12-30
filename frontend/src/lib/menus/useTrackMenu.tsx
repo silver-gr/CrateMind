@@ -70,6 +70,8 @@ export interface TrackMenuOptions {
   clearSelection?(): void;
   /** «Αφαίρεση από τη συλλογή…» (lib/useLibraryRemoval.tsx); a place that does not pass it does not offer it. */
   remove?(tracks: Track[]): void;
+  /** «Αντικατάσταση αρχείου…» for two selected tracks (lib/useReplaceFile.tsx); only a place that passes it offers it. */
+  replaceFile?(tracks: Track[]): void;
   /** «Γρήγορη προετοιμασία…» for a selection; a place that does not pass it does not offer it. */
   prep?(tracks: Track[]): void;
 }
@@ -190,6 +192,7 @@ export function useTrackMenu(options: TrackMenuOptions): {
         exportRekordbox: tracks => void exportForRekordbox({ track_ids: tracks.map(track => track.id) }),
         clearSelection: o.clearSelection,
         remove: inOwnSet ? undefined : o.remove,
+        replaceFile: o.replaceFile,
         prep: o.prep,
       };
     };

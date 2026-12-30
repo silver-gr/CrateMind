@@ -196,8 +196,9 @@ def test_only_the_two_routes_write_the_column():
     """Scans, analyses and the djay and Traktor imports never write or clear it: no file of the app but the route's
     assigns `key_manual`, and the three readers only pass it on."""
     mentions = {str(path.relative_to(APP)) for path in APP.rglob("*.py") if "key_manual" in path.read_text(encoding="utf-8")}
+    # replace_file names the column only to say the merge carries it; it assigns nothing.
     assert mentions == {"models.py", "db.py", "api/tracks.py", "services/musical_key.py", "services/search.py",
-                        "services/recommender.py"}
+                        "services/recommender.py", "services/replace_file.py"}
     writers = {name for name in mentions
                if any(mark in (APP / name).read_text(encoding="utf-8") for mark in ("key_manual =", "SET key_manual"))}
     assert writers == {"api/tracks.py"}

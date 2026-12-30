@@ -441,6 +441,19 @@ FOLLOWUP_ROUTES = [{
     ("POST", "/api/duplicates/moved/merge",
      "backend/tests/test_relink.py::test_confirmed_merge_keeps_profile_tags_sets_and_plays"),
 )] + [{
+    # «Αντικατάσταση αρχείου»: the preview reads the catalog and decodes the two files to measure the offset; the
+    # write takes a backup, moves CrateMind's own rows to the new file's track and drops the old row. No audio
+    # file, tag or DJ-app file is written.
+    "method": method,
+    "path": "/api/duplicates/replace",
+    "profiles": ["web", "desktop-core"],
+    "desktop_guard": "read_source_cache_only" if method == "GET" else "allow_shared",
+    "verification_owner": "relink",
+    "oracle": oracle,
+} for method, oracle in (
+    ("GET", "backend/tests/test_replace_file.py::test_preview_counts_what_moves_and_gives_the_offset"),
+    ("POST", "backend/tests/test_replace_file.py::test_the_work_moves_to_the_new_file_at_the_measured_offset"),
+)] + [{
     # Stop a running BPM/key analysis: touches a stop file beside the job's plan
     # file in the temp folder; finished tracks stay saved. No audio, tags or djay files.
     "method": "POST",

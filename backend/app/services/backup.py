@@ -284,7 +284,7 @@ def pinned_bundle(root: Path) -> str | None:
 # `keep` of them, each for WRITE_DAYS, neither count among the launch copies nor are deleted with them, so a removal's
 # copy outlives the next days' launches and no such copy pushes a launch copy out. A younger one beyond `keep` is
 # deleted (kept, it would take a launch copy's place); an older one is an ordinary copy again.
-WRITE_ORIGINS = frozenset({"removal", "file_import", "metadata_import", "vocabulary"})
+WRITE_ORIGINS = frozenset({"removal", "file_import", "metadata_import", "vocabulary", "replace_file"})
 WRITE_DAYS = 30
 
 
@@ -350,7 +350,8 @@ def create_backup(
     paths must exist; an absent default sibling is the supported legacy mode.
     The root lock is held from staging through publish and prune. `timings`, if
     given, receives copy/verify/prune seconds. `origin` (what asked for the copy:
-    "launch", "upgrade", "conversion", "removal", "pre_restore", "activation", "file_import", "metadata_import", "vocabulary") is written into a
+    "launch", "upgrade", "conversion", "removal", "pre_restore", "activation", "file_import", "metadata_import", "vocabulary",
+    "replace_file") is written into a
     new bundle's manifest for Settings' list; a reused bundle keeps its own.
     """
     root = Path(backup_dir).expanduser().resolve()

@@ -1,6 +1,7 @@
-import { Activity, CircleDot, Crosshair, ListCheck, Copy, Download, DoubleTempo, FileAudio, Folder, FolderOpen, Gauge, HalfTempo, Info, Layers, ListMusic, Music2, Repeat, RotateCcw, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
+import { Activity, CircleDot, Crosshair, ListCheck, Copy, Download, DoubleTempo, FileAudio, Folder, FolderOpen, Gauge, HalfTempo, Info, Layers, ListMusic, Music2, Repeat, Replace, RotateCcw, Trash2, UserRound, Play, Plus, SlidersHorizontal, Workflow, X } from "../icons";
 import { editorStatus, statusLabel, statusValues } from "../labels";
 import { REMOVE_ITEM } from "../libraryRemoval";
+import { REPLACE_ITEM } from "../replaceFile";
 import { REKORDBOX_ITEM } from "../rekordboxExport";
 import { STATUS_LOOK } from "../roleLook";
 import type { BpmFactor } from "../bpmUpdates";
@@ -64,6 +65,8 @@ export interface TrackMenuContext {
   clearSelection?(): void;
   /** «Αφαίρεση από τη συλλογή…»: the tracks' records, never their files; its dialog counts and asks first. */
   remove?(tracks: Track[]): void;
+  /** «Αντικατάσταση αρχείου…»: exactly two selected tracks, one's work to the other's file; its dialog asks first. */
+  replaceFile?(tracks: Track[]): void;
   /** «Γρήγορη προετοιμασία…»: the selection, one track at a time (pages/Prep.tsx). */
   prep?(tracks: Track[]): void;
   /** «Αυτόματη μίξη…»: the selection as a mix, with no set made. */
@@ -228,7 +231,7 @@ function bulkEntry(tracks: Track[], ctx: TrackMenuContext): MaybeEntry {
 
 /** Right-click on a checked row while two or more are checked: the menu acts on all of them, in table order. */
 export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): MenuEntry[] {
-  const { analyze, automix, bpmMany, clearSelection, exportRekordbox, prep, remove } = ctx;
+  const { analyze, automix, bpmMany, clearSelection, exportRekordbox, prep, remove, replaceFile } = ctx;
   const withBpm = tracks.some(track => effectiveBpm(track) != null);
   const byHand = tracks.some(track => !!track.bpm_consensus_sources?.startsWith("manual:"));
   return tidy([
@@ -252,6 +255,7 @@ export function selectionMenuEntries(tracks: Track[], ctx: TrackMenuContext): Me
     { type: "item", icon: Copy, label: "Αντιγραφή λίστας", onSelect: () => ctx.copy(tracks.map(trackLine).join("\n")) },
     exportRekordbox && { type: "item", icon: Download, label: REKORDBOX_ITEM, onSelect: () => exportRekordbox(tracks) },
     SEPARATOR,
+    replaceFile && tracks.length === 2 && { type: "item", icon: Replace, label: REPLACE_ITEM, onSelect: () => replaceFile(tracks) },
     remove && { type: "item", icon: Trash2, label: REMOVE_ITEM, danger: true, onSelect: () => remove(tracks) },
     SEPARATOR,
     clearSelection && { type: "item", icon: X, label: "Καθαρισμός επιλογής", onSelect: clearSelection },

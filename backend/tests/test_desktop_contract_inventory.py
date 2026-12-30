@@ -270,6 +270,7 @@ def test_playback_loudness_is_a_separately_owned_followup_for_both_profiles(prof
                               "POST /api/playlist-import/preview", "POST /api/playlist-import/create",
                               "GET /api/deck-rescue", "POST /api/deck-rescue", "DELETE /api/deck-rescue",
                               "GET /api/duplicates/moved", "POST /api/duplicates/moved/merge",
+                              "GET /api/duplicates/replace", "POST /api/duplicates/replace",
                               "DELETE /api/sets/{str}", "POST /api/scan/analyze/{str}/stop",
                               "GET /api/sets/{str}/story",
                               "GET /api/sets/{str}/order-proposal", "POST /api/sets/{str}/order-proposal/save",

@@ -25,9 +25,13 @@ import { duplicateGroupMenuEntries, movedPairMenuEntries } from "../lib/menus/du
 import { useCapabilities } from "../lib/capabilities";
 import { copyText } from "../lib/clipboard";
 import { nativeAction } from "../lib/desktopRuntime";
-import { Boxes, CheckCircle2, Ban, Loader2, Crosshair, Trash2 } from "../lib/icons";
+import { Boxes, CheckCircle2, Ban, Loader2, Crosshair, Replace, Trash2 } from "../lib/icons";
 import { REMOVE_ITEM, TRACKS_REMOVED } from "../lib/libraryRemoval";
 import { useLibraryRemoval } from "../lib/useLibraryRemoval";
+import { useReplaceFile } from "../lib/useReplaceFile";
+import { REPLACE_HERE, REPLACE_HERE_TITLE, oldCopyOf } from "../lib/replaceFile";
+import { holdWholeWidth } from "../lib/wholeWidth";
+import { VIEW_COLUMN as COLUMN, VIEW_HEAD_COLUMN as HEAD_COLUMN } from "../lib/viewColumn";
 import type { LibraryViewProps } from "../lib/libraryViews";
 import { QUALITY_LABEL, QUALITY_TONE, qualityTitle, qualityVerdict } from "../lib/fileQuality";
 import { bestCopyNote } from "../lib/replaceList";
@@ -115,7 +119,7 @@ function MovedTracksSection({ moved, reload }: { moved: MovedTracks; reload: () 
 
   if (moved.missing_with_data === 0) return null;
   return (
-    <GlassPanel className="mx-auto mb-4 max-w-5xl p-4">
+    <GlassPanel className={`${COLUMN} mb-4 p-4`}>
       <SectionHeader>Μετακινημένα κομμάτια</SectionHeader>
       <p className="mb-3 text-xs text-cm-muted">
         Κομμάτια που λείπουν και έχουν δικά σου δεδομένα (προφίλ, tags, cues, sets, σημειώσεις, ιστορικό), δίπλα στο αρχείο που
@@ -254,6 +258,12 @@ export default function Duplicates({ onQuery }: Partial<Pick<LibraryViewProps, "
   type Copy = DuplicateGroup["tracks"][number];
   const copyName = (t: Copy) => (t.artist && t.title ? `${t.artist} – ${t.title}` : t.title || t.artist || t.absolute_path);
   const removeCopy = (t: Copy) => void removal.request({ scope: "tracks", track_ids: [t.track_id], name: copyName(t) });
+  // «Αντικατάσταση με αυτό…» on the copy to keep: the work on the group's other copy moves to it (never a file).
+  const replacing = useReplaceFile(load);
+  const replaceWith = (g: DuplicateGroup, newId: number) => {
+    const old = oldCopyOf(g, newId);
+    if (old) replacing.request(old.track_id, newId);
+  };
 
   async function resolve(g: DuplicateGroup, masterId: number | null, status: string) {
     await api.resolveDuplicate(g.id, {
@@ -294,6 +304,7 @@ export default function Duplicates({ onQuery }: Partial<Pick<LibraryViewProps, "
       id,
       placeItems: [
         { type: "item", icon: CheckCircle2, label: "Ορισμός ως master και επίλυση", onSelect: () => void resolve(group, id, "resolved") },
+        oldCopyOf(group, id) && { type: "item", icon: Replace, label: REPLACE_HERE, onSelect: () => replaceWith(group, id) },
         { type: "item", icon: Trash2, label: REMOVE_ITEM, onSelect: () => { const copy = group.tracks.find(t => t.track_id === id); if (copy) removeCopy(copy); } },
       ],
     } };
@@ -303,11 +314,12 @@ export default function Duplicates({ onQuery }: Partial<Pick<LibraryViewProps, "
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {trackMenuDialogs}
       {removal.dialog}
+      {replacing.dialog}
       <ViewHead
-        className="mx-auto w-full max-w-[67rem]"
+        className={HEAD_COLUMN}
         title="Έλεγχος διπλοτύπων"
         count={groups ? `${groups.length.toLocaleString("el-GR")} ομάδες${groupsState === "failed" ? " · προηγούμενη μέτρηση" : ""}` : undefined}
-        subtitle="Τα αρχεία δεν διαγράφονται ούτε μετακινούνται. Διάλεξε master copy και σημείωσε την ομάδα ως λυμένη — το CrateMind καταγράφει μόνο την απόφαση. Με «Αφαίρεση…» φεύγει από τη συλλογή η εγγραφή ενός αντιγράφου που δεν θέλεις, ποτέ το αρχείο του."
+        subtitle="Τα αρχεία δεν διαγράφονται ούτε μετακινούνται. Διάλεξε master copy και σημείωσε την ομάδα ως λυμένη — το CrateMind καταγράφει μόνο την απόφαση. Με «Αντικατάσταση με αυτό…» τα δεδομένα σου από το άλλο αντίγραφο περνούν στο αρχείο που κρατάς. Με «Αφαίρεση…» φεύγει από τη συλλογή η εγγραφή ενός αντιγράφου που δεν θέλεις, ποτέ το αρχείο του."
         actions={
           <Button onClick={() => void followScan()} disabled={scanning || scanNotice !== null} variant="soft" size="sm">
             {scanning ? <Loader2 className="animate-spin" /> : <Crosshair />}
@@ -318,7 +330,7 @@ export default function Duplicates({ onQuery }: Partial<Pick<LibraryViewProps, "
       {/* pb-24: nothing ends under the Library's floating buttons. */}
       <div className="min-h-0 flex-1 overflow-auto px-6 py-5 pb-24 scroll-fade-y">
         {scanNotice && (
-          <div className="mx-auto mb-4 max-w-5xl space-y-2 text-xs">
+          <div className={`${COLUMN} mb-4 space-y-2 text-xs`}>
             {scanNotice.status === "continuing" ? <p role="status">Ο έλεγχος διπλοτύπων συνεχίζεται.</p> : (
               <ReadFailure message="Η κατάσταση του ελέγχου είναι άγνωστη."
                 onRetry={() => void followScan(scanNotice.id)} />
@@ -332,7 +344,7 @@ export default function Duplicates({ onQuery }: Partial<Pick<LibraryViewProps, "
           </div>
         )}
         {(groupsState === "failed" || movedState === "failed") && (
-          <div className="mx-auto mb-4 max-w-5xl">
+          <div className={`${COLUMN} mb-4`}>
             <ReadFailure
               message={groupsState === "failed" && movedState === "failed" ? "Δεν φορτώθηκαν τα διπλότυπα και τα μετακινημένα κομμάτια."
                 : groupsState === "failed" ? "Δεν φορτώθηκαν τα διπλότυπα." : "Δεν φορτώθηκαν τα μετακινημένα κομμάτια."}
@@ -355,7 +367,7 @@ export default function Duplicates({ onQuery }: Partial<Pick<LibraryViewProps, "
           </EmptyLibraryGate>
         ) : (
           <ActionContextMenu menu={menu} rowSelector="[data-group-id]" pick={pick}>
-          <div className="mx-auto max-w-5xl space-y-4" ref={animateRef}>
+          <div className={`${COLUMN} space-y-4`} ref={animateRef}>
             {groups.map((g) => (
               <GlassPanel key={g.id} data-group-id={g.id} className="p-4">
                 <SectionHeader>{g.reason ? translateDuplicateReason(g.reason) : "Πιθανό διπλότυπο"}</SectionHeader>
@@ -407,7 +419,23 @@ export default function Duplicates({ onQuery }: Partial<Pick<LibraryViewProps, "
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5">
+                        {oldCopyOf(g, t.track_id) && (
+                          <Button
+                            ref={holdWholeWidth}
+                            onClick={() => replaceWith(g, t.track_id)}
+                            disabled={replacing.busy}
+                            title={REPLACE_HERE_TITLE}
+                            variant="outline"
+                            size="xs"
+                            data-replace-here
+                            className="border-cm-cyan/25 bg-cm-cyan/10 font-medium text-cm-cyan hover:bg-cm-cyan/20 hover:text-cm-cyan"
+                          >
+                            <Replace />
+                            {REPLACE_HERE}
+                          </Button>
+                        )}
                         <Button
+                          ref={holdWholeWidth}
                           onClick={() => resolve(g, t.track_id, "resolved")}
                           variant="outline"
                           size="xs"
@@ -417,6 +445,7 @@ export default function Duplicates({ onQuery }: Partial<Pick<LibraryViewProps, "
                           master + επίλυση
                         </Button>
                         <Button
+                          ref={holdWholeWidth}
                           onClick={() => removeCopy(t)}
                           disabled={removal.busy}
                           variant="outline"

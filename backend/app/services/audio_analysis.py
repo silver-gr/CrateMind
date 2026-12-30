@@ -288,8 +288,9 @@ def _completed(futures):
             yield future
 
 
-def decode_audio(path: str, *, start: float = 0, seconds: float = WINDOW_SECONDS, lead_in: int = 0) -> np.ndarray:
-    """Decode the first WINDOW_SECONDS of `path` to mono float32 @ SAMPLE_RATE. `lead_in`: samples at
+def decode_audio(path: str, *, start: float = 0, seconds: float = WINDOW_SECONDS, lead_in: int = 0,
+                 rate: int = SAMPLE_RATE) -> np.ndarray:
+    """Decode the first WINDOW_SECONDS of `path` to mono float32 @ SAMPLE_RATE (or `rate`). `lead_in`: samples at
     the file's own rate to drop (positive) or prepend as silence (negative) first, so that time zero
     is the deck's (mp3_timing.lead_in_shift). Read-only: ffmpeg only reads the source file."""
     ffmpeg = get_settings().ffmpeg
@@ -299,7 +300,7 @@ def decode_audio(path: str, *, start: float = 0, seconds: float = WINDOW_SECONDS
              else ["-af", f"adelay=delays={-lead_in}S:all=1"] if lead_in < 0 else [])
     cmd = [
         ffmpeg, "-nostdin", "-v", "error", "-ss", str(start), "-i", path, *shift,
-        "-ac", "1", "-ar", str(SAMPLE_RATE),
+        "-ac", "1", "-ar", str(rate),
         "-t", str(seconds), "-f", "f32le", "-",
     ]
     # stdin=DEVNULL: never hand ffmpeg an inherited stdin (a pipe with a
